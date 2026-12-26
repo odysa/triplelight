@@ -1,8 +1,9 @@
 //! Mixed join seeds need a proof covering the whole fold. Rejecting one
 //! run after changing a preceding run can itself change floating sums.
+mod overlap;
 use super::{
-    Ctx, Expression, GraphPattern, NamedNodePattern, Row, Seeds, Snapshot, Subject, TermId,
-    TermPattern, TriplePattern, UNBOUND, impure, stable_filter, value_id,
+    Ctx, Expression, GraphPattern, Mixing, NamedNodePattern, Row, Seeds, Snapshot, Subject, TermId,
+    TermPattern, TriplePattern, UNBOUND, impure, poll_every_block, stable_filter, value_id,
 };
 use std::cmp::Ordering;
 
@@ -57,6 +58,7 @@ enum Source {
 pub(super) struct Plan {
     source: Source,
     bound: Option<BoundObjects>,
+    shape: Shape,
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -86,7 +88,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return false;
         };
         // Keep the existing Single and Identical proofs unchanged.
-        let mut poll = self.fold_poll();
+        let mut poll = poll_every_block(|| self.check());
         if !bindings.iter().skip(1).any(|b| {
             poll();
             b != &bindings[0]
@@ -181,9 +183,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         object: usize,
         subject: Subject,
         pattern: &TriplePattern,
-        allow_mixed: bool,
+        mixing: Mixing,
     ) -> Option<Seeds> {
-        let mut poll = self.fold_poll();
+        let allow_mixed = mixing != Mixing::Disabled;
+        let mut poll = poll_every_block(|| self.check());
         let mut identical = true;
         let mut free = false;
         let mut bound = None;
@@ -240,30 +243,85 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
             Source::Indexed { predicate, fixed }
         };
-        Some(Seeds::Mixed(Plan { source, bound }))
+        let shape = match mixing {
+            Mixing::Filtered => Shape::SingleCenter,
+            Mixing::Plain if bound.is_some() => {
+                overlap::Pattern::recognize(seeds, object).map_or(Shape::Disjoint, Shape::Overlap)
+            }
+            _ => Shape::Disjoint,
+        };
+        Some(Seeds::Mixed(Plan {
+            source,
+            bound,
+            shape,
+        }))
     }
 }
 
-impl Plan {
-    pub(super) fn has_bound(self) -> bool {
-        self.bound.is_some()
-    }
+#[derive(Clone, Copy)]
+enum Shape {
+    Disjoint,
+    SingleCenter,
+    Overlap(overlap::Pattern),
+}
 
-    pub(super) fn degree(
+impl Plan {
+    /// One admission decision covers every seed. Partial restoration can
+    /// change an entire checked or floating-point aggregate.
+    pub(super) fn restore<T, P: FnMut()>(
         self,
-        key: Option<TermId>,
-        count: impl FnOnce(TermId, TermId) -> Option<u64>,
-    ) -> Option<u64> {
-        match self.source {
-            Source::Indexed { predicate, fixed } => count(predicate, key.or(fixed)?),
-            Source::Ordered(_) => None,
+        mut rows: &mut [T],
+        stride: usize,
+        object: usize,
+        subject: Subject,
+        read: &impl Fn(&mut [T]) -> &mut [TermId],
+        poll: &mut P,
+        mut degree: impl FnMut(TermId, TermId) -> Option<u64>,
+        mut rank: impl FnMut(&mut [T], usize, &mut P) -> Option<()>,
+    ) {
+        match self.shape {
+            Shape::SingleCenter => {
+                let mut first = None;
+                for chunk in rows.chunks_exact_mut(stride) {
+                    poll();
+                    let center = subject.id(read(chunk));
+                    if *first.get_or_insert(center) != center {
+                        return;
+                    }
+                }
+            }
+            Shape::Overlap(pattern) => {
+                let Source::Indexed { predicate, fixed } = self.source else {
+                    return;
+                };
+                if let Some(layout) =
+                    pattern.resolve(rows, stride, object, subject, read, poll, |s| {
+                        degree(predicate, s.or(fixed)?)
+                    })
+                {
+                    layout.restore(rows, stride, object, read, poll, rank);
+                    return;
+                }
+            }
+            Shape::Disjoint => {}
+        }
+        if !self.verify(rows, stride, object, subject, read, poll, degree) {
+            return;
+        }
+        while !rows.is_empty() {
+            let (n, width) = subject.inspect(rows, stride, object, true, read, poll);
+            let (run, rest) = rows.split_at_mut(n * stride);
+            if rank(run, width.expect("complete verified run"), poll).is_none() {
+                return;
+            }
+            rows = rest;
         }
     }
 
     /// Every target supplied by VALUES keeps its exact ID if it survives
     /// this mandatory BGP. Check the emitted rows before any index lookup.
     /// Keep only the preceding subject's degree, never a per-run buffer.
-    pub(super) fn verify<T>(
+    fn verify<T>(
         self,
         mut rows: &mut [T],
         stride: usize,
@@ -356,6 +414,7 @@ mod tests {
                 fixed: None,
             },
             bound: None,
+            shape: Shape::Disjoint,
         }
     }
 
@@ -439,6 +498,7 @@ mod tests {
         let plan = Plan {
             source: Source::Ordered(Ordering::Greater),
             bound: None,
+            shape: Shape::Disjoint,
         };
         let mut rows = [row(1, 1), row(1, 2), row(3, 1), row(3, 3), row(1, 4)];
         let no_index = |_, _| -> Option<u64> { panic!("unique subjects need no index count") };

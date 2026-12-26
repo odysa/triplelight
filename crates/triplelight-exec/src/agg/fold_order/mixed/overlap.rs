@@ -1,7 +1,9 @@
 //! A prebound term can also arrive inside every free prefix. Remember
 //! the seed positions in one word and prove all expansion boundaries
 //! before restoring the order of the free blocks.
-use super::{Row, Subject, TermId, UNBOUND, rectangle};
+use super::{Row, Subject, TermId, UNBOUND};
+
+use super::super::rectangle;
 
 #[derive(Clone, Copy)]
 pub(super) struct Pattern {

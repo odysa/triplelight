@@ -3,7 +3,6 @@
 //! any consumer duplicates, filters, projects or combines their rows.
 //! Index iterators and intermediate joins retain their native ID order.
 mod mixed;
-mod overlap;
 mod rectangle;
 
 use super::{
@@ -42,8 +41,6 @@ struct FoldOrder {
     direct: bool,
     seeds: Seeds,
     rectangle: Option<Subject>,
-    overlap: Option<overlap::Pattern>,
-    single_center: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -358,27 +355,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         } else if patterns.len() == 1 {
             self.probe_seeds(seeds, object, &pattern.predicate)?
         } else {
-            self.join_seeds(
-                seeds,
-                object,
-                rectangle?,
-                pattern,
-                demand.mixing != Mixing::Disabled,
-            )?
+            self.join_seeds(seeds, object, rectangle?, pattern, demand.mixing)?
         };
         Some(FoldOrder {
             object,
             direct: demand.direct,
             seeds: inputs,
             rectangle,
-            single_center: demand.mixing == Mixing::Filtered,
-            overlap: if demand.mixing == Mixing::Plain
-                && matches!(inputs, Seeds::Mixed(plan) if plan.has_bound())
-            {
-                overlap::Pattern::recognize(seeds, object)
-            } else {
-                None
-            },
         })
     }
 
@@ -392,7 +375,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let mut scratch = false;
-        let mut poll = self.fold_poll();
+        let mut poll = poll_every_block(|| self.check());
         for seed in seeds {
             poll();
             if seed[object] != UNBOUND {
@@ -494,17 +477,18 @@ impl FoldOrder {
 
 type Rank<T> = (TermId, usize, String, T);
 
-impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
-    fn fold_poll(&self) -> impl FnMut() + '_ {
-        let mut ticks = 0usize;
-        move || {
-            if ticks.is_multiple_of(4096) {
-                self.check();
-            }
-            ticks = ticks.wrapping_add(1);
+/// Bounded row and key inspections use the same cancellation cadence.
+fn poll_every_block(check: impl Fn()) -> impl FnMut() {
+    let mut ticks = 0usize;
+    move || {
+        if ticks.is_multiple_of(4096) {
+            check();
         }
+        ticks = ticks.wrapping_add(1);
     }
+}
 
+impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// Rank inline literals at their dictionary insertion points. Carry
     /// either the leaf ID or its original row index through the sort.
     /// The charge covers the entire live input and the rendered keys.
@@ -566,7 +550,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if demand.slot != Some(*key) || rows.len() < 2 {
             return;
         }
-        let mut poll = self.fold_poll();
+        let mut poll = poll_every_block(|| self.check());
         let mut inline = false;
         let mut mixed = false;
         for (i, r) in rows.iter().enumerate() {
@@ -646,7 +630,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     pub(crate) fn optional_arm_order(&self) -> impl FnMut(usize, &mut [Row], usize) + '_ {
         let target = self.fold.get().and_then(|d| d.slot);
         let mut first_literal = None;
-        let mut poll = self.fold_poll();
+        let mut poll = poll_every_block(|| self.check());
         move |object, rows, width| {
             if target == Some(object) && width != 0 && rows.len().is_multiple_of(width) {
                 let _ = self.restore_leaf_blocks(
@@ -677,7 +661,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             rows,
             stride,
             &row,
-            self.fold_poll(),
+            poll_every_block(|| self.check()),
             |p, s| {
                 on_data!(self, |g| g.indexed_object_count(p, s))
                     .unwrap_or_else(|e| storage_failure(e))
@@ -704,7 +688,7 @@ impl FoldOrder {
         stride: usize,
         row: &impl Fn(&mut [T]) -> &mut [TermId],
         mut poll: P,
-        mut degree: impl FnMut(TermId, TermId) -> Option<u64>,
+        degree: impl FnMut(TermId, TermId) -> Option<u64>,
         mut restore_block: impl FnMut(&mut [T], usize, &mut P) -> Option<()>,
     ) {
         if self.order_independent(rows.chunks_exact_mut(stride).map(|chunk| {
@@ -718,35 +702,20 @@ impl FoldOrder {
         if matches!(self.seeds, Seeds::Identical(_)) && self.rectangle.is_none() {
             return;
         }
-        if self.single_center {
-            let Some(subject) = self.rectangle else {
-                return;
-            };
-            let mut first = None;
-            for chunk in rows.chunks_exact_mut(stride) {
-                poll();
-                let center = subject.id(row(chunk));
-                if *first.get_or_insert(center) != center {
-                    return;
-                }
-            }
-        }
         if let Seeds::Mixed(plan) = self.seeds {
-            let Some(subject) = self.rectangle else {
-                return;
-            };
-            if let Some(pattern) = self.overlap
-                && let Some(layout) =
-                    pattern.resolve(rows, stride, self.object, subject, row, &mut poll, |id| {
-                        plan.degree(id, &mut degree)
-                    })
-            {
-                layout.restore(rows, stride, self.object, row, &mut poll, restore_block);
-                return;
+            if let Some(subject) = self.rectangle {
+                plan.restore(
+                    rows,
+                    stride,
+                    self.object,
+                    subject,
+                    row,
+                    &mut poll,
+                    degree,
+                    restore_block,
+                );
             }
-            if !plan.verify(rows, stride, self.object, subject, row, &mut poll, degree) {
-                return;
-            }
+            return;
         }
         let (rows, copies) = match self.seeds {
             Seeds::Identical(count) => {
@@ -762,7 +731,6 @@ impl FoldOrder {
         let at = |i: usize| i * stride..(i + 1) * stride;
         let mut start = 0;
         let mut inspected = 0;
-        let mixed = matches!(self.seeds, Seeds::Mixed(_));
         while start < n {
             poll();
             let rectangle = if start >= inspected
@@ -772,7 +740,7 @@ impl FoldOrder {
                     &mut rows[start * stride..],
                     stride,
                     self.object,
-                    mixed,
+                    false,
                     row,
                     &mut poll,
                 );
