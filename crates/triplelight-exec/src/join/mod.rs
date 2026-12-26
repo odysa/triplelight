@@ -1,5 +1,8 @@
 //! Joins of materialized solution sets (subquery results joined back into the outer rows, OPTIONAL's merge).
 mod optional;
+#[cfg(test)]
+mod ordered_counts_tests;
+mod ordered_pairs;
 pub(super) mod projection;
 mod spilled;
 pub(crate) mod support_guard;
