@@ -1,0 +1,913 @@
+{
+  "format": "wdbench-thermal-panel-v1",
+  "worker_revision": "83eafe4243f60b9a3620b5d4ee3261bd68a6db89",
+  "registration_sha256": "2c8085b0604c0a6ba47d00ceac0c0c2a0b8236d5c5c2bbaf8df82a2cce440811",
+  "v3_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
+  "manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "binaries": {
+    "triplelight-import-hdt": "596015672ff4678fd5bd3f6d9052e6becc413cbbfa1413c7adb8f4a6e52bde39",
+    "triplelight": "ef345d318d97c3146ad2c9525e12a04982427902419b7a6b233ac3200cac8e91",
+    "wdbench-ids": "88ea24110a88c6b8d64467ba069f83c2026070b8810c0efe163d9bc4561717e4"
+  },
+  "cases": [
+    "c2rpqs/234",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "c2rpqs/143",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/123"
+  ],
+  "reference_rows": [
+    9,
+    189,
+    234,
+    209,
+    21220,
+    709993,
+    0,
+    198,
+    10,
+    13
+  ],
+  "shared": [
+    "c2rpqs/234",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/123"
+  ],
+  "arms": {
+    "Pi-forward": {
+      "archive_sha256": "0cb73a3f935f2f414f6562e867ee1e729ccec20c5c137bdd468fcc9fac591065",
+      "receipt_sha256": "5617c388edacd72c6f2e5f68ac8e632e37f18dc83cc08547a3056dd514fc94a9",
+      "first_wall_ns": [
+        8064761724,
+        817339794,
+        1720491186,
+        1720491186
+      ],
+      "first_native_ns": [
+        7567742803,
+        761737277,
+        1565260321,
+        1565260321
+      ],
+      "warm_wall_ns": [
+        17056514112,
+        655694365,
+        990024740,
+        1017011036
+      ],
+      "warm_native_ns": [
+        16995108564,
+        654901358,
+        989200453,
+        1016722004
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 40,
+        "verified": 36,
+        "blocked": 0,
+        "oversized_rows": 4,
+        "oversized_bytes": 0,
+        "count_matches": 4,
+        "repeat_after_failure": 3,
+        "aborted": 0,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21897198668,
+        2185434203,
+        2202790189,
+        2202790189
+      ],
+      "worker_lifetime_ns": 56572493010,
+      "all_requests_wall_ns": 32929577910,
+      "cap_wall_ns": 7808302074,
+      "peak_bytes": 3978268672,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        2595870,
+        2384793923,
+        1972037310,
+        2818209389,
+        2800017769,
+        1009502565,
+        1965183267,
+        2931512381,
+        1172661638
+      ],
+      "warm_round_wall_ns": [
+        5636721318,
+        5665242860,
+        5754549934
+      ]
+    },
+    "Pi-reverse": {
+      "archive_sha256": "75490c467333c89c4017198239246b7cc3ce79602d9e5db8b3c70b39802cd059",
+      "receipt_sha256": "dc76a53938faf0d35af5fa77268f66468d2387cc07edefd01b6791582fab60bb",
+      "first_wall_ns": [
+        9916227571,
+        927306956,
+        2069484889,
+        2069484889
+      ],
+      "first_native_ns": [
+        9410573352,
+        879715045,
+        2066288522,
+        2066288522
+      ],
+      "warm_wall_ns": [
+        22376331517,
+        772058154,
+        1936254038,
+        1949697439
+      ],
+      "warm_native_ns": [
+        22310091776,
+        771351306,
+        1935916065,
+        1949420390
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 40,
+        "verified": 36,
+        "blocked": 0,
+        "oversized_rows": 4,
+        "oversized_bytes": 0,
+        "count_matches": 4,
+        "repeat_after_failure": 3,
+        "aborted": 0,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21679808105,
+        2148022330,
+        2217392268,
+        2217392268
+      ],
+      "worker_lifetime_ns": 67300966679,
+      "all_requests_wall_ns": 43761934649,
+      "cap_wall_ns": 11469375561,
+      "peak_bytes": 3877011456,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        5744314478,
+        2316583577,
+        1942061295,
+        2837850889,
+        2722383740,
+        1052458617,
+        1596939510,
+        2959581239,
+        1204158172
+      ],
+      "warm_round_wall_ns": [
+        7504082661,
+        7410939070,
+        7461309786
+      ]
+    },
+    "Pi-heuristic": {
+      "archive_sha256": "f4dfd94b77d11a02e5518d2ef6fb03773562f104c0f9f09f6b18e40c2b6d3da6",
+      "receipt_sha256": "b42256f4454e14746f4ce642553607212988af6d214e47b04301745d8f82321d",
+      "first_wall_ns": [
+        7503308486,
+        757077125,
+        1638789892,
+        1638789892
+      ],
+      "first_native_ns": [
+        7009684156,
+        708625800,
+        1381704641,
+        1381704641
+      ],
+      "warm_wall_ns": [
+        16084743588,
+        676486221,
+        913066456,
+        956118902
+      ],
+      "warm_native_ns": [
+        16018501263,
+        675722828,
+        912733111,
+        955852823
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 40,
+        "verified": 36,
+        "blocked": 0,
+        "oversized_rows": 4,
+        "oversized_bytes": 0,
+        "count_matches": 4,
+        "repeat_after_failure": 3,
+        "aborted": 0,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21806508309,
+        2169889137,
+        2240007464,
+        2240007464
+      ],
+      "worker_lifetime_ns": 55176992156,
+      "all_requests_wall_ns": 31533566256,
+      "cap_wall_ns": 7945514182,
+      "peak_bytes": 3834769408,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        2541569,
+        2353567295,
+        1899203465,
+        2585212108,
+        2624430838,
+        751969691,
+        1972344704,
+        2759600015,
+        1135873903
+      ],
+      "warm_round_wall_ns": [
+        5317504300,
+        5380062209,
+        5387177079
+      ]
+    },
+    "Pi-independent": {
+      "archive_sha256": "03d513f0c3cee75d420d45afef131038b363876faf66065a945e7ab15243ecf3",
+      "receipt_sha256": "875d54b90facdc4597443d3328f8eff685a287a5223e23421c133b72e6a1147a",
+      "first_wall_ns": [
+        8430311614,
+        871673309,
+        1815932083,
+        1815932083
+      ],
+      "first_native_ns": [
+        7928018406,
+        824054005,
+        1557353437,
+        1557353437
+      ],
+      "warm_wall_ns": [
+        17412644051,
+        710041402,
+        1017580015,
+        1034381390
+      ],
+      "warm_native_ns": [
+        17346669707,
+        709250518,
+        1016724820,
+        1034050519
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 40,
+        "verified": 36,
+        "blocked": 0,
+        "oversized_rows": 4,
+        "oversized_bytes": 0,
+        "count_matches": 4,
+        "repeat_after_failure": 3,
+        "aborted": 0,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21796186596,
+        2170868467,
+        2210722687,
+        2210722687
+      ],
+      "worker_lifetime_ns": 70245730112,
+      "all_requests_wall_ns": 46593070306,
+      "cap_wall_ns": 20750114641,
+      "peak_bytes": 3906170880,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        104107467,
+        2249339871,
+        1885750752,
+        3012982722,
+        2973811663,
+        1066350619,
+        2079156197,
+        2925950153,
+        1115194607
+      ],
+      "warm_round_wall_ns": [
+        5910427001,
+        5752753360,
+        5749463690
+      ]
+    },
+    "Pi-paired": {
+      "archive_sha256": "4d56fed4da2530cfe5b5bf7b0b08ecba4ae35cee2fb8025b30b417a10f9abf51",
+      "receipt_sha256": "7ffbdf7953f9bd19959b87cd605562e6d1b85b35823433f1a6fdc25a27a50d1b",
+      "first_wall_ns": [
+        7994314076,
+        828266752,
+        1809122218,
+        1809122218
+      ],
+      "first_native_ns": [
+        7482447913,
+        777484963,
+        1500395153,
+        1500395153
+      ],
+      "warm_wall_ns": [
+        16760365570,
+        664669874,
+        941724511,
+        1077243037
+      ],
+      "warm_native_ns": [
+        16692997017,
+        663905149,
+        927404723,
+        1059934091
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 40,
+        "verified": 36,
+        "blocked": 0,
+        "oversized_rows": 4,
+        "oversized_bytes": 0,
+        "count_matches": 4,
+        "repeat_after_failure": 3,
+        "aborted": 0,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21693448509,
+        2169196206,
+        2181465944,
+        2181465944
+      ],
+      "worker_lifetime_ns": 56057406660,
+      "all_requests_wall_ns": 32483363994,
+      "cap_wall_ns": 7728684348,
+      "peak_bytes": 3706687488,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        3279844,
+        2293506261,
+        1911944764,
+        2748572660,
+        2933666994,
+        1063468969,
+        1991691662,
+        2621239612,
+        1192994804
+      ],
+      "warm_round_wall_ns": [
+        5697591872,
+        5566295495,
+        5496478203
+      ]
+    },
+    "Pi-meeting": {
+      "archive_sha256": "34d8bb75064e149b0437ae60f39f84c48e5ccc68015c0fc1156a6b6aa4634101",
+      "receipt_sha256": "5e0dfa3a0adeaa579b8f48a56056d1689117892ca88f9e0bf0ffb1da389a8153",
+      "first_wall_ns": [
+        7932380617,
+        806267856,
+        1756068088,
+        1756068088
+      ],
+      "first_native_ns": [
+        7424630959,
+        757012831,
+        1479568623,
+        1479568623
+      ],
+      "warm_wall_ns": [
+        17064404387,
+        694837475,
+        984811372,
+        998098762
+      ],
+      "warm_native_ns": [
+        17001555850,
+        694097706,
+        984550141,
+        997811262
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 40,
+        "verified": 36,
+        "blocked": 0,
+        "oversized_rows": 4,
+        "oversized_bytes": 0,
+        "count_matches": 4,
+        "repeat_after_failure": 3,
+        "aborted": 0,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21687838484,
+        2163494178,
+        2198551282,
+        2198551282
+      ],
+      "worker_lifetime_ns": 56512480897,
+      "all_requests_wall_ns": 32846662990,
+      "cap_wall_ns": 7849877986,
+      "peak_bytes": 4004843520,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        2812527,
+        2231999371,
+        1996285975,
+        2688406449,
+        2880779945,
+        1003279300,
+        2048414734,
+        2958179902,
+        1254246184
+      ],
+      "warm_round_wall_ns": [
+        5674183014,
+        5626126639,
+        5764094734
+      ]
+    },
+    "Ph-meeting": {
+      "archive_sha256": "fd962ee771d0eb0a9e5a52a95bad121edafad6c8393bde01ff98b9ad1e6b414e",
+      "receipt_sha256": "59dbdb826e0a620528f1b06d2a84a4452d493dd903a635ce36835b4fe1f4b056",
+      "first_wall_ns": [
+        7965741121,
+        762838265,
+        1833892076,
+        1833892076
+      ],
+      "first_native_ns": [
+        7964285428,
+        762696229,
+        1833747996,
+        1833747996
+      ],
+      "warm_wall_ns": [
+        16830596698,
+        639653468,
+        1018679230,
+        1084169307
+      ],
+      "warm_native_ns": [
+        16826482800,
+        639517703,
+        1018531012,
+        1083989940
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 37,
+        "verified": 36,
+        "blocked": 3,
+        "oversized_rows": 0,
+        "oversized_bytes": 1,
+        "count_matches": 0,
+        "repeat_after_failure": 0,
+        "aborted": 1,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21954986638,
+        2171561799,
+        2270221972,
+        2270221972
+      ],
+      "worker_lifetime_ns": 51187824867,
+      "all_requests_wall_ns": 27331390889,
+      "cap_wall_ns": 2535053070,
+      "peak_bytes": 3550584832,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        6653235,
+        2306240541,
+        1920370780,
+        3040618711,
+        2834334461,
+        1002202940,
+        1868061953,
+        2756280250,
+        1095833827
+      ],
+      "warm_round_wall_ns": [
+        5693206513,
+        5525531082,
+        5611859103
+      ]
+    },
+    "Ph-paired": {
+      "archive_sha256": "9828e621ed5ed4eda9e251728ece2a2fc0b7f0030a132766721a4f937bf09993",
+      "receipt_sha256": "79bdd3b2fc5cb5c79f6a814ff36434b5f3d93e69d1a987ee97262e13d802f2ca",
+      "first_wall_ns": [
+        7753053524,
+        766795256,
+        1625107143,
+        1625107143
+      ],
+      "first_native_ns": [
+        7751863912,
+        766687353,
+        1624984373,
+        1624984373
+      ],
+      "warm_wall_ns": [
+        16216692848,
+        655967422,
+        951548334,
+        963554721
+      ],
+      "warm_native_ns": [
+        16212928108,
+        655797393,
+        951402851,
+        963408076
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 37,
+        "verified": 36,
+        "blocked": 3,
+        "oversized_rows": 0,
+        "oversized_bytes": 1,
+        "count_matches": 0,
+        "repeat_after_failure": 0,
+        "aborted": 1,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        22164137659,
+        2221069562,
+        2273717270,
+        2273717270
+      ],
+      "worker_lifetime_ns": 50676797790,
+      "all_requests_wall_ns": 26729177750,
+      "cap_wall_ns": 2759431378,
+      "peak_bytes": 3539456000,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        5754308,
+        2214314803,
+        1883250237,
+        2781903829,
+        2751861664,
+        987520458,
+        1820419699,
+        2697046743,
+        1074621107
+      ],
+      "warm_round_wall_ns": [
+        5501664576,
+        5153300170,
+        5561728102
+      ]
+    },
+    "Ph-independent": {
+      "archive_sha256": "44b592db37e91df1df6af66cc7cff80f7213bd68b5516c14ef7694d73240d04d",
+      "receipt_sha256": "150857624d0bf9a2c2a0043b4a6885c0e5b11fd5edd484b7d0aa784797119792",
+      "first_wall_ns": [
+        7869615827,
+        782766928,
+        1752674067,
+        1752674067
+      ],
+      "first_native_ns": [
+        7868349853,
+        782654067,
+        1752547680,
+        1752547680
+      ],
+      "warm_wall_ns": [
+        16321921349,
+        643324746,
+        1016169618,
+        1043993474
+      ],
+      "warm_native_ns": [
+        16318364575,
+        643209590,
+        1016020830,
+        1043838083
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 37,
+        "verified": 36,
+        "blocked": 3,
+        "oversized_rows": 0,
+        "oversized_bytes": 1,
+        "count_matches": 0,
+        "repeat_after_failure": 0,
+        "aborted": 1,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        22009231260,
+        2172130077,
+        2272289872,
+        2272289872
+      ],
+      "worker_lifetime_ns": 53818294205,
+      "all_requests_wall_ns": 30002799146,
+      "cap_wall_ns": 5811261970,
+      "peak_bytes": 3525337088,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        105698290,
+        1953053330,
+        1579688856,
+        2883745290,
+        2936430175,
+        971906610,
+        2013032016,
+        2804749011,
+        1073617771
+      ],
+      "warm_round_wall_ns": [
+        5570775083,
+        5514060593,
+        5237085673
+      ]
+    },
+    "Ph-heuristic": {
+      "archive_sha256": "dbde3a70509c9ec0fda296305f0e90014173e7d28d458e17937a7091c46ac8e5",
+      "receipt_sha256": "3d8a6db15d42ada838362c3313f0125bd4c81747dd40717a5a6bc91928eee4b2",
+      "first_wall_ns": [
+        7741038849,
+        770394159,
+        1778410786,
+        1778410786
+      ],
+      "first_native_ns": [
+        7739816244,
+        770167774,
+        1778281424,
+        1778281424
+      ],
+      "warm_wall_ns": [
+        15956353399,
+        612312613,
+        999013424,
+        1015129767
+      ],
+      "warm_native_ns": [
+        15952429474,
+        612180375,
+        998872330,
+        1014847185
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 37,
+        "verified": 36,
+        "blocked": 3,
+        "oversized_rows": 0,
+        "oversized_bytes": 1,
+        "count_matches": 0,
+        "repeat_after_failure": 0,
+        "aborted": 1,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        22059080106,
+        2220270537,
+        2222636524,
+        2222636524
+      ],
+      "worker_lifetime_ns": 50265817361,
+      "all_requests_wall_ns": 26345334346,
+      "cap_wall_ns": 2647942098,
+      "peak_bytes": 3553013760,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        5795716,
+        1952308226,
+        1862511231,
+        2796999678,
+        2772703496,
+        767060645,
+        1724687058,
+        2982211610,
+        1092075739
+      ],
+      "warm_round_wall_ns": [
+        5344933364,
+        5203553827,
+        5407866208
+      ]
+    },
+    "Ph-reverse": {
+      "archive_sha256": "112884d93ac220a7a4967fdd37ecf51c502eb8198d58a35b343ba974649c017c",
+      "receipt_sha256": "630e4f484c65f88c08ff21d973f40138844379ea5d9d196f1a425c8a5d6f9bfa",
+      "first_wall_ns": [
+        9691909779,
+        955938028,
+        1957891278,
+        1957891278
+      ],
+      "first_native_ns": [
+        9690543093,
+        955724176,
+        1957737830,
+        1957737830
+      ],
+      "warm_wall_ns": [
+        22414021706,
+        691670094,
+        1980450438,
+        2044157411
+      ],
+      "warm_native_ns": [
+        22410056806,
+        691511917,
+        1980288765,
+        2043992692
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 37,
+        "verified": 36,
+        "blocked": 3,
+        "oversized_rows": 0,
+        "oversized_bytes": 1,
+        "count_matches": 0,
+        "repeat_after_failure": 0,
+        "aborted": 1,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        22153993191,
+        2219978566,
+        2272322933,
+        2272322933
+      ],
+      "worker_lifetime_ns": 59433559721,
+      "all_requests_wall_ns": 35479750333,
+      "cap_wall_ns": 3373818848,
+      "peak_bytes": 3562201088,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        5943552434,
+        2073206058,
+        1884896765,
+        3022281549,
+        2888200124,
+        969855282,
+        1954033308,
+        2667738527,
+        1010257659
+      ],
+      "warm_round_wall_ns": [
+        7289077841,
+        7344438725,
+        7780505140
+      ]
+    },
+    "Ph-forward": {
+      "archive_sha256": "f84e3637defffef483d1ef4e8a39df3c7135a04ed9d9a0287a10545598d9be12",
+      "receipt_sha256": "11fcca728c9b291a51cfc513210f6dcc3b86950e1131e8ccc819c109a604f0a3",
+      "first_wall_ns": [
+        7728936008,
+        707149231,
+        1781725474,
+        1781725474
+      ],
+      "first_native_ns": [
+        7727792589,
+        706988409,
+        1781615678,
+        1781615678
+      ],
+      "warm_wall_ns": [
+        16202970721,
+        599277151,
+        1001302850,
+        1147527140
+      ],
+      "warm_native_ns": [
+        16199425622,
+        599160262,
+        1001139152,
+        1147379303
+      ],
+      "counts": {
+        "planned": 40,
+        "attempted": 37,
+        "verified": 36,
+        "blocked": 3,
+        "oversized_rows": 0,
+        "oversized_bytes": 1,
+        "count_matches": 0,
+        "repeat_after_failure": 0,
+        "aborted": 1,
+        "timeouts": 0,
+        "zero_page_starts": 10
+      },
+      "startup_ns": [
+        21956022776,
+        2171457477,
+        2221528859,
+        2221528859
+      ],
+      "worker_lifetime_ns": 50216060415,
+      "all_requests_wall_ns": 26398747582,
+      "cap_wall_ns": 2466840853,
+      "peak_bytes": 3559989248,
+      "cgroup_events": [
+        0,
+        0,
+        0
+      ],
+      "warm_case_wall_ns": [
+        5108406,
+        2130139087,
+        1730737424,
+        2784275582,
+        3134903154,
+        986570148,
+        1795400504,
+        2735611598,
+        900224818
+      ],
+      "warm_round_wall_ns": [
+        5474314574,
+        5359571139,
+        5369085008
+      ]
+    }
+  }
+}
