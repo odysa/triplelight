@@ -9,3 +9,5 @@ python=${PYTHON:-python3}
 "$python" -IB -W error startup/replay.py --paired owned --pin 8b5ecd3b5ee73df077be93875eab1174a54fe9d52059bb62778022e536b3d338
 "$python" -IB -W error figures/explore.py Owned owned figures/explore-owned.svg
 "$python" -IB -W error figures/explore.py HTTP http figures/explore-http.svg
+"$python" -IB -W error test_horizons.py
+"$python" -IB -W error horizon_chart.py

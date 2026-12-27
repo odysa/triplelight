@@ -11,6 +11,12 @@ favors TripleLight. First calls follow graph checks and can use a warm cache.
 Two labels accounted for [most of Oxigraph’s warm time](figures/README.md#how-query-choice-affects-totals)
 on both interfaces.
 
+The [post hoc check](horizons.md) includes the first call. TripleLight took
+less time on every repeat. Oxigraph had lower six-call totals on nine of
+20 queries in each Rust pair and on seven and eight in the two HTTP pairs.
+
+![TripleLight first wins a majority of the 20 cumulative query times at six calls in Rust and four over HTTP in both orders. Including Rust opening and destruction, it leads on total time from four calls.](horizons.svg)
+
 ## Query time and process time
 
 With [owned Rust results](owned/README.md), TripleLight had lower warm medians
@@ -55,6 +61,9 @@ python3 -IB replay.py owned
 python3 -IB replay.py http
 python3 -IB figures/explore.py Owned owned figures/explore-owned.svg
 python3 -IB figures/explore.py HTTP http figures/explore-http.svg
+python3 -IB horizons.py
+python3 -IB test_horizons.py
+python3 -IB horizon_chart.py
 python3 -IB startup/replay.py --paired owned
 ```
 

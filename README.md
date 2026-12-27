@@ -154,6 +154,15 @@ In the [BSBM Explore study](bench/results/bsbm-peer-01/README.md), TripleLight a
 Warm medians use calls three through six. Count checks and earlier requests can warm
 caches before the first call for each query.
 
+<details>
+<summary>When do repeated calls repay a slower first call?</summary>
+
+![TripleLight first wins a majority of the 20 cumulative query times at six calls in Rust and four over HTTP in both orders. Including Rust opening and destruction, it leads on total time from four calls.](bench/results/bsbm-peer-01/horizons.svg)
+
+[See the counts, omissions and clock boundaries](bench/results/bsbm-peer-01/horizons.md).
+
+</details>
+
 ### Embedded queries
 
 The latency plots for [eight embedded workloads](bench/results/embedded-controls-01/README.md)

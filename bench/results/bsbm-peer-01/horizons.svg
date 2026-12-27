@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="610" viewBox="0 0 1120 610" role="img" aria-labelledby="title description">
+<title id="title">BSBM Explore · Running totals from the first call</title>
+<desc id="description">Each column sums calls from the first through the indicated call per query. Counts show how many of 20 queries took less time with TripleLight. Rust, TripleLight first. 8, 8, 8, 8, 10, 11. Rust, Oxigraph first. 8, 8, 8, 8, 9, 11. HTTP, TripleLight first. 6, 8, 8, 11, 13, 13. HTTP, Oxigraph first. 7, 8, 9, 11, 12, 12. Rust totals with opening and result destruction. Oxigraph minus TripleLight in milliseconds. Rust, TripleLight first. -474.0, -266.7, -44.1, +183.5, +397.5, +609.2. Rust, Oxigraph first. -508.3, -291.8, -94.1, +128.8, +331.3, +526.8. 480 of 480 Explore calls matched on each interface. The separate HTTP Shapes panel matched 60 of 72. All 12 Oxigraph Q3 responses differed in numeric spelling.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect width="1120" height="610" fill="white"/>
+<text x="24" y="39" font-size="28" font-weight="700" fill="#142e42" text-anchor="start">BSBM Explore · Running totals from the first call</text>
+<text x="1096" y="37" font-size="18" font-weight="600" fill="#425a6d" text-anchor="end">480/480 matched per interface</text>
+<text x="24" y="71" font-size="20" font-weight="400" fill="#142e42" text-anchor="start">In both orders, TripleLight has its first majority at six calls in Rust and four over HTTP.</text>
+<rect x="24" y="89" width="1072" height="1" rx="0" fill="#c3d2d6"/>
+<text x="24" y="119" font-size="21" font-weight="700" fill="#142e42" text-anchor="start">Queries TripleLight won on total time, out of 20</text>
+<rect x="585" y="97" width="195" height="31" rx="4" fill="#fff2e7"/>
+<text x="682" y="118" font-size="16" font-weight="700" fill="#963600" text-anchor="middle">Oxigraph leads</text>
+<rect x="788" y="97" width="116" height="31" rx="4" fill="#e3edf3"/>
+<text x="846" y="118" font-size="16" font-weight="700" fill="#142e42" text-anchor="middle">10 each</text>
+<rect x="912" y="97" width="184" height="31" rx="4" fill="#00635c"/>
+<text x="1004" y="118" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">TripleLight leads</text>
+<text x="24" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="start">Interface</text>
+<text x="211" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="start">First engine</text>
+<text x="414" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="middle">1 call</text>
+<text x="537" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="middle">2 calls</text>
+<text x="660" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="middle">3 calls</text>
+<text x="791" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="middle">4 calls</text>
+<text x="914" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="middle">5 calls</text>
+<text x="1037" y="155" font-size="16" font-weight="600" fill="#425a6d" text-anchor="middle">6 calls</text>
+<text x="211" y="194" font-size="18" font-weight="600" fill="#142e42" text-anchor="start">TripleLight</text>
+<rect x="355" y="166" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="414" y="195" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="478" y="166" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="537" y="195" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="601" y="166" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="660" y="195" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="732" y="166" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="791" y="195" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="855" y="166" width="118" height="42" rx="4" fill="#e3edf3"/>
+<text x="914" y="195" font-size="23" font-weight="700" fill="#142e42" text-anchor="middle">10</text>
+<rect x="978" y="166" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="1037" y="195" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<text x="211" y="241" font-size="18" font-weight="600" fill="#142e42" text-anchor="start">Oxigraph</text>
+<rect x="355" y="213" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="414" y="242" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="478" y="213" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="537" y="242" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="601" y="213" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="660" y="242" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="732" y="213" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="791" y="242" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="855" y="213" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="914" y="242" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">9</text>
+<rect x="978" y="213" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="1037" y="242" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<text x="211" y="295" font-size="18" font-weight="600" fill="#142e42" text-anchor="start">TripleLight</text>
+<rect x="355" y="267" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="414" y="296" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">6</text>
+<rect x="478" y="267" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="537" y="296" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="601" y="267" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="660" y="296" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="732" y="267" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="791" y="296" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<rect x="855" y="267" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="914" y="296" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">13</text>
+<rect x="978" y="267" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="1037" y="296" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">13</text>
+<text x="211" y="342" font-size="18" font-weight="600" fill="#142e42" text-anchor="start">Oxigraph</text>
+<rect x="355" y="314" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="414" y="343" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">7</text>
+<rect x="478" y="314" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="537" y="343" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">8</text>
+<rect x="601" y="314" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="660" y="343" font-size="23" font-weight="700" fill="#963600" text-anchor="middle">9</text>
+<rect x="732" y="314" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="791" y="343" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<rect x="855" y="314" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="914" y="343" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">12</text>
+<rect x="978" y="314" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="1037" y="343" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">12</text>
+<text x="24" y="205" font-size="19" font-weight="700" fill="#142e42" text-anchor="start">Embedded Rust</text>
+<text x="24" y="229" font-size="16" font-weight="400" fill="#425a6d" text-anchor="start">Parse to owned rows</text>
+<text x="24" y="306" font-size="19" font-weight="700" fill="#142e42" text-anchor="start">Loopback HTTP</text>
+<text x="24" y="330" font-size="16" font-weight="400" fill="#425a6d" text-anchor="start">POST to JSON close</text>
+<rect x="725" y="139" width="1" height="217" rx="0" fill="#c3d2d6"/>
+<rect x="24" y="373" width="1072" height="1" rx="0" fill="#c3d2d6"/>
+<text x="24" y="402" font-size="21" font-weight="700" fill="#142e42" text-anchor="start">Rust query time plus one open per worker and result destruction</text>
+<text x="24" y="428" font-size="17" font-weight="400" fill="#425a6d" text-anchor="start">Oxigraph minus TripleLight in ms across all 20 queries. Positive favors TripleLight.</text>
+<text x="24" y="477" font-size="19" font-weight="700" fill="#142e42" text-anchor="start">Rust only</text>
+<text x="24" y="499" font-size="16" font-weight="400" fill="#425a6d" text-anchor="start">Same call counts</text>
+<text x="211" y="469" font-size="18" font-weight="600" fill="#142e42" text-anchor="start">TripleLight</text>
+<rect x="355" y="441" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="414" y="470" font-size="21" font-weight="700" fill="#963600" text-anchor="middle">−474.0</text>
+<rect x="478" y="441" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="537" y="470" font-size="21" font-weight="700" fill="#963600" text-anchor="middle">−266.7</text>
+<rect x="601" y="441" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="660" y="470" font-size="21" font-weight="700" fill="#963600" text-anchor="middle">−44.1</text>
+<rect x="732" y="441" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="791" y="470" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">+183.5</text>
+<rect x="855" y="441" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="914" y="470" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">+397.5</text>
+<rect x="978" y="441" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="1037" y="470" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">+609.2</text>
+<text x="211" y="516" font-size="18" font-weight="600" fill="#142e42" text-anchor="start">Oxigraph</text>
+<rect x="355" y="488" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="414" y="517" font-size="21" font-weight="700" fill="#963600" text-anchor="middle">−508.3</text>
+<rect x="478" y="488" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="537" y="517" font-size="21" font-weight="700" fill="#963600" text-anchor="middle">−291.8</text>
+<rect x="601" y="488" width="118" height="42" rx="4" fill="#fff2e7"/>
+<text x="660" y="517" font-size="21" font-weight="700" fill="#963600" text-anchor="middle">−94.1</text>
+<rect x="732" y="488" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="791" y="517" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">+128.8</text>
+<rect x="855" y="488" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="914" y="517" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">+331.3</text>
+<rect x="978" y="488" width="118" height="42" rx="4" fill="#00635c"/>
+<text x="1037" y="517" font-size="21" font-weight="700" fill="#ffffff" text-anchor="middle">+526.8</text>
+<rect x="725" y="441" width="1" height="89" rx="0" fill="#c3d2d6"/>
+<text x="24" y="552" font-size="16" font-weight="400" fill="#142e42" text-anchor="start">Query time across all 20 favors TripleLight at each length. Rust totals omit exports and exit. HTTP has no matching worker clock.</text>
+<text x="24" y="575" font-size="16" font-weight="400" fill="#425a6d" text-anchor="start">Only columns 3 and 6 end full passes. Graph checks may warm caches. Rust opening includes fresh TripleLight statistics.</text>
+<text x="24" y="597" font-size="16" font-weight="400" fill="#425a6d" text-anchor="start">Separate HTTP Shapes panel · 60/72 matched. All 12 Oxigraph Q3 responses differed in numeric spelling.</text>
+</g>
+</svg>
