@@ -490,6 +490,18 @@ jobs:
           python3 -B -m bench.vldb.crj.eviction.price_checks | cmp - bench/results/crj-eviction/intervals.json
       - name: Select the repository toolchain for standalone storage probes
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Replay warm intersection calls and paired reader and predicate costs
+        run: |
+          (cd bench/results/batch-inverse-01
+          python3 -IB -W error replay.py A115 --sha256 e8255efd90271b798a42fc8e558fc1ff1434e4e71acfa87eee4c97c6cc498539
+          python3 -IB -W error replay.py A116 --sha256 6c694566145e5ac6ea9db533c61a69045aa02615854cf99e49225f6d9d5bf55c
+          python3 -IB -W error report.py
+          python3 -IB -W error test_replay.py
+          python3 -IB -W error test_audit.py)
+          (cd bench/results/matched-readers-01
+          python3 -IB -W error replay.py verify
+          python3 -IB -W error test_replay.py
+          python3 -IB -W error test_views.py)
       - name: Verify paired layout receipts and standalone packed probes
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py

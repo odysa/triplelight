@@ -178,6 +178,58 @@ python3 -IB bench/results/wd-recovery-01/verify.py
   separate absolute latency from the increase over each baseline. The replay retains the
   ineligible pilot.
 
+## Reader costs on ranked triples
+
+Two BSBM-BI lists of 17,345 and 677 subjects had no subject in common. To count
+that intersection, A116 band-lift took **0.657×** the time of band and **21.844×**
+the time of cross. Both median paired ratios describe the same request
+(`s_miss1_r` in the extended set). Band uses the same layout without batch inversion.
+Cross changes both layout and execution.
+
+The [two intersection studies](../bench/results/batch-inverse-01/README.md)
+each timed six readers on one million ranked triples per dataset. A116 reused
+all six A115 request sets. The three A115 extensions were secondary. Each study
+retained 196,992 calls, including repeats. For the [packet comparisons](../bench/results/batch-inverse-01/overview.tsv)
+below, take the median of 12 paired ratios per direction on 16-call intervals.
+Compare the geometric mean of those 24 medians with the ratio of summed times.
+On frozen BSBM-BI, LUBM and WatDiv, the total-time ratios against cross were
+0.759, 3.324 and 2.990 for A115 lift and 0.799, 2.536 and 2.483 for A116 band-lift.
+
+![Four of twelve packet comparisons change sign with weighting. A118 loses to Auto on extra POS intersections. B126 saves query time and loses time on the measured pipeline in all six primary comparisons.](images/reader-costs.svg)
+
+- **Same layout.** All 30 eligible directions favored A116 band-lift over band by
+  median paired ratio. Eligibility follows from the requests and encoding.
+  The study did not count activations. The other 114 directions had 34 wins,
+  50 losses and 30 ties.
+- **Different requests.** In [A119](../bench/results/matched-readers-01/README.md#a119-reader-comparison),
+  A118 and A117 read identical images. A118/A117 ratios on 160 targeted object seeks
+  were 0.398 and 0.308 on compact and expanded YAGO, respectively. On the 5,136-request
+  mix they were 0.970 and 0.984. Auto used a different representation. A118 lost
+  [all 12 extra POS cases](../bench/results/matched-readers-01/tables/A119-pressure.tsv)
+  per projection to Auto by geometric mean. The 12 extra PSO cases favored A118
+  in aggregate. POS fixes predicate and object. PSO fixes predicate and subject.
+  Operand sizes also differed between the two groups.
+- **Different phases.** In the [B126 predicate-body study](../bench/results/matched-readers-01/README.md#b126-predicate-body-comparison),
+  the trial saved query time and cost more over the measured pipeline in every
+  primary block against each control. Eight of 16 individual kernel medians were
+  slower in each comparison. The [phase tables](../bench/results/matched-readers-01/tables/B126-overview.tsv)
+  retain all 11 cases, including three writer fallbacks.
+
+One A119 launch failed an [identity check](../bench/results/matched-readers-01/PROTOCOL.md)
+before timing. The archive retains every timed process. The gate against A117 qualified
+A118 for further testing only. These warm native measurements cover selected inputs.
+End-to-end SPARQL, HTTP and cold starts require separate measurements. Replay checks
+assignments and arithmetic. Independent answer checks require the omitted graphs and operands.
+
+Run the offline checks at the root of a full checkout with Python 3.11 or later.
+For the middle panel, use `join` and `pressure/pos` in the last command's output.
+
+```sh
+python3 -IB bench/results/batch-inverse-01/report.py
+python3 -IB bench/results/matched-readers-01/replay.py verify
+python3 -IB bench/results/matched-readers-01/replay.py A119 --view pairs
+```
+
 ## Cross-engine comparisons
 
 [View the charts, full counts and first-call results](competitors.md).
