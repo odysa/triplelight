@@ -1,0 +1,21 @@
+def ready(proc, arm, log, port):
+    deadline = time.monotonic()+30
+    while time.monotonic()<deadline:
+        c.require(proc.poll() is None, "server exited before readiness")
+        if arm == "TL":
+            messages = os.pread(log.fileno(),65536,0)
+            c.require(b"statistics failed" not in messages, "statistics failure")
+            if b"statistics ready after" not in messages:
+                time.sleep(.02)
+                continue
+        try:
+            with socket.create_connection((c.LOOPBACK,port),timeout=.5):
+                pass
+        except OSError:
+            time.sleep(.02)
+            continue
+        check = subprocess.check_output(["/usr/sbin/lsof","-nP","-a","-p",str(proc.pid),
+                f"-iTCP@{c.LOOPBACK}:{port}","-sTCP:LISTEN","-Fp"], timeout=5)
+        c.require(check.splitlines()==[f"p{proc.pid}".encode()], "listener ownership")
+        return
+    raise TimeoutError("server readiness")

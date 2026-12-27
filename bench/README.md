@@ -6,6 +6,11 @@ TripleLight with Oxigraph on owned Rust rows and on complete HTTP responses. Com
 within one interface and workload. Check the [coverage table](../docs/competitors.md#coverage-by-interface)
 for failed or untimed qualifications.
 
+The [sparse COUNT comparison](../docs/competitors.md#sparse-count-with-oxigraph) uses
+15 scalar queries across embedded Rust, Python and loopback HTTP. Generate the
+[synthetic inputs](vldb/sparse-count/README.md), inspect the [workers](vldb/sparse-count/methods/README.md)
+or run `bash bench/results/sparse-peer-01/check.sh` to replay the evidence offline.
+
 To run the same SELECTs over HTTP and embedded Rust, see the
 [query benchmark](vldb/README.md#compare-http-and-embedded-rust).
 It checks complete SELECT results across all three modes, records warm-ups

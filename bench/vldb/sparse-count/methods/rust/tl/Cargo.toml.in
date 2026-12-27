@@ -1,0 +1,11 @@
+[package]
+name = "peer-count-tl"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[dependencies]
+triplelight = {path = "../../triplelight", default-features = false, features = ["rdfs", "shacl"]}
