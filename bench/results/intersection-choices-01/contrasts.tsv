@@ -1,0 +1,9 @@
+case	original	inverted	output	original_size	inverted_size	removed_ids	added_ids
+small31	q10	q01	count	16	16	-	-
+small32	q11	q02	count	16	17	-	159
+small	q09	q03	count	64	63	159	-
+short64	q12	q04	count	64	64	-	-
+general65	q13	q05	count	65	65	159	193
+general65-ids	x13	q06	ids	65	65	159	193
+stride2	q06	q07	count	480	480	160	159
+ids	q15	q08	ids	480	480	160	159

@@ -1143,9 +1143,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // unless a single-list sequential scan already counted it).
         let lead_is_probe = !lists.contains(&0);
         let lists = if lead_is_probe { std::iter::once(0).chain(lists).collect() } else { lists };
-        // Preserve the already measured counts only when selecting an
-        // intersection. Indices in `lists` ascend, so compact in place.
-        let list_counts = if !lead_is_probe && Access::configured().is_some() {
+        // Only automatic selection and the full diagnostic log consume
+        // cardinalities. Indices in `lists` ascend, so compact in place.
+        let list_counts = if !lead_is_probe && Access::configured().is_some_and(|a| a.requires_profiles(lists.len())) {
             let mut list_counts = counts;
             for (dst, &src) in lists.iter().enumerate() { list_counts[dst] = list_counts[src]; }
             list_counts.truncate(lists.len());
@@ -1404,7 +1404,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             window.extend_from_slice(&batch.unwrap_or_else(|e| storage_failure(e)).cols[2]);
             if window.len() >= PAR_LIST { total += flush(&mut window) }
         }
-        total + flush(&mut window)
+        let n = total + flush(&mut window);
+        crate::plan_trace::physical(|| format!("physical fallback operator=tail-count kernel=scan-seek matches={n}"));
+        n
     }
 
     /// Level-0 candidates for `v`: scan the smallest iterator sequentially instead of root-level seeks when alone
@@ -1625,22 +1627,39 @@ pub(crate) fn planned_intersection(
     snap: &(impl Snapshot + ?Sized), lists: &[UnaryKey], counts: &[u64],
     check: &dyn Fn(), emit: Option<&mut dyn FnMut(TermId)>,
 ) -> Result<Option<u64>, crate::storage::StorageError> {
-    let Some(access) = Access::configured() else { return snap.intersect_tails(lists, check, emit) };
-    let mut plan = Intersection::default();
-    for (i, (perm, prefix)) in lists.iter().enumerate() {
-        if i.is_multiple_of(CHECK_ROWS) { check(); }
-        plan = plan.arm(counts.get(i).copied(), snap.prefix_profile(*perm, prefix));
+    let decision = Access::configured().map(|access| {
+        let quote = access.requires_profiles(lists.len());
+        let mut plan = Intersection::default();
+        for (i, (perm, prefix)) in lists.iter().enumerate() {
+            if i.is_multiple_of(CHECK_ROWS) { check(); }
+            let profile = if quote { snap.prefix_profile(*perm, prefix) } else { None };
+            plan = plan.arm(counts.get(i).copied(), profile);
+        }
+        plan.choose(access)
+    });
+
+    let output = if emit.is_some() { "ids" } else { "count" };
+    let bypass = decision.as_ref().is_some_and(|d| d.operator() == Kernel::Cursor);
+    let result = if bypass { Ok(None) } else { snap.intersect_tails(lists, check, emit) };
+    if let Some(d) = &decision {
+        d.record_outcome(match &result {
+            Ok(Some(_)) => Outcome::Accepted,
+            Ok(None) if bypass => Outcome::Planned,
+            Ok(None) => Outcome::Declined,
+            Err(_) => Outcome::Error,
+        });
     }
-    let decision = plan.choose(access);
-    if decision.operator() == Kernel::Cursor {
-        decision.record();
-        return Ok(None);
-    }
-    let result = snap.intersect_tails(lists, check, emit);
-    decision.record_outcome(match &result {
-        Ok(Some(_)) => Outcome::Accepted,
-        Ok(None) => Outcome::Declined,
-        Err(_) => Outcome::Error,
+    // A handoff permits the caller to select a fallback. The caller may
+    // instead abandon this shortcut. Only the reader can confirm a count.
+    crate::plan_trace::physical(|| {
+        let state = match &result {
+            Ok(Some(n)) => format!("reader=accepted matches={n} next=return"),
+            Ok(None) if bypass => "reader=skipped next=caller".into(),
+            Ok(None) => "reader=declined next=caller".into(),
+            Err(_) => "reader=error next=abort".into(),
+        };
+        let intent = Intersection::explain(decision.as_ref());
+        format!("physical intersection {intent} arms={} output={output} {state}", lists.len())
     });
     result
 }

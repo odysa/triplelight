@@ -129,3 +129,43 @@ fn operator_tree_is_bounded_without_stopping_the_query() {
     assert!(report.contains("Operator tree truncated."), "{report}");
     assert!(report.len() < 2 * 256 * 1024, "bounded report grew to {} bytes", report.len());
 }
+
+#[test]
+fn explain_separates_tail_choice_and_storage_admission() {
+    // Process controls are cached. Keep each arm isolated from all other tests.
+    const CHILD: &str = "TL_TEST_TAIL_EXPLAIN";
+    if let Ok(expected) = std::env::var(CHILD) {
+        let data = b"<urn:s> <urn:p> <urn:a> .\n<urn:s> <urn:q> <urn:b> .\n<urn:s> <urn:r> <urn:c> .\n";
+        let snapshot = triplelight::storage::MemorySnapshot::from_ntriples(data.as_slice()).unwrap();
+        // Three fixed lists bypass the tiny two-input shortcut. This backend
+        // has no profile and declines the optional tail reader.
+        let query = "SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p> <urn:a> . ?s <urn:q> <urn:b> . ?s <urn:r> <urn:c> }";
+        let report = triplelight::exec::plan_trace::explain(&snapshot, query, &Default::default()).unwrap();
+        assert!(report.contains("strategy=count-star"), "{report}");
+        assert_eq!(report.matches("physical intersection ").count(), 1, "{report}");
+        assert!(report.contains(&expected), "{report}");
+        assert!(report.contains("physical fallback operator=tail-count kernel=scan-seek matches=1"), "{report}");
+        assert!(!report.contains("private-control"), "{report}");
+        return;
+    }
+    for (raw, choice, status) in [
+        (None, "request=unset selected=inherited", "declined"),
+        (Some("private-control"), "request=unrecognized selected=inherited", "declined"),
+        (Some("cursor"), "request=cursor selected=Cursor reason=Forced", "skipped"),
+        (Some("packed"), "request=packed selected=Packed reason=Forced", "declined"),
+        (Some("auto"), "request=auto selected=Cursor reason=MissingProfile", "skipped"),
+    ] {
+        let mut test = std::process::Command::new(std::env::current_exe().unwrap());
+        test.args(["--exact", "explain_separates_tail_choice_and_storage_admission"])
+            .env_remove("TL_REPR_INTERSECT")
+            .env_remove("TL_REPR_LOG")
+            .env_remove("TL_FACTOR_COUNT")
+            .env(CHILD, format!("{choice} prices=none arms=3 output=count reader={status} next=caller"));
+        if let Some(value) = raw {
+            test.env("TL_REPR_INTERSECT", value);
+        }
+        let result = test.output().unwrap();
+        assert!(result.status.success(), "{choice}: {result:?}");
+        assert!(String::from_utf8_lossy(&result.stdout).contains("1 passed"), "{result:?}");
+    }
+}

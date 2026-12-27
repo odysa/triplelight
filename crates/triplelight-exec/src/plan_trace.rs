@@ -36,6 +36,7 @@ pub fn force_on() -> bool { let _ = ON.set(true); logging_enabled() }
 thread_local! { static CAPTURE: RefCell<Option<Capture>> = const { RefCell::new(None) }; }
 
 struct Capture {
+    explain: bool,
     lines: Vec<String>,
     remaining: usize,
     truncated: bool,
@@ -66,12 +67,13 @@ impl Drop for CaptureScope {
 /// Runs `f` with this thread's trace lines collected instead of printed, for tests.
 #[doc(hidden)]
 pub fn capture<T>(f: impl FnOnce() -> T) -> (T, Vec<String>) {
-    let (out, lines, _, _, _, _) = capture_bounded(usize::MAX, f);
+    let (out, lines, _, _, _, _) = capture_bounded(usize::MAX, false, f);
     (out, lines)
 }
 
-fn capture_bounded<T>(limit: usize, f: impl FnOnce() -> T) -> (T, Vec<String>, bool, Vec<OperatorNode>, Vec<usize>, bool) {
+fn capture_bounded<T>(limit: usize, explain: bool, f: impl FnOnce() -> T) -> (T, Vec<String>, bool, Vec<OperatorNode>, Vec<usize>, bool) {
     let _scope = CaptureScope(CAPTURE.with(|slot| slot.borrow_mut().replace(Capture {
+        explain,
         lines: Vec::new(),
         remaining: limit,
         truncated: false,
@@ -84,6 +86,14 @@ fn capture_bounded<T>(limit: usize, f: impl FnOnce() -> T) -> (T, Vec<String>, b
     let out = f();
     let capture = CAPTURE.with(|slot| slot.borrow_mut().take().expect("active trace capture"));
     (out, capture.lines, capture.truncated, capture.operators, capture.operator_roots, capture.operator_truncated)
+}
+
+/// Physical decisions share the request's bounded trace. Keep the legacy
+/// per-BGP capture and process stderr protocol unchanged.
+pub(crate) fn physical(line: impl FnOnce() -> String) {
+    if CAPTURE.with(|slot| slot.borrow().as_ref().is_some_and(|c| c.explain && !c.truncated)) {
+        emit(line());
+    }
 }
 
 fn emit(line: String) {
@@ -299,7 +309,7 @@ pub fn explain_dataset_with_extensions<S: Snapshot>(
 }
 
 fn report(run: impl FnOnce() -> Result<QueryResult, QueryError>) -> Result<String, QueryError> {
-    let ((result, lines, truncated, operators, roots, operator_truncated), phases) = crate::phase::capture(|| capture_bounded(TRACE_LIMIT, run));
+    let ((result, lines, truncated, operators, roots, operator_truncated), phases) = crate::phase::capture(|| capture_bounded(TRACE_LIMIT, true, run));
     drop(result?);
     let mut report = String::from("Observed operator tree\n");
     if operators.is_empty() { report.push_str("(empty)\n"); }
@@ -308,7 +318,9 @@ fn report(run: impl FnOnce() -> Result<QueryResult, QueryError>) -> Result<Strin
     let [parse, bgp, group, count, sort, filter, extend, join] = phases;
     let _ = writeln!(report, "Phase timings (microseconds; nested work may overlap)\nparse_us={parse} bgp_us={bgp} group_us={group} count_us={count} sort_us={sort} filter_us={filter} extend_us={extend} join_us={join}");
     report.push_str("Observed basic graph pattern plan\n");
-    if lines.is_empty() && !truncated { report.push_str("No basic graph pattern was traced.\n"); }
+    if !truncated && lines.iter().all(|line| line.starts_with("physical ")) {
+        report.push_str("No basic graph pattern was traced.\n");
+    }
     for line in lines {
         report.push_str(&line);
         report.push('\n');
@@ -333,6 +345,32 @@ fn render_operators(report: &mut String, operators: &[OperatorNode], roots: &[us
 #[cfg(test)]
 mod tests {
     use super::{OperatorNode, render_operators};
+
+    #[test]
+    fn physical_details_are_bounded_lazy_and_nested() {
+        let (_, lines, cut, ..) = super::capture_bounded(8, true, || {
+            let (_, legacy) = super::capture(|| super::physical(|| panic!("legacy capture")));
+            assert!(legacy.is_empty());
+            super::physical(|| "first".into());
+            super::physical(|| "overflow".into());
+            super::physical(|| panic!("already full"));
+        });
+        assert_eq!(lines, ["first"]);
+        assert!(cut);
+        super::physical(|| panic!("outside request"));
+        let (_, lines, cut, ..) = super::capture_bounded(512, true, || {
+            super::physical(|| "parent".into());
+            let child = std::thread::spawn(|| {
+                let (_, lines, ..) = super::capture_bounded(512, true, || {
+                    super::physical(|| "child".into());
+                });
+                lines
+            });
+            assert_eq!(child.join().unwrap(), ["child"]);
+        });
+        assert_eq!(lines, ["parent"]);
+        assert!(!cut);
+    }
 
     fn node(label: &str, children: Vec<usize>) -> OperatorNode {
         OperatorNode { label: label.into(), calls: 1, bindings_in: 1, rows_out: 1, us: 1, children }

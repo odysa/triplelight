@@ -1,0 +1,83 @@
+{
+  "inverted": {
+    "configurations": 8,
+    "identical_logger_groups": 7,
+    "jena_including_inventory_and_complements": 15,
+    "membership_sets": 6,
+    "native_outputs": 24,
+    "native_slots": 43,
+    "predicate_sets": 6,
+    "reader_states_and_fallbacks": {
+      "accepted": 2,
+      "completed_count_fallback": 4,
+      "declined": 2,
+      "no_decision": 1,
+      "skipped": 3
+    },
+    "registered_texts": 8,
+    "rows_including_repeated_inventory": {
+      "base": 24592,
+      "candidate": 24592
+    },
+    "structural_profile_requests": {
+      "explain": {
+        "after": 19,
+        "before": 19,
+        "cases": 8
+      },
+      "plain": {
+        "after": 3,
+        "before": 5,
+        "cases": 2
+      },
+      "query": {
+        "after": 19,
+        "before": 19,
+        "cases": 8
+      }
+    }
+  },
+  "original": {
+    "configurations": 43,
+    "identical_logger_groups": 29,
+    "jena_including_inventory_and_complements": 35,
+    "membership_sets": 10,
+    "native_outputs": 118,
+    "native_slots": 207,
+    "predicate_sets": 13,
+    "reader_states_and_fallbacks": {
+      "accepted": 18,
+      "completed_count_fallback": 21,
+      "declined": 13,
+      "no_decision": 2,
+      "skipped": 10
+    },
+    "registered_texts": 17,
+    "rows_including_repeated_inventory": {
+      "base": 25785,
+      "candidate": 25785
+    },
+    "structural_profile_requests": {
+      "explain": {
+        "after": 106,
+        "before": 121,
+        "cases": 43
+      },
+      "plain": {
+        "after": 18,
+        "before": 30,
+        "cases": 14
+      },
+      "query": {
+        "after": 106,
+        "before": 121,
+        "cases": 43
+      }
+    }
+  },
+  "standalone_harness": {
+    "byte_identical_logs": 30,
+    "case_pairs": 160,
+    "interruption_comparisons": 6
+  }
+}

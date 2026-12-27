@@ -1,0 +1,492 @@
+{
+  "passed": 207,
+  "expected": 207,
+  "errors": {},
+  "cases": 43,
+  "paired": 43,
+  "rows": 11748,
+  "index": "c9053a459746625dfd47ac5d072b0eb83736077009992a80edbe6b365125833b",
+  "verified": {
+    "default": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unset selected=inherited prices=none arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": false,
+      "direct_frames": []
+    },
+    "inherit": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unset selected=inherited prices=none arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": false,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "invalid-adaptive": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unrecognized selected=inherited prices=none arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": false,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "invalid-calibrated": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unrecognized selected=inherited prices=none arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": false,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "invalid-cardinality": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unrecognized selected=inherited prices=none arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": false,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "invalid-off": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unrecognized selected=inherited prices=none arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": false,
+      "direct_frames": []
+    },
+    "cursor": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=cursor selected=Cursor reason=Forced exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "cursor-lean": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=cursor selected=Cursor reason=Forced prices=none arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": false,
+      "direct_frames": []
+    },
+    "forced": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "forced-lean": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced prices=none arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": false,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "auto": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "auto-lean": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": false,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "auto-off": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "guard10": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "guard11": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "wrong11": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "owners11": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "guard12": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "decoded": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        0,
+        0,
+        0
+      ]
+    },
+    "reordered": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=502634 packed_units=96258 arms=3 output=count reader=accepted matches=896 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        4,
+        4,
+        3
+      ]
+    },
+    "disjoint": {
+      "matches": 0,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=395572 packed_units=93628 arms=3 output=count reader=accepted matches=0 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        2,
+        4,
+        4
+      ]
+    },
+    "fan8": {
+      "matches": 576,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=1655344 packed_units=257808 arms=8 output=count reader=accepted matches=576 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        4,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "fan9": {
+      "matches": 512,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Cursor reason=Unsupported prices=none arms=9 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=512"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "fan9-lean": {
+      "matches": 512,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Cursor reason=Unsupported prices=none arms=9 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=512"
+      ],
+      "logged": false,
+      "direct_frames": []
+    },
+    "fan9-forced": {
+      "matches": 512,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced prices=none arms=9 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=512"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "stride2": {
+      "matches": 480,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=288702 packed_units=91206 arms=3 output=count reader=accepted matches=480 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        1,
+        4,
+        4
+      ]
+    },
+    "stride3": {
+      "matches": 320,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=289094 packed_units=91214 arms=3 output=count reader=accepted matches=320 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        1,
+        4,
+        4
+      ]
+    },
+    "floor": {
+      "matches": 447,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced exact_inputs=true sampled=0 cursor_units=287378 packed_units=90266 arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=447"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "small": {
+      "matches": 64,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Cursor reason=Cardinality exact_inputs=true sampled=0 cursor_units=57058 packed_units=56674 arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=64"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "small31": {
+      "matches": 16,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Cursor reason=Cardinality exact_inputs=true sampled=0 cursor_units=45054 packed_units=57342 arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=16"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "small32": {
+      "matches": 16,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Cursor reason=Cost exact_inputs=true sampled=0 cursor_units=45446 packed_units=57350 arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=16"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "short64": {
+      "matches": 64,
+      "strategy": "strategy=count-star",
+      "physical": [],
+      "logged": false,
+      "direct_frames": []
+    },
+    "general65": {
+      "matches": 65,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced exact_inputs=true sampled=0 cursor_units=52648 packed_units=47080 arms=2 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=65"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "missing": {
+      "matches": 0,
+      "strategy": "strategy=count-empty",
+      "physical": [],
+      "logged": false,
+      "direct_frames": []
+    },
+    "ids": {
+      "matches": 480,
+      "strategy": "strategy=project-star-center",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=288702 packed_units=91206 arms=3 output=ids reader=accepted matches=480 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        1,
+        4,
+        4
+      ]
+    },
+    "ids-skip": {
+      "matches": 320,
+      "strategy": "strategy=project-star-center",
+      "physical": [
+        "physical intersection request=cursor selected=Cursor reason=Forced exact_inputs=true sampled=0 cursor_units=289094 packed_units=91214 arms=3 output=ids reader=skipped next=caller"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "ids-refused": {
+      "matches": 320,
+      "strategy": "strategy=project-star-center",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced exact_inputs=true sampled=0 cursor_units=289094 packed_units=91214 arms=3 output=ids reader=declined next=caller"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "ids-none": {
+      "matches": 0,
+      "strategy": "strategy=project-star-center",
+      "physical": [
+        "physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=395572 packed_units=93628 arms=3 output=ids reader=accepted matches=0 next=return"
+      ],
+      "logged": true,
+      "direct_frames": [
+        2,
+        4,
+        4
+      ]
+    },
+    "memory-inherit": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unset selected=inherited prices=none arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": false,
+      "direct_frames": []
+    },
+    "memory-cursor": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=cursor selected=Cursor reason=Forced prices=none arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "memory-packed": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=packed selected=Packed reason=Forced prices=none arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "memory-auto": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=auto selected=Cursor reason=MissingProfile prices=none arms=3 output=count reader=skipped next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": true,
+      "direct_frames": []
+    },
+    "memory-private-control": {
+      "matches": 896,
+      "strategy": "strategy=count-star",
+      "physical": [
+        "physical intersection request=unrecognized selected=inherited prices=none arms=3 output=count reader=declined next=caller",
+        "physical fallback operator=tail-count kernel=scan-seek matches=896"
+      ],
+      "logged": false,
+      "direct_frames": []
+    }
+  }
+}
