@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from dispatch import BID_SCHEDULES, CONCAVE, batches
+from dispatch import BID_SCHEDULES, PLATEAUS, RESERVES, batches
 from paired_cases import require
 from prepare import digest
 from worker import PHYSICAL_AXES, Worker, session
@@ -73,7 +73,13 @@ def bid_fields(item):
     counters = ("items", "edge_items", "reused", "reused_edges", "scheduler_ns", "probe_ns")
     ledger = ("ties", "free_rounds", "bid_cells", "bid_bytes")
     clock = ("bid_activations", "bid_steps", "bid_ticks")
-    if item["strategy"] in CONCAVE:
+    saturation = ("bid_saturations", "bid_saturated_first", "bid_saturated_deliveries", "bid_untouched",
+                  "bid_excess")
+    if item["strategy"] in PLATEAUS:
+        ledger += saturation
+    else:
+        require(not any(k in item for k in saturation), "unexpected saturation counters")
+    if item["strategy"] in RESERVES:
         ledger += clock
     else:
         require(not any(k in item for k in clock), "unexpected concave clock")
@@ -95,12 +101,28 @@ def bid_fields(item):
                 and max(item["free_rounds"], item["ties"]) <= item["rounds"]
                 and item["items"] <= item["bid_cells"] <= item["items"] + item["sources"] + item["targets"]
                 and item["bid_bytes"] <= item["peak_bytes"], "inconsistent bid ledger")
-        if item["strategy"] in CONCAVE:
+        if item["strategy"] in RESERVES:
             active, steps, ticks = (item[k] for k in clock)
             rounds, cells = item["rounds"], item["bid_cells"]
             positive = rounds - item["free_rounds"]
             require(active <= cells and rounds <= steps <= rounds + active + cells
                     and positive <= ticks <= positive * 65536, "inconsistent concave clock")
+            if item["strategy"] in PLATEAUS:
+                capped, first, delivered, untouched, excess = (item[k] for k in saturation)
+                free = item["free_rounds"]
+                n = max(item["sources"], item["targets"])
+                width = min(n, {"plateau2": 2, "plateau4": 4}.get(item["strategy"].split("-")[0], n))
+                # Even at saturation, each oriented root can deliver
+                # each position only once. END is a real delivery.
+                lower = max(0, item["events"] - width * item["items"],
+                            delivered - (width - 1) * capped - first)
+                upper = min(delivered - capped, (n - width) * capped)
+                require(first <= capped <= active and capped <= item["items"]
+                        and (capped or not delivered) and capped <= positive + min(positive, item["ties"])
+                        and lower <= excess <= upper and untouched <= max(0, n - 2) * capped
+                        and delivered - first <= item["reused"]
+                        and untouched <= delivered - capped <= free + min(free, item["ties"]),
+                        "inconsistent saturation counters")
     return counters
 
 
@@ -108,10 +130,13 @@ def dispatch(raw, strategy):
     require(not raw or strategy, "unexpected CRJ events")
     for item in batches(raw.splitlines(keepends=True), strategy):
         if item["reason"] in CLOCK_FAULTS:
-            require(strategy in CONCAVE and item["eligible"] is True and item["fallback"] is True,
+            allowed = BID_SCHEDULES if item["reason"] == "clock_invariant" else RESERVES
+            require(strategy in allowed and item["eligible"] is True and item["fallback"] is True,
                     "invalid clock refusal")
         else:
             require(item["reason"] in REASONS, "unknown CRJ event")
+            if item["reason"] in ("capacity", "policy", "staging", "producer"):
+                require(item["eligible"] and item["fallback"], "invalid CRJ refusal")
         require(all(type(item[k]) is int and item[k] >= 0 for k in COUNTS if k in item),
                 "unknown CRJ event")
         extra = bid_fields(item) if strategy in BID_SCHEDULES else ()
@@ -284,6 +309,7 @@ def project(plan, crj, anchor, strategy, physical=None):
     metered = False
     for line in plan.splitlines(keepends=True):
         require(not line.startswith(b"TL_CRJ_LOG write failed:"), "missing CRJ log")
+        require(not line.startswith(b"TL_CRJ_TRACE rollback failed:"), "corrupted CRJ trace")
         route = None
         if line.startswith(b"plan_trace strategy="):
             require(line.endswith(b"\n"), "partial trace")

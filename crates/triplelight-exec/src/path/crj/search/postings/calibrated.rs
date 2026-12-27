@@ -8,21 +8,23 @@ use deferred::{Attempt, Refusal};
 
 use super::super::super::{
     Verdict,
-    protocol::{Calibration, SERVICE_TICKS},
+    protocol::{Calibration, Plateau, SERVICE_TICKS},
+    telemetry::BidReceipt,
 };
 use super::super::{Meter, Pair, Proof, Record, Reply, Searches, Space, Table, TermId, UNBOUND};
 
 enum Policy {
     Calibrated(Calibration),
-    Concave,
+    Concave(Option<Plateau>),
 }
 
-// Both policies buy the same immutable postings for the same retained
+// These policies buy the same immutable postings for the same retained
 // cursors. Only the pricing state and the winning heads differ.
 enum Clock {
     Calibrated(ledger::Clock),
     Single(ledger::Clock),
     Concave(deferred::Batch),
+    Saturated(deferred::Saturated),
 }
 
 enum Move<'a> {
@@ -46,12 +48,15 @@ impl Clock {
                 .map(Self::Calibrated)
                 .ok_or(Refusal::Capacity),
             // With at most one root per role, every position is fresh.
-            Policy::Concave if counts.0.max(counts.1) <= 1 => {
+            Policy::Concave(_) if counts.0.max(counts.1) <= 1 => {
                 ledger::Clock::new(Calibration::Linear, counts, space)
                     .map(Self::Single)
                     .ok_or(Refusal::Capacity)
             }
-            Policy::Concave => deferred::Batch::new(counts, space).map(Self::Concave),
+            Policy::Concave(None) => deferred::Batch::new(counts, space).map(Self::Concave),
+            Policy::Concave(Some(limit)) => {
+                deferred::Saturated::new(counts, limit, space).map(Self::Saturated)
+            }
         }
     }
 
@@ -62,25 +67,25 @@ impl Clock {
         space: &mut Space<'_>,
     ) -> Attempt<[Move<'_>; 2]> {
         match self {
-            Self::Calibrated(c) | Self::Single(c) => Ok(c
-                .bid(roots, keys, space)
-                .ok_or(Refusal::Capacity)?
-                .map(Move::Calibrated)),
+            Self::Calibrated(c) | Self::Single(c) => {
+                Ok(c.bid(roots, keys, space)?.map(Move::Calibrated))
+            }
             Self::Concave(c) => Ok(c.bid(roots, keys, space)?.map(Move::Concave)),
+            Self::Saturated(c) => Ok(c.bid(roots, keys, space)?.map(Move::Concave)),
         }
     }
 
     fn close(self, meter: &mut Meter, space: &mut Space<'_>) -> Attempt<()> {
-        let (totals, work) = match self {
-            Self::Calibrated(c) => {
-                return meter
-                    .close_calibrated(c.close(space))
-                    .ok_or(Refusal::Capacity);
+        let receipt = match self {
+            Self::Calibrated(c) => BidReceipt::Calibrated(c.close(space)),
+            Self::Single(c) => BidReceipt::Reserve(deferred::single(c.close(space))?),
+            Self::Concave(c) => BidReceipt::Reserve(c.close(space)?),
+            Self::Saturated(c) => {
+                let (reserve, counts) = c.close(space)?;
+                BidReceipt::Plateau(reserve, counts)
             }
-            Self::Single(c) => deferred::single(c.close(space))?,
-            Self::Concave(c) => c.close(space)?,
         };
-        meter.close_concave(totals, work).ok_or(Refusal::INVALID)
+        meter.settle(receipt).ok_or(Refusal::INVALID)
     }
 }
 
@@ -101,10 +106,11 @@ impl Searches<'_> {
         &mut self,
         table: &mut Table<Verdict>,
         meeting: bool,
+        limit: Option<Plateau>,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Result<(), &'static str> {
-        self.schedule_fixed(table, meeting, Policy::Concave, meter, space)
+        self.schedule_fixed(table, meeting, Policy::Concave(limit), meter, space)
             .map_err(Refusal::reason)
     }
 
@@ -215,9 +221,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn invalid_root_cannot_index_the_unit_price_ledger() {
+        for price in [None, Some(Plateau::Two)] {
+            for (counts, roots) in [
+                ((1, 1), (1, 0)),
+                ((1, 1), (0, u32::MAX)),
+                ((0, 1), (0, 0)),
+                ((1, 0), (0, 0)),
+                ((0, 0), (0, 0)),
+            ] {
+                let mut space = Space::new(None, 0, None).unwrap();
+                let mut clock = Clock::new(Policy::Concave(price), counts, &mut space).unwrap();
+                let before = space.peak();
+                let keys = [(TermId(1), UNBOUND), (TermId(2), UNBOUND)];
+                let error = clock.bid(roots, keys, &mut space).err().unwrap();
+                assert_eq!(error, Refusal::INVALID);
+                assert_eq!(space.peak(), before);
+            }
+        }
+    }
+
+    #[test]
     fn one_root_per_role_reports_unit_rounds() {
         let mut space = Space::new(None, 0, None).unwrap();
-        let mut clock = Clock::new(Policy::Concave, (1, 1), &mut space).unwrap();
+        let mut clock = Clock::new(Policy::Concave(None), (1, 1), &mut space).unwrap();
         for last in [UNBOUND, TermId(3)] {
             let [left, right] = clock
                 .bid((0, 0), [(TermId(1), last), (TermId(2), last)], &mut space)

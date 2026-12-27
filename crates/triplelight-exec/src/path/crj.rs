@@ -302,8 +302,8 @@ impl<'g> Crj<'g> {
     }
 
 
-    fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
-        self.meter.factor(self.cfg, keys, mass, stats)
+    fn record_product(&mut self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
+        self.meter.factor(self.cfg, keys, mass, stats, &mut self.space)
     }
 
     /// Keep staging and traversal under one charge. The closure gets
@@ -496,6 +496,7 @@ mod tests {
     mod watermark;
     mod balance;
     mod calibrated;
+    mod plateau_oracle;
     mod harmonic;
     mod ceiling;
     mod online;
@@ -555,7 +556,10 @@ mod tests {
                     ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]);
                     let grouped = staged.flat_map(Layout::cases)
                         .chain(calibrated::modes().map(|mode| (mode, None)))
-                        .chain([false, true].map(|meeting| (Mode::Concave { meeting }, None)));
+                        .chain([false, true].map(|meeting| (Mode::Concave { meeting }, None)))
+                        .chain([protocol::Plateau::All, protocol::Plateau::Four, protocol::Plateau::Two]
+                            .into_iter().flat_map(|cutoff| [false, true].map(move |meeting|
+                                (Mode::Plateau { meeting, cutoff }, None))));
                     for (mode, replay) in grouped {
                         let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);

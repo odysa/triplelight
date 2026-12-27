@@ -2,10 +2,13 @@
 //!
 //! A root keeps one exposed head across pair switches. The kernel shares
 //! positions by stable ordinal. The adapter alone owns the posting values.
+mod basis;
 mod clock;
+mod overlap;
+mod saturated;
 
-use super::{Pair, Record, SERVICE_TICKS, Space, Table, TermId, UNBOUND};
-use clock::{Clock, Error, Head, Position, Role};
+use super::{Pair, Plateau, Record, SERVICE_TICKS, Space, Table, TermId, UNBOUND};
+use basis::{Checked, Error, Event, Role};
 
 /// Aborting a batch always discards its speculative decisions. Preserve
 /// why the clock stopped so that invalid evidence cannot count as a
@@ -46,9 +49,10 @@ pub(super) type Attempt<T> = Result<T, Refusal>;
 struct Cell {
     key: Pair,
     id: u32,
-    // UNBOUND denotes a list end only after the first paid read.
+    // A zero count means unread. After one purchase UNBOUND denotes a
+    // list end. A count fits beside the 32-bit ID without growing this cell.
     value: TermId,
-    paid: bool,
+    deliveries: u32,
 }
 
 impl Record for Cell {
@@ -56,16 +60,6 @@ impl Record for Cell {
     fn key(&self) -> Pair {
         self.key
     }
-}
-
-struct Pending {
-    slot: u32,
-    head: Head,
-}
-
-struct Lane {
-    cells: Table<Cell>,
-    roots: Vec<Option<Pending>>,
 }
 
 /// Only a completed head gets access to a posting. An earlier delivery
@@ -78,90 +72,14 @@ impl Move<'_> {
         read: impl FnOnce() -> Option<TermId>,
     ) -> Option<(Option<TermId>, bool)> {
         let cell = self.0?;
-        let reused = cell.paid;
+        let reused = cell.deliveries != 0;
         if !reused {
             cell.value = read().unwrap_or(UNBOUND);
-            cell.paid = true;
         }
+        // Checked before issuing the action. No other delivery can
+        // touch this cell until the action releases its mutable borrow.
+        cell.deliveries += 1;
         Some(((cell.value != UNBOUND).then_some(cell.value), reused))
-    }
-}
-
-impl Lane {
-    fn new(count: usize, space: &mut Space<'_>) -> Option<Self> {
-        let mut roots = Vec::new();
-        space.grow(&mut roots, count)?;
-        while roots.len() < count {
-            space.check();
-            roots.resize_with(count.min(roots.len().saturating_add(4096)), || None);
-        }
-        Some(Self {
-            cells: Table::new(),
-            roots,
-        })
-    }
-
-    fn bytes(&self) -> u64 {
-        self.cells.bytes() + (self.roots.capacity() * size_of::<Option<Pending>>()) as u64
-    }
-
-    fn select(
-        &mut self,
-        root: u32,
-        key: Pair,
-        role: Role,
-        clock: &mut Clock,
-        positions: &mut Vec<Position>,
-        space: &mut Space<'_>,
-    ) -> Attempt<&mut Head> {
-        let pending = self.roots.get_mut(root as usize).ok_or(Error::Stale)?;
-        if pending.is_none() {
-            let candidate = Cell {
-                key,
-                id: u32::try_from(positions.len()).map_err(|_| Error::Bounds)?,
-                value: UNBOUND,
-                paid: false,
-            };
-            let (slot, fresh) = self
-                .cells
-                .intern(candidate, space)
-                .ok_or(Refusal::Capacity)?;
-            let id = self.cells.get(slot).id;
-            if fresh {
-                if id == u32::MAX {
-                    return Err(Error::Bounds.into());
-                }
-                if positions.len() == positions.capacity() {
-                    let capacity = positions
-                        .len()
-                        .checked_mul(2)
-                        .ok_or(Error::Overflow)?
-                        .max(4);
-                    space.grow(positions, capacity).ok_or(Refusal::Capacity)?;
-                }
-                positions.push(Position::default());
-            }
-            let head = clock.expose(positions, id, role)?;
-            *pending = Some(Pending { slot, head });
-        }
-        let parked = pending.as_mut().ok_or(Error::Stale)?;
-        let cell = self.cells.get(parked.slot);
-        if cell.key != key || cell.id != parked.head.id() {
-            return Err(Error::Stale.into());
-        }
-        Ok(&mut parked.head)
-    }
-
-    fn action(&mut self, root: u32, ready: bool) -> Attempt<Move<'_>> {
-        let pending = self.roots.get_mut(root as usize).ok_or(Error::Stale)?;
-        if pending.as_ref().ok_or(Error::Stale)?.head.done() != ready {
-            return Err(Error::Invariant.into());
-        }
-        if !ready {
-            return Ok(Move(None));
-        }
-        let slot = pending.take().ok_or(Error::Stale)?.slot;
-        Ok(Move(Some(self.cells.edit(slot))))
     }
 }
 
@@ -180,29 +98,165 @@ pub(super) fn single(totals: [u64; 4]) -> Attempt<([u64; 4], [u64; 3])> {
     ))
 }
 
-pub(super) struct Batch {
-    clock: Clock,
-    positions: Vec<Position>,
-    lanes: [Lane; 2],
+// The two policies differ in both resident types. A variant per position
+// would charge every position for the larger representation.
+pub(super) trait Kernel {
+    type Position: Default;
+    type Head;
+    type Receipt;
+    fn receipt(&self, usage: [u64; 4]) -> Checked<Self::Receipt>;
+    // A successful schedule consumes every granted delivery. Pending
+    // occurrences and failed attempts never contribute to a receipt.
+    fn grant(&mut self, _previous: u32) -> Checked<()> {
+        Ok(())
+    }
+    fn inspect(head: &Self::Head) -> (u32, bool);
+    fn expose(&mut self, bank: &mut [Self::Position], id: u32, role: Role) -> Checked<Self::Head>;
+    fn advance(
+        &mut self,
+        bank: &mut [Self::Position],
+        f: &mut Self::Head,
+        r: &mut Self::Head,
+    ) -> Checked<Event>;
+}
+
+struct Pending<H> {
+    slot: u32,
+    head: H,
+}
+struct Lane<H> {
+    cells: Table<Cell>,
+    roots: Vec<Option<Pending<H>>>,
+}
+
+impl<H> Lane<H> {
+    fn new(count: usize, space: &mut Space<'_>) -> Attempt<Self> {
+        let mut roots = Vec::new();
+        space.grow(&mut roots, count).ok_or(Refusal::Capacity)?;
+        while roots.len() < count {
+            space.check();
+            roots.resize_with(count.min(roots.len().saturating_add(4096)), || None);
+        }
+        Ok(Self {
+            cells: Table::new(),
+            roots,
+        })
+    }
+    fn bytes(&self) -> u64 {
+        self.cells.bytes() + (self.roots.capacity() * size_of::<Option<Pending<H>>>()) as u64
+    }
+    fn request<K: Kernel<Head = H>>(&mut self, root: u32, key: Pair) -> Attempt<Request<'_, H>> {
+        let pending = self.roots.get_mut(root as usize).ok_or(Error::Stale)?;
+        if let Some(parked) = pending {
+            if parked.slot as usize >= self.cells.len() {
+                return Err(Error::Stale.into());
+            }
+            let cell = self.cells.get(parked.slot);
+            let (id, done) = K::inspect(&parked.head);
+            if cell.key != key || cell.id != id {
+                return Err(Error::Stale.into());
+            }
+            if done {
+                return Err(Error::Delivered.into());
+            }
+        }
+        Ok(Request {
+            key,
+            pending,
+            cells: &mut self.cells,
+        })
+    }
+}
+
+// Resolve only the two requested roots. No table hashes, allocation or
+// posting reads until both parked keys have passed their checks.
+struct Request<'a, H> {
+    key: Pair,
+    pending: &'a mut Option<Pending<H>>,
+    cells: &'a mut Table<Cell>,
+}
+
+impl<'a, H> Request<'a, H> {
+    fn intern(&mut self, next: usize, space: &mut Space<'_>) -> Attempt<(u32, bool)> {
+        let id = u32::try_from(next).map_err(|_| Error::Bounds)?;
+        if id == u32::MAX {
+            // Existing keys are still legal at the ordinal limit.
+            return Ok((self.cells.find(self.key).ok_or(Error::Bounds)?, false));
+        }
+        let candidate = Cell {
+            key: self.key,
+            id,
+            value: UNBOUND,
+            deliveries: 0,
+        };
+        self.cells.intern(candidate, space).ok_or(Refusal::Capacity)
+    }
+    fn head<K: Kernel<Head = H>>(
+        &mut self,
+        role: Role,
+        clock: &mut K,
+        bank: &mut Vec<K::Position>,
+        space: &mut Space<'_>,
+    ) -> Attempt<&mut H> {
+        if self.pending.is_none() {
+            let (slot, fresh) = self.intern(bank.len(), space)?;
+            let id = self.cells.get(slot).id;
+            if fresh {
+                if bank.len() == bank.capacity() {
+                    let size = bank.len().checked_mul(2).ok_or(Error::Overflow)?.max(4);
+                    space.grow(bank, size).ok_or(Refusal::Capacity)?;
+                }
+                bank.push(K::Position::default());
+            }
+            let head = clock.expose(bank, id, role)?;
+            if K::inspect(&head) != (id, false) {
+                return Err(Error::Invariant.into());
+            }
+            *self.pending = Some(Pending { slot, head });
+        }
+        Ok(&mut self.pending.as_mut().ok_or(Error::Stale)?.head)
+    }
+    fn action(self, ready: bool, clock: &mut impl Kernel<Head = H>) -> Attempt<Move<'a>> {
+        if !ready {
+            return Ok(Move(None));
+        }
+        let slot = self.pending.take().ok_or(Error::Stale)?.slot;
+        let cell = self.cells.edit(slot);
+        if cell.deliveries == u32::MAX {
+            return Err(Error::Overflow.into());
+        }
+        clock.grant(cell.deliveries)?;
+        Ok(Move(Some(cell)))
+    }
+}
+
+pub(super) struct Book<K: Kernel> {
+    clock: K,
+    positions: Vec<K::Position>,
+    lanes: [Lane<K::Head>; 2],
     ties: u64,
     free: u64,
 }
+pub(super) type Batch = Book<clock::Clock>;
+pub(super) type Saturated = Book<saturated::Clock>;
+type Common = ([u64; 4], [u64; 3]);
 
-impl Batch {
-    pub(super) fn new((f, r): (usize, usize), space: &mut Space<'_>) -> Attempt<Self> {
-        let cap = u32::try_from(f.max(r)).map_err(|_| Error::Bounds)?;
+impl<K: Kernel> Book<K> {
+    fn start(
+        (f, r): (usize, usize),
+        space: &mut Space<'_>,
+        build: impl FnOnce(u32, u32) -> Checked<K>,
+    ) -> Attempt<Self> {
+        let width = u32::try_from(f.max(r)).map_err(|_| Error::Bounds)?;
+        let clock = build(width, SERVICE_TICKS)?;
         Ok(Self {
-            clock: Clock::new(cap, SERVICE_TICKS)?,
+            clock,
             positions: Vec::new(),
-            lanes: [
-                Lane::new(f, space).ok_or(Refusal::Capacity)?,
-                Lane::new(r, space).ok_or(Refusal::Capacity)?,
-            ],
+            lanes: [Lane::new(f, space)?, Lane::new(r, space)?],
             ties: 0,
             free: 0,
         })
     }
-
     pub(super) fn bid(
         &mut self,
         roots: (u32, u32),
@@ -210,32 +264,52 @@ impl Batch {
         space: &mut Space<'_>,
     ) -> Attempt<[Move<'_>; 2]> {
         let [forward, reverse] = &mut self.lanes;
+        let mut left = forward.request::<K>(roots.0, keys[0])?;
+        let mut right = reverse.request::<K>(roots.1, keys[1])?;
         let clock = &mut self.clock;
-        let positions = &mut self.positions;
-        let left = forward.select(roots.0, keys[0], Role::Forward, clock, positions, space)?;
-        let right = reverse.select(roots.1, keys[1], Role::Reverse, clock, positions, space)?;
-        let event = clock.advance(positions, left, right)?;
-        if !(1..=3).contains(&event.deliveries) {
+        let bank = &mut self.positions;
+        let f = left.head(Role::Forward, clock, bank, space)?;
+        let r = right.head(Role::Reverse, clock, bank, space)?;
+        let event = clock.advance(bank, f, r)?;
+        let a = K::inspect(f).1;
+        let b = K::inspect(r).1;
+        let mask = u8::from(a) | (u8::from(b) << 1);
+        if mask == 0 || event.deliveries != mask {
             return Err(Error::Invariant.into());
         }
-        // Both counters are bounded by the kernel's checked step count.
-        self.ties += u64::from(event.deliveries == 3);
+        // Both counters are bounded by the kernels' checked step totals.
+        self.ties += u64::from(mask == 3);
         self.free += u64::from(event.ticks == 0);
-        Ok([
-            forward.action(roots.0, event.deliveries & 1 != 0)?,
-            reverse.action(roots.1, event.deliveries & 2 != 0)?,
-        ])
+        Ok([left.action(a, clock)?, right.action(b, clock)?])
     }
-
-    pub(super) fn close(self, space: &mut Space<'_>) -> Attempt<([u64; 4], [u64; 3])> {
+    pub(super) fn close(self, space: &mut Space<'_>) -> Attempt<K::Receipt> {
         let cells = self.positions.len() as u64;
-        let bytes = (self.positions.capacity() * size_of::<Position>()) as u64
+        let bytes = (self.positions.capacity() * size_of::<K::Position>()) as u64
             + self.lanes.iter().map(Lane::bytes).sum::<u64>();
         let totals = [self.ties, self.free, cells, bytes];
-        let stats = self.clock.stats();
+        let report = self.clock.receipt(totals);
         space.release(self, bytes);
-        let ticks = u64::try_from(stats.virtual_ticks).map_err(|_| Error::Overflow)?;
-        Ok((totals, [stats.activations, stats.steps, ticks]))
+        Ok(report?)
+    }
+}
+
+impl Batch {
+    pub(super) fn new(counts: (usize, usize), space: &mut Space<'_>) -> Attempt<Self> {
+        Self::start(counts, space, clock::Clock::new)
+    }
+}
+
+impl Saturated {
+    pub(super) fn new(
+        counts: (usize, usize),
+        limit: Plateau,
+        space: &mut Space<'_>,
+    ) -> Attempt<Self> {
+        // A narrower plateau changes the assumed price only. Allocate
+        // all roots and allow every live root to visit the same position.
+        Self::start(counts, space, |cap, ticks| {
+            saturated::Clock::new(limit.width(cap), ticks)
+        })
     }
 }
 
@@ -273,7 +347,14 @@ mod tests {
             assert!(left.take(|| None).is_some());
             assert_eq!(right.take(|| None).is_some(), i == 0);
         }
-        let refusal = batch.bid((0, 0), [key, key], &mut space).err().unwrap();
+        // Changing the parked reverse key is stale input. Validate it
+        // before charging the forward side for a third copy.
+        let mixed = batch.bid((0, 0), [key, key], &mut space).err().unwrap();
+        assert_eq!(mixed, Refusal::Clock(Error::Stale));
+        let refusal = batch
+            .bid((0, 0), [key, (TermId(12), UNBOUND)], &mut space)
+            .err()
+            .unwrap();
         assert_eq!(refusal, Refusal::Clock(Error::CopyLimit));
         assert_eq!(refusal.reason(), "clock_limit");
     }
@@ -362,3 +443,9 @@ mod tests {
 
 #[cfg(test)]
 mod compact;
+
+#[cfg(test)]
+mod graph_test;
+
+#[cfg(test)]
+mod pressure;

@@ -1,0 +1,336 @@
+{
+  "maximum": {
+    "width": 4294967295,
+    "activation": 4294901760,
+    "full": 2,
+    "unclaimed": 4294967295,
+    "claims": 65537
+  },
+  "examples": {
+    "saturation": [
+      11244,
+      0,
+      0
+    ],
+    "fiveSteps": [
+      7951,
+      3293,
+      23853,
+      3293,
+      10280
+    ],
+    "unclipped": [
+      [
+        2,
+        1,
+        -99,
+        70
+      ]
+    ],
+    "unreadZeroQuote": [
+      [
+        100,
+        0
+      ],
+      [
+        3,
+        34
+      ]
+    ],
+    "partialClaim": 141708,
+    "tiedPersonalBid": 32768
+  },
+  "matrix": {
+    "histories": 480,
+    "bids": 44280,
+    "steps": 48272,
+    "deliveries": 63456,
+    "firstAtSaturation": 78,
+    "largestFamily": 32,
+    "inequalities": 821840,
+    "tight": 4050,
+    "signature": "0a2e0adf272e836d"
+  },
+  "cases": [
+    {
+      "name": "small",
+      "accepted": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          7
+        ]
+      ],
+      "bids": 22,
+      "reads": 25,
+      "events": 29,
+      "steps": 23,
+      "activations": 4,
+      "saturations": 4,
+      "first": 1,
+      "saturated": 5,
+      "checks": 116,
+      "watch": [
+        [
+          10,
+          10,
+          54292,
+          27146,
+          27146,
+          27146,
+          65536,
+          1,
+          1
+        ],
+        [
+          16,
+          10,
+          0,
+          38390,
+          0,
+          19196,
+          65536,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "paired",
+      "accepted": [
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "bids": 32,
+      "reads": 34,
+      "events": 41,
+      "steps": 34,
+      "activations": 7,
+      "saturations": 7,
+      "first": 1,
+      "saturated": 8,
+      "checks": 156,
+      "watch": [
+        [
+          15,
+          14,
+          43048,
+          15902,
+          27146,
+          35097,
+          65536,
+          1,
+          1
+        ],
+        [
+          23,
+          14,
+          0,
+          49634,
+          0,
+          11245,
+          65536,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "meeting",
+      "accepted": [
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "bids": 41,
+      "reads": 41,
+      "events": 50,
+      "steps": 43,
+      "activations": 9,
+      "saturations": 9,
+      "first": 1,
+      "saturated": 10,
+      "checks": 188,
+      "watch": [
+        [
+          15,
+          14,
+          43048,
+          15902,
+          27146,
+          35097,
+          65536,
+          1,
+          1
+        ],
+        [
+          27,
+          14,
+          0,
+          49634,
+          0,
+          11245,
+          65536,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "early",
+      "accepted": [
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "bids": 30,
+      "reads": 35,
+      "events": 42,
+      "steps": 32,
+      "activations": 7,
+      "saturations": 7,
+      "first": 0,
+      "saturated": 7,
+      "checks": 158,
+      "watch": [
+        [
+          9,
+          14,
+          65536,
+          65536,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          17,
+          14,
+          27146,
+          0,
+          27146,
+          46341,
+          65536,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "positive",
+      "accepted": [
+        [
+          22,
+          8
+        ],
+        [
+          3,
+          14
+        ],
+        [
+          22,
+          14
+        ]
+      ],
+      "bids": 21,
+      "reads": 31,
+      "events": 35,
+      "steps": 22,
+      "activations": 4,
+      "saturations": 4,
+      "first": 1,
+      "saturated": 5,
+      "checks": 136,
+      "watch": [
+        [
+          15,
+          14,
+          43048,
+          15902,
+          27146,
+          35097,
+          65536,
+          1,
+          1
+        ],
+        [
+          16,
+          14,
+          0,
+          49634,
+          0,
+          11245,
+          65536,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "bad-cache",
+      "accepted": [
+        [
+          22,
+          8
+        ],
+        [
+          3,
+          14
+        ]
+      ],
+      "bids": 33,
+      "reads": 35,
+      "events": 43,
+      "steps": 34,
+      "activations": 7,
+      "saturations": 7,
+      "first": 1,
+      "saturated": 8,
+      "checks": 166,
+      "watch": [
+        [
+          15,
+          0,
+          43048,
+          15902,
+          27146,
+          35097,
+          65536,
+          1,
+          1
+        ],
+        [
+          28,
+          0,
+          0,
+          49634,
+          0,
+          11245,
+          65536,
+          1,
+          0
+        ]
+      ]
+    }
+  ]
+}

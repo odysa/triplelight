@@ -1,3 +1,5 @@
+use super::super::Kernel;
+use super::super::basis::{FORWARD, REVERSE};
 use super::*;
 use Role::{Forward, Reverse};
 
@@ -30,7 +32,7 @@ impl Rig {
     fn go(&mut self, left: &mut Head, right: &mut Head) -> Event {
         let e = self.clock.advance(&mut self.slots, left, right).unwrap();
         assert!((1..=5).contains(&e.steps));
-        assert!(e.ticks <= self.clock.grid.ticks);
+        assert!(e.ticks <= self.clock.grid.basis.ticks());
         assert_eq!(e.deliveries & 1 != 0, left.done());
         assert_eq!(e.deliveries & 2 != 0, right.done());
         e
@@ -46,24 +48,8 @@ impl Rig {
 }
 
 #[test]
-fn quotient_including_exact_squares_and_endpoint_products() {
+fn full_width_preserves_large_times_and_small_repeats() {
     let top = u32::MAX;
-    for n in [2, 3, 4, 9, 64, 127, 511, 65535u32.pow(2), top - 1, top] {
-        for q in [64, 100, 1 << 30, top] {
-            let p = Grid::new(n, q).unwrap();
-            let n = u64::from(n);
-            let q = u64::from(q);
-            for z in [0, 1, n, q, n * q - 1, n * q] {
-                let expected = if z == 0 {
-                    0
-                } else {
-                    1 + ((u128::from(z).pow(2) - 1) / u128::from(n)).isqrt()
-                };
-                assert_eq!(u128::from(p.up(z).unwrap()), expected);
-            }
-            assert_eq!(p.up(n * q + 1), Err(Error::Bounds));
-        }
-    }
     assert!(matches!(Clock::new(1, 64), Err(Error::Configuration)));
     assert!(matches!(Clock::new(2, 63), Err(Error::Configuration)));
     let mut t = Rig::new(top, top);
@@ -89,7 +75,10 @@ fn tied_claims_and_zero_service_arrival() {
     let e = t.go(&mut a, &mut b);
     assert_eq!((e.ticks, e.activations, e.deliveries), (32, BOTH, BOTH));
     assert!(t.slot(&x).won);
-    assert_eq!((t.slot(&x).credit, t.slot(&y).credit), (64, 0));
+    assert_eq!(
+        (t.slot(&x).overlap.amount(), t.slot(&y).overlap.amount()),
+        (64, 0)
+    );
     let mut a = t.again(&x);
     let mut b = t.again(&y);
     let e = t.go(&mut a, &mut b);
@@ -177,7 +166,7 @@ fn the_exact_grid_allocation_is_cumulative() {
             (z.ticks, z.activations, z.deliveries),
             (q / 4, FORWARD, FORWARD)
         );
-        assert_eq!(t.slot(&fourth).credit, q / 2);
+        assert_eq!(t.slot(&fourth).overlap.amount(), q / 2);
         assert_eq!((t.quote(&first), t.quote(&b2)), (q / 4, q / 4));
     }
 }
@@ -258,7 +247,10 @@ fn stale_or_invalid_inputs_do_not_commit_a_partial_step() {
     assert_eq!((a.0.private, b.0.share), (0, 0));
     t.slots[1] = saved;
     assert_eq!(t.go(&mut a, &mut b).ticks, 27);
-    assert_eq!((t.slot(&l).credit, t.slot(&r).credit), (64, 0));
+    assert_eq!(
+        (t.slot(&l).overlap.amount(), t.slot(&r).overlap.amount()),
+        (64, 0)
+    );
     assert!(t.slot(&l).won);
 }
 
@@ -286,7 +278,7 @@ impl Schedule {
         side: Role,
         pool: &mut [Vec<Head>; 4],
     ) -> Option<(usize, usize)> {
-        let n = t.clock.grid.cap as usize;
+        let n = t.clock.grid.basis.width() as usize;
         let mut keys = [0; 4];
         let mut choices = 0;
         for (i, row) in pool.iter().enumerate() {
@@ -335,11 +327,11 @@ fn fold_side(value: &mut u64, t: &Rig, key: (usize, usize), head: &Head) {
         (0, c.supply)
     };
     let active = c.phase == Phase::Active;
-    let claim = if active { c.credit } else { 0 };
+    let claim = if active { c.overlap.amount() } else { 0 };
     let incoming = if c.won {
-        c.credit - c.outgoing
+        c.overlap.amount() - c.overlap.outgoing()
     } else {
-        c.credit
+        c.overlap.amount()
     };
     fold(
         value,
@@ -353,7 +345,7 @@ fn fold_side(value: &mut u64, t: &Rig, key: (usize, usize), head: &Head) {
             c.paid,
             mass,
             u64::from(incoming),
-            u64::from(c.outgoing),
+            u64::from(c.overlap.outgoing()),
             u64::from(active),
             u64::from(claim),
             u64::from(head.done()),

@@ -45,7 +45,7 @@ def capture(args):
         dispatch = args.private / f"{arm}.dispatch"
         trace = args.private / f"{arm}.trace"
         dispatch.touch(exist_ok=False)
-        trace.touch(exist_ok=False)
+        trace.touch(mode=0o600, exist_ok=False)
         cfg = Namespace(
             timeout=60,
             grace=2,

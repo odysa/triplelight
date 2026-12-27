@@ -96,9 +96,25 @@ pub(super) const SERVICE_TICKS: u32 = 1 << 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Calibration { Linear, Endpoint, Subadditive }
 
+/// The last charged copy under the experimental common price.
+/// Capping that price never caps the number of live search roots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Plateau { All, Four, Two }
+
+impl Plateau {
+    pub(super) fn width(self, roots: u32) -> u32 {
+        match self {
+            Self::All => roots,
+            Self::Four => roots.min(4),
+            Self::Two => roots.min(2),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Concave { meeting: bool },
+    Plateau { meeting: bool, cutoff: Plateau },
     Calibrated { meeting: bool, rule: Calibration },
     Cycle { wide: bool, rule: Cycle },
     Bid { wide: bool, tariff: Tariff },
@@ -179,7 +195,7 @@ impl Mode {
     }
 
     pub(super) fn has_ledger(self) -> bool {
-        matches!(self, Self::Calibrated { .. } | Self::Concave { .. })
+        matches!(self, Self::Calibrated { .. } | Self::Concave { .. } | Self::Plateau { .. })
     }
 
     /// All certificate policies require one fixed opposite role.
@@ -226,6 +242,12 @@ impl Mode {
         Some(match name {
             "concave-paired" => Self::Concave { meeting: false },
             "concave-meeting" => Self::Concave { meeting: true },
+            "saturated-paired" => Self::Plateau { meeting: false, cutoff: Plateau::All },
+            "saturated-meeting" => Self::Plateau { meeting: true, cutoff: Plateau::All },
+            "plateau4-paired" => Self::Plateau { meeting: false, cutoff: Plateau::Four },
+            "plateau4-meeting" => Self::Plateau { meeting: true, cutoff: Plateau::Four },
+            "plateau2-paired" => Self::Plateau { meeting: false, cutoff: Plateau::Two },
+            "plateau2-meeting" => Self::Plateau { meeting: true, cutoff: Plateau::Two },
             "calibrated-paired" => Self::Calibrated { meeting: false, rule: Calibration::Subadditive },
             "calibrated-meeting" => Self::Calibrated { meeting: true, rule: Calibration::Subadditive },
             "endpoint-paired" => Self::Calibrated { meeting: false, rule: Calibration::Endpoint },
@@ -393,6 +415,12 @@ impl Mode {
         match self {
             Self::Concave { meeting: false } => "concave-paired",
             Self::Concave { meeting: true } => "concave-meeting",
+            Self::Plateau { meeting: false, cutoff: Plateau::All } => "saturated-paired",
+            Self::Plateau { meeting: true, cutoff: Plateau::All } => "saturated-meeting",
+            Self::Plateau { meeting: false, cutoff: Plateau::Four } => "plateau4-paired",
+            Self::Plateau { meeting: true, cutoff: Plateau::Four } => "plateau4-meeting",
+            Self::Plateau { meeting: false, cutoff: Plateau::Two } => "plateau2-paired",
+            Self::Plateau { meeting: true, cutoff: Plateau::Two } => "plateau2-meeting",
             Self::Calibrated { meeting: false, rule: Calibration::Subadditive } => "calibrated-paired",
             Self::Calibrated { meeting: true, rule: Calibration::Subadditive } => "calibrated-meeting",
             Self::Calibrated { meeting: false, rule: Calibration::Endpoint } => "endpoint-paired",
@@ -677,6 +705,12 @@ fn calibration_requires_complete_rows_and_an_explicit_proof_rule() {
     for (name, mode) in [
         ("concave-paired", Mode::Concave { meeting: false }),
         ("concave-meeting", Mode::Concave { meeting: true }),
+        ("saturated-paired", Mode::Plateau { meeting: false, cutoff: Plateau::All }),
+        ("saturated-meeting", Mode::Plateau { meeting: true, cutoff: Plateau::All }),
+        ("plateau4-paired", Mode::Plateau { meeting: false, cutoff: Plateau::Four }),
+        ("plateau4-meeting", Mode::Plateau { meeting: true, cutoff: Plateau::Four }),
+        ("plateau2-paired", Mode::Plateau { meeting: false, cutoff: Plateau::Two }),
+        ("plateau2-meeting", Mode::Plateau { meeting: true, cutoff: Plateau::Two }),
         ("calibrated-paired", Mode::Calibrated { meeting: false, rule: Calibration::Subadditive }),
         ("calibrated-meeting", Mode::Calibrated { meeting: true, rule: Calibration::Subadditive }),
         ("endpoint-paired", Mode::Calibrated { meeting: false, rule: Calibration::Endpoint }),
@@ -692,7 +726,8 @@ fn calibration_requires_complete_rows_and_an_explicit_proof_rule() {
         assert!(!mode.watermarked() && !mode.staged());
         assert!(Config::parse(&format!("slot-{name}")).is_none());
     }
-    for name in ["calibrated", "endpoint", "calibrated0", "calibrated-auto", "concave", "concave-auto"] {
+    for name in ["calibrated", "endpoint", "calibrated0", "calibrated-auto", "concave", "concave-auto",
+        "saturated", "saturated-auto", "plateau1-paired", "plateau3-meeting", "plateau4"] {
         assert!(Config::parse(name).is_none());
     }
 }

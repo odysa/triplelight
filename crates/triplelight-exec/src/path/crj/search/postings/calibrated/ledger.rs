@@ -1,7 +1,7 @@
 //! An affine cell bill splits into a private allowance for each delivery
 //! and a common allowance for the first read. Every comparison is exact,
 //! including ties when the radicand is a square.
-use super::{Calibration, Pair, Record, Space, Table, TermId, UNBOUND};
+use super::{Attempt, Calibration, Pair, Record, Refusal, Space, Table, TermId, UNBOUND};
 use std::cmp::Ordering;
 
 // a + b sqrt(d). Overflow refuses the entire speculative batch. The
@@ -134,15 +134,18 @@ impl Ledger {
         (cells, bytes)
     }
 
-    fn quote(&self, root: u32, key: Pair, rate: Rate) -> Option<Quote> {
+    fn quote(&self, root: u32, key: Pair, rate: Rate) -> Attempt<Quote> {
+        // Validate a root when borrowing its balance. Both quotes are
+        // read-only, so an invalid pair cannot consume space or credit.
+        let private = self.remaining.get(root as usize).ok_or(Refusal::INVALID)?;
         let slot = self.cells.find(key);
         let common = match slot.map(|i| self.cells.get(i).state) {
             None => rate.common,
             Some(State::Pending(room)) => room,
             Some(State::Paid(_)) => Coin::ZERO,
         };
-        let amount = self.remaining[root as usize].add(common)?;
-        Some(Quote {
+        let amount = private.add(common).ok_or(Refusal::Capacity)?;
+        Ok(Quote {
             root,
             key,
             slot,
@@ -230,7 +233,7 @@ impl Clock {
         roots: (u32, u32),
         keys: [Pair; 2],
         space: &mut Space<'_>,
-    ) -> Option<[Move<'_>; 2]> {
+    ) -> Attempt<[Move<'_>; 2]> {
         let rate = self.rate;
         let [f, r] = &mut self.sides;
         let x = f.quote(roots.0, keys[0], rate)?;
@@ -239,9 +242,11 @@ impl Clock {
         let debit = if order.is_gt() { y.amount } else { x.amount };
         self.free += u64::from(debit.compare(Coin::ZERO, rate.d).is_eq());
         self.ties += u64::from(order.is_eq());
-        Some([
-            f.apply(x, debit, !order.is_gt(), rate, space)?,
-            r.apply(y, debit, !order.is_lt(), rate, space)?,
+        Ok([
+            f.apply(x, debit, !order.is_gt(), rate, space)
+                .ok_or(Refusal::Capacity)?,
+            r.apply(y, debit, !order.is_lt(), rate, space)
+                .ok_or(Refusal::Capacity)?,
         ])
     }
 

@@ -47,7 +47,8 @@ def capture(args):
         vars(config).update(controls(arm))
         config.trace_path = out / f"{arm}.trace"
         config.dispatch_path = out / f"{arm}.dispatch"
-        with (config.trace_path.open("x+b") as trace, config.dispatch_path.open("x+b") as dispatch,
+        config.trace_path.touch(mode=0o600, exist_ok=False)
+        with (config.trace_path.open("r+b") as trace, config.dispatch_path.open("x+b") as dispatch,
               (out / f"{arm}.attempts").open("x") as log, session(args.mode, binary, config) as worker):
             for case in cases:
                 if "oracle_index" not in case[3]:

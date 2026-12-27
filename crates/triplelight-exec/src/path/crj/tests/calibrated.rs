@@ -154,3 +154,64 @@ fn cached_delivery_remains_a_hit_on_late_refusal() {
     drop(batch);
     assert_eq!(budget.used(), 0);
 }
+
+#[test]
+fn saturation_can_buy_a_previously_unread_edge() {
+    use super::protocol::Plateau;
+
+    // The two positive pairs consume different branches. The unresolved
+    // cross pairs then compete for the last neighbor of vertex 5.
+    let input: Vec<Row> = [(3, 8), (4, 9), (3, 9), (4, 8)]
+        .map(|(s, t)| vec![TermId(s), TermId(t)])
+        .into();
+    for (meeting, branches, rounds, fresh, events, saturated) in [
+        (false, &[(3, 6), (4, 7)][..], 32, 34, 41, 7),
+        (
+            true,
+            &[(3, 15), (15, 6), (4, 16), (16, 7)][..],
+            41,
+            41,
+            50,
+            9,
+        ),
+    ] {
+        for inverse in [false, true] {
+            let edges: Vec<_> = [
+                (3, 5),
+                (4, 5),
+                (5, 11),
+                (5, 12),
+                (5, 13),
+                (5, 14),
+                (6, 8),
+                (7, 9),
+                (10, 8),
+                (10, 9),
+                (1, 6),
+                (2, 6),
+                (1, 7),
+            ]
+            .into_iter()
+            .chain(branches.iter().copied())
+            .map(|(s, t)| if inverse { [t, 8, s] } else { [s, 8, t] })
+            .collect();
+            let graph = Triples::new(&edges);
+            for cutoff in [Plateau::All, Plateau::Four, Plateau::Two] {
+                let cfg = options(Mode::Plateau { meeting, cutoff });
+                let mut batch =
+                    Crj::new(&graph, link(inverse, false), &cfg, None, 0, None).unwrap();
+                let mut rows = input.clone();
+                batch.filter(&mut rows, (0, 1)).unwrap();
+                assert_eq!(rows, input[..2]);
+                let (e, r, probes, _) = batch.meter.work();
+                assert_eq!((e, r, probes), (events, rounds, fresh));
+                assert_eq!(batch.meter.purchases().0, fresh);
+                let [cap, first, delivered, untouched, excess] = batch.meter.saturation_counts();
+                assert_eq!(excess, 0);
+                assert_eq!([cap, first, delivered], [saturated, 1, saturated + 1]);
+                assert!(untouched <= 1);
+                replay_boundary(&graph, &cfg, inverse, &input, &rows, batch.space.peak());
+            }
+        }
+    }
+}

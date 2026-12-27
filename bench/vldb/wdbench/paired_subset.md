@@ -197,6 +197,72 @@ ticks. A zero-duration round counts once in `free_rounds`, including ties.
 The comparison concerns logical postings. Run the untraced arm separately
 to measure latency, and retain the whole request on a budget refusal.
 
+### Prices that stop increasing
+
+The [saturation experiment](../../results/crj-ticks-01/plateau/saturation.md) keeps
+the two proof policies above. Append `-paired` or `-meeting` to a price
+name, for example `--crj plateau2-meeting`. With *n* the larger of the two
+distinct oriented root counts, the width *m* is
+
+| Name | Width |
+|---|---|
+| `saturated` | *n* |
+| `plateau4` | min(4, *n*) |
+| `plateau2` | min(2, *n*) |
+
+At most one root per role uses the linear clock. A smaller width changes
+the price assumption. Every live root can still visit a position. In
+particular, a proof about prices that are flat after two copies says
+nothing about a unit charge for **every** delivery beyond two.
+
+A position can reach its spending limit while another cursor holds a
+partially paid head there. At the limit the current head gets its reply.
+The operator must read the posting if no cursor has received it yet.
+That reply may be a neighbor or the end of a list. Later heads at the
+same position get the stored reply when selected. A parked head still has
+to resume. Its earlier work remains charged.
+
+These settings report the three clock fields above and five more counters
+on a completed schedule. On the single-root fast path the five are zero.
+
+| Field | Count |
+|---|---|
+| `bid_saturations` | Positions that reached their spending limit |
+| `bid_saturated_first` | Positions that needed the first posting read at that transition |
+| `bid_saturated_deliveries` | All replies at the limit, including the transition |
+| `bid_untouched` | Delivered heads that received zero ticks over their entire lifetime |
+| `bid_excess` | Deliveries beyond *m* at each position, summed across the batch, including list ends |
+
+The cutoff counts actual deliveries. An earlier payment by a parked head
+can exhaust the budget before the cutoff is reached. A zero-duration
+final round can serve a head that paid in a previous
+round. A free tie can also deliver two untouched heads. Every delivery
+after saturation is free, so the count of such repeats is at most
+`free_rounds + min(free_rounds, ties)`.
+A failed attempt never certifies a ledger. Keep its refusal and the
+outcome of fallback in the denominator.
+
+## Private replay files
+
+Keep one request in flight per pair of diagnostic files. The aggregate
+and a private record are separate appends. A lock protects each private
+append, but cannot pair records from concurrent requests or guarantee
+a final dispatch if a process is killed. Use separate paths in a private
+directory and preserve incomplete captures as failures.
+
+On Unix the private file must be a regular, single-link file with no group
+or other permissions. Use mode `0600` when creating one. Use separate files
+for decision records, factors and every aggregate log. An ordinary tape
+and an expanded tape both reserve an 8 KiB buffer while their events remain
+charged. A denied buffer or failed append omits the tape. An interrupted
+write attempts to restore the last complete record. If rollback fails,
+discard the affected range from analysis. Retain the original evidence.
+
+The serialized reader requires exactly one newline-terminated private record
+per non-omitted dispatch. A refused batch must omit the tape. Legacy runs
+that wrote a prefix on refusal cannot support a complete replay claim.
+Use the timing arms separately with all diagnostic output disabled.
+
 ## Reading the observations
 
 ```text

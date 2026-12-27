@@ -10,7 +10,10 @@ FRAME_POLICIES = ("control", "advance", "range", "direct", "meeting", "packed", 
 CALIBRATED = tuple(f"{price}-{proof}" for price in ("calibrated0", "endpoint", "calibrated")
                    for proof in ("paired", "meeting"))
 CONCAVE = ("concave-paired", "concave-meeting")
-BID_SCHEDULES = CALIBRATED + CONCAVE
+PLATEAUS = tuple(f"{price}-{proof}" for price in ("saturated", "plateau4", "plateau2")
+                 for proof in ("paired", "meeting"))
+RESERVES = CONCAVE + PLATEAUS
+BID_SCHEDULES = CALIBRATED + RESERVES
 STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
               "cover", "cover-reverse", "matched",
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
@@ -48,6 +51,13 @@ STRATEGIES = (*STRATEGIES[:-1], "observe-order",
 COUNTERS = ("rows", "sources", "targets", "pairs", "events", "edges", "seeks", "rounds", "scheduler_ns")
 
 
+def unique_record(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("duplicate CRJ field")
+    return record
+
+
 def batches(stream, strategy, *, extra_modes=()):
     """One writer per worker, joined or stopped by Worker.ask before advancing the cursor."""
     if strategy == "auto":
@@ -55,8 +65,9 @@ def batches(stream, strategy, *, extra_modes=()):
     for line in stream:
         if not line.endswith(b"\n"):
             raise ValueError("partial CRJ record, worker may have been killed during dispatch")
-        record = json.loads(line)
-        if (record["v"] != 1 or record["strategy"] not in (strategy, *extra_modes) or not isinstance(record["reason"], str)
+        record = json.loads(line, object_pairs_hook=unique_record)
+        if (type(record["v"]) is not int or record["v"] != 1
+                or record["strategy"] not in (strategy, *extra_modes) or not isinstance(record["reason"], str)
                 or any(type(record[k]) is not bool for k in ("eligible", "fallback", "inverse", "plus"))
                 or any(type(record[k]) is not int or record[k] < 0 for k in COUNTERS)):
             raise ValueError("invalid CRJ diagnostics")

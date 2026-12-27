@@ -159,3 +159,66 @@ fn declined_incomplete_unfunded_and_failed_records_publish_no_tape() {
         assert!(!files.0.join("trace").exists());
     }
 }
+
+#[test]
+fn refused_private_traces_leave_no_ledger_or_file() {
+    use super::super::protocol::Plateau;
+    for mode in [Mode::Concave { meeting: false }, Mode::Plateau { meeting: true, cutoff: Plateau::Two }] {
+        for reason in ["capacity", "clock_invariant"] {
+            let files = Files::new();
+            let cfg = files.config(mode);
+            let mut meter = Meter::new(&cfg);
+            let mut space = Space::new(None, 0, None).unwrap();
+            meter.round(&space);
+            meter.event((TermId(1), TermId(2)), false, 1, None, true, &mut space).unwrap();
+            meter.report((&cfg, mode), None, 1, Counts { sources: 1, targets: 1, pairs: 1 },
+                reason, Some(&mut space));
+            let log = fs::read_to_string(files.0.join("dispatch")).unwrap();
+            assert!(log.contains(r#""fallback":true"#));
+            assert!(log.contains(r#""trace_omitted":true"#));
+            assert!(!log.contains(r#""bid_"#));
+            assert!(!files.0.join("trace").exists());
+        }
+    }
+}
+
+#[test]
+fn completed_counters_distinguish_free_ties_from_lifetime_service() {
+    // Synthetic ledger bounds. Four distinct reads and two reuses,
+    // with at most two deliveries in the one free round.
+    let check = |counts| {
+        let mut meter = Meter { events: 6, reused: 2, rounds: 3, ..Meter::default() };
+        meter.close_saturated([3, 1, 6, 0], [6, 7, 2], counts)
+    };
+    assert!(check([4, 4, 6, 2, 1]).is_some());
+    assert!(check([4, 4, 6, 0, 1]).is_some());
+    for inconsistent in [
+        [0, 0, 1, 0, 0], [5, 3, 5, 0, 0], [4, 4, 6, 3, 0],
+        [2, 2, 3, 0, 2], [2, 1, 4, 0, 0], [3, 4, 4, 0, 0],
+    ] {
+        assert!(check(inconsistent).is_none(), "{inconsistent:?}");
+    }
+}
+
+#[test]
+fn an_unwritable_private_trace_is_marked_omitted() {
+    use super::super::protocol::Plateau;
+    let files = Files::new();
+    let mode = Mode::Plateau {
+        meeting: false,
+        cutoff: Plateau::Two,
+    };
+    let mut cfg = files.config(mode);
+    let tape = files.0.join("trace");
+    fs::create_dir(&tape).unwrap();
+    let mut space = Space::new(None, 0, None).unwrap();
+    let meter = Meter::new(&cfg);
+    meter.report((&cfg, mode), None, 0, Counts::default(), "eligible", Some(&mut space));
+    let log = fs::read_to_string(files.0.join("dispatch")).unwrap();
+    assert!(log.contains(r#""fallback":false"#));
+    assert!(log.contains(r#""trace_omitted":true"#));
+    fs::remove_dir(&tape).unwrap();
+    cfg.log = None;
+    meter.report((&cfg, mode), None, 0, Counts::default(), "eligible", Some(&mut space));
+    assert_eq!(fs::read_to_string(&tape).unwrap().lines().count(), 1);
+}

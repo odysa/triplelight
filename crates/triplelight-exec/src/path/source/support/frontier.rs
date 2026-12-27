@@ -142,21 +142,13 @@ impl Supports {
     }
 
     fn report(&self, channel: &str, width: usize, seeds: usize, complete: bool) {
-        use std::io::Write;
-        let Some(file) = std::env::var_os(channel) else {
-            return;
-        };
-        if let Ok(mut out) = std::fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(file)
-        {
-            let line = format!(
-                r#"{{"v":1,"width":{width},"seeds":{seeds},"edges":{},"lists":{},"probes":{},"output":{},"complete":{complete}}}"#,
-                self.events, self.lists, self.probes, self.outputs
-            );
-            let _ = writeln!(out, "{line}");
-        }
+        let Some(file) = std::env::var_os(channel) else { return };
+        let mut line = format!(
+            r#"{{"v":1,"width":{width},"seeds":{seeds},"edges":{},"lists":{},"probes":{},"output":{},"complete":{complete}}}"#,
+            self.events, self.lists, self.probes, self.outputs
+        );
+        line.push('\n');
+        crate::path::physical::diagnostics::aggregate(channel, std::path::Path::new(&file), &line);
     }
     fn new(limit: usize) -> Self {
         Self {
