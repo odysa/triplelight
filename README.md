@@ -133,15 +133,26 @@ operators and storage prototypes. Each report identifies its queries, comparison
 - [Seven WDBench policies](docs/experimental-evidence.md#seven-direction-policies) ran 2,658 queries
   each over Rust IDs and HTTP on a mapped 1.25-billion-triple graph. All matched the same 1,236
   primary references. Four path queries accounted for most of the time saved.
+- [Seven rotations on ten selected path queries](docs/experimental-evidence.md#ten-selected-path-queries)
+  used larger output limits. Each of six opt-in policies matched all 280 attempts. The baseline
+  matched 252 and timed out 28 times on one query. [Separate diagnostics](docs/experimental-evidence.md#checking-wdbench-answers-and-traces)
+  checked activation and answers. The timings predate the [new pricing rules](docs/experimental-evidence.md#opt-in-prices-for-shared-reads).
 - [Expanded controls](docs/experimental-evidence.md#combined-policies) recovered seven more answers
   per interface in a separate study. Median and p99 rose on the shared matches.
 - [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
   with 4,192 successful calls linked to typed summaries across two Rust result modes and HTTP.
+- [Reader costs on ranked triples](docs/experimental-evidence.md#reader-costs-on-ranked-triples)
+  show how faster queries can still cost more overall when construction and opening are included.
 - [Earlier benchmark tables](docs/benchmark-overview.md), [methodology](docs/benchmarks.md) and
   [warm QLever comparison](docs/benchmarks-development.md) describe separate sessions.
 
 Compare timings within the same interface and on the same verified answers. Rust ID results can
 exclude term decoding. Owned results include conversion, and HTTP measures receipt of the full body.
+
+In the [BSBM Explore study](bench/results/bsbm-peer-01/README.md), TripleLight and Oxigraph
+0.5.14 each matched 240 calls per interface across 20 SELECTs and two process pairs.
+Warm medians use calls three through six. Count checks and earlier requests can warm
+caches before the first call for each query.
 
 ### Embedded queries
 
@@ -152,6 +163,15 @@ fully materialized Python JSON. See the [historical builds and timings](docs/com
 
 ![Warm latency and strict matches for the five embedded configurations and the separate Python JSON pair](docs/site/assets/comparison-embedded.svg)
 
+On [BSBM Explore with owned Rust results](bench/results/bsbm-peer-01/figures/README.md#embedded-rust),
+TripleLight had the lower warm median in all 40 comparisons. Oxigraph took less time on
+24 first calls and 18 six-call sums. Its peak resident memory was lower in both pairs.
+Each TripleLight workload process spent about 70% of its time
+[opening the store and waiting for fresh statistics](bench/results/bsbm-peer-01/startup/README.md).
+The query clock excludes that wait.
+
+![BSBM Explore in Rust. First and warm times, six-call ratios and peak memory for TripleLight and Oxigraph.](bench/results/bsbm-peer-01/figures/explore-owned.svg)
+
 ### HTTP servers
 
 On [seven small training graphs](bench/results/system-peers-01/README.md), only eight SELECT
@@ -161,8 +181,15 @@ and highest service throughput. Oxigraph and Virtuoso had lower p95 and p99. See
 
 ![Latency, service requests per second and eligible cases for two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso](docs/site/assets/comparison-http.svg)
 
-[Larger graphs](docs/competitors.md#paired-runs-on-larger-graphs) have a separate paired
-comparison for embedded Rust and HTTP. The [coverage diagram](docs/competitors.md#coverage-by-interface)
+On [BSBM Explore over loopback HTTP](bench/results/bsbm-peer-01/figures/README.md#loopback-http),
+TripleLight had the lower warm median in all 40 comparisons. Oxigraph took less time on
+27 first calls and 15 six-call sums. Its highest sampled server memory was lower in
+both pairs. Samples after three-call groups can miss peaks.
+
+![BSBM Explore over HTTP. First and warm response times, six-call ratios and sampled server memory for TripleLight and Oxigraph.](bench/results/bsbm-peer-01/figures/explore-http.svg)
+
+An [earlier six-block study](docs/competitors.md#paired-runs-on-larger-graphs) paired engines
+on three graphs in Rust and over HTTP. The [coverage diagram](docs/competitors.md#coverage-by-interface)
 shows which engines have timings, correctness checks or incomplete runs for each interface.
 
 See the earlier [embedded](docs/site/assets/history-embedded.svg) and [HTTP](docs/site/assets/history-http.svg)

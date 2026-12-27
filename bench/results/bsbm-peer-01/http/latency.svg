@@ -1,0 +1,281 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1145" viewBox="0 0 1160 1145" role="img" aria-labelledby="title desc">
+<title id="title">Loopback HTTP · paired warm medians</title><desc id="desc">Each point uses four repeated calls per engine in the same pair. Ratios above 1 indicate lower TripleLight latency.</desc>
+<g font-family="DejaVu Sans, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0.00" y="0.00" width="1160.00" height="1145.00" fill="#ffffff"/>
+<text x="32.00" y="40.00" text-anchor="start" fill="#142e45" font-size="24" font-weight="bold">Loopback HTTP · paired warm medians</text>
+<text x="33.00" y="68.00" text-anchor="start" fill="#435d70" font-size="15">Each point uses four repeated calls per engine in the same pair. Ratios above 1 indicate lower TripleLight latency.</text>
+<circle cx="40.00" cy="95.00" r="4.4" fill="#155aa6"/>
+<text x="54.00" y="100.00" text-anchor="start" fill="#142e45" font-size="14">Pair 1, TripleLight starts first</text>
+<path d="M344.00 90.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="358.00" y="100.00" text-anchor="start" fill="#142e45" font-size="14">Pair 2, Oxigraph starts first</text>
+<text x="1123.00" y="100.00" text-anchor="end" fill="#142e45" font-size="14">Oxigraph ÷ TripleLight   ·   logarithmic scale</text>
+<rect x="26.00" y="121.00" width="1108.00" height="33.00" fill="#142e45"/>
+<text x="37.00" y="143.00" text-anchor="start" fill="#ffffff" font-size="15" font-weight="bold">Explore    ·    20 of 20 labels paired    ·    480 calls</text>
+<text x="38.00" y="186.00" text-anchor="start" fill="#435d70" font-size="14" font-weight="bold">Label</text>
+<text x="197.00" y="176.00" text-anchor="middle" fill="#142e45" font-size="14" font-weight="bold">TripleLight · ms</text>
+<text x="144.00" y="199.00" text-anchor="middle" fill="#155aa6" font-size="13">Pair 1</text>
+<text x="250.00" y="199.00" text-anchor="middle" fill="#a54900" font-size="13">Pair 2</text>
+<text x="413.00" y="176.00" text-anchor="middle" fill="#142e45" font-size="14" font-weight="bold">Oxigraph · ms</text>
+<text x="360.00" y="199.00" text-anchor="middle" fill="#155aa6" font-size="13">Pair 1</text>
+<text x="466.00" y="199.00" text-anchor="middle" fill="#a54900" font-size="13">Pair 2</text>
+<text x="629.00" y="176.00" text-anchor="middle" fill="#142e45" font-size="14" font-weight="bold">Ratio</text>
+<text x="576.00" y="199.00" text-anchor="middle" fill="#155aa6" font-size="13">Pair 1</text>
+<text x="682.00" y="199.00" text-anchor="middle" fill="#a54900" font-size="13">Pair 2</text>
+<rect x="26.00" y="211.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="277.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="343.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="409.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="475.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="541.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="607.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="673.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="739.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="805.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<text x="757.00" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">0.5</text>
+<line x1="757.00" y1="211.00" x2="757.00" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="807.57" y="198.00" text-anchor="middle" fill="#142e45" font-size="12">1</text>
+<line x1="807.57" y1="211.00" x2="807.57" y2="871.00" stroke="#435d70" stroke-width="1.5"/>
+<text x="858.14" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">2</text>
+<line x1="858.14" y1="211.00" x2="858.14" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="908.71" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">4</text>
+<line x1="908.71" y1="211.00" x2="908.71" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="959.29" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">8</text>
+<line x1="959.29" y1="211.00" x2="959.29" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="1009.86" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">16</text>
+<line x1="1009.86" y1="211.00" x2="1009.86" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="1060.43" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">32</text>
+<line x1="1060.43" y1="211.00" x2="1060.43" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="1111.00" y="198.00" text-anchor="middle" fill="#435d70" font-size="12">64</text>
+<line x1="1111.00" y1="211.00" x2="1111.00" y2="871.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="39.00" y="232.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q001 *</text>
+<text x="179.00" y="232.00" text-anchor="end" fill="#155aa6" font-size="14">0.528</text>
+<text x="395.00" y="232.00" text-anchor="end" fill="#155aa6" font-size="14">2.739</text>
+<text x="609.00" y="232.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">5.19</text>
+<circle cx="927.68" cy="222.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="232.00" text-anchor="end" fill="#a54900" font-size="14">0.568</text>
+<text x="501.00" y="232.00" text-anchor="end" fill="#a54900" font-size="14">1.937</text>
+<text x="715.00" y="232.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">3.41</text>
+<path d="M897.04 228.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="265.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q002</text>
+<text x="179.00" y="265.00" text-anchor="end" fill="#155aa6" font-size="14">0.705</text>
+<text x="395.00" y="265.00" text-anchor="end" fill="#155aa6" font-size="14">2.365</text>
+<text x="609.00" y="265.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">3.36</text>
+<circle cx="895.91" cy="255.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="265.00" text-anchor="end" fill="#a54900" font-size="14">0.631</text>
+<text x="501.00" y="265.00" text-anchor="end" fill="#a54900" font-size="14">1.494</text>
+<text x="715.00" y="265.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.37</text>
+<path d="M870.47 261.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="298.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q003</text>
+<text x="179.00" y="298.00" text-anchor="end" fill="#155aa6" font-size="14">0.638</text>
+<text x="395.00" y="298.00" text-anchor="end" fill="#155aa6" font-size="14">2.093</text>
+<text x="609.00" y="298.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">3.28</text>
+<circle cx="894.26" cy="288.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="298.00" text-anchor="end" fill="#a54900" font-size="14">0.647</text>
+<text x="501.00" y="298.00" text-anchor="end" fill="#a54900" font-size="14">1.464</text>
+<text x="715.00" y="298.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.26</text>
+<path d="M867.21 294.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="331.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q004 *</text>
+<text x="179.00" y="331.00" text-anchor="end" fill="#155aa6" font-size="14">0.663</text>
+<text x="395.00" y="331.00" text-anchor="end" fill="#155aa6" font-size="14">3.876</text>
+<text x="609.00" y="331.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">5.84</text>
+<circle cx="936.37" cy="321.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="331.00" text-anchor="end" fill="#a54900" font-size="14">0.685</text>
+<text x="501.00" y="331.00" text-anchor="end" fill="#a54900" font-size="14">2.497</text>
+<text x="715.00" y="331.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">3.65</text>
+<path d="M901.97 327.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="364.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q005</text>
+<text x="179.00" y="364.00" text-anchor="end" fill="#155aa6" font-size="14">0.647</text>
+<text x="395.00" y="364.00" text-anchor="end" fill="#155aa6" font-size="14">2.454</text>
+<text x="609.00" y="364.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">3.79</text>
+<circle cx="904.86" cy="354.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="364.00" text-anchor="end" fill="#a54900" font-size="14">0.759</text>
+<text x="501.00" y="364.00" text-anchor="end" fill="#a54900" font-size="14">1.625</text>
+<text x="715.00" y="364.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.14</text>
+<path d="M863.17 360.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="397.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q006</text>
+<text x="179.00" y="397.00" text-anchor="end" fill="#155aa6" font-size="14">0.694</text>
+<text x="395.00" y="397.00" text-anchor="end" fill="#155aa6" font-size="14">1.931</text>
+<text x="609.00" y="397.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.78</text>
+<circle cx="882.26" cy="387.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="397.00" text-anchor="end" fill="#a54900" font-size="14">0.740</text>
+<text x="501.00" y="397.00" text-anchor="end" fill="#a54900" font-size="14">1.862</text>
+<text x="715.00" y="397.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.51</text>
+<path d="M874.84 393.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="430.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q007 *</text>
+<text x="179.00" y="430.00" text-anchor="end" fill="#155aa6" font-size="14">0.624</text>
+<text x="395.00" y="430.00" text-anchor="end" fill="#155aa6" font-size="14">3.606</text>
+<text x="609.00" y="430.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">5.78</text>
+<circle cx="935.56" cy="420.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="430.00" text-anchor="end" fill="#a54900" font-size="14">0.715</text>
+<text x="501.00" y="430.00" text-anchor="end" fill="#a54900" font-size="14">3.454</text>
+<text x="715.00" y="430.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">4.83</text>
+<path d="M922.53 426.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="463.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q008</text>
+<text x="179.00" y="463.00" text-anchor="end" fill="#155aa6" font-size="14">0.617</text>
+<text x="395.00" y="463.00" text-anchor="end" fill="#155aa6" font-size="14">1.540</text>
+<text x="609.00" y="463.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.50</text>
+<circle cx="874.29" cy="453.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="463.00" text-anchor="end" fill="#a54900" font-size="14">0.674</text>
+<text x="501.00" y="463.00" text-anchor="end" fill="#a54900" font-size="14">1.587</text>
+<text x="715.00" y="463.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.36</text>
+<path d="M870.09 459.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="496.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q009</text>
+<text x="179.00" y="496.00" text-anchor="end" fill="#155aa6" font-size="14">0.622</text>
+<text x="395.00" y="496.00" text-anchor="end" fill="#155aa6" font-size="14">1.572</text>
+<text x="609.00" y="496.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.53</text>
+<circle cx="875.22" cy="486.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="496.00" text-anchor="end" fill="#a54900" font-size="14">0.660</text>
+<text x="501.00" y="496.00" text-anchor="end" fill="#a54900" font-size="14">1.579</text>
+<text x="715.00" y="496.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.39</text>
+<path d="M871.22 492.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="529.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q010 *</text>
+<text x="179.00" y="529.00" text-anchor="end" fill="#155aa6" font-size="14">3.829</text>
+<text x="395.00" y="529.00" text-anchor="end" fill="#155aa6" font-size="14">126.496</text>
+<text x="609.00" y="529.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">33.03</text>
+<circle cx="1062.75" cy="519.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="529.00" text-anchor="end" fill="#a54900" font-size="14">3.105</text>
+<text x="501.00" y="529.00" text-anchor="end" fill="#a54900" font-size="14">114.278</text>
+<text x="715.00" y="529.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">36.81</text>
+<path d="M1070.64 525.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="562.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q011</text>
+<text x="179.00" y="562.00" text-anchor="end" fill="#155aa6" font-size="14">0.658</text>
+<text x="395.00" y="562.00" text-anchor="end" fill="#155aa6" font-size="14">1.608</text>
+<text x="609.00" y="562.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.44</text>
+<circle cx="872.78" cy="552.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="562.00" text-anchor="end" fill="#a54900" font-size="14">0.661</text>
+<text x="501.00" y="562.00" text-anchor="end" fill="#a54900" font-size="14">1.147</text>
+<text x="715.00" y="562.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">1.73</text>
+<path d="M847.74 558.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="595.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q012</text>
+<text x="179.00" y="595.00" text-anchor="end" fill="#155aa6" font-size="14">0.757</text>
+<text x="395.00" y="595.00" text-anchor="end" fill="#155aa6" font-size="14">2.642</text>
+<text x="609.00" y="595.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">3.49</text>
+<circle cx="898.78" cy="585.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="595.00" text-anchor="end" fill="#a54900" font-size="14">0.656</text>
+<text x="501.00" y="595.00" text-anchor="end" fill="#a54900" font-size="14">2.251</text>
+<text x="715.00" y="595.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">3.43</text>
+<path d="M897.48 591.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="628.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q013 *</text>
+<text x="179.00" y="628.00" text-anchor="end" fill="#155aa6" font-size="14">2.185</text>
+<text x="395.00" y="628.00" text-anchor="end" fill="#155aa6" font-size="14">88.029</text>
+<text x="609.00" y="628.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">40.30</text>
+<circle cx="1077.25" cy="618.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="628.00" text-anchor="end" fill="#a54900" font-size="14">2.192</text>
+<text x="501.00" y="628.00" text-anchor="end" fill="#a54900" font-size="14">98.517</text>
+<text x="715.00" y="628.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">44.94</text>
+<path d="M1085.21 624.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="661.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q014</text>
+<text x="179.00" y="661.00" text-anchor="end" fill="#155aa6" font-size="14">0.625</text>
+<text x="395.00" y="661.00" text-anchor="end" fill="#155aa6" font-size="14">1.186</text>
+<text x="609.00" y="661.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">1.90</text>
+<circle cx="854.31" cy="651.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="661.00" text-anchor="end" fill="#a54900" font-size="14">0.574</text>
+<text x="501.00" y="661.00" text-anchor="end" fill="#a54900" font-size="14">1.193</text>
+<text x="715.00" y="661.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.08</text>
+<path d="M860.94 657.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="694.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q015</text>
+<text x="179.00" y="694.00" text-anchor="end" fill="#155aa6" font-size="14">0.629</text>
+<text x="395.00" y="694.00" text-anchor="end" fill="#155aa6" font-size="14">1.550</text>
+<text x="609.00" y="694.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.46</text>
+<circle cx="873.34" cy="684.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="694.00" text-anchor="end" fill="#a54900" font-size="14">0.684</text>
+<text x="501.00" y="694.00" text-anchor="end" fill="#a54900" font-size="14">1.598</text>
+<text x="715.00" y="694.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.34</text>
+<path d="M869.45 690.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="727.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q016 *</text>
+<text x="179.00" y="727.00" text-anchor="end" fill="#155aa6" font-size="14">0.580</text>
+<text x="395.00" y="727.00" text-anchor="end" fill="#155aa6" font-size="14">1.373</text>
+<text x="609.00" y="727.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.37</text>
+<circle cx="870.47" cy="717.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="727.00" text-anchor="end" fill="#a54900" font-size="14">0.605</text>
+<text x="501.00" y="727.00" text-anchor="end" fill="#a54900" font-size="14">1.243</text>
+<text x="715.00" y="727.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.05</text>
+<path d="M860.11 723.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="760.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q019 *</text>
+<text x="179.00" y="760.00" text-anchor="end" fill="#155aa6" font-size="14">0.613</text>
+<text x="395.00" y="760.00" text-anchor="end" fill="#155aa6" font-size="14">1.714</text>
+<text x="609.00" y="760.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.80</text>
+<circle cx="882.58" cy="750.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="760.00" text-anchor="end" fill="#a54900" font-size="14">0.683</text>
+<text x="501.00" y="760.00" text-anchor="end" fill="#a54900" font-size="14">1.429</text>
+<text x="715.00" y="760.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.09</text>
+<path d="M861.41 756.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="793.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q022 *</text>
+<text x="179.00" y="793.00" text-anchor="end" fill="#155aa6" font-size="14">0.582</text>
+<text x="395.00" y="793.00" text-anchor="end" fill="#155aa6" font-size="14">1.777</text>
+<text x="609.00" y="793.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">3.05</text>
+<circle cx="889.01" cy="783.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="793.00" text-anchor="end" fill="#a54900" font-size="14">0.573</text>
+<text x="501.00" y="793.00" text-anchor="end" fill="#a54900" font-size="14">1.567</text>
+<text x="715.00" y="793.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.74</text>
+<path d="M881.01 789.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="826.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q023 *</text>
+<text x="179.00" y="826.00" text-anchor="end" fill="#155aa6" font-size="14">0.570</text>
+<text x="395.00" y="826.00" text-anchor="end" fill="#155aa6" font-size="14">1.750</text>
+<text x="609.00" y="826.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">3.07</text>
+<circle cx="889.38" cy="816.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="826.00" text-anchor="end" fill="#a54900" font-size="14">0.611</text>
+<text x="501.00" y="826.00" text-anchor="end" fill="#a54900" font-size="14">1.356</text>
+<text x="715.00" y="826.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">2.22</text>
+<path d="M865.77 822.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="39.00" y="859.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">q024</text>
+<text x="179.00" y="859.00" text-anchor="end" fill="#155aa6" font-size="14">0.428</text>
+<text x="395.00" y="859.00" text-anchor="end" fill="#155aa6" font-size="14">0.866</text>
+<text x="609.00" y="859.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">2.02</text>
+<circle cx="858.96" cy="849.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="859.00" text-anchor="end" fill="#a54900" font-size="14">0.437</text>
+<text x="501.00" y="859.00" text-anchor="end" fill="#a54900" font-size="14">0.668</text>
+<text x="715.00" y="859.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">1.53</text>
+<path d="M838.50 855.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<rect x="26.00" y="889.00" width="1108.00" height="33.00" fill="#142e45"/>
+<text x="37.00" y="911.00" text-anchor="start" fill="#ffffff" font-size="15" font-weight="bold">Shapes    ·    2 of 3 labels paired    ·    72 calls</text>
+<text x="38.00" y="954.00" text-anchor="start" fill="#435d70" font-size="14" font-weight="bold">Label</text>
+<text x="197.00" y="944.00" text-anchor="middle" fill="#142e45" font-size="14" font-weight="bold">TripleLight · ms</text>
+<text x="144.00" y="967.00" text-anchor="middle" fill="#155aa6" font-size="13">Pair 1</text>
+<text x="250.00" y="967.00" text-anchor="middle" fill="#a54900" font-size="13">Pair 2</text>
+<text x="413.00" y="944.00" text-anchor="middle" fill="#142e45" font-size="14" font-weight="bold">Oxigraph · ms</text>
+<text x="360.00" y="967.00" text-anchor="middle" fill="#155aa6" font-size="13">Pair 1</text>
+<text x="466.00" y="967.00" text-anchor="middle" fill="#a54900" font-size="13">Pair 2</text>
+<text x="629.00" y="944.00" text-anchor="middle" fill="#142e45" font-size="14" font-weight="bold">Ratio</text>
+<text x="576.00" y="967.00" text-anchor="middle" fill="#155aa6" font-size="13">Pair 1</text>
+<text x="682.00" y="967.00" text-anchor="middle" fill="#a54900" font-size="13">Pair 2</text>
+<rect x="26.00" y="979.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<rect x="26.00" y="1045.00" width="1108.00" height="33.00" fill="#f1f6fa"/>
+<text x="757.00" y="966.00" text-anchor="middle" fill="#435d70" font-size="12">0.25</text>
+<line x1="757.00" y1="979.00" x2="757.00" y2="1078.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="816.00" y="966.00" text-anchor="middle" fill="#142e45" font-size="12">1</text>
+<line x1="816.00" y1="979.00" x2="816.00" y2="1078.00" stroke="#435d70" stroke-width="1.5"/>
+<text x="875.00" y="966.00" text-anchor="middle" fill="#435d70" font-size="12">4</text>
+<line x1="875.00" y1="979.00" x2="875.00" y2="1078.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="934.00" y="966.00" text-anchor="middle" fill="#435d70" font-size="12">16</text>
+<line x1="934.00" y1="979.00" x2="934.00" y2="1078.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="993.00" y="966.00" text-anchor="middle" fill="#435d70" font-size="12">64</text>
+<line x1="993.00" y1="979.00" x2="993.00" y2="1078.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="1052.00" y="966.00" text-anchor="middle" fill="#435d70" font-size="12">256</text>
+<line x1="1052.00" y1="979.00" x2="1052.00" y2="1078.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="1111.00" y="966.00" text-anchor="middle" fill="#435d70" font-size="12">1024</text>
+<line x1="1111.00" y1="979.00" x2="1111.00" y2="1078.00" stroke="#c6d4e1" stroke-width="1"/>
+<text x="39.00" y="1000.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Q1 *</text>
+<text x="179.00" y="1000.00" text-anchor="end" fill="#155aa6" font-size="14">4.334</text>
+<text x="395.00" y="1000.00" text-anchor="end" fill="#155aa6" font-size="14">2837.004</text>
+<text x="609.00" y="1000.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">654.66</text>
+<circle cx="1091.96" cy="990.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="1000.00" text-anchor="end" fill="#a54900" font-size="14">4.269</text>
+<text x="501.00" y="1000.00" text-anchor="end" fill="#a54900" font-size="14">2784.522</text>
+<text x="715.00" y="1000.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">652.30</text>
+<path d="M1091.81 996.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<rect x="26.00" y="1012.00" width="1108.00" height="33.00" fill="#fff1df"/>
+<text x="123.00" y="1033.00" text-anchor="start" fill="#a54900" font-size="14">12 calls fail lexical equality. No paired ratio.</text>
+<text x="39.00" y="1033.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Q3 *</text>
+<text x="39.00" y="1066.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Q4 *</text>
+<text x="179.00" y="1066.00" text-anchor="end" fill="#155aa6" font-size="14">6.103</text>
+<text x="395.00" y="1066.00" text-anchor="end" fill="#155aa6" font-size="14">2775.072</text>
+<text x="609.00" y="1066.00" text-anchor="end" fill="#155aa6" font-size="14" font-weight="bold">454.72</text>
+<circle cx="1076.45" cy="1056.00" r="4.4" fill="#155aa6"/>
+<text x="285.00" y="1066.00" text-anchor="end" fill="#a54900" font-size="14">4.223</text>
+<text x="501.00" y="1066.00" text-anchor="end" fill="#a54900" font-size="14">2671.113</text>
+<text x="715.00" y="1066.00" text-anchor="end" fill="#a54900" font-size="14" font-weight="bold">632.45</text>
+<path d="M1090.49 1062.00l5 5 -5 5 -5 -5Z" fill="#a54900"/>
+<text x="35.00" y="1109.00" text-anchor="start" fill="#435d70" font-size="14">* Ordered result. Each label needs 24 exact checks. Each panel uses its own horizontal scale.</text>
+</g>
+</svg>

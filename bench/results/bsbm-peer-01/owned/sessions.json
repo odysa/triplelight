@@ -1,0 +1,277 @@
+{
+  "interface": "Owned",
+  "runs": [
+    {
+      "engine": "TripleLight",
+      "http_sampled_max_rss_bytes": null,
+      "image_status": "ok",
+      "pair": 1,
+      "position": 1,
+      "probes": [
+        {
+          "elapsed_ns": 439415,
+          "status": "completed"
+        },
+        {
+          "elapsed_ns": 44634,
+          "status": "completed"
+        }
+      ],
+      "q3_witness": null,
+      "ready_ns": null,
+      "session_ns": 15398684211,
+      "stages": [
+        {
+          "action": "build",
+          "cpu_us": 19444097,
+          "dot_file_bytes": 1407613989,
+          "elapsed_ns": 8877255925,
+          "peak_rss_bytes": 831045632,
+          "return_code": 0,
+          "samples": 173,
+          "status": "ok",
+          "visible_bytes": 1407613989
+        },
+        {
+          "action": "verify",
+          "cpu_us": 3910382,
+          "dot_file_bytes": null,
+          "elapsed_ns": 1940426034,
+          "peak_rss_bytes": 156618752,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        },
+        {
+          "action": "probe",
+          "cpu_us": 2270800,
+          "dot_file_bytes": null,
+          "elapsed_ns": 629398153,
+          "peak_rss_bytes": 90562560,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        },
+        {
+          "action": "owned",
+          "cpu_us": 2504217,
+          "dot_file_bytes": null,
+          "elapsed_ns": 858217460,
+          "peak_rss_bytes": 161402880,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        }
+      ],
+      "store_bytes": 357094992,
+      "suite": "Explore"
+    },
+    {
+      "engine": "Oxigraph",
+      "http_sampled_max_rss_bytes": null,
+      "image_status": "ok",
+      "pair": 1,
+      "position": 2,
+      "probes": [
+        {
+          "elapsed_ns": 3648190447,
+          "status": "completed"
+        },
+        {
+          "elapsed_ns": 3688812892,
+          "status": "completed"
+        }
+      ],
+      "q3_witness": null,
+      "ready_ns": null,
+      "session_ns": 55151526355,
+      "stages": [
+        {
+          "action": "load",
+          "cpu_us": 74519653,
+          "dot_file_bytes": 0,
+          "elapsed_ns": 31825538900,
+          "peak_rss_bytes": 3489742848,
+          "return_code": 0,
+          "samples": 593,
+          "status": "ok",
+          "visible_bytes": 2321101100
+        },
+        {
+          "action": "optimize",
+          "cpu_us": 15450277,
+          "dot_file_bytes": 0,
+          "elapsed_ns": 7995399082,
+          "peak_rss_bytes": 39436288,
+          "return_code": 0,
+          "samples": 145,
+          "status": "ok",
+          "visible_bytes": 2317667610
+        },
+        {
+          "action": "probe",
+          "cpu_us": 7382392,
+          "dot_file_bytes": null,
+          "elapsed_ns": 7371086780,
+          "peak_rss_bytes": 65032192,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        },
+        {
+          "action": "owned",
+          "cpu_us": 1498671,
+          "dot_file_bytes": null,
+          "elapsed_ns": 1482987469,
+          "peak_rss_bytes": 69623808,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        }
+      ],
+      "store_bytes": 1882925221,
+      "suite": "Explore"
+    },
+    {
+      "engine": "Oxigraph",
+      "http_sampled_max_rss_bytes": null,
+      "image_status": "ok",
+      "pair": 2,
+      "position": 1,
+      "probes": [
+        {
+          "elapsed_ns": 3750630868,
+          "status": "completed"
+        },
+        {
+          "elapsed_ns": 3613309744,
+          "status": "completed"
+        }
+      ],
+      "q3_witness": null,
+      "ready_ns": null,
+      "session_ns": 54159935335,
+      "stages": [
+        {
+          "action": "load",
+          "cpu_us": 72586063,
+          "dot_file_bytes": 0,
+          "elapsed_ns": 30687735276,
+          "peak_rss_bytes": 3444441088,
+          "return_code": 0,
+          "samples": 573,
+          "status": "ok",
+          "visible_bytes": 2323124312
+        },
+        {
+          "action": "optimize",
+          "cpu_us": 15671326,
+          "dot_file_bytes": 0,
+          "elapsed_ns": 8122807942,
+          "peak_rss_bytes": 38408192,
+          "return_code": 0,
+          "samples": 148,
+          "status": "ok",
+          "visible_bytes": 2331803033
+        },
+        {
+          "action": "probe",
+          "cpu_us": 7407497,
+          "dot_file_bytes": null,
+          "elapsed_ns": 7396552921,
+          "peak_rss_bytes": 65024000,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        },
+        {
+          "action": "owned",
+          "cpu_us": 1435196,
+          "dot_file_bytes": null,
+          "elapsed_ns": 1421250418,
+          "peak_rss_bytes": 69619712,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        }
+      ],
+      "store_bytes": 1882925210,
+      "suite": "Explore"
+    },
+    {
+      "engine": "TripleLight",
+      "http_sampled_max_rss_bytes": null,
+      "image_status": "ok",
+      "pair": 2,
+      "position": 2,
+      "probes": [
+        {
+          "elapsed_ns": 445758,
+          "status": "completed"
+        },
+        {
+          "elapsed_ns": 43852,
+          "status": "completed"
+        }
+      ],
+      "q3_witness": null,
+      "ready_ns": null,
+      "session_ns": 15363484203,
+      "stages": [
+        {
+          "action": "build",
+          "cpu_us": 19575427,
+          "dot_file_bytes": 1407613989,
+          "elapsed_ns": 8795982839,
+          "peak_rss_bytes": 726777856,
+          "return_code": 0,
+          "samples": 171,
+          "status": "ok",
+          "visible_bytes": 1407613989
+        },
+        {
+          "action": "verify",
+          "cpu_us": 4005987,
+          "dot_file_bytes": null,
+          "elapsed_ns": 1937815969,
+          "peak_rss_bytes": 165007360,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        },
+        {
+          "action": "probe",
+          "cpu_us": 2212321,
+          "dot_file_bytes": null,
+          "elapsed_ns": 610886468,
+          "peak_rss_bytes": 96727040,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        },
+        {
+          "action": "owned",
+          "cpu_us": 2505771,
+          "dot_file_bytes": null,
+          "elapsed_ns": 879985794,
+          "peak_rss_bytes": 161533952,
+          "return_code": 0,
+          "samples": null,
+          "status": "ok",
+          "visible_bytes": null
+        }
+      ],
+      "store_bytes": 357094992,
+      "suite": "Explore"
+    }
+  ]
+}
