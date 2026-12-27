@@ -679,6 +679,12 @@ jobs:
           cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
           TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
           TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check learned role facts and replay their count clocks
+        run: |
+          cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::memo::tests
+          python3 -B -m unittest discover -s bench/results/role-memo-01 -p test_replay.py
+          python3 -B bench/results/role-memo-01/replay.py --json > "$RUNNER_TEMP/role-memo.json"
+          echo "335ab1091f1f9d775ed7560fee659ca0cdca1ed397a4e2a268c7f7833a4b0e48  $RUNNER_TEMP/role-memo.json" | sha256sum -c -
       - name: Replay matched positive path counts and their source ledgers
         run: |
           python3 -B -m unittest discover -s bench/results/role-clock-01 -p test_replay.py
