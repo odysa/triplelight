@@ -341,6 +341,12 @@ jobs:
           python3 -IB -W error replay.py
           python3 -IB -W error test_replay.py
           python3 -IB -W error test_panel.py
+      - name: Check the paid-chain comparison and both WDBench gates
+        working-directory: bench/results/wd-paid-01
+        run: |
+          python3 -IB -W error replay.py
+          python3 -IB -W error test_replay.py
+          python3 -IB -W error compare.py
       - name: Reconcile activations, posting costs and recovered answers
         run: |
           (cd bench/results/wd-activation-01 && python3 -IB -W error replay.py && python3 -IB -W error test_replay.py)

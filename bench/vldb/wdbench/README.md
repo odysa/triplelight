@@ -11,6 +11,9 @@ A [separate seven-block study](../../results/wd-rotations-01/README.md) repeats 
 queries with larger response caps and fresh processes for both cache conditions.
 The [six-switch diagnostic](../../results/wd-switches-01/README.md) tests which
 settings recovered answers on eleven previously selected memory refusals.
+The [metered chain follow-up](../../results/wd-paid-01/README.md) records all
+44 assignments per interface plus two 30-query gates. Attaching the chain to
+the existing query budget recovered two answers in both planner settings.
 
 [Build the derived base from the pinned HDT](../hdt/README.md) and keep the
 import and deep verification receipts with the query evidence.

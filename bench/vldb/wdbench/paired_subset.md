@@ -41,6 +41,11 @@ chain does not identify the internal representation used for its contacts.
 Compare typed bags on both interfaces and keep refused attempts in the
 denominator. Run untraced timings separately.
 
+The [four-arm diagnostic](../../results/wd-paid-01/README.md) includes the
+two metered recoveries, the width-only control and all admission failures.
+Its [paired slots](../../results/wd-paid-01/assignments.tsv) retain both
+interfaces and separate recorded row counts from verified answers.
+
 Add `--verify-chain-budget` to both `paired_guards.py` arms to reject
 metered attempts in the control and require well-formed root events
 within the work and row caps. Activating the budget also enables these
