@@ -86,7 +86,7 @@ The registered estimates retain every outlier. At joint citations slot 1927 in b
 
 ## Rechecking work from triples
 
-[The independent counter](prices.rs) reads sorted, unique subject–predicate–object triples as three little-endian unsigned 64-bit integers per row. It constructs classes and traverses original adjacency lists without using worker code. The ledger also preserves Cover, an untimed reference series. No elapsed-time result is assigned to Cover.
+[The independent counter](prices.rs) reads sorted, unique subject–predicate–object triples as three little-endian unsigned 64-bit integers per row. It constructs classes and traverses original adjacency lists without using worker code. The ledger also preserves Cover, an untimed reference series. The original First experiment assigns no elapsed time to Cover.
 
 For a separate check with the registered triples, set `ROWS` to the corresponding binary file. The example uses the role citations product. The final command checks both the triple digest and the counter output. No triples are bundled here.
 
@@ -94,3 +94,5 @@ For a separate check with the registered triples, set `ROWS` to the correspondin
 rustc +1.100.0 --edition=2024 -O prices.rs -o prices
 python3 -B replay.py --oracle-input role-citations | ./prices "$ROWS" | python3 -B replay.py --check-oracle role-citations "$ROWS"
 ```
+
+The [coverage experiment](cover/README.md) tests whether avoiding more queue insertions saves time. Its separate measurements include both versions of Cover and the First control.

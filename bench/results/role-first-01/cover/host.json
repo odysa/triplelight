@@ -1,0 +1,18 @@
+{
+  "schema": "cover-host-observations-v1",
+  "scope": "Boundary samples for the registered run",
+  "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
+  "logical_cpus": 10,
+  "memory_bytes": 68719476736,
+  "start": {
+    "swap_used_mib": 19520.62,
+    "memory_pressure_level": 1,
+    "filesystem_events_cpu_percent": 100.4,
+    "media_analysis_cpu_percent": 46.9
+  },
+  "end": {
+    "swap_used_mib": 19520.62,
+    "memory_pressure_level": 1,
+    "filesystem_events_cpu_percent": 100.1
+  }
+}
