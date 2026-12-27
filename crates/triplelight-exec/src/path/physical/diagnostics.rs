@@ -27,21 +27,36 @@ pub(in super::super) fn aggregate(label: &str, path: &Path, line: &str) {
 
 pub(in super::super) const BUFFER: usize = 8192;
 
-/// Keep the old length until the complete newline-terminated record has
-/// been flushed and the last cancellation check passed. The writer drops
-/// before the guard on both an I/O error and a query interrupt.
+/// Own the lock from acquisition through validation, encoding and any
+/// rollback. A duplicate handle can outlive a close, including across a
+/// concurrent process launch. Release explicitly when this record ends.
 struct Pending {
     file: File,
-    start: u64,
-    committed: bool,
+    rollback: Option<u64>,
+}
+
+impl Pending {
+    fn acquire(file: File) -> io::Result<Self> {
+        file.try_lock().map_err(|e| match e {
+            std::fs::TryLockError::Error(e) => e,
+            std::fs::TryLockError::WouldBlock => io::Error::other("private transcript is busy"),
+        })?;
+        Ok(Self {
+            file,
+            rollback: None,
+        })
+    }
 }
 
 impl Drop for Pending {
     fn drop(&mut self) {
-        if !self.committed
-            && let Err(e) = self.file.set_len(self.start)
+        if let Some(start) = self.rollback
+            && let Err(e) = self.file.set_len(start)
         {
             let _ = writeln!(io::stderr().lock(), "TL_CRJ_TRACE rollback failed: {e}");
+        }
+        if let Err(e) = self.file.unlock() {
+            let _ = writeln!(io::stderr().lock(), "TL_CRJ_TRACE unlock failed: {e}");
         }
     }
 }
@@ -86,12 +101,8 @@ pub(in super::super) fn publish(
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
         _ => {}
     }
-    let file = append(path)?;
-    file.try_lock().map_err(|e| match e {
-        std::fs::TryLockError::Error(e) => e,
-        std::fs::TryLockError::WouldBlock => io::Error::other("private transcript is busy"),
-    })?;
-    let meta = file.metadata()?;
+    let mut pending = Pending::acquire(append(path)?)?;
+    let meta = pending.file.metadata()?;
     if !meta.is_file() {
         return Err(io::Error::other(
             "private transcript requires a regular file",
@@ -117,15 +128,13 @@ pub(in super::super) fn publish(
             }
         }
     }
-    let mut pending = Pending {
-        file,
-        start: meta.len(),
-        committed: false,
-    };
+    // Arm rollback only after the destination is accepted. Declare the
+    // buffer last so it drops before rollback on both errors and panics.
+    pending.rollback = Some(meta.len());
     let mut w = io::BufWriter::with_capacity(BUFFER, &pending.file);
     encode(&mut w)?;
     w.flush()?;
-    pending.committed = true;
+    pending.rollback = None;
     Ok(())
 }
 
@@ -140,16 +149,29 @@ fn failed_or_cancelled_append_restores_the_previous_record() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
     }
-    publish(&path, [None, None], |w| w.write_all(b"first\n")).unwrap();
+    // Model descriptors that survive each append. The next acquisition
+    // must see the lock released after a commit, an error or an unwind.
+    let copies = std::sync::Mutex::new(Vec::new());
+    let keep = |file: &File| copies.lock().unwrap().push(file.try_clone().unwrap());
+    publish(&path, [None, None], |w| {
+        keep(w.get_ref());
+        w.write_all(b"first\n")
+    })
+    .unwrap();
     let fail = publish(&path, [None, None], |w| {
+        keep(w.get_ref());
         w.write_all(&[b'x'; BUFFER + 1])?;
         Err(io::Error::other("injected after a buffer flush"))
     });
-    assert!(fail.is_err());
+    assert_eq!(
+        fail.unwrap_err().to_string(),
+        "injected after a buffer flush"
+    );
     assert_eq!(std::fs::read(&path).unwrap(), b"first\n");
     let stop = Interrupt::new();
     let cancelled = std::panic::catch_unwind(|| {
         publish(&path, [None, None], |w| {
+            keep(w.get_ref());
             w.write_all(&[b'y'; BUFFER + 1])?;
             stop.cancel();
             stop.check();
@@ -159,5 +181,6 @@ fn failed_or_cancelled_append_restores_the_previous_record() {
     assert!(cancelled.unwrap_err().is::<crate::limits::Interrupted>());
     publish(&path, [None, None], |w| w.write_all(b"third\n")).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), b"first\nthird\n");
+    assert_eq!(copies.into_inner().unwrap().len(), 3);
     std::fs::remove_file(path).unwrap();
 }
