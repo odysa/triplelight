@@ -1,0 +1,29 @@
+mode	before	after	both	gain	loss	neither	both_cases	gain_cases	loss_cases	neither_cases
+ids	P	X	0	8	0	3		multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152		multiple_bgps/139,c2rpqs/462,paths/128
+ids	X	X-combined	8	1	0	2	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152	multiple_bgps/139		c2rpqs/462,paths/128
+ids	P	P+support	0	3	0	8		c2rpqs/273,c2rpqs/6,c2rpqs/152		multiple_bgps/171,paths/201,multiple_bgps/139,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/176
+ids	X-support	X	5	3	0	3	multiple_bgps/171,paths/201,c2rpqs/217,c2rpqs/464,c2rpqs/176	c2rpqs/273,c2rpqs/6,c2rpqs/152		multiple_bgps/139,c2rpqs/462,paths/128
+ids	P	P+bridge	0	1	0	10		c2rpqs/217		multiple_bgps/171,c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,paths/128,c2rpqs/464,c2rpqs/176,c2rpqs/152
+ids	X-bridge	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/464,c2rpqs/176,c2rpqs/152	c2rpqs/217		multiple_bgps/139,c2rpqs/462,paths/128
+ids	P	P+closed	0	1	0	10		paths/201		multiple_bgps/171,c2rpqs/273,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/176,c2rpqs/152
+ids	X-closed	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152	paths/201		multiple_bgps/139,c2rpqs/462,paths/128
+ids	P	P+crj-select	0	1	0	10		c2rpqs/176		multiple_bgps/171,c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/152
+ids	X-crj-select	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/152	c2rpqs/176		multiple_bgps/139,c2rpqs/462,paths/128
+ids	P	P+path-factor	0	1	0	10		c2rpqs/464		multiple_bgps/171,c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/176,c2rpqs/152
+ids	X-path-factor	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/176,c2rpqs/152	c2rpqs/464		multiple_bgps/139,c2rpqs/462,paths/128
+ids	P	P+disjoint	0	1	0	10		multiple_bgps/171		c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/176,c2rpqs/152
+ids	X-disjoint	X	7	1	0	3	c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152	multiple_bgps/171		multiple_bgps/139,c2rpqs/462,paths/128
+http	P	X	0	8	0	3		multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152		multiple_bgps/139,c2rpqs/462,paths/128
+http	X	X-combined	8	1	0	2	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152	multiple_bgps/139		c2rpqs/462,paths/128
+http	P	P+support	0	3	0	8		c2rpqs/273,c2rpqs/6,c2rpqs/152		multiple_bgps/171,paths/201,multiple_bgps/139,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/176
+http	X-support	X	5	3	0	3	multiple_bgps/171,paths/201,c2rpqs/217,c2rpqs/464,c2rpqs/176	c2rpqs/273,c2rpqs/6,c2rpqs/152		multiple_bgps/139,c2rpqs/462,paths/128
+http	P	P+bridge	0	1	0	10		c2rpqs/217		multiple_bgps/171,c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,paths/128,c2rpqs/464,c2rpqs/176,c2rpqs/152
+http	X-bridge	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/464,c2rpqs/176,c2rpqs/152	c2rpqs/217		multiple_bgps/139,c2rpqs/462,paths/128
+http	P	P+closed	0	1	0	10		paths/201		multiple_bgps/171,c2rpqs/273,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/176,c2rpqs/152
+http	X-closed	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152	paths/201		multiple_bgps/139,c2rpqs/462,paths/128
+http	P	P+crj-select	0	1	0	10		c2rpqs/176		multiple_bgps/171,c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/152
+http	X-crj-select	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/152	c2rpqs/176		multiple_bgps/139,c2rpqs/462,paths/128
+http	P	P+path-factor	0	1	0	10		c2rpqs/464		multiple_bgps/171,c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/176,c2rpqs/152
+http	X-path-factor	X	7	1	0	3	multiple_bgps/171,c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/176,c2rpqs/152	c2rpqs/464		multiple_bgps/139,c2rpqs/462,paths/128
+http	P	P+disjoint	0	1	0	10		multiple_bgps/171		c2rpqs/273,paths/201,multiple_bgps/139,c2rpqs/6,c2rpqs/462,c2rpqs/217,paths/128,c2rpqs/464,c2rpqs/176,c2rpqs/152
+http	X-disjoint	X	7	1	0	3	c2rpqs/273,paths/201,c2rpqs/6,c2rpqs/217,c2rpqs/464,c2rpqs/176,c2rpqs/152	multiple_bgps/171		multiple_bgps/139,c2rpqs/462,paths/128

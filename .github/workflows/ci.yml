@@ -334,6 +334,12 @@ jobs:
         run: bash bench/results/wd-directions-01/check.sh
       - name: Replay seven rotations on the ten WDBench path queries
         run: bash bench/results/wd-rotations-01/check.sh
+      - name: Check the WDBench memory switches and overlap with the historical guard panel
+        working-directory: bench/results/wd-switches-01
+        run: |
+          python3 -IB -W error replay.py
+          python3 -IB -W error test_replay.py
+          python3 -IB -W error test_panel.py
       - name: Reconcile activations, posting costs and recovered answers
         run: |
           (cd bench/results/wd-activation-01 && python3 -IB -W error replay.py && python3 -IB -W error test_replay.py)
