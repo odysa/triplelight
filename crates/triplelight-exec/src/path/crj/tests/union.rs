@@ -31,7 +31,7 @@ fn the_second_publisher_covers_an_extra_sink_in_either_direction() {
                 assert!(bytes > 0 && bytes <= batch.space.peak());
                 assert_eq!(batch.exhausted(input[2][0], input[2][1]), None);
                 assert_eq!(batch.arrivals(TermId(6), reverse).next(), None);
-                if !zero { replay_boundary(&graph, &cfg, inverse, &input, &expected, batch.space.peak()) }
+                if !zero { replay_boundary(&graph, &cfg, inverse, &input, &expected, batch.space.peak()); }
             }
         }
     }

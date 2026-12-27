@@ -816,9 +816,10 @@ mod tests {
     // peak minus one byte can therefore still admit the entire search.
     // Follow each strictly lower successful peak to an adjacent pair of
     // budgets with opposite outcomes. This needs no monotonicity assumption.
+    // Return the two budgets so tests can inspect a refused attempt directly.
     fn replay_boundary(
         graph: &Triples, cfg: &Config, inverse: bool, input: &[Row], expected: &[Row], mut peak: u64,
-    ) {
+    ) -> [u64; 2] {
         loop {
             let limit = peak - 1;
             let budget = MemoryBudget::new(limit);
@@ -846,6 +847,7 @@ mod tests {
             assert_eq!(rows, if success { expected } else { input });
             assert_eq!(budget.used(), 0);
         }
+        [peak - 1, peak]
     }
 
     #[test]

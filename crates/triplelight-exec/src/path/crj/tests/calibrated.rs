@@ -118,7 +118,7 @@ fn integer_clock_serves_fan_repeats_and_rolls_back_before_replay() {
 
 #[test]
 fn cached_delivery_remains_a_hit_on_late_refusal() {
-    // In the default hash layout the 33rd forward discovery grows
+    // In each 64-bit layout the 33rd forward discovery grows
     // the bank. That discovery replays the cached edge 200 -> 204.
     let rows: Vec<Row> = (1..=5).map(|s| vec![TermId(s), TermId(900)]).collect();
     let edges: Vec<_> = (1..=5)
@@ -135,7 +135,9 @@ fn cached_delivery_remains_a_hit_on_late_refusal() {
         assert!(input.is_empty());
         batch.space.peak()
     };
-    let budget = MemoryBudget::new(peak - 1);
+    // Limited frontiers can retry a refused doubling with smaller growth.
+    let [refused, _] = replay_boundary(&graph, &cfg, false, &rows, &[], peak);
+    let budget = MemoryBudget::new(refused);
     let mut batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
     let mut input = rows.clone();
     assert!(batch.filter(&mut input, (0, 1)).is_none());
@@ -145,7 +147,7 @@ fn cached_delivery_remains_a_hit_on_late_refusal() {
     // No key here ends at u64::MAX. Each new position needs one seek,
     // even if the requesting root later fails to append its discovery.
     assert_eq!(fresh, seeks);
-    if cfg!(target_pointer_width = "64") && matches!(frames::layout(), index::Layout::Hash) {
+    if cfg!(target_pointer_width = "64") {
         assert_eq!((events, rounds, seeks, edges), (105, 88, 62, 72));
         assert_eq!((fresh, edge_reads), (62, 50));
     }
