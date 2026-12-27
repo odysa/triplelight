@@ -412,7 +412,7 @@ impl<'g> Crj<'g> {
             None => self.cfg.mode,
         };
         if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
-        if policy.staged() || policy.censused() || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
+        if policy.staged() || policy.needs_census() || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
             self.failure = Some("policy");
             return None
         }
@@ -465,9 +465,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// producer must discard any partial output if a test returns None.
     pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
         let cfg = config()?;
-        // Partial closure reuse requires an up-front check of every goal.
-        // Only the materialized row filter supplies that contract.
-        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) || cfg.mode.certificate_direction().is_some() { return None }
+        // Only a materialized row filter can validate every goal or fix
+        // a bound on both root sets before the first demand.
+        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder)
+            || cfg.mode.needs_census() || cfg.mode.certificate_direction().is_some() { return None }
         self.crj_batch(path, cfg, 0)
     }
 
@@ -487,6 +488,7 @@ mod tests {
     mod race;
     mod watermark;
     mod balance;
+    mod calibrated;
     mod harmonic;
     mod ceiling;
     mod online;
@@ -544,7 +546,9 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Anchor },
                         Mode::Cycle { wide, rule: Cycle::Reserve },
                     ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]);
-                    for (mode, replay) in staged.flat_map(Layout::cases) {
+                    let grouped = staged.flat_map(Layout::cases)
+                        .chain(calibrated::modes().map(|mode| (mode, None)));
+                    for (mode, replay) in grouped {
                         let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
@@ -579,6 +583,10 @@ mod tests {
                         } else if let Mode::Cover { reverse } = mode {
                             assert_eq!(events, rounds);
                             assert_eq!(batch.searches.counts(), if reverse { (0, 3) } else { (3, 0) });
+                        } else if let Mode::Calibrated { rule, .. } = mode {
+                            let (items, _) = batch.meter.purchases();
+                            assert!(items <= events && rounds <= events && events <= 2 * rounds);
+                            if rule == protocol::Calibration::Linear { assert_eq!(events, 2 * rounds) }
                         } else if mode == Mode::Matched {
                             assert_eq!(events, 2 * rounds);
                         } else {

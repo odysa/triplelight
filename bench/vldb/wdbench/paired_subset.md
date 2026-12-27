@@ -64,6 +64,69 @@ are `resume`, `early` and `frontier`. `--crj` is independent and optional.
 Use `--isolated-bnodes` only with the corresponding reference protocol.
 Without a reference, complete answers remain unverified.
 
+## Fixed-width bids for two-way search
+
+These six experiments operate on a bag of already bound endpoints for one
+positive or nullable predicate closure, including its inverse. Pass the
+complete name to `--crj`, or set `TL_CRJ` to that name with a native worker.
+Omitting the option retains the default. None of the six changes the store.
+
+| Cost rule | Direct arrival or exhaustion | Also allow a meeting |
+|---|---|---|
+| Equal price for every step | `calibrated0-paired` | `calibrated0-meeting` |
+| Two endpoint prices | `endpoint-paired` | `endpoint-meeting` |
+| Common subadditive price | `calibrated-paired` | `calibrated-meeting` |
+
+**What is shared?** Each root owns a private FIFO traversal. One position in
+a posting list is identified by the current vertex and previous neighbor.
+The graph snapshot, predicate and orientation are fixed within a directory.
+A successful first read publishes the neighbor or end marker. Another root
+at this position can reuse that read. It must still deliver the result to
+its own traversal. No discovery by one root alone can answer a demand on
+another root.
+
+Let `n` be the larger of the distinct source and target counts, at least
+one. All roots are registered before the first bid. A root expands each
+vertex at most once, even after a positive cycle back to the root, so this
+bounds the number of private occurrences of every oriented position.
+The clock approximates the cost of `k > 0` deliveries by `p*k + c`. The
+private price is `p` and the common price is `c`. Only their ratio matters.
+
+| Rule | n = 1 | n = 2 | n ≥ 3 |
+|---|---|---|---|
+| Equal | (1, 0) | (1, 0) | (1, 0) |
+| Endpoint | (1, 0) | (4, √17 − 1) | (2, √(4n − 3) − 1) |
+| Subadditive | (1, 0) | (4, √17 − 1) | (1, √(n − 2)) |
+
+The endpoint rule targets two extremes, charging all deliveries or
+only distinct positions. The subadditive rule targets a wider class of
+bills. Neither estimates time. The zero-surcharge control uses the same
+cache and grouping as the other two. Compare it to ordinary paired or
+meeting search to observe the cost of introducing these structures.
+
+A round quotes both next positions, advances credit by the smaller quote,
+and serves both heads on equality. Charges pay the private part first,
+then the common balance. A losing head retains its credit through the
+next demand. A different root can cover the remaining common balance
+while that head is parked, making its next delivery free. Comparisons
+use integer coefficients and sign-aware squaring. Overflow, a failed
+reservation or an unsupported shape cannot commit a partial row filter.
+Replaying the original bag preserves duplicate bindings and input order.
+The clock requires the complete demand census. It does not convert an
+implicit product to a table of pairs.
+
+**Reading a diagnostic.** `events` counts private deliveries, including
+list ends, and `items` counts their distinct oriented positions.
+`edge_items` excludes ends. `events = items + reused`. A completed schedule
+also satisfies `events = rounds + ties`. The `free_rounds` counter can
+overlap ties. The final `bid_cells` count includes any open common balances
+as well as paid cells. Every unpaid entry has a stationary head, so
+`items ≤ bid_cells ≤ items + sources + targets`. The `bid_bytes` field
+counts the reserved vector and directory payload just before release.
+The batch peak already includes those allocations. No final ledger is
+reported on refusal. The diagnostic keeps scheduler and probe clocks
+outside its stable signature. Use a separate `--timing` session for latency.
+
 ## Reading the observations
 
 ```text

@@ -695,6 +695,17 @@ impl Meter {
         self.rounds += 1;
     }
 
+    /// A tie moves both heads. Every priced round moves at least one.
+    /// The directory can also contain partially paid, still unread cells.
+    pub(super) fn close_calibrated(&mut self, [ties, free, cells, bytes]: [u64; 4]) -> Option<()> {
+        if self.events != self.rounds.checked_add(ties)? || ties > self.rounds
+            || free > self.rounds || self.events.checked_sub(self.reused)? > cells {
+            return None
+        }
+        self.clock_totals[..4].copy_from_slice(&[ties, free, cells, bytes]);
+        Some(())
+    }
+
     pub(super) fn fringe_lookup(&mut self) { self.fringe_lookups += 1 }
 
     pub(super) fn fringe_candidate(&mut self) { self.fringe_candidates += 1 }
@@ -1149,7 +1160,12 @@ impl Meter {
                     write!(&mut product, ",\"unread_credit\":{}", credit - paid).unwrap();
                 }
             }
-            if mode.posts() || mode.tariff().is_some() {
+            if matches!(mode, Mode::Calibrated { .. }) && reason == "eligible" {
+                use std::fmt::Write;
+                let [ties, free, cells, bytes, ..] = self.clock_totals;
+                write!(&mut product, r#","ties":{ties},"free_rounds":{free},"bid_cells":{cells},"bid_bytes":{bytes}"#).unwrap();
+            }
+            if mode.posts() || mode.tariff().is_some() || matches!(mode, Mode::Calibrated { .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

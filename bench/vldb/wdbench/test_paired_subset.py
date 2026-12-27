@@ -99,6 +99,34 @@ class Subset(unittest.TestCase):
         self.assertNotEqual(a["signature_sha256"], c["signature_sha256"])
         self.assertEqual(a["batches"][0]["edges"], 7)
 
+    def test_calibrated_ledger_is_complete_and_times_do_not_change_signature(self):
+        record = dict(json.loads(event()), events=9, rounds=7, ties=2, free_rounds=1,
+                      counts=0, items=6, edge_items=5, reused=3, reused_edges=2, sources=2,
+                      targets=1, bid_cells=7, bid_bytes=512, peak_bytes=900, probe_ns=8)
+
+        def capture(**changes):
+            batch = dict(record, **changes)
+            return paired_trace.project(b"", (json.dumps(batch) + "\n").encode(), "baseline", record["strategy"])
+
+        for strategy in runner.CALIBRATED:
+            self.assertIn(strategy, runner.CRJ)
+            record["strategy"] = strategy
+            result = capture()
+            self.assertEqual(result["batches"][0]["items"], 6)
+            self.assertEqual(result["batches"][0]["scheduler_ns"], 5)
+            self.assertEqual(result["signature_sha256"], capture(scheduler_ns=9)["signature_sha256"])
+            for field, value in (("ties", 3), ("free_rounds", True), ("items", 3), ("bid_cells", 10),
+                                 ("bid_bytes", 901), ("probe_ns", -1), ("edge_items", 6), ("fallback", True)):
+                with self.assertRaises(ValueError):
+                    capture(**{field: value})
+        with self.assertRaises(ValueError):
+            capture(reason="capacity", fallback=True)
+        for field in ("ties", "free_rounds", "bid_cells", "bid_bytes"):
+            del record[field]
+        self.assertTrue(capture(reason="capacity", fallback=True)["batches"][0]["fallback"])
+        with self.assertRaises(ValueError):
+            capture()
+
     def test_capture_rejects_truncated_oversized_and_malformed_markers(self):
         with TemporaryFile() as plan, TemporaryFile() as log:
             capture = paired_trace.Capture(plan, log)
