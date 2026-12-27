@@ -616,6 +616,19 @@ jobs:
           python3 -B "$b/report.py" bench/results/value-ids-local-01 --eight value --eight source-check --eight source --eight repaired --eight final
       - name: Reconcile paired BSBM HTTP and owned Rust answers, charts and startup
         run: bash bench/results/bsbm-peer-01/check.sh
+      - name: Verify exact process, query and order totals from first through sixth call
+        working-directory: bench/results/bsbm-peer-01
+        run: |
+          out=$(mktemp -d)
+          for table in prefixes labels order; do
+            python3 -IB -W error horizons.py --table "$table" > "$out/$table.tsv"
+          done
+          cd "$out"
+          sha256sum -c /dev/stdin <<'END'
+          f46959c34f4447a03ab9ae1b663cde338b9c8933ee5a3c058e74ead3522f7332  prefixes.tsv
+          74cc5337fa118db9fa4dc85eb1dffe1ab212ac1b8917b699e4c6e9e9936bd35b  labels.tsv
+          2f13407078bf96e16e42d56ef052cf0cd95b66f98632f02072dd38ac34e7e16d  order.tsv
+          END
       - name: Replay strict embedded controls and retain coverage failures
         run: |
           d=bench/results/embedded-controls-01
