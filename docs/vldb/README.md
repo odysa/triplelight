@@ -52,7 +52,9 @@ end-to-end cost.
   and public tables in finite implementations.
 * [The experiment ledger](experiments.md) regenerates the measured
   denominators, the storage frontier and conditional space budgets
-  from checked campaign reports.
+  from checked campaign reports. It includes [weighted endpoint products](experiments.md#positive-path-count-replays),
+  [grouped Q4 variants](experiments.md#ordered-counts-derived-from-q4)
+  and [seven WDBench policies](experiments.md#wdbench-direction-policies).
 * [The roadmap](roadmap.md) registers comparisons, admission rules,
   research targets and open engineering work.
 * [The current proofs](../crj-theory.md) give the certificate model,
@@ -74,13 +76,14 @@ Native SPARQL already computes weights, runs the product and returns
 the aggregate on two ordered layouts. Measuring those same steps
 with the class reader remains open.
 
-The published WDBench control executes 1,211 complete requests out of
-2,658 under the standard limits. Only ten queries reached the first
-bound-pair operator. Reducing work on this subset cannot by itself
-explain improvements across the corpus. The storage campaigns also
-show that a smaller store can make a query slower. These observations
-motivate reporting the cost of each representation change along the
-same physical plan.
+The [four historical WDBench runs](#rescoring-the-four-full-wdbench-runs)
+completed 1,211 of 2,658 requests each. An observer identified ten
+queries for the first bound-pair operator. In a [later direction study](../experimental-evidence.md#seven-direction-policies)
+each of 14 passes returned 1,236 primary matches and 16 further answers
+checked separately. Only nine of the earlier ten queries entered the
+primary timing set. The later passes had no dispatch logs. Keep the
+historical observer and the timed worker separate when attributing
+the change in request time.
 
 The unified comparison is in progress. Data from earlier prototypes
 remain tied to their measured revisions. A control called `main` in

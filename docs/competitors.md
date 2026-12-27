@@ -9,6 +9,7 @@ The embedded and HTTP latency charts use milliseconds on a logarithmic axis. A d
 p50 and the line ends at p99. Percentiles use nearest ranks. Small samples often put the
 maximum at p95 or p99. The [paired chart](#paired-runs-on-larger-graphs) uses time ratios.
 See [coverage by interface](#coverage-by-interface) for the full set of systems.
+The [grouped count comparison](#grouped-counts-over-http) uses a separate HTTP workload.
 
 ## Embedded queries
 
@@ -103,6 +104,21 @@ count spellings as `xsd:int` where the reference used `xsd:integer`. Virtuoso di
 path multiplicities and counts. The [first client](../bench/results/system-peers-01/first/report.json)
 had zero six-way cases. It rejected response envelopes, encountered transport failures and
 left 504 requests unattempted. No missing times were filled in.
+
+### Grouped counts over HTTP
+
+In a [separate SP²Bench study](../bench/vldb/sp2/ordered/README.md#http-peer-study),
+Oxigraph 0.5.14 and three TripleLight configurations ran four grouped variants of Q4 on
+two graph sizes. All 256 HTTP slots matched typed reference summaries. Each arm had 16
+requests per scale and sweep. On the larger graph the repeat means were 50,057 ms for
+Oxigraph, 3,150 ms for the earlier TripleLight build and 51 ms and 33 ms for the
+experimental `sparse` and `mirror` settings. The engines used different stores and cache
+settings. These timings predate the current admission checks. The comparison covers
+the changed projections only. The Rust measurements in this study use TripleLight alone.
+
+A [different Oxigraph run](../bench/results/wd-linux-oxigraph-01/README.md) failed its
+WDBench graph check before issuing a workload request. The [seven WDBench policies](experimental-evidence.md#seven-direction-policies)
+all use TripleLight.
 
 ## Paired runs on larger graphs
 
@@ -227,6 +243,7 @@ and Oxigraph on LUBM and WatDiv. It lists Oxigraph’s owned Rust results separa
 | Workload checks | [Blazegraph](blazegraph-embedded-java-untimed-v1/README.md) and [PyOxigraph](python-embedded-untimed-v1/README.md) each matched all 30 LUBM answers alongside TripleLight. |
 | SQL layouts | Three DuckDB layouts passed [LUBM](duckdb-layout-lubm100-v1/README.md) and [WatDiv](index-layout-watdiv-bi-laptop-v1/README.md). Each matched 60/60 BI answers under the study rules and 24/60 exactly. |
 | Partial coverage | [Ontop on DuckDB](ontop-grounded-aggregates-v1/README.md) matched 30 LUBM and 41 WatDiv answers, excluding `distinct_L2.rq`. [BI stopped](ontop-bi-qualification-v1/README.md) on its first request. |
+| Term identity | Switching [Jena in-memory models](../bench/vldb/identity/README.md) changed 19 of 57 SELECT bags on a four-triple graph. Numeric equality can hide different RDF spellings. |
 | Fixture passes | [RDF Fusion](embedded-comparators-laptop-v1/README.md#rdf-fusion), [sparq-rdf](sparq-embedded-qualification-v1/README.md), [Grafeo](grafeo-embedded-qualification-v1/README.md), [goRDFlib](gordflib-embedded-qualification-v1/README.md) and [dotNetRDF](dotnetrdf-embedded-qualification-v1/README.md) passed small tests. |
 | Fixture failures | [Oxiland, Redland with Rasqal and Raptor](embedded-store-inventory.md#completed-evidence), and [Oxrdflib](oxrdflib-disk-qualification-v1/README.md) returned too few groups. The [DuckDB RDF extension](embedded-comparators-laptop-v1/README.md#duckdb-rdf) failed 4/13 checks. The [SQLite adapter](r2rml-tiny-qualification-v1/README.md) rejected 10/13 queries. |
 | Storage checks | [RDFLib](rdflib-tiny-qualification-v1/README.md) returned nine rows for `FILTER(false)` instead of zero. Adapters included [BerkeleyDB](berkeleydb-storage-qualification-v1/README.md), [LevelDB](rdflib-leveldb-qualification-v1/README.md), [SQLAlchemy with SQLite](rdflib-sqlite-qualification-v1/README.md), [COTTAS](cottas-tiny-qualification-v1/README.md), [HDT](rdflib-hdt-qualification-v1/README.md) and [archival Kyoto Cabinet](rdflib-kyotocabinet-qualification-v1/README.md). |
@@ -234,7 +251,7 @@ and Oxigraph on LUBM and WatDiv. It lists Oxigraph’s owned Rust results separa
 | [License exclusions](embedded-store-inventory.md#remaining-candidates-and-next-actions) | The study excluded GraphDB and RDFox at the license review stage. It reports no measurements for either. |
 
 External checks on [training graphs](../bench/vldb/system/oxigraph.md),
-[SP²Bench](../bench/results/system-sp2-v1/README.md) and [YAGO](../bench/vldb/yago/README.md)
+[the original SP²Bench projections](../bench/results/system-sp2-v1/README.md) and [YAGO](../bench/vldb/yago/README.md)
 supply reference answers only.
 
 ## Reproducing the figures

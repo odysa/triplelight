@@ -1,6 +1,6 @@
 # TripleLight experiment ledger
 
-Each section is a distinct campaign. No row combines the fastest observations from different binaries. Regenerate with `python3 -B bench/vldb/system/ledger.py`. See the [research roadmap](roadmap.md) for the registration of new experiments.
+Each section is a distinct campaign. No row combines the fastest observations from different binaries. In a full checkout with Python 3.11 or newer, run `python3 -B bench/vldb/system/ledger.py`. See the [research roadmap](roadmap.md) for the registration of new experiments.
 
 ## Billion-triple build
 
@@ -53,6 +53,32 @@ These [weighted products](role-refinement.md) use two partitions of each graph a
 | Later Early controls | 96 | 96 | 0 |
 
 [Alias exposure](role-exposure.md) accounts for temporary records while decoding. The [retirement replay](role-retirement.md) also checks every predicted peak. Keep these logical records distinct from RSS, stored bytes and elapsed time.
+
+## Positive-path count replays
+
+Each trial used 55 weighted products. The two layouts each had 13 ordinary and ten supplemental products. Five alias and four hub controls used role only and stay outside those pools. Guard completed 165 calibration and 990 scored calls. Pages completed 550 and 5,500. Each of the six other runs completed 275 and 2,750.
+
+Separate pilots contributed no timings. Memo passed 30 calls, pages passed 80 and gap, cover and links each passed 40. First rejected all 40 requests for reuse without pending support and passed all 40 corrected requests.
+
+Each timing cell gives the median ratio of summed times within matched blocks. Above one favors the denominator. Parentheses count its strict wins. Count excludes image opening, reader preparation, parsing and factor generation. Arm names are local to each linked study.
+
+| Run | Pair | Scope | Ordinary role | Ordinary joint | Supplemental role | Supplemental joint |
+|---|---|---|---|---|---|---|
+| [guard](../../bench/results/role-clock-01/README.md) | R/G | count | 0.8507 (0/6) | 0.8769 (0/6) | 1.0957 (6/6) | 1.1215 (6/6) |
+| [stream](../../bench/results/role-clock-01/README.md) | G/SG | count | 0.9906 (3/10) | 0.9833 (1/10) | 0.9929 (3/10) | 0.9952 (2/10) |
+| [stream](../../bench/results/role-clock-01/README.md) | G/SG | prepare + count | 8.3469 (10/10) | 0.9833 (1/10) | 0.9950 (3/10) | 0.9952 (2/10) |
+| [memo](../../bench/results/role-memo-01/README.md) | SG/S | count | 1.1900 (10/10) | 1.1589 (10/10) | 1.0137 (8/10) | 1.0079 (7/10) |
+| [gap](../../bench/results/role-gap-01/README.md) | SG/GX | count | 1.2071 (10/10) | 1.2766 (10/10) | 1.0068 (7/10) | 1.1372 (10/10) |
+| [first](../../bench/results/role-first-01/README.md) | GX/FX | count | 1.0749 (10/10) | 1.0032 (7/10) | 2.4436 (10/10) | 2.2110 (10/10) |
+| [first](../../bench/results/role-first-01/README.md) | IX/FX | count | 1.0596 (10/10) | 0.9899 (3/10) | 2.3040 (10/10) | 2.0885 (10/10) |
+| [cover](../../bench/results/role-first-01/cover/README.md) | FX/CX | count | 0.3204 (0/10) | 0.3072 (0/10) | 0.4857 (0/10) | 0.4803 (0/10) |
+| [links](../../bench/results/role-first-01/links/README.md) | FX/local | count | 1.1082 (10/10) | 1.1196 (10/10) | 0.9482 (0/10) | 0.9477 (0/10) |
+| [links](../../bench/results/role-first-01/links/README.md) | local/both | count | 0.9256 (0/10) | 0.9253 (0/10) | 0.9726 (0/10) | 0.9764 (0/10) |
+| [pages](../../bench/results/role-first-01/pages/README.md) | local/fill | count | 1.1514 (10/10) | 1.1630 (10/10) | 0.9881 (0/10) | 0.9969 (1/10) |
+| [pages](../../bench/results/role-first-01/pages/README.md) | pin/fill | count | 1.0530 (10/10) | 1.0513 (10/10) | 0.9989 (3/10) | 0.9975 (3/10) |
+| [pages](../../bench/results/role-first-01/pages/README.md) | replace/fill | count | 1.1047 (10/10) | 1.1112 (10/10) | 1.0039 (9/10) | 1.0045 (9/10) |
+
+The table retains every scored block. The [page sensitivity checks](../../bench/results/role-first-01/pages/README.md#sensitivity-and-individual-losses) show how excluding citations reverses the ordinary local/fill result. The products informed tuning. Replay trusts the registered images and worker identities.
 
 ## Native weighted queries
 
@@ -169,9 +195,38 @@ Count scalar decisions once per release because all three interfaces agreed. The
 | first | 432 | 112 | 68 |
 | second | 468 | 76 | 68 |
 
+## Ordered counts derived from Q4
+
+The [ordered SP²Bench replay](../../bench/vldb/sp2/ordered/README.md) links all 4,192 slots to typed summaries. Process and slot counts are paired 96/768, cost 300/2,400, scalar 96/768 and peer 32/256. No missing calls or errors were recorded. These generator targets and query variants form a separate cohort from earlier SP²Bench controls. Only the HTTP peer run compares engines, with different stores and caches.
+
+Cells give the median of matched block service ratios and the number of slower denominator calls over all paired slots. Above one favors the denominator. Cost uses ten blocks and each other study uses four. The first sweep may inherit caches. Repeat shares its process. Scalar uses bag and key queries. Public records cannot regrade the original bodies, verify graph equality or prove strategy activation. The [chart](../../bench/vldb/sp2/ordered/comparison.svg) uses ratios of sweep totals. These measurements predate the spill and empty-prefix checks.
+
+| Study | Target | API | Pair | First | Repeat |
+|---|---|---|---|---|---|
+| paired | 100000 | ids | off/mirror | 70.671 (0/16) | 87.688 (0/16) |
+| paired | 100000 | owned | off/mirror | 52.684 (0/16) | 66.251 (0/16) |
+| paired | 100000 | http | off/mirror | 33.515 (0/16) | 45.063 (0/16) |
+| paired | 1000000 | ids | off/mirror | 122.067 (0/16) | 148.879 (0/16) |
+| paired | 1000000 | owned | off/mirror | 102.923 (0/16) | 123.859 (0/16) |
+| paired | 1000000 | http | off/mirror | 77.287 (0/16) | 95.049 (0/16) |
+| cost | 100000 | ids | replay/mirror | 1.321 (1/40) | 1.440 (1/40) |
+| cost | 100000 | owned | replay/mirror | 1.245 (0/40) | 1.309 (0/40) |
+| cost | 100000 | http | replay/mirror | 1.148 (5/40) | 1.186 (2/40) |
+| cost | 1000000 | ids | replay/mirror | 1.465 (0/40) | 1.572 (0/40) |
+| cost | 1000000 | owned | replay/mirror | 1.387 (0/40) | 1.486 (0/40) |
+| cost | 1000000 | http | replay/mirror | 1.307 (0/40) | 1.422 (0/40) |
+| scalar | 100000 | ids | off/sparse | 52.154 (0/16) | 64.742 (0/16) |
+| scalar | 100000 | owned | off/sparse | 44.980 (0/16) | 56.022 (0/16) |
+| scalar | 100000 | http | off/sparse | 31.884 (0/16) | 42.759 (0/16) |
+| scalar | 1000000 | ids | off/sparse | 80.964 (0/16) | 91.639 (0/16) |
+| scalar | 1000000 | owned | off/sparse | 79.587 (0/16) | 91.776 (0/16) |
+| scalar | 1000000 | http | off/sparse | 62.769 (0/16) | 70.906 (0/16) |
+| peer | 100000 | http | oxigraph/mirror | 483.650 (0/16) | 794.548 (0/16) |
+| peer | 1000000 | http | oxigraph/mirror | 1193.917 (0/16) | 1518.550 (0/16) |
+
 ## All WDBench queries
 
-One attempt per query and arm limits causal interpretation. Latencies are nearest-rank percentiles of successful request clocks, in ms. The rate divides completed typed requests by total elapsed job time including failures. The arms use the same boot. See [the order and I/O analysis](../crj-corpus-meeting.md) before attributing changes to CRJ.
+These four historical runs precede the [seven-policy study](#wdbench-direction-policies). One attempt per query and arm limits causal interpretation. Latencies are nearest-rank percentiles of successful request clocks, in ms. The rate divides completed typed requests by total elapsed job time including failures. The arms use the same boot. See [the order and I/O analysis](../crj-corpus-meeting.md) before attributing changes to CRJ.
 
 | Worker | Complete of 2,658 | Active complete | p50 | p95 | p99 | Typed per s | Starts | Cgroup GiB | Slower than control |
 |---|---|---|---|---|---|---|---|---|---|
@@ -204,6 +259,19 @@ Four scheduled passes per arm repeat fifteen assignments per interface. The HTTP
 | http | auto | 8 | 36 | 24 | memory_limit 20, oversized_bytes 4 | 3700.5 |
 | http | integrated | 8 | 52 | 8 | memory_limit 4, oversized_bytes 4 | 3704.4 |
 
+## WDBench direction policies
+
+The [seven-policy study](../../bench/results/wd-directions-01/README.md) attempted 37,212 requests. Each of 14 passes had the same 1,236 primary matches and 16 supplementary matches. The [outcome table](../../bench/results/wd-directions-01/tables.md) retains all 1,406 incomplete or unsupported assignments per pass.
+
+Ranges span the six alternatives minus the baseline within each interface. Negative seconds indicate savings. Different settings can supply the extremes in each column. The last column counts individual requests over 1.5 times baseline. The four queries came from an earlier study. Only the primary matches enter these comparisons.
+
+| API | Earlier four (s) | Other 1,232 (s) | All 1,236 (s) | Over 1.5× |
+|---|---|---|---|---|
+| Rust IDs | -38.552 to -37.869 | -10.269 to -4.038 | -48.536 to -41.952 | 87 to 119 |
+| HTTP | -36.007 to -35.914 | +1.303 to +9.580 | -34.705 to -26.334 | 21 to 37 |
+
+Each setting ran once per interface, without a dispatch trace. The ledger checks the published summaries and [figure](../experimental-evidence.md#seven-direction-policies). Use the [full replay](../../bench/results/wd-directions-01/replay.md) to check individual archives.
+
 ## Source manifests
 
 | Campaign input | SHA-256 |
@@ -222,3 +290,4 @@ Four scheduled passes per arm repeat fifteen assignments per interface. The HTTP
 | [system-sp2-v1/comparison.json](../../bench/results/system-sp2-v1/comparison.json) | `68e7f3e0078e87b788f5ca741b121bbc5499feec7cdf407fb8bdaa2f33cae39d` |
 | [crj-corpus/summary.json](../../bench/results/crj-corpus/summary.json) | `0a6b3166f0e691b6ba06a88d427ccbc7ca7e1aaae7f5a4809f7dd851789eb7d6` |
 | [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |
+| [wd-directions-01/contrast.json](../../bench/results/wd-directions-01/contrast.json) | `9e3a6034ad834cb31f0f66c493a705c27ad6f179684a180e05f4166af7bf0b55` |

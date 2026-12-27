@@ -5,6 +5,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+if __package__:
+    from . import recent
+else:
+    import recent
+
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 AXES = ("ids_cold", "ids_warm", "http_cold", "http_warm")
 
@@ -208,7 +213,8 @@ def layouts(study):
 def coverage(corpus):
     yield "## All WDBench queries"
     yield ""
-    yield ("One attempt per query and arm limits causal interpretation. Latencies are nearest-rank "
+    yield ("These four historical runs precede the [seven-policy study](#wdbench-direction-policies). "
+           "One attempt per query and arm limits causal interpretation. Latencies are nearest-rank "
            "percentiles of successful request clocks, in ms. The rate divides completed typed requests "
            "by total elapsed job time including failures. The arms use the same boot. See "
            "[the order and I/O analysis](../crj-corpus-meeting.md) before attributing changes to CRJ.")
@@ -418,7 +424,8 @@ def ledger():
     yield "# TripleLight experiment ledger"
     yield ""
     yield ("Each section is a distinct campaign. No row combines the fastest observations from "
-           "different binaries. Regenerate with `python3 -B bench/vldb/system/ledger.py`. "
+           "different binaries. In a full checkout with Python 3.11 or newer, run "
+           "`python3 -B bench/vldb/system/ledger.py`. "
            "See the [research roadmap](roadmap.md) for the registration of new experiments.")
     yield ""
     yield "## Billion-triple build"
@@ -438,12 +445,15 @@ def ledger():
     yield from role_storage(read("unified-hybrid/component-check.json"))
     yield from role_execution(*(read(f"role-prefix-panels/{name}.json")
                                 for name in ("native-v1", "native-v2", "retirement", "held-early")))
+    yield from recent.paths(RESULTS, table)
     yield from weighted_sources(read("vldb-integrated-example/summary.json"))
     yield from layouts(read("shared-layout-v2/summary.json"))
     yield from sp2(*(read(f"system-sp2-v1/{name}.json")
                      for name in ("summary", "factorial", "requests", "comparison")))
+    yield from recent.ordered(RESULTS, table)
     yield from coverage(read("crj-corpus/summary.json"))
     yield from subgroup(read("crj-corpus/extensions/summary.json"))
+    yield from recent.directions(RESULTS, table, read)
     yield "## Source manifests"
     yield ""
     yield from table("Campaign input/SHA-256", [[f"[{name}](../../bench/results/{name})", f"`{digest}`"]

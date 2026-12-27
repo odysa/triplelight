@@ -3,7 +3,7 @@
 from html import escape
 from textwrap import dedent
 
-REVISION = "edf1fb64fc968b89945c495f0030cd409ab05bf0"
+REVISION = "14a9c5d43ea55853ea120a7c9111e54dafabeedf"
 SOURCE = f"https://github.com/odysa/triplelight/blob/{REVISION}/"
 
 GROUPS = [
@@ -55,7 +55,7 @@ DOCS = {
   {card("sparql.html", "SPARQL guide", "Write graph patterns, grouped counts, and updates.")}
   {card("server.html", "HTTP server", "Serve SPARQL queries and configure authenticated updates.")}
   {card("storage.html", "Storage", "Open snapshots, manage durable stores, and build indexes.")}
-  {card("benchmarks.html", "Benchmarks", "Understand what the published measurements compare.")}
+  {card("benchmarks.html", "Benchmarks", "Compare embedded and HTTP results. Explore WDBench and grouped counts.")}
 </div></section>''',
     },
     "quickstart": {
@@ -216,14 +216,16 @@ DOCS = {
     "benchmarks": {
         "nav": "Benchmarks",
         "title": "Read the benchmarks",
-        "description": "Find the measured workloads, answer checks, and comparison boundaries.",
+        "description": "Compare embedded and HTTP results across engines and examine the effects of individual query policies.",
         "sections": [
             ("workloads", "Workloads", """<dl class="definition-list">
                 <dt>BSBM Explore and BI</dt><dd>Product discovery and analytical queries over a synthetic e-commerce dataset.</dd>
                 <dt>LUBM and WatDiv</dt><dd>Graph pattern workloads with separate aggregate query suites.</dd>
+                <dt><a href="#directions">WDBench</a></dt><dd>Seven TripleLight policies on 2,658 queries over 1.25 billion mapped triples.</dd>
+                <dt><a href="#grouped">SP²Bench variants</a></dt><dd>Eight grouped projections derived from Q4, including a separate HTTP comparison with Oxigraph.</dd>
             </dl>"""),
-            ("timing", "What the timers include", """<p>Embedded timings include full result consumption through the language API. HTTP timings include the request and complete response. Use the report for each cohort to check storage mode, cache and resource settings, query mix, and warmup schedule.</p>
-                <p>The embedded Python DuckDB baseline uses SQL translations over a triples table. The benchmark-specific answer gates include checks against Apache Jena, with the documented comparison rules for each suite.</p>"""),
+            ("timing", "What the timers include", """<p>Rust ID timers can stop before decoding. Owned Rust results include conversion to RDF terms. The Python studies measure iterator consumption or complete JSON. HTTP timings for successful calls include the request and complete response. Use the report for each cohort to check storage mode, cache and resource settings, query mix, and warmup schedule.</p>
+                <p>DuckDB uses SQL translations over triples or a query-specific schema. The benchmark-specific answer gates include checks against Apache Jena, with the documented comparison rules for each suite.</p>"""),
             ("embedded", "Embedded queries", f"""<p>Six of ten generated query labels matched on all five configurations. They cover five distinct texts. The Python JSON comparison uses 74 labels with 72 distinct texts. Open the figure for a larger view.</p>
                 <a href="assets/comparison-embedded.svg"><img class="comparison" src="assets/comparison-embedded.svg" alt="Warm embedded latency. TripleLight Rust has the lowest median on the six shared query labels. The JSON rows use separate timings."></a>
                 <p>{source("bench/results/embedded-controls-01/README.md", "Embedded results, answer differences and replay")}</p>"""),
@@ -233,17 +235,27 @@ DOCS = {
             ("paired", "Larger graphs", f"""<p>On graphs of roughly ten million triples, each peer had its own interleaved TripleLight control. The chart shows the median and range of six geometric mean ratios per pair. The QLever comparison on BSBM failed the answer check.</p>
                 <a href="assets/comparison-paired.svg"><img class="comparison" src="assets/comparison-paired.svg" alt="Paired Rust and HTTP runs on BSBM, LUBM and WatDiv. Eleven comparisons qualified and one has no timing."></a>
                 <p>{source("docs/perf-vldb-wave50.md", "Six paired runs per workload and configuration")}</p>"""),
-            ("coverage", "Coverage by interface", """<p>Chart marks a system in one of the plots above. Timed means another study reports workload times. Checked includes passes and failures. A dash means this inventory has no result for that interface.</p>
+            ("coverage", "Coverage by interface", f"""<p>Chart marks a system in one of the plots above. Timed means another study reports workload times. Checked includes passes and failures. A dash means this inventory has no result for that interface.</p>
                 <a href="assets/comparison-coverage.svg"><img class="comparison" src="assets/comparison-coverage.svg" alt="Coverage by interface. TripleLight and Oxigraph have timing charts in both modes. Jena, DuckDB and RDF4J also have results in both modes across separate studies."></a>
-                <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#coverage-by-interface">Read the table, study limits and linked evidence</a></p>"""),
-            ("earlier-embedded", "Earlier embedded studies", """<p>Compare engines within one group and column. The first seven groups show seconds per pass. The graph mapping, inference and validation studies show milliseconds. Jena reused indexes in SHACL validation and TripleLight rebuilt them.</p>
+                <p>{source("docs/competitors.md#coverage-by-interface", "Coverage, study limits and linked evidence")}</p>"""),
+            ("earlier-embedded", "Earlier embedded studies", f"""<p>Compare engines within one group and column. The first seven groups show seconds per pass. The graph mapping, inference and validation studies show milliseconds. Jena reused indexes in SHACL validation and TripleLight rebuilt them.</p>
                 <a href="assets/history-embedded.svg"><img class="comparison" src="assets/history-embedded.svg" alt="Python, Node.js and Java timings, LadybugDB graph mappings and Jena comparisons. TripleLight led on inferred query totals. Jena led on validation."></a>
-                <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#earlier-embedded-sessions">See the embedded workloads, limits and failures</a></p>"""),
-            ("earlier-http", "Earlier HTTP studies", """<p>Each workload and scale has its own comparison. Virtuoso won the BSBM Explore total at 100M and truncated two large LUBM answers. The analytical runs accepted rounding and some QLever results required datatype relaxation.</p>
+                <p>{source("docs/competitors.md#earlier-embedded-sessions", "Embedded workloads, limits and failures")}</p>"""),
+            ("earlier-http", "Earlier HTTP studies", f"""<p>Each workload and scale has its own comparison. Virtuoso won the BSBM Explore total at 100M and truncated two large LUBM answers. The analytical runs accepted rounding and some QLever results required datatype relaxation.</p>
                 <a href="assets/history-http.svg"><img class="comparison" src="assets/history-http.svg" alt="Historical query suites on macOS and Linux, plus aggregate and business intelligence pass totals with separate answer criteria."></a>
-                <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#earlier-http-sessions">See the HTTP workloads, checks and cache settings</a></p>"""),
+                <p>{source("docs/competitors.md#earlier-http-sessions", "HTTP workloads, checks and cache settings")}</p>"""),
+            ("directions", "WDBench policies", f"""<p>Seven TripleLight settings ran once per interface. Each pass returned the same 1,236 primary matches. Another 16 answers passed separate checks. The 1,406 other assignments hit limits or fell outside the blank-node protocol.</p>
+                <a href="assets/wd-directions.svg"><img class="comparison" src="assets/wd-directions.svg" alt="All six alternatives saved time on the same four path queries. On the remaining 1,232 primary matches each saved time in Rust and took longer over HTTP."></a>
+                <p>Negative values mean less time than the baseline on that interface. An earlier study identified the four path queries. A single pass without a dispatch trace cannot establish which operator ran. The separate Oxigraph import failed its graph check before any WDBench query could run.</p>
+                <p>{source("bench/results/wd-directions-01/README.md", "Direction study and replay")} · {source("bench/results/wd-directions-01/metrics.md", "Latency, regressions and throughput")} · {source("bench/results/wd-directions-01/tables.md", "All 37,212 attempts")} · {source("bench/results/wd-linux-oxigraph-01/README.md", "Oxigraph graph check")}</p>"""),
+            ("grouped", "Grouped counts", f"""<p>Eight grouped variants of SP²Bench Q4 yielded 4,192 successful calls across Rust IDs, owned Rust terms and HTTP. The chart compares two settings in the same binary. Both read one side once. Mirror ranks it once and replay ranks it twice.</p>
+                <a href="assets/ordered-counts.svg"><img class="comparison" src="assets/ordered-counts.svg" alt="Replay divided by mirror. All 12 ratios of summed request times favor mirror. Mirror lost nine individual calls out of 480."></a>
+                <p>These runs predate the current spill and empty-prefix checks. The separate HTTP study of four variants with Oxigraph used different stores and cache settings. All 256 responses matched typed summaries.</p>
+                <p>{source("bench/vldb/sp2/ordered/README.md", "Group counts and replay")} · {source("bench/vldb/sp2/ordered/README.md#http-peer-study", "HTTP comparison")}</p>"""),
             ("results", "Results and methodology", f"""<ul class="reference-list">
-                <li>{source("bench/results/wd-linux-expanded-01/review/results.md", "WDBench on a billion triples")}</li>
+                <li>{source("docs/competitors.md#checks-without-workload-timings", "Untimed checks, failed qualifications and exclusions")}</li>
+                <li>{source("bench/results/wd-linux-expanded-01/review/results.md", "WDBench with six settings changed together")}</li>
+                <li>{source("bench/results/role-first-01/links/README.md", "Local and inverse position caching")} · {source("bench/results/role-first-01/pages/README.md", "Gap pages and sensitivity to a single graph")}</li>
                 <li>{source("docs/benchmark-overview.md", "Published benchmark tables")}</li>
                 <li>{source("docs/benchmarks.md", "Methodology and workload results")}</li>
                 <li>{source("docs/embedded-store-inventory.md", "Evaluated engines and storage modes")}</li>

@@ -34,8 +34,31 @@ This one build took 1,787.28 seconds. Input, scratch and logs are extra.
 
 Each run attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB cache and a
 1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
-and 32 MiB. The primary V3 reference covers 1,249 queries. Both comparisons ran their
-own P control.
+and 32 MiB. The primary V3 reference covers 1,249 queries.
+
+### Seven direction policies
+
+The [direction study](../bench/results/wd-directions-01/README.md) kept the binary fixed
+within each interface. A baseline and six competitive reachability join (CRJ) policies each ran once
+on Rust IDs and once over HTTP, for **37,212 attempts**. Every pass returned the same 1,236 primary
+matches and 16 further answers checked against supplementary references. Only the primary
+matches enter the figure. The [outcomes](../bench/results/wd-directions-01/tables.md)
+retain all 1,406 remaining assignments per pass, including memory refusals, output caps,
+timeouts and cases outside the blank-node protocol.
+
+![All six alternatives saved time on four path queries. On the remaining 1,232 primary matches each saved time in Rust and took longer over HTTP.](../bench/results/wd-directions-01/contrast.svg)
+
+Negative differences mean less time than the baseline on that interface. An earlier run
+identified the four queries. Removing them is a sensitivity check. For example, requesting
+meetings saved 26.334 s over HTTP across all primary matches but cost an extra 9.580 s
+on the remaining 1,232. The timed passes had no dispatch trace. Compare
+[latency, individual regressions and whole-pass rates](../bench/results/wd-directions-01/metrics.md)
+within an interface. The [release check](../bench/results/wd-directions-01/README.md#verify-the-release)
+verifies the records and regenerates the diagram.
+
+### Combined policies
+
+Two other comparisons varied several controls at once. Each ran its own P control.
 
 | Comparison | Policies | Rust ID matches | HTTP matches |
 | --- | --- | ---: | ---: |
@@ -60,6 +83,7 @@ Run these offline checks from the root of a full checkout with Bash and Python 3
 ```sh
 bash bench/vldb/wdbench/w1_replay.sh
 bash bench/vldb/wdbench/w4_replay.sh
+bash bench/results/wd-directions-01/check.sh
 ```
 
 The [Oxigraph 0.5.14 control](../bench/results/wd-linux-oxigraph-01/README.md) had 39,672 fewer
@@ -79,7 +103,16 @@ blocked all query dispatch, so this run supplies no peer latency comparison.
 - [Grouped counts over ordered strings](optimizer.md#grouped-counts-over-ordered-strings) have an
   [independent checker for eight derived queries](../bench/vldb/sp2/group_counts.md).
   It verifies counts of matching solutions, distinct partners and distinct shared keys.
+  The [serial comparison](../bench/vldb/sp2/ordered/README.md) covers 524 processes and
+  4,192 successful calls. It predates the spill and empty-prefix checks. Only the
+  [HTTP peer study](competitors.md#grouped-counts-over-http) compares engines.
   [Original SP²Bench results](../bench/results/system-sp2-v1/README.md) use different projections.
+- [Positive-path counts](vldb/experiments.md#positive-path-count-replays) start from supplied
+  weights. The [position table](../bench/results/role-first-01/links/README.md) and
+  [gap pages](../bench/results/role-first-01/pages/README.md) used the same development products.
+  With the same 128 KiB budget, 10-bit pages and the `fill` rule took less total count
+  time than single entries on both layouts in every ordinary block. Removing the citations
+  product reversed the median comparison on both layouts.
 
 ## Storage and construction
 

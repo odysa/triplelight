@@ -122,6 +122,51 @@ spurious pairs.
 | Runtime | Admission, release, cancellation, spill and peak counters | Attribute private allocations once. Observe process RSS, cgroup peaks and shared caches separately. |
 | API | Owned RDF terms, IDs or HTTP results | Shared SPARQL semantics, different clocks. Preserve types, language tags, unbound positions, duplicates and applicable ordering. |
 
+### Term identity, grouping and path evidence
+
+These three boundaries can be tested independently of the running
+example. Each has a different condition for applying an optimization.
+
+**Term order.** The [core value encoder](../../crates/triplelight-core/src/value_id.rs)
+(#691) accepts one exact spelling per supported value within a tag.
+An unencodable term must retain its original spelling in the dictionary.
+The integers `"3"^^xsd:integer` and `"03"^^xsd:integer` compare
+numerically equal but remain distinct terms. Unsigned ID order applies
+within a tag. [Mixed numeric cuts](../numeric-filter-cuts.md) require
+the promotion rules. The default disk writer still uses dictionary IDs.
+The [source-order writer study](../../bench/vldb/value_study/README.md)
+uses the separate implementation in #693, held out of the default
+writer. Its measurements apply to those experimental builds.
+
+**Ordered counts.** The opt-in [grouped operator](../optimizer.md#grouped-counts-over-ordered-strings)
+(#729) splits a mandatory pattern at one shared variable. For a strict
+comparison of bound `xsd:string` operands, each shared key contributes the product
+of the left multiplicity and the qualifying right mass to a lower
+label's count. Count the key once if it contributes. For distinct
+partners, take the union across keys. Adding the per-key cardinalities
+would double-count a partner seen under two keys. A proof that the
+arms agree up to renaming lets `mirror` reuse one ranking for both
+directions when counting distinct partners.
+
+Leave `TL_LT_GROUP` unset for ordinary evaluation. The [admission
+checks](../../bench/vldb/sp2/group_counts.md#execution) in #737 return
+to that evaluator when a mandatory fixed prefix is empty or an explicit
+forced-spill threshold accompanies a scratch directory. The directory
+alone permits the optimization. Nonempty prefixes can still join to
+nothing. Record the selected strategy separately from any timed pass.
+
+**Common-goal CRJ.** Leave [`TL_CRJ`](../optimizer.md#competitive-reachability-joins)
+unset for ordinary path evaluation. The opt-in [weighted schedule](../../bench/vldb/crj/composite/MODEL.md) (#721)
+can share one persistent opposite traversal across a fixed demand
+order. A selected delivery costs `p`, plus `q` on the first visit to
+its posting key. Each opposite delivery costs `p + q`. List ends
+count. A completed eligible negative search can publish a closed set
+so later roots skip covered lists. An unfinished search cannot publish
+that certificate. The [packed variant](../../bench/results/crj-packed-01/README.md)
+(#725) changes where pending marks live. Compare it with separate
+marks under the same opposite-first tie rule to isolate memory charges.
+Changing the tie rule can also change deliveries.
+
 ### Where storage and execution can change the bag
 
 The [bound selection experiment](https://github.com/odysa/triplelight/blob/f0200c22a29888e8962f972d724ef52e66ce9f47/bench/vldb/crj/bound_selection.md)
@@ -284,6 +329,25 @@ a positive arrival. The [supplemental tests](role-seed-alias.md)
 exercise that condition on incoming and outgoing aliases.
 The [vector forecast](role-vector.md) checks capacity and
 movement separately, including the old and new tables at lift.
+
+### Reusing positions in the relation worker
+
+In the compressed reader a visited position identifies an endpoint
+and its position in the opposite order. The [single-entry cache](../../bench/results/role-first-01/links/README.md)
+can remember just the endpoint or install the inverse mapping too.
+Both writes compete for slots. Check the identity
+`positions = decoded positions + cache hits` before inferring a
+benefit from inverse hits alone.
+
+[Gap pages](../../bench/results/role-first-01/pages/README.md) cover 16
+positions per direction. The first gap starts at the domain minimum.
+Later gaps start one past the preceding endpoint. Hits and refused
+writes both advance the cursor. Traversal from the start supplies
+this predecessor. An arbitrary seek may lack it. A tag mismatch or
+unrepresentable gap requires decoding. Wider fields leave room for
+fewer pages. The 128 KiB table budget excludes the separate learner,
+cursor state and other allocations. These policies belong to the
+weighted relation worker.
 
 ### Logical operations and cost attribution
 

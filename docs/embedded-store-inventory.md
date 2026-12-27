@@ -2,25 +2,27 @@
 
 This inventory links the measured embedded cohorts and the smaller installation, storage and answer checks.
 A workload enters the timing tables after its declared answer checks pass. Each entry identifies the runtime,
-storage mode and limits of the evidence.
+storage mode and limits of the evidence. See [coverage by interface](competitors.md#coverage-by-interface)
+for embedded and HTTP results, including failed qualifications.
 
 ## Completed evidence
 
 | Candidate/configuration | Actual evidence | Remaining limit |
 |---|---|---|
-| TripleLight Python disk / DuckDB typed-triples SQL | [Python cohort]((internal link removed)): all 1,104 scheduled requests pass selected gates across BI10M and aggregate LUBM/WatDiv; two registered passes. | Historical source e2e9cb2f, Python 3.11.18. DuckDB SQL is hand-authored BI/scoped aggregate translation, not R2RML. |
+| TripleLight Python disk / DuckDB typed-triples SQL | The [Python study](benchmark-overview.md#embedded-in-process-python-api) recorded 1,104 passing requests over two passes of BI10M and aggregate LUBM and WatDiv. | Historical source `e2e9cb2f`, Python 3.11.18. DuckDB ran hand-authored SQL for these workloads. |
 | PyOxigraph 0.5.13 disk | Same Python report: LUBM/WatDiv aggregate pairs admitted and scored. | BI qualification stopped at the 900-second whole-phase cap after 11/60 responses. Tiny nine-term fixture returned eight groups. No eligible BI total. |
-| TripleLight Node disk / quadstore 15.4.2 + Comunica 6.3.1 + LevelDB | [Node cohort]((internal link removed)): completed v2 has 864 passing requests; quadstore WatDiv admitted/scored alongside TripleLight. | Quadstore BI/LUBM not admitted. The stopped v1 cap outcome and separately registered increased v2 cap remain disclosed. |
+| TripleLight Node disk / quadstore 15.4.2 + Comunica 6.3.1 + LevelDB | The [Node.js study](benchmark-overview.md#embedded-in-process-nodejs-api) recorded 864 passing requests in the second run. Quadstore qualified alongside TripleLight on WatDiv after a separately registered increase in the time limit. | The first WatDiv attempt hit the limit. BI and LUBM remained ineligible for quadstore. |
 | Oxigraph JS 0.5.13 memory/WASM | Same Node report: LUBM/WatDiv admitted/scored as a separate memory group. | BI stopped at the 1,800-second whole-phase cap after 11/60 passing answers. Tiny term-identity limitation remains; projection columns in this adapter come from frozen references, not an independent empty-result API check. |
-| Jena TDB2 6.2.0 | [Native Java cohort]((internal link removed)): BI10M and both aggregate workloads scored. | Separate JVM session; no TripleLight Java binding evaluated in that cohort. Earlier tiny noncanonical-integer identity limitation is retained. |
+| Jena TDB2 6.2.0 | The [Java study](benchmark-overview.md#embedded-jvm-baselines-java-api-no-triplelight-row) scored BI10M and both aggregate workloads. | This session predates TripleLight’s Java binding. The earlier small fixture exposed a noncanonical integer identity issue. |
 | RDF4J 5.3.2 NativeStore / LMDBStore | Same JVM cohort: both aggregate workloads admitted/scored. | BI fails admission on 12 q5 instances per backend; no BI total. Native uses prepared clones; LMDB imports fresh each phase outside query time. |
 | RDF4J 5.3.2 MemoryStore | Same JVM cohort: aggregate workloads admitted/scored in a separate memory group. | BI q5 admission failures; no memory/disk pooling. Whole JVM cohort has 1,272 passing collected answers. |
-| HDT 3.0.10 + Jena 4.3.2 | [Standalone HDT report]((internal link removed)): 408 passing requests across BI/LUBM/WatDiv and tested portable replay. | Compressed read-only triple storage with Jena query lineage, older Jena and separate session; not an independent SPARQL implementation or a TDB2 version comparison. |
-| Oxiland 0.13.0 source eb5aa762, memory / Fjall | [Installation and qualification]((internal link removed)): Linux ARM64 source build succeeds. Native iterator and serialized API tested. | Both modes return eight groups instead of nine and fail sameTerm; native iterator lacks empty-result projection metadata. No workload timing. Oxigraph query lineage. |
+| HDT 3.0.10 + Jena 4.3.2 | The [standalone HDT study](benchmark-overview.md#embedded-hdt-baseline-java-api-separate-session-no-triplelight-row) recorded 408 passing requests across BI, LUBM and WatDiv and tested portable replay. | Compressed read-only storage used Jena for SPARQL. The JVM study used a newer Jena release in a separate session. |
+| Oxiland 0.13.0 source eb5aa762, memory / Fjall | A Linux ARM64 build exercised the native iterator and the serialized API. Only the summary is available here. | Both modes return eight groups instead of nine and fail `sameTerm`. The native iterator lacks empty-result projection metadata. No workload timing. Oxigraph query lineage. |
 | Redland 1.0.17 / Rasqal 0.9.33 / Raptor 2.0.16, native C memory adapter | Linux ARM64 installation and nine-row manual smoke complete. Shared frozen group query yields four groups instead of Jena's nine in both sparql and sparql11-query. ASK controls pass. | Empty projection/unbound JSON limitations; evaluator versus serializer not isolated. No workload timing. Actual executable/library hashes preserved; apt repository snapshot was not pinned. |
-| LadybugDB property-graph mapping | Historical mapped cohorts plus [new within-Ladybug generic/hybrid Explore comparison]((internal link removed)). | SQL/property-graph mapping, not native RDF/SPARQL. New Explore mapping study has different scope and no new cross-engine comparison. |
+| LadybugDB property-graph mapping | [Mapped workloads](benchmarks.md#embedded-in-process-triplelight-vs-ladybugdb) and a [generic versus hybrid Explore comparison](ladybug-hybrid-explore-v1/README.md). | These are property-graph mappings. The later Explore study used LadybugDB alone. |
 
-The [JVM report and replay evidence]((internal link removed)) are available separately; its registered freeze is f888a81224b063a2fdc98137a7b52961007f2c99ebd469e47118cd352a41a8df. This inventory copies no timing observations into a new session. All selected answer gates are bounded checks, not general conformance certification. Missing totals are not zeros or measured losses.
+The historical JVM registration has SHA-256 `f888a81224b063a2fdc98137a7b52961007f2c99ebd469e47118cd352a41a8df`.
+The linked summaries report separate sessions. Missing totals carry no score.
 
 ## Index layouts in the benchmarks
 
@@ -30,12 +32,12 @@ observed layouts from published product defaults.
 | Profile | Layout evidence |
 |---|---|
 | TripleLight external disk, BSBM-100M | The RDFSNAP4 store contains six triple-order files and one unified dictionary. [Raw file lengths and build receipts](unified-dictionary-100m-v1/README.md) |
-| DuckDB typed-triples SQL, disk Python and analytical HTTP | One triples table stores the subject, predicate and typed object struct. The loader creates no ART index. DuckDB builds automatic min-max zonemaps. [Python cohort]((internal link removed)) · [DuckDB index types](https://duckdb.org/docs/2.0/sql/indexes) |
+| DuckDB typed-triples SQL, disk Python and analytical HTTP | One triples table stores the subject, predicate and typed object struct. The loader creates no ART index. DuckDB builds automatic min-max zonemaps. [Python study](benchmark-overview.md#embedded-in-process-python-api) · [DuckDB index types](https://duckdb.org/docs/2.0/sql/indexes) |
 | QLever, three retained preparation builds | All six main orders appear in the LUBM-100, WatDiv and BSBM BI 100M index inventories. Each also contains internal indexes and vocabularies. [File lengths and preparation intervals](benchmark-index-receipts.json) |
 | Jena TDB2 6.2.0, native Java tiny fixture | The retained B+ tree filenames show SPO, POS and OSP for triples, and GSPO, GPOS, GOSP, SPOG, POSG and OSPG for quads. The observation applies to the tiny fixture. [File inventory](benchmark-index-receipts.json) |
 | Oxigraph and PyOxigraph disk | The upstream RocksDB design documents SPO, POS and OSP for default-graph triples and six orders for named-graph quads. This describes the disk design. The in-memory backends use different structures. [Oxigraph architecture](https://github.com/oxigraph/oxigraph/wiki/Architecture#how-are-data-encoded-in-rocksdb) |
 | Virtuoso 7 HTTP | The documented default has two full quad indexes, PSOG and POGS, and three partial indexes, SP, OP and GS. The benchmark receipts do not bind the full index catalog for each historical run. [Virtuoso index scheme](https://docs.openlinksw.com/virtuoso/rdfperfrdfscheme/) |
-| RDF4J NativeStore | Its documented defaults are SPOC and POSC. The measured workload profile did not use the defaults: it created the store with the index list `spoc,posc,ospc`, three orders (receipt: `rows[3]` and `rows[4]`, constructor argument in `source/Rdf4jEngine.java`). The [native Java cohort]((internal link removed)) also covers separate LMDBStore and MemoryStore profiles. [Receipt supplement](benchmark-index-receipts-supplement.json) (SHA-256 `05e17cc4…`) · [RDF4J storage configuration](https://rdf4j.org/documentation/reference/configuration/#native-store) |
+| RDF4J NativeStore | Its documented defaults are SPOC and POSC. The measured profile used three orders, `spoc,posc,ospc` (`rows[3]` and `rows[4]` record the constructor argument in `source/Rdf4jEngine.java`). The [Java study](benchmark-overview.md#embedded-jvm-baselines-java-api-no-triplelight-row) also covers separate LMDBStore and MemoryStore profiles. [Receipt supplement](benchmark-index-receipts-supplement.json) (SHA-256 `05e17cc4…`) · [RDF4J storage configuration](https://rdf4j.org/documentation/reference/configuration/#native-store) |
 
 The two RDFSNAP4 BSBM-100M builds have the same file lengths. Their six orders occupy 3,316,099,215 bytes,
 the dictionary 4,620,210,974 bytes and the manifest 232 bytes. The preceding format used two dictionary files.
@@ -44,15 +46,20 @@ a 36.7% reduction. The new builds took 706.3 s and 704.3 s. [Raw old build](unif
 · [Raw new builds](unified-dictionary-100m-v1/raw/2-new.result.json) and
 [second new build](unified-dictionary-100m-v1/raw/3-new.result.json)
 
-The planned DuckDB experiment compares the existing one-table layout with six sorted copies. A fixed-SPO arm
-and a routed arm use the same six-copy database. Sorted DuckDB tables provide different access paths from
-TripleLight's seekable indexes. The experiment is still in preparation.
+The DuckDB layout checks compared a single table with six sorted copies.
+The fixed-SPO and routed queries shared one six-copy database.
+[All three layouts](index-layout-watdiv-bi-laptop-v1/README.md) passed the WatDiv
+and BI qualification rules. Each had only 24 exact typed matches out of 60 BI calls.
+The study collected no query timings.
 
 ## Existing evidence paths and provenance
 
-The original working list and Redland raw evidence are retained in the reviewer's workspace. The first frozen-fixture attempt preserves a non-UTF-8 harness failure; the second contains the completed raw outputs, identities and checks. The executable/library manifest has SHA-256 92a868cfcfaf31ffa3b17da3f6d6e8225ca3628d28b740b029a07c6a5b7d5f3f. Those records were read without changing them. This reconciliation is not a new independent runtime replay of Redland.
+The Redland summary retains a non-UTF-8 harness failure and a second completed run.
+The executable and library manifest has SHA-256 `92a868cfcfaf31ffa3b17da3f6d6e8225ca3628d28b740b029a07c6a5b7d5f3f`.
+The underlying Redland records are unavailable for independent replay here.
 
-Sources reconciled for this inventory are the linked Python, Node, JVM and HDT/Oxiland reports, plus the retained original working list and Redland records. Each report retains source/runtime/query/gate identities, failed admission history, timing boundaries and raw evidence. Runtime and storage groups stay separate.
+The historical tables summarize the available checks. Follow each linked registration for
+the answer rules, failures and timing boundaries of that session.
 
 ## Remaining candidates and next actions
 
@@ -74,8 +81,8 @@ Sources reconciled for this inventory are the linked Python, Node, JVM and HDT/O
 | GraphDB embedded | GraphDB 11.5 documents the embedded RDF4J runtime in its public Maven repository. [Vendor Maven documentation](https://graphdb.ontotext.com/documentation/11.5/maven-artifacts.html) | Licence-restricted. The embedded runtime requires a separate GraphDB licence. Excluded from the benchmark. Installation and qualification require an owner-provided licence. |
 | RDFox embedded Java | RDFox documents an ARM64 Java API and a time-limited licence. [Vendor requirements](https://docs.oxfordsemantic.tech/7.7/features-and-requirements.html) | Licence-restricted. Evaluation terms limit benchmark publication. Excluded from the benchmark. Installation and qualification require an owner-provided licence. [Vendor evaluation terms](https://www.oxfordsemantic.tech/rdfox-evaluation-license) |
 | Oxilite 0.10.0 | [Project source](https://github.com/Volland/oxilite) describes native SQLite storage, a SPARQL-to-SQL compiler and Oxigraph-family components/fallback evaluator. | [Pinned macOS ARM64 tiny qualification](oxilite-tiny-qualification-v1/README.md): all 24 observations pass across memory, disk-load and separate-process disk-reopen; native typed terms, counts, projections and unbound/ASK controls pass. All saved explain outputs report fully compiled SQL, a compiler diagnostic rather than runtime tracing. Bundled SQLite version unobserved. A separate [Linux ARM64 platform qualification](oxilite-linux-tiny-qualification-v1/README.md), CPython 3.11.18 in a pinned container, also passes all 24 tiny observations, with persisted data on a macOS virtiofs bind mount; the profiles are not pooled. A separate [LUBM-100 import attempt](oxilite-lubm100-resource-stop-v1/README.md) hit the 12 GiB memory limit before returning a triple count. Reopen and all 30 query labels were skipped. |
-| Ontop / DuckDB JDBC | [Official connector documentation](https://ontop-vkg.org/guide/databases/duckdb.html) describes an established DuckDB mapping route. | [Pinned tiny qualification](ontop-tiny-qualification-v1/README.md): Ontop 5.5.0 / DuckDB JDBC 1.5.6.0 / actual Java 25.0.5.1+2 on macOS ARM64 completes 13 cases; twelve pass and COUNT(DISTINCT) returns integer 8, expected 9. Plain, DISTINCT and grouped bags preserve all nine terms. The [four-profile diagnostic](ontop-distinct-diagnostic-v3/README.md) shows that the reformulated count uses only the lexical column in this mapping. Subject and predicate positions rule out the illustrated IRI–literal collision in 35 of 36 aggregate labels with COUNT(DISTINCT). WatDiv `distinct_L2.rq` needs a mapped-domain check. The full mapping and workload timings are pending. Separate from the DuckDB Python extension; no SQLite support inference. |
-| DuckDB RDF extension / experimental SQLite adapter | [Official extension page](https://duckdb.org/community_extensions/extensions/rdf); source/docs linked in task46 protocol. | [Thirteen-control qualification report]((internal link removed)) now completed: plain projection and both counts lose one of nine terms; typed projection and DISTINCT discriminator preserve nine. SQLite has ten execution errors and three passing controls. No timing; failed v1 setup and the v2 lock/cache incident are retained. Task46 remains open for another qualified route. |
+| Ontop / DuckDB JDBC | [Official connector documentation](https://ontop-vkg.org/guide/databases/duckdb.html) describes an established DuckDB mapping route. | In the [small qualification](ontop-tiny-qualification-v1/README.md) on macOS ARM64, Ontop 5.5.0 with DuckDB JDBC 1.5.6.0 and Java 25.0.5.1+2 passed 12 of 13 cases. COUNT(DISTINCT) returned 8 against an expected 9. Plain, DISTINCT and grouped bags preserve all nine terms. The [four-profile diagnostic](ontop-distinct-diagnostic-v3/README.md) shows that the reformulated count uses only the lexical column in this mapping. Subject and predicate positions rule out the illustrated IRI–literal collision in 35 of 36 aggregate labels with COUNT(DISTINCT). WatDiv `distinct_L2.rq` needs a mapped-domain check. The later [grounded mapping](ontop-grounded-aggregates-v1/README.md) qualified 71 aggregate queries using a separate JDBC configuration. |
+| DuckDB RDF extension / experimental SQLite adapter | [Official extension page](https://duckdb.org/community_extensions/extensions/rdf) | In the [13-control qualification](r2rml-tiny-qualification-v1/README.md), plain projection and both counts lost one of nine terms. Typed projection and the DISTINCT discriminator preserved nine. SQLite had ten execution errors and three passing controls. The report retains the failed setup and lock incident. No timings. |
 
 The initial candidate list was not exhaustive. A maintenance label alone is not an installation failure: additional historical libraries should be evaluated by version, API and distribution availability. Existing Virtuoso/QLever server cohorts do not supply embedded latency evidence. Further discovered plugins are recorded as candidates rather than being represented as tested engines.
 
@@ -91,13 +98,13 @@ The initial candidate list was not exhaustive. A maintenance label alone is not 
   passed all 30 exact typed checks per engine after both Blazegraph and TripleLight reopened with
   13,409,395 triples. This follows the [nine-triple fixture](blazegraph-matched-java25-qualification-v1/README.md).
   Query timing requires a separate registration.
-- The Ontop workload mapping will qualify the remaining aggregate and BI queries against their reference
-  answers. The [distinct-count diagnostic](ontop-distinct-diagnostic-v3/README.md) explains why WatDiv
-  `distinct_L2.rq` needs a separate domain check.
+- The [Ontop aggregate checks](ontop-grounded-aggregates-v1/README.md) matched 30 LUBM and 41 WatDiv
+  answers, excluding [one distinct-count query](ontop-distinct-diagnostic-v3/README.md). The
+  [BI run](ontop-bi-qualification-v1/README.md) timed out on the first query and left 59 unvisited.
 - The [Ontop production-schema qualification](ontop-production-view-v2/README.md) passed four
   required typed checks on a nine-row DuckDB fixture using a view that exposes the object fields as
   columns. Direct nested-field mapping stopped at initialization. The mixed-term distinct count
-  returned 8 against a typed reference of 9. Workload admission and timing remain pending.
+  returned 8 against a typed reference of 9. This fixture supplied no workload timings.
 - The [LUBM-100 DuckDB layout qualification](duckdb-layout-lubm100-v1/README.md) passed all 90 typed
   checks across the single-table, fixed-SPO and routed arms. All six sorted tables reopened with
-  13,409,395 rows and matched the control relation. WatDiv and BSBM BI qualification remain pending.
+  13,409,395 rows and matched the control relation. The WatDiv and BI checks appear above.

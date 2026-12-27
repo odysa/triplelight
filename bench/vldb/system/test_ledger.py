@@ -3,6 +3,7 @@ import json
 import unittest
 
 import ledger
+import recent
 
 
 class Ledger(unittest.TestCase):
@@ -137,3 +138,36 @@ class Ledger(unittest.TestCase):
         d["hdt_matches"] += d["hdt_count_only"]
         with self.assertRaisesRegex(ValueError, "independent comparison"):
             list(ledger.subgroup(c))
+
+
+class RecentLedger(unittest.TestCase):
+    def test_signed_comparison_uses_pairs_and_keeps_ties(self):
+        data = {"count_ns": {"a": {"blocks": [1, 10, 200]}, "b": {"blocks": [1, 20, 1]}}}
+        self.assertEqual(recent._ratio(data, "a/b", 3), "1.0000 (1/3)")
+        data["count_ns"]["b"]["blocks"][0] = 0
+        with self.assertRaisesRegex(ValueError, "positive clocks"):
+            recent._ratio(data, "a/b", 3)
+
+    def test_paired_rows_cannot_be_replaced_or_dropped(self):
+        rows = recent._rows(ledger.RESULTS.parent / "vldb/sp2/ordered/full01/paired.tsv")
+        with self.assertRaisesRegex(ValueError, "roster"):
+            list(recent._ordered_cells(rows[:-1] + [rows[0]]))
+        for row in rows:
+            row["shared"] = "0"
+        with self.assertRaisesRegex(ValueError, "denominator"):
+            list(recent._ordered_cells(rows))
+
+    def test_direction_ranges_preserve_incomplete_passes_and_signed_changes(self):
+        path = ledger.RESULTS / "wd-directions-01/contrast.json"
+        records = json.loads(path.read_bytes())
+        rows = list(recent._direction_rows(records))
+        self.assertEqual(rows[0][2], "-10.269 to -4.038")
+        self.assertEqual(rows[1][2], "+1.303 to +9.580")
+        self.assertEqual(rows[0][-1], "87 to 119")
+        records["meeting-ids"]["outcomes"].pop("timeout")
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            list(recent._direction_rows(records))
+        records = json.loads(path.read_bytes())
+        records["paired-http"]["contrast"]["rest_ns"] += 1
+        with self.assertRaisesRegex(ValueError, "split"):
+            list(recent._direction_rows(records))
