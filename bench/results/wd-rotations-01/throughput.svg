@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1168" height="611" viewBox="0 0 1168 611" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, Liberation Sans, sans-serif">
+<title id="title">Verified queries per second on ten WDBench cases</title>
+<desc id="description">Each row gives V3 matches, then rates for Rust IDs cold, Rust IDs repeat, HTTP cold and HTTP repeat. Full session durations include timeouts. baseline, 63 of 70 per column, 0.085, 0.086, 0.085, 0.086. forward, 70 of 70 per column, 0.429, 0.481, 0.443, 0.488. heuristic, 70 of 70 per column, 0.434, 0.470, 0.442, 0.481. meeting, 70 of 70 per column, 0.431, 0.479, 0.436, 0.487. reverse, 70 of 70 per column, 0.376, 0.415, 0.392, 0.415. paired, 70 of 70 per column, 0.434, 0.475, 0.439, 0.489. independent, 70 of 70 per column, 0.375, 0.407, 0.381, 0.417.</desc>
+<rect width="1168" height="611" fill="white"/>
+<text x="28" y="42" font-size="31" fill="#112f46" font-weight="700" text-anchor="start">Verified queries per second on ten WDBench cases</text>
+<text x="28" y="75" font-size="20" fill="#415d71" font-weight="400" text-anchor="start">Linux · Seven blocks of ten queries per cell. Session time includes startup, answer checks and timeouts.</text>
+<text x="460" y="119" font-size="23" fill="#112f46" font-weight="700" text-anchor="middle">Embedded Rust IDs</text>
+<line x1="250" y1="133" x2="670" y2="133" stroke="#415d71"/>
+<text x="924" y="119" font-size="23" fill="#112f46" font-weight="700" text-anchor="middle">HTTP</text>
+<line x1="714" y1="133" x2="1134" y2="133" stroke="#415d71"/>
+<text x="28" y="181" font-size="18" fill="#415d71" font-weight="700" text-anchor="start">Policy</text>
+<text x="225" y="162" font-size="17" fill="#415d71" font-weight="700" text-anchor="end">V3 matches</text>
+<text x="225" y="182" font-size="16" fill="#415d71" font-weight="400" text-anchor="end">per cell</text>
+<rect x="16" y="202" width="1136" height="46" fill="#fff4e6"/>
+<line x1="692" y1="98" x2="692" y2="519" stroke="#c9d7df"/>
+<text x="349" y="161" font-size="19" fill="#185a96" font-weight="700" text-anchor="middle">Cold</text>
+<text x="250" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0</text>
+<line x1="250" y1="196" x2="250" y2="517" stroke="#8ca4b3"/>
+<text x="316" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.25</text>
+<line x1="316" y1="196" x2="316" y2="517" stroke="#c9d7df"/>
+<text x="382" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.50</text>
+<line x1="382" y1="196" x2="382" y2="517" stroke="#c9d7df"/>
+<text x="573" y="161" font-size="19" fill="#006f62" font-weight="700" text-anchor="middle">Repeat</text>
+<text x="474" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0</text>
+<line x1="474" y1="196" x2="474" y2="517" stroke="#8ca4b3"/>
+<text x="540" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.25</text>
+<line x1="540" y1="196" x2="540" y2="517" stroke="#c9d7df"/>
+<text x="606" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.50</text>
+<line x1="606" y1="196" x2="606" y2="517" stroke="#c9d7df"/>
+<text x="813" y="161" font-size="19" fill="#185a96" font-weight="700" text-anchor="middle">Cold</text>
+<text x="714" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0</text>
+<line x1="714" y1="196" x2="714" y2="517" stroke="#8ca4b3"/>
+<text x="780" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.25</text>
+<line x1="780" y1="196" x2="780" y2="517" stroke="#c9d7df"/>
+<text x="846" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.50</text>
+<line x1="846" y1="196" x2="846" y2="517" stroke="#c9d7df"/>
+<text x="1037" y="161" font-size="19" fill="#006f62" font-weight="700" text-anchor="middle">Repeat</text>
+<text x="938" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0</text>
+<line x1="938" y1="196" x2="938" y2="517" stroke="#8ca4b3"/>
+<text x="1004" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.25</text>
+<line x1="1004" y1="196" x2="1004" y2="517" stroke="#c9d7df"/>
+<text x="1070" y="187" font-size="15" fill="#415d71" font-weight="400" text-anchor="middle">0.50</text>
+<line x1="1070" y1="196" x2="1070" y2="517" stroke="#c9d7df"/>
+<text x="28" y="231" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">baseline</text>
+<text x="225" y="231" font-size="18" fill="#973a07" font-weight="700" text-anchor="end">63/70</text>
+<g id="baseline-ids-cold">
+<rect x="250" y="217" width="22.388" height="16" fill="#185a96"/>
+<text x="448" y="231" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.085</text>
+</g>
+<g id="baseline-ids-repeat">
+<rect x="474" y="217" width="22.651" height="16" fill="#006f62"/>
+<text x="672" y="231" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.086</text>
+</g>
+<g id="baseline-http-cold">
+<rect x="714" y="217" width="22.405" height="16" fill="#185a96"/>
+<text x="912" y="231" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.085</text>
+</g>
+<g id="baseline-http-repeat">
+<rect x="938" y="217" width="22.781" height="16" fill="#006f62"/>
+<text x="1136" y="231" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.086</text>
+</g>
+<text x="28" y="276" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">forward</text>
+<text x="225" y="276" font-size="18" fill="#112f46" font-weight="400" text-anchor="end">70/70</text>
+<g id="forward-ids-cold">
+<rect x="250" y="262" width="113.228" height="16" fill="#185a96"/>
+<text x="448" y="276" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.429</text>
+</g>
+<g id="forward-ids-repeat">
+<rect x="474" y="262" width="126.990" height="16" fill="#006f62"/>
+<text x="672" y="276" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.481</text>
+</g>
+<g id="forward-http-cold">
+<rect x="714" y="262" width="116.863" height="16" fill="#185a96"/>
+<text x="912" y="276" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.443</text>
+</g>
+<g id="forward-http-repeat">
+<rect x="938" y="262" width="128.760" height="16" fill="#006f62"/>
+<text x="1136" y="276" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.488</text>
+</g>
+<text x="28" y="321" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">heuristic</text>
+<text x="225" y="321" font-size="18" fill="#112f46" font-weight="400" text-anchor="end">70/70</text>
+<g id="heuristic-ids-cold">
+<rect x="250" y="307" width="114.524" height="16" fill="#185a96"/>
+<text x="448" y="321" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.434</text>
+</g>
+<g id="heuristic-ids-repeat">
+<rect x="474" y="307" width="124.084" height="16" fill="#006f62"/>
+<text x="672" y="321" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.470</text>
+</g>
+<g id="heuristic-http-cold">
+<rect x="714" y="307" width="116.678" height="16" fill="#185a96"/>
+<text x="912" y="321" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.442</text>
+</g>
+<g id="heuristic-http-repeat">
+<rect x="938" y="307" width="126.992" height="16" fill="#006f62"/>
+<text x="1136" y="321" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.481</text>
+</g>
+<text x="28" y="366" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">meeting</text>
+<text x="225" y="366" font-size="18" fill="#112f46" font-weight="400" text-anchor="end">70/70</text>
+<g id="meeting-ids-cold">
+<rect x="250" y="352" width="113.804" height="16" fill="#185a96"/>
+<text x="448" y="366" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.431</text>
+</g>
+<g id="meeting-ids-repeat">
+<rect x="474" y="352" width="126.377" height="16" fill="#006f62"/>
+<text x="672" y="366" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.479</text>
+</g>
+<g id="meeting-http-cold">
+<rect x="714" y="352" width="114.994" height="16" fill="#185a96"/>
+<text x="912" y="366" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.436</text>
+</g>
+<g id="meeting-http-repeat">
+<rect x="938" y="352" width="128.514" height="16" fill="#006f62"/>
+<text x="1136" y="366" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.487</text>
+</g>
+<text x="28" y="411" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">reverse</text>
+<text x="225" y="411" font-size="18" fill="#112f46" font-weight="400" text-anchor="end">70/70</text>
+<g id="reverse-ids-cold">
+<rect x="250" y="397" width="99.183" height="16" fill="#185a96"/>
+<text x="448" y="411" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.376</text>
+</g>
+<g id="reverse-ids-repeat">
+<rect x="474" y="397" width="109.631" height="16" fill="#006f62"/>
+<text x="672" y="411" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.415</text>
+</g>
+<g id="reverse-http-cold">
+<rect x="714" y="397" width="103.395" height="16" fill="#185a96"/>
+<text x="912" y="411" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.392</text>
+</g>
+<g id="reverse-http-repeat">
+<rect x="938" y="397" width="109.484" height="16" fill="#006f62"/>
+<text x="1136" y="411" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.415</text>
+</g>
+<text x="28" y="456" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">paired</text>
+<text x="225" y="456" font-size="18" fill="#112f46" font-weight="400" text-anchor="end">70/70</text>
+<g id="paired-ids-cold">
+<rect x="250" y="442" width="114.665" height="16" fill="#185a96"/>
+<text x="448" y="456" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.434</text>
+</g>
+<g id="paired-ids-repeat">
+<rect x="474" y="442" width="125.274" height="16" fill="#006f62"/>
+<text x="672" y="456" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.475</text>
+</g>
+<g id="paired-http-cold">
+<rect x="714" y="442" width="116.027" height="16" fill="#185a96"/>
+<text x="912" y="456" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.439</text>
+</g>
+<g id="paired-http-repeat">
+<rect x="938" y="442" width="129.017" height="16" fill="#006f62"/>
+<text x="1136" y="456" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.489</text>
+</g>
+<text x="28" y="501" font-size="19" fill="#112f46" font-weight="400" text-anchor="start">independent</text>
+<text x="225" y="501" font-size="18" fill="#112f46" font-weight="400" text-anchor="end">70/70</text>
+<g id="independent-ids-cold">
+<rect x="250" y="487" width="99.059" height="16" fill="#185a96"/>
+<text x="448" y="501" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.375</text>
+</g>
+<g id="independent-ids-repeat">
+<rect x="474" y="487" width="107.389" height="16" fill="#006f62"/>
+<text x="672" y="501" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.407</text>
+</g>
+<g id="independent-http-cold">
+<rect x="714" y="487" width="100.605" height="16" fill="#185a96"/>
+<text x="912" y="501" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.381</text>
+</g>
+<g id="independent-http-repeat">
+<rect x="938" y="487" width="110.040" height="16" fill="#006f62"/>
+<text x="1136" y="501" font-size="19" fill="#112f46" font-weight="700" text-anchor="end">0.417</text>
+</g>
+<line x1="28" y1="530" x2="1140" y2="530" stroke="#c9d7df"/>
+<text x="28" y="558" font-size="18" fill="#112f46" font-weight="700" text-anchor="start">1,932 of 1,960 attempts matched V3. Baseline timed out on c2rpqs/143 in all seven blocks of each column.</text>
+<text x="28" y="586" font-size="18" fill="#415d71" font-weight="400" text-anchor="start">Before cold launches, six store files had no resident pages. Repeat used a fresh process without eviction.</text>
+</svg>

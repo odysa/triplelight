@@ -327,6 +327,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check all 37212 direction-policy outcomes and regenerate the WDBench comparison
         run: bash bench/results/wd-directions-01/check.sh
+      - name: Replay seven rotations on the ten WDBench path queries
+        run: bash bench/results/wd-rotations-01/check.sh
       - name: Reconcile activations, posting costs and recovered answers
         run: |
           (cd bench/results/wd-activation-01 && python3 -IB -W error replay.py && python3 -IB -W error test_replay.py)
