@@ -612,6 +612,17 @@ jobs:
       - name: Check SP2Bench references, isolated ASK and storage factorial
         run: |
           python3 -B -m unittest discover -s bench/vldb/sp2
+          (
+            cd bench/vldb/sp2/ordered
+            python3 -IB replay.py full01 \
+              --sha256 a8da56c52ad7199df5040b1667012ff544a298a0ccf67b33e4b47dcb50022755 \
+              --policy-sha256 e926e3db12c7b197b317f29d22d86f29e71b26bc768f339cff4a93f63eab53de \
+              --release-sha256 84798f6c9cc4b99d2b1f5168fd06e738815ce1616bcfb10fe9407ee27839b104
+            python3 -IB test_authority.py
+            python3 -IB test_replay.py
+            python3 -IB test_evidence.py
+            python3 -IB chart.py
+          )
           bash -n bench/vldb/sp2/replay.sh
       - name: Check YAGO subset, typed votes and logical path bounds offline
         run: |

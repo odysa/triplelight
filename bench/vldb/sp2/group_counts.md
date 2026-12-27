@@ -7,6 +7,12 @@ solution mappings, one counts distinct partners, one counts distinct
 journals, and one requests all three. Keep their measurements separate
 from upstream Q4.
 
+[Replay the 4,192 recorded calls](ordered/README.md) to compare both Rust
+interfaces with the HTTP service on the same derived queries. The timings
+predate the forced-spill and empty-prefix checks. Running the generator
+alone prints the expected reference digests. Actual answers need a
+separate `--check` for each recorded folder.
+
 ## Query semantics
 
 For journal j and name x let L(j,x) count witnesses in the first arm.
