@@ -97,6 +97,12 @@ fn missing_constant() {
         ?b <urn:k> ?j . ?b <urn:missing> ?y FILTER(?x < ?y)
     } GROUP BY ?x";
     assert!(run(&store, q, &opts, None).is_empty());
+    // The term exists as an object, but no triple uses it as a predicate.
+    let absent = q.replace("<urn:missing>", "<urn:A>");
+    assert!(run(&store, &absent, &opts, None).is_empty());
+    // Both terms occur in these positions, but never together.
+    let absent_pair = q.replace("?b <urn:missing> ?y", "?b <urn:n> ?y . ?b <urn:p> <urn:K>");
+    assert!(run(&store, &absent_pair, &opts, None).is_empty());
     let report = budget.report().unwrap();
     assert_eq!(report.flat_rows, 0);
     assert_eq!(report.refusals, 0);
@@ -117,6 +123,34 @@ fn exercise(mode: &str) {
     missing_constant();
     let wanted = [("A", &[5, 2, 2][..]), ("a", &[1, 1, 1][..])];
     expect(&run(&store, QUERY, &opts, active.then_some(mode)), &wanted);
+    // Compare strings lexically, but keep both RDF terms for the same integer.
+    let mut triples = Vec::new();
+    for lexical in ["01", "1"] {
+        let key = Literal::new_typed_literal(lexical, triplelight_rdf::vocab::xsd::INTEGER);
+        for label in ["10", "2"] {
+            let subject = iri(&format!("urn:article:{lexical}:{label}"));
+            triples.push((subject.clone(), iri("urn:in"), key.clone().into()));
+            triples.push((subject, iri("urn:label"), text(label)));
+        }
+    }
+    let lexical = MemSnap::new(&triples);
+    expect(
+        &run(&lexical, QUERY, &opts, active.then_some(mode)),
+        &[("10", &[2, 1, 2])],
+    );
+    // The threshold only forces the spill path with a scratch directory.
+    for (budget, forced) in [
+        (MemoryBudget::spilling(8 << 20).with_spill_rows(0), true),
+        (MemoryBudget::new(8 << 20).with_spill_rows(0), false),
+    ] {
+        let control = Options {
+            memory_budget: Some(&budget),
+            ..Options::default()
+        };
+        let expected = (active && !forced).then_some(mode);
+        expect(&run(&store, QUERY, &control, expected), &wanted);
+        assert_eq!(budget.used(), 0);
+    }
     let reverse = QUERY
         .replace("SELECT ?x", "SELECT ?y")
         .replace("DISTINCT ?y", "DISTINCT ?x")
@@ -149,7 +183,10 @@ fn exercise(mode: &str) {
     // A direct aggregate alias may reuse a hidden witness slot.
     // Distinct input identity and bag multiplicity remain independent.
     let aliases = QUERY.replace("AS ?d", "AS ?y").replace("AS ?k", "AS ?g");
-    expect(&run(&store, &aliases, &opts, active.then_some(mode)), &wanted);
+    expect(
+        &run(&store, &aliases, &opts, active.then_some(mode)),
+        &wanted,
+    );
     let unbound = QUERY.replace("COUNT(*)", "COUNT(?absent)");
     expect(
         &run(&store, &unbound, &opts, None),

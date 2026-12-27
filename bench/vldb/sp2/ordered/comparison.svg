@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1068" height="662" viewBox="0 0 1068 662" role="img" aria-labelledby="title description">
+<title id="title">Grouped counts with one ranked list</title>
+<desc id="description">SP²Bench Q4 variants  ·  Replay time divided by mirror time  ·  Above 1 favors mirror. Circles show first requests, squares show repeat requests and diamonds cover both sweeps including process overhead.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect width="1068" height="662" rx="15" fill="#FAFCFD"/>
+<text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">Grouped counts with one ranked list</text>
+<text x="28" y="76" font-size="20" fill="#405667" font-weight="400" text-anchor="start">SP²Bench Q4 variants  ·  Replay time divided by mirror time  ·  Above 1 favors mirror</text>
+<path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
+<text x="28" y="138" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Scale</text>
+<text x="116" y="138" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Mode</text>
+<text x="810" y="138" font-size="18" fill="#00665E" font-weight="700" text-anchor="end">First</text>
+<text x="914" y="138" font-size="18" fill="#275D94" font-weight="700" text-anchor="end">Repeat</text>
+<text x="1040" y="138" font-size="18" fill="#9C491B" font-weight="700" text-anchor="end">Process</text>
+<text x="294.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.0</text>
+<path d="M294.0 154V563" stroke="#405667"/>
+<text x="356.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.1</text>
+<path d="M356.0 154V563" stroke="#CFDBE1"/>
+<text x="418.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.2</text>
+<path d="M418.0 154V563" stroke="#CFDBE1"/>
+<text x="480.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.3</text>
+<path d="M480.0 154V563" stroke="#CFDBE1"/>
+<text x="542.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.4</text>
+<path d="M542.0 154V563" stroke="#CFDBE1"/>
+<text x="604.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.5</text>
+<path d="M604.0 154V563" stroke="#CFDBE1"/>
+<text x="666.0" y="138" font-size="16" fill="#405667" font-weight="500" text-anchor="middle">1.6</text>
+<path d="M666.0 154V563" stroke="#CFDBE1"/>
+<text x="28" y="190" font-size="19" fill="#102D40" font-weight="700" text-anchor="start">100k</text>
+<text x="116" y="190" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Rust IDs</text>
+<path d="M294 170H482.14" stroke="#00665E" stroke-opacity=".65" stroke-width="2.5"/>
+<circle cx="482.14" cy="170" r="5.5" fill="#00665E"/>
+<text x="810" y="190" font-size="19" fill="#00665E" font-weight="600" text-anchor="end">1.303×</text>
+<path d="M294 184H521.84" stroke="#275D94" stroke-opacity=".65" stroke-width="2.5"/>
+<rect x="516.84" y="179" width="10" height="10" fill="#275D94"/>
+<text x="914" y="190" font-size="19" fill="#275D94" font-weight="600" text-anchor="end">1.367×</text>
+<path d="M294 198H299.56" stroke="#9C491B" stroke-opacity=".65" stroke-width="2.5"/>
+<path d="M299.56 191l7 7-7 7-7-7z" fill="#9C491B"/>
+<text x="1040" y="190" font-size="19" fill="#9C491B" font-weight="600" text-anchor="end">1.009×</text>
+<text x="116" y="256" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Rust owned</text>
+<path d="M294 236H461.09000000000003" stroke="#00665E" stroke-opacity=".65" stroke-width="2.5"/>
+<circle cx="461.09000000000003" cy="236" r="5.5" fill="#00665E"/>
+<text x="810" y="256" font-size="19" fill="#00665E" font-weight="600" text-anchor="end">1.269×</text>
+<path d="M294 250H483.12" stroke="#275D94" stroke-opacity=".65" stroke-width="2.5"/>
+<rect x="478.12" y="245" width="10" height="10" fill="#275D94"/>
+<text x="914" y="256" font-size="19" fill="#275D94" font-weight="600" text-anchor="end">1.305×</text>
+<path d="M294 264H362.99" stroke="#9C491B" stroke-opacity=".65" stroke-width="2.5"/>
+<path d="M362.99 257l7 7-7 7-7-7z" fill="#9C491B"/>
+<text x="1040" y="256" font-size="19" fill="#9C491B" font-weight="600" text-anchor="end">1.111×</text>
+<text x="116" y="322" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">HTTP</text>
+<path d="M294 302H385.29" stroke="#00665E" stroke-opacity=".65" stroke-width="2.5"/>
+<circle cx="385.29" cy="302" r="5.5" fill="#00665E"/>
+<text x="810" y="322" font-size="19" fill="#00665E" font-weight="600" text-anchor="end">1.147×</text>
+<path d="M294 316H410.77" stroke="#275D94" stroke-opacity=".65" stroke-width="2.5"/>
+<rect x="405.77" y="311" width="10" height="10" fill="#275D94"/>
+<text x="914" y="322" font-size="19" fill="#275D94" font-weight="600" text-anchor="end">1.188×</text>
+<path d="M294 330H350.44" stroke="#9C491B" stroke-opacity=".65" stroke-width="2.5"/>
+<path d="M350.44 323l7 7-7 7-7-7z" fill="#9C491B"/>
+<text x="1040" y="322" font-size="19" fill="#9C491B" font-weight="600" text-anchor="end">1.091×</text>
+<text x="28" y="406" font-size="19" fill="#102D40" font-weight="700" text-anchor="start">1M</text>
+<text x="116" y="406" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Rust IDs</text>
+<path d="M294 386H610.21" stroke="#00665E" stroke-opacity=".65" stroke-width="2.5"/>
+<circle cx="610.21" cy="386" r="5.5" fill="#00665E"/>
+<text x="810" y="406" font-size="19" fill="#00665E" font-weight="600" text-anchor="end">1.510×</text>
+<path d="M294 400H651.9" stroke="#275D94" stroke-opacity=".65" stroke-width="2.5"/>
+<rect x="646.9" y="395" width="10" height="10" fill="#275D94"/>
+<text x="914" y="406" font-size="19" fill="#275D94" font-weight="600" text-anchor="end">1.577×</text>
+<path d="M294 414H450.39" stroke="#9C491B" stroke-opacity=".65" stroke-width="2.5"/>
+<path d="M450.39 407l7 7-7 7-7-7z" fill="#9C491B"/>
+<text x="1040" y="406" font-size="19" fill="#9C491B" font-weight="600" text-anchor="end">1.252×</text>
+<text x="116" y="472" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Rust owned</text>
+<path d="M294 452H526.0" stroke="#00665E" stroke-opacity=".65" stroke-width="2.5"/>
+<circle cx="526.0" cy="452" r="5.5" fill="#00665E"/>
+<text x="810" y="472" font-size="19" fill="#00665E" font-weight="600" text-anchor="end">1.374×</text>
+<path d="M294 466H600.76" stroke="#275D94" stroke-opacity=".65" stroke-width="2.5"/>
+<rect x="595.76" y="461" width="10" height="10" fill="#275D94"/>
+<text x="914" y="472" font-size="19" fill="#275D94" font-weight="600" text-anchor="end">1.495×</text>
+<path d="M294 480H417.14" stroke="#9C491B" stroke-opacity=".65" stroke-width="2.5"/>
+<path d="M417.14 473l7 7-7 7-7-7z" fill="#9C491B"/>
+<text x="1040" y="472" font-size="19" fill="#9C491B" font-weight="600" text-anchor="end">1.199×</text>
+<text x="116" y="538" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">HTTP</text>
+<path d="M294 518H491.73" stroke="#00665E" stroke-opacity=".65" stroke-width="2.5"/>
+<circle cx="491.73" cy="518" r="5.5" fill="#00665E"/>
+<text x="810" y="538" font-size="19" fill="#00665E" font-weight="600" text-anchor="end">1.319×</text>
+<path d="M294 532H538.88" stroke="#275D94" stroke-opacity=".65" stroke-width="2.5"/>
+<rect x="533.88" y="527" width="10" height="10" fill="#275D94"/>
+<text x="914" y="538" font-size="19" fill="#275D94" font-weight="600" text-anchor="end">1.395×</text>
+<path d="M294 546H424.74" stroke="#9C491B" stroke-opacity=".65" stroke-width="2.5"/>
+<path d="M424.74 539l7 7-7 7-7-7z" fill="#9C491B"/>
+<text x="1040" y="538" font-size="19" fill="#9C491B" font-weight="600" text-anchor="end">1.211×</text>
+<path d="M28 358H1040M28 582H1040" stroke="#CFDBE1" stroke-width="2"/>
+<text x="28" y="610" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Circles and squares show 40 calls per sweep. Diamonds include both sweeps and process overhead.</text>
+<text x="28" y="637" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Mirror won all 120 four-query blocks. Replay was faster on 9 of the 480 individual calls.</text>
+</g>
+</svg>

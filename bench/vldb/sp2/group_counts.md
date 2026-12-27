@@ -7,6 +7,12 @@ solution mappings, one counts distinct partners, one counts distinct
 journals, and one requests all three. Keep their measurements separate
 from upstream Q4.
 
+[Replay the 4,192 recorded calls](ordered/README.md) to compare both Rust
+interfaces with the HTTP service on the same derived queries. The timings
+predate the forced-spill and empty-prefix checks. Running the generator
+alone prints the expected reference digests. Actual answers need a
+separate `--check` for each recorded folder.
+
 ## Query semantics
 
 For journal j and name x let L(j,x) count witnesses in the first arm.
@@ -35,6 +41,16 @@ The recognizer accepts only the built-in comparison, supported counts
 and direct aliases. Non-string labels, unresolved constants, additional joins across
 the cut, outer modifiers, unsupported counts and complex graph patterns
 leave execution to the regular evaluator.
+
+Before materializing an arm, the operator checks the fixed positions
+of every mandatory triple pattern. A known RDF term can still have no
+matches in a required position, or no matches together with another
+constant. In either case the ordinary evaluator handles the empty input.
+Nonempty prefixes do not guarantee a nonempty join.
+
+An explicit forced-spill threshold with a scratch directory also selects
+the ordinary evaluator because the input size is unknown at dispatch.
+A scratch directory by itself leaves the optimization eligible.
 
 Set `TL_LT_GROUP` per process. Leave it unset for the regular evaluator.
 
