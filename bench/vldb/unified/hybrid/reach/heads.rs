@@ -28,8 +28,8 @@ impl Heads {
         db.fixed(order, &prefix, &mut stats.work)
             .and_then(|ids| db.tail(order[2], ids, &mut stats.work))
             .map_or(Self::Empty, |tail| {
-                if nav.routing.is_some() && db.has_positions(2) {
-                    Self::Linked(db.link_positions(tail), prefix[0])
+                if let Some((policy, _)) = nav.routing.filter(|_| db.has_positions(2)) {
+                    Self::Linked(db.link_positions(tail), policy.cursor(prefix[0]))
                 } else {
                     Self::Positions(tail)
                 }
@@ -55,11 +55,11 @@ impl Heads {
                 return Some(id);
             }
             Self::Positions(cursor) => core.next_position(cursor, w)?,
-            Self::Linked(range, owner) => {
+            Self::Linked(range, state) => {
                 let pos = range.next()?;
                 stats.positions += 1;
                 let links = budget.links.as_mut().expect("enabled routing");
-                return Some(links.resolve(nav, (order[2], pos, *owner), stats));
+                return Some(links.resolve(nav, (order[2], pos, range.end), state, stats));
             }
         };
         stats.positions += 1;
