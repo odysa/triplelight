@@ -13,7 +13,7 @@ impl<P: Pause> Row<P> {
         stats: &mut Stats,
     ) -> Option<Hit> {
         debug_assert!(J);
-        let id = self.heads.next(nav, order, stats)?;
+        let id = self.heads.next(nav, order, budget, stats)?;
         self.position.head(id);
         stats.direct_heads += 1;
         let continuation = match &mut budget.memo {

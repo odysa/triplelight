@@ -7,6 +7,7 @@ pub(super) enum Heads {
     Empty,
     Seek([u64; 2], Key),
     Positions(Tail),
+    Linked(std::ops::Range<usize>, u64),
 }
 
 impl Heads {
@@ -26,13 +27,20 @@ impl Heads {
         stats.seeks += 1;
         db.fixed(order, &prefix, &mut stats.work)
             .and_then(|ids| db.tail(order[2], ids, &mut stats.work))
-            .map_or(Self::Empty, Self::Positions)
+            .map_or(Self::Empty, |tail| {
+                if nav.routing.is_some() && db.has_positions(2) {
+                    Self::Linked(db.link_positions(tail), prefix[0])
+                } else {
+                    Self::Positions(tail)
+                }
+            })
     }
 
     pub(super) fn next<const J: bool>(
         &mut self,
         nav: &Navigator<J>,
         order: Order,
+        budget: &mut super::Budget,
         stats: &mut Stats,
     ) -> Key {
         let core = &nav.db.core;
@@ -47,6 +55,12 @@ impl Heads {
                 return Some(id);
             }
             Self::Positions(cursor) => core.next_position(cursor, w)?,
+            Self::Linked(range, owner) => {
+                let pos = range.next()?;
+                stats.positions += 1;
+                let links = budget.links.as_mut().expect("enabled routing");
+                return Some(links.resolve(nav, (order[2], pos, *owner), stats));
+            }
         };
         stats.positions += 1;
         w.decoded += 1;

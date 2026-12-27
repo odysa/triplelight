@@ -27,6 +27,30 @@ impl Relation {
         self.terminals.is_none() && (col == 0 || col == 2 && self.bands.flat().is_some())
     }
 
+    /// One wavelet step identifies both the destination and the
+    /// reciprocal occurrence. Only directly routed, unit edges qualify.
+    pub(super) fn flat_link(&self, out: usize, pos: usize, w: &mut Work) -> (u64, usize) {
+        let map = self.bands.flat().expect("flat link");
+        let (ordinal, mate) = if out == 2 {
+            map.route(pos, w)
+        } else {
+            let (_, edge) = map.back(pos, w);
+            let (subject, _) = self.label(self.bands.starts().owner(edge, w), w);
+            (subject, edge)
+        };
+        w.decoded += 1;
+        (self.domain[out].get(ordinal, w), mate)
+    }
+
+    pub(super) fn link_positions(&self, tail: Tail) -> Span {
+        debug_assert!(self.has_positions(2));
+        match tail {
+            Tail::Objects(edges) => edges,
+            Tail::Subjects(rows) => rows.into_positions(),
+            Tail::Predicates { .. } => unreachable!("fixed predicate"),
+        }
+    }
+
     pub(super) fn next_position(&self, cursor: &mut Tail, w: &mut Work) -> Option<usize> {
         match cursor {
             Tail::Objects(edges) => Some(

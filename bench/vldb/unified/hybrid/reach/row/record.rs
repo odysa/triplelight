@@ -17,7 +17,7 @@ impl<P: Pause> Row<P> {
         loop {
             // Joint intervals have just one deliverable key.
             let next = if J {
-                self.heads.next(nav, order, stats)
+                self.heads.next(nav, order, budget, stats)
             } else {
                 self.resume(nav, order, budget, stats)?
             };
