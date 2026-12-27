@@ -280,6 +280,12 @@ jobs:
           export WDBENCH_IDS="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-ids"
           export WDBENCH_OWNED="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-owned"
           python3 -IB -W error "$w/probe_chain.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          python3 -IB -W error "$w/probe_concave.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          t=bench/results/crj-ticks-01
+          python3 -IB -W error "$t/check.py"
+          node --single-threaded "$t/replay.mjs" | cmp - "$t/replay.json"
+          python3 -IB -W error "$t/fan.py" | cmp - "$t/fan.txt"
+          python3 -IB -W error "$t/compact.py" | cmp - crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred/compact.txt
           python3 -B -m unittest discover -s "$w" -p 'test_owned*.py'
           PYTHONPATH="$w" python3 -B -c 'from owned_lexical import selection; from pathlib import Path; selection(Path("bench/results/crj-fresh1/summary.json").read_bytes())'
           (cd "$r" && sha256sum -c SHA256SUMS)
@@ -292,7 +298,7 @@ jobs:
           cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
       - name: Check native reachability schedules and classifiers
         run: |
-          for price in calibrated0 endpoint calibrated; do
+          for price in calibrated0 endpoint calibrated concave; do
             for proof in paired meeting; do
               TL_CRJ="$price-$proof" cargo test --locked --features server,async --test query bound_pair_filters_preserve
             done

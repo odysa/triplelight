@@ -46,7 +46,7 @@ fn repeated_prefix_can_pay_and_a_new_prefix_can_stay_idle() {
                 // U = 4 root edges + 4 ends + 11 hub edges. Four roots
                 // pay 13 each. R grows on eight repeats and idles on one
                 // fresh key. No useful opposite discovery before R=52.
-                assert_eq!(batch.meter.balance_counts(), [4, 2, 52, 19, 26, 1, 8]);
+                assert_eq!(batch.meter.clock_counts(), [4, 2, 52, 19, 26, 1, 8]);
                 assert_eq!(batch.meter.work(), (78, 52, 78, 74));
                 let (entries, _, hits, misses) = batch.meter.watermark_counts();
                 assert_eq!((entries, hits, misses), (5, 33, 19));
@@ -78,7 +78,7 @@ fn census_precedes_skips_and_excludes_only_trivial_pairs() {
         let mut rows = input.clone();
         let mut batch = Crj::new(&graph, walk, &cfg, None, 0, None).unwrap();
         assert_eq!(batch.filter(&mut rows, (0, 1)), Some(()));
-        assert_eq!(batch.meter.balance_counts(), expected);
+        assert_eq!(batch.meter.clock_counts(), expected);
         if active {
             assert_eq!(rows, input)
         } else {
@@ -92,7 +92,7 @@ fn census_precedes_skips_and_excludes_only_trivial_pairs() {
     let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
     assert_eq!(batch.filter(&mut rows, (0, 1)), Some(()));
     assert!(rows.is_empty());
-    assert_eq!(batch.meter.balance_counts(), [4, 2, 1, 1, 1, 0, 0]);
+    assert_eq!(batch.meter.clock_counts(), [4, 2, 1, 1, 1, 0, 0]);
     assert_eq!(batch.meter.union_counts(), (0, 0, 0, 0));
 }
 

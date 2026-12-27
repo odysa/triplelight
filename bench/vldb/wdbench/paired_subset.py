@@ -12,7 +12,7 @@ from pathlib import Path
 import platform
 import time
 
-from dispatch import CALIBRATED, batches
+from dispatch import BID_SCHEDULES, CALIBRATED, CONCAVE, batches
 from paired_cases import FULL, PINS, check_reference, encoded, select
 from paired_trace import TRACE_LIMIT, physical_summary, traced
 from prepare import manifest
@@ -20,7 +20,7 @@ import run
 from worker import (ANCHOR_POLICIES, CRJ_MODIFIERS, DISJOINT_POLICIES, MODIFIER_FIELDS, SUBSET_CONTROLS,
                     check_chain, physical_controls, physical_options, session)
 
-CRJ = ("forward", "reverse", "heuristic", "independent", "paired", "meeting", "auto", "observe", *CALIBRATED)
+CRJ = ("forward", "reverse", "heuristic", "independent", "paired", "meeting", "auto", "observe", *BID_SCHEDULES)
 
 
 def checksum(path):

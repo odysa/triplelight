@@ -820,19 +820,20 @@ impl<'g> Searches<'g> {
 
     pub(super) fn schedule(
         &mut self, table: &mut Table<super::Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
-    ) -> Option<()> {
+    ) -> Result<(), &'static str> {
         match mode {
-            Mode::Calibrated { meeting, rule } => self.schedule_calibrated(table, meeting, rule, meter, space),
+            Mode::Concave { meeting } => return self.schedule_concave(table, meeting, meter, space),
+            Mode::Calibrated { meeting, rule } => return self.schedule_calibrated(table, meeting, rule, meter, space),
             mode if mode.rolling_census() => self.schedule_balance(table, mode, meter, space),
             Mode::Cover { .. } | Mode::Matched => self.schedule_matching(table, mode, meter, space),
             _ => self.schedule_sink(table, mode, meter, space),
-        }
+        }.ok_or("capacity")
     }
 
     pub(super) fn resolve(
         &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
-        if matches!(mode, Mode::Calibrated { .. }) { return None }
+        if mode.has_ledger() { return None }
         let (s, t) = pair;
         // Each distinct pair in a common-goal batch has a distinct
         // selected root. Retain its verdict and the independent table

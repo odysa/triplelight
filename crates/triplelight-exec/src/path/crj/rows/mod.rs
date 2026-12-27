@@ -204,7 +204,8 @@ impl Crj<'_> {
         if let Layout::Slot(kind) = layout {
             let loan = slot::Loan::group(rows, slots, &mut self.verdicts, &mut self.space, &mut self.meter, kind)?;
             self.meter.indexed(started, 0);
-            return loan.finish(&mut self.searches, self.mode, &mut self.meter, &mut self.space)
+            let result = loan.finish(&mut self.searches, self.mode, &mut self.meter, &mut self.space);
+            return self.accept_schedule(result)
         }
         let mut index = replay::Replay::new(rows.len(), layout, &mut self.space)?;
         self.group(rows, slots, Some(&mut index))?;

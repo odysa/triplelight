@@ -442,7 +442,14 @@ impl<'g> Crj<'g> {
         let started = self.meter.begin();
         let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
         self.meter.end(started);
-        result
+        self.accept_schedule(result)
+    }
+
+    fn accept_schedule(&mut self, result: Result<(), &'static str>) -> Option<()> {
+        match result {
+            Ok(()) => Some(()),
+            Err(reason) => { self.failure.get_or_insert(reason); None }
+        }
     }
 
     pub(super) fn finish_producer(mut self, rows: usize, complete: bool) {
@@ -547,7 +554,8 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Reserve },
                     ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]);
                     let grouped = staged.flat_map(Layout::cases)
-                        .chain(calibrated::modes().map(|mode| (mode, None)));
+                        .chain(calibrated::modes().map(|mode| (mode, None)))
+                        .chain([false, true].map(|meeting| (Mode::Concave { meeting }, None)));
                     for (mode, replay) in grouped {
                         let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);
@@ -583,10 +591,12 @@ mod tests {
                         } else if let Mode::Cover { reverse } = mode {
                             assert_eq!(events, rounds);
                             assert_eq!(batch.searches.counts(), if reverse { (0, 3) } else { (3, 0) });
-                        } else if let Mode::Calibrated { rule, .. } = mode {
+                        } else if mode.has_ledger() {
                             let (items, _) = batch.meter.purchases();
                             assert!(items <= events && rounds <= events && events <= 2 * rounds);
-                            if rule == protocol::Calibration::Linear { assert_eq!(events, 2 * rounds) }
+                            if matches!(mode, Mode::Calibrated { rule: protocol::Calibration::Linear, .. }) {
+                                assert_eq!(events, 2 * rounds)
+                            }
                         } else if mode == Mode::Matched {
                             assert_eq!(events, 2 * rounds);
                         } else {

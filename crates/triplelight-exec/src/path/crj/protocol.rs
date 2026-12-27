@@ -91,11 +91,14 @@ pub(super) enum Race {
     Harmonic { meeting: bool },
 }
 
+pub(super) const SERVICE_TICKS: u32 = 1 << 16;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Calibration { Linear, Endpoint, Subadditive }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
+    Concave { meeting: bool },
     Calibrated { meeting: bool, rule: Calibration },
     Cycle { wide: bool, rule: Cycle },
     Bid { wide: bool, tariff: Tariff },
@@ -172,7 +175,11 @@ impl Mode {
 
     /// A fixed cap requires all distinct endpoints before the first bid.
     pub(super) fn needs_census(self) -> bool {
-        self.rolling_census() || matches!(self, Self::Calibrated { .. })
+        self.rolling_census() || self.has_ledger()
+    }
+
+    pub(super) fn has_ledger(self) -> bool {
+        matches!(self, Self::Calibrated { .. } | Self::Concave { .. })
     }
 
     /// All certificate policies require one fixed opposite role.
@@ -217,6 +224,8 @@ impl Mode {
 
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
+            "concave-paired" => Self::Concave { meeting: false },
+            "concave-meeting" => Self::Concave { meeting: true },
             "calibrated-paired" => Self::Calibrated { meeting: false, rule: Calibration::Subadditive },
             "calibrated-meeting" => Self::Calibrated { meeting: true, rule: Calibration::Subadditive },
             "endpoint-paired" => Self::Calibrated { meeting: false, rule: Calibration::Endpoint },
@@ -382,6 +391,8 @@ impl Mode {
 
     pub(super) fn name(self) -> &'static str {
         match self {
+            Self::Concave { meeting: false } => "concave-paired",
+            Self::Concave { meeting: true } => "concave-meeting",
             Self::Calibrated { meeting: false, rule: Calibration::Subadditive } => "calibrated-paired",
             Self::Calibrated { meeting: true, rule: Calibration::Subadditive } => "calibrated-meeting",
             Self::Calibrated { meeting: false, rule: Calibration::Endpoint } => "endpoint-paired",
@@ -664,6 +675,8 @@ pub(super) fn config() -> Option<&'static Config> {
 #[test]
 fn calibration_requires_complete_rows_and_an_explicit_proof_rule() {
     for (name, mode) in [
+        ("concave-paired", Mode::Concave { meeting: false }),
+        ("concave-meeting", Mode::Concave { meeting: true }),
         ("calibrated-paired", Mode::Calibrated { meeting: false, rule: Calibration::Subadditive }),
         ("calibrated-meeting", Mode::Calibrated { meeting: true, rule: Calibration::Subadditive }),
         ("endpoint-paired", Mode::Calibrated { meeting: false, rule: Calibration::Endpoint }),
@@ -679,7 +692,7 @@ fn calibration_requires_complete_rows_and_an_explicit_proof_rule() {
         assert!(!mode.watermarked() && !mode.staged());
         assert!(Config::parse(&format!("slot-{name}")).is_none());
     }
-    for name in ["calibrated", "endpoint", "calibrated0", "calibrated-auto"] {
+    for name in ["calibrated", "endpoint", "calibrated0", "calibrated-auto", "concave", "concave-auto"] {
         assert!(Config::parse(name).is_none());
     }
 }

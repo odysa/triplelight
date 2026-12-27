@@ -28,7 +28,7 @@ fn check(
             let mut rebated = rows.clone();
             assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
             assert_eq!(rows, expected);
-            assert_eq!(batch.meter.composite_counts(), counts);
+            assert_eq!(batch.meter.clock_counts(), counts);
             assert_eq!(batch.meter.posting_counts(), postings);
             let [h,f,_,r,_,waive,_] = counts;
             let (events,rounds,_,_) = batch.meter.work();
@@ -41,7 +41,7 @@ fn check(
             let mut other = Crj::new(&graph, link(inverse,false), &config, None, 0, None).unwrap();
             assert_eq!(other.filter(&mut rebated, (0,1)), Some(()));
             assert_eq!(rebated, expected);
-            let [_,actual,distinct,opposite,_,_,quotes] = other.meter.composite_counts();
+            let [_,actual,distinct,opposite,_,_,quotes] = other.meter.clock_counts();
             assert_eq!((actual+other.meter.omitted(),distinct,opposite), (f,counts[2],r));
             assert!(quotes <= counts[6]);
             assert!(other.meter.ceiling_header().starts_with(br#"{"v":83,"#));
@@ -205,7 +205,7 @@ fn compare_rebate(
         let mut pairs: Vec<_> = roots.iter().map(|&v| vec![TermId(v),TermId(goal)]).collect();
         assert_eq!(batch.filter(&mut pairs, (0,1)), Some(()));
         let selected: Vec<_> = pairs.into_iter().map(|row| row[0].0).collect();
-        (selected, batch.meter.composite_counts(), batch.meter.omitted(), batch.meter.posting_counts(), batch.meter.pending())
+        (selected, batch.meter.clock_counts(), batch.meter.omitted(), batch.meter.posting_counts(), batch.meter.pending())
     };
     let (original,[_,old_f,old_u,old_r,_,_,old_q],none,old_post,empty) =
         run(Race::Composite { meeting, price });

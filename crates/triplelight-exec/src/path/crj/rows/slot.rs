@@ -545,16 +545,20 @@ impl<'a> Loan<'a> {
     }
 
     pub(super) fn finish(
-        mut self,
+        self,
         searches: &mut Searches<'_>,
         mode: Mode,
         meter: &mut Meter,
         space: &mut Space<'_>,
-    ) -> Option<()> {
+    ) -> Result<(), &'static str> {
         let started = meter.begin();
         let result = searches.schedule(self.table, mode, meter, space);
         meter.end(started);
         result?;
+        self.replay(meter, space).ok_or("capacity")
+    }
+
+    fn replay(mut self, meter: &mut Meter, space: &mut Space<'_>) -> Option<()> {
         let started = meter.begin();
         if self.mode.linked() {
             let choice = self.choose(space)?;

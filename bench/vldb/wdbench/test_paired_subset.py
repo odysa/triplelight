@@ -127,6 +127,52 @@ class Subset(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture()
 
+    def test_concave_clock_is_complete_and_bounded(self):
+        record = dict(json.loads(event()), events=9, rounds=7, ties=2, free_rounds=1,
+                      counts=0, items=6, edge_items=5, reused=3, reused_edges=2, sources=2,
+                      targets=1, bid_cells=7, bid_bytes=512, peak_bytes=900, probe_ns=8,
+                      bid_steps=12, bid_ticks=123400, bid_activations=2)
+
+        def capture(**changes):
+            batch = dict(record, **changes)
+            raw = (json.dumps(batch) + "\n").encode()
+            return paired_trace.project(b"", raw, "baseline", batch["strategy"])
+
+        self.assertEqual(runner.CONCAVE, ("concave-paired", "concave-meeting"))
+        for strategy in runner.CONCAVE:
+            self.assertIn(strategy, runner.CRJ)
+            record["strategy"] = strategy
+            result = capture()
+            self.assertEqual(result["batches"][0]["bid_activations"], 2)
+            signature = result["signature_sha256"]
+            self.assertEqual(signature, capture(probe_ns=3)["signature_sha256"])
+            self.assertNotEqual(signature, capture(bid_ticks=123401)["signature_sha256"])
+            for field, value in (("bid_ticks", 5), ("bid_ticks", 6*65536+1),
+                                 ("bid_steps", 6), ("bid_steps", 17),
+                                 ("bid_activations", 8), ("bid_steps", True)):
+                with self.assertRaises(ValueError):
+                    capture(**{field: value})
+            for field in ("bid_ticks", "bid_steps", "bid_activations"):
+                saved = record.pop(field)
+                with self.assertRaises(ValueError):
+                    capture()
+                record[field] = saved
+            with self.assertRaises(ValueError):
+                capture(strategy="endpoint-meeting")
+
+        for reason in ("clock_limit", "clock_overflow", "clock_invariant"):
+            with self.assertRaises(ValueError):
+                capture(reason=reason, fallback=True)
+        for field in ("bid_activations", "bid_ticks", "bid_steps", "free_rounds",
+                      "ties", "bid_cells", "bid_bytes"):
+            record.pop(field)
+        for reason in ("clock_limit", "clock_overflow", "clock_invariant"):
+            refusal = capture(reason=reason, fallback=True)["batches"][0]
+            self.assertEqual(refusal["reason"], reason)
+            for invalid in ({"fallback": False}, {"eligible": False}, {"strategy": "endpoint-paired"}):
+                with self.assertRaises(ValueError):
+                    capture(**dict({"reason": reason, "fallback": True}, **invalid))
+
     def test_capture_rejects_truncated_oversized_and_malformed_markers(self):
         with TemporaryFile() as plan, TemporaryFile() as log:
             capture = paired_trace.Capture(plan, log)
