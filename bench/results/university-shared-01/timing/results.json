@@ -1,0 +1,847 @@
+{
+  "holds": [
+    {
+      "candidate": [
+        131483167,
+        132731793,
+        133328084,
+        130994916,
+        130991667,
+        128516874,
+        131393000,
+        131057500
+      ],
+      "control": "grouped",
+      "limit": 0.95,
+      "metric": "batch",
+      "omit_one_block": [
+        0.95945789,
+        0.97328779
+      ],
+      "per_block": 18168,
+      "ratio": 0.96637284,
+      "reference": [
+        134651751,
+        135419834,
+        136814042,
+        137624334,
+        137387834,
+        134076626,
+        136945041,
+        134654417
+      ],
+      "wins": 8
+    },
+    {
+      "candidate": [
+        11458241,
+        11658079,
+        11514293,
+        11470337,
+        11555955,
+        11385545,
+        11573505,
+        11497664
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "family/intersection/advisor then type full",
+      "omit_one_block": [
+        1.84999926,
+        1.86048065
+      ],
+      "per_block": 96,
+      "ratio": 1.85523995,
+      "reference": [
+        6202120,
+        6411334,
+        6156243,
+        6202336,
+        6204209,
+        6105414,
+        6220707,
+        6214956
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        12152839,
+        12272834,
+        12170749,
+        12224506,
+        12216129,
+        12237579,
+        12281625,
+        12294755
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "family/intersection/type then advisor full",
+      "omit_one_block": [
+        1.8499859,
+        1.8575929
+      ],
+      "per_block": 96,
+      "ratio": 1.8537894,
+      "reference": [
+        6542251,
+        6760748,
+        6534083,
+        6557459,
+        6794289,
+        6614958,
+        6594753,
+        6721704
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        18958,
+        18163,
+        18501,
+        18043,
+        17960,
+        18666,
+        18375,
+        17499
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "family/prefix0/empty",
+      "omit_one_block": [
+        1.76667322,
+        1.7837447
+      ],
+      "per_block": 18,
+      "ratio": 1.77520896,
+      "reference": [
+        11002,
+        10167,
+        10372,
+        10625,
+        10166,
+        10375,
+        9793,
+        10042
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        2112837,
+        2176921,
+        2147749,
+        2103162,
+        2138918,
+        2131002,
+        2113793,
+        2140253
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "family/scan/role 5 anchor",
+      "omit_one_block": [
+        1.80077111,
+        1.83535819
+      ],
+      "per_block": 108,
+      "ratio": 1.81806465,
+      "reference": [
+        1198617,
+        1148037,
+        1170207,
+        1167923,
+        1213960,
+        1106085,
+        1194956,
+        1152920
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        2188577,
+        2191417,
+        2188706,
+        2331788,
+        2198708,
+        2322836,
+        2258958,
+        2244117
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "family/scan/role 5 perturbation",
+      "omit_one_block": [
+        1.52837475,
+        1.54769832
+      ],
+      "per_block": 108,
+      "ratio": 1.53803653,
+      "reference": [
+        1472667,
+        1415920,
+        1432048,
+        1398756,
+        1475751,
+        1390708,
+        1498760,
+        1387790
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        18958,
+        18163,
+        18501,
+        18043,
+        17960,
+        18666,
+        18375,
+        17499
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "op/prefix0",
+      "omit_one_block": [
+        1.76667322,
+        1.7837447
+      ],
+      "per_block": 18,
+      "ratio": 1.77520896,
+      "reference": [
+        11002,
+        10167,
+        10372,
+        10625,
+        10166,
+        10375,
+        9793,
+        10042
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        5875,
+        5500,
+        5958,
+        5666,
+        6001,
+        5916,
+        5999,
+        5666
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "order/prefix0/SOP",
+      "omit_one_block": [
+        2.10498029,
+        2.14863897
+      ],
+      "per_block": 3,
+      "ratio": 2.12680963,
+      "reference": [
+        2791,
+        2750,
+        2833,
+        2542,
+        2625,
+        2333,
+        2792,
+        2791
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        6084,
+        5499,
+        5917,
+        5750,
+        5667,
+        6126,
+        5625,
+        5583
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "order/prefix0/SPO",
+      "omit_one_block": [
+        2.39203085,
+        2.444
+      ],
+      "per_block": 3,
+      "ratio": 2.41801542,
+      "reference": [
+        2792,
+        2250,
+        2124,
+        2584,
+        2291,
+        2875,
+        2167,
+        2334
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        94580,
+        96123,
+        104587,
+        94530,
+        94797,
+        97699,
+        98417,
+        101588
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "order/prefix1/PSO",
+      "omit_one_block": [
+        2.07059001,
+        2.08060187
+      ],
+      "per_block": 300,
+      "ratio": 2.07559594,
+      "reference": [
+        45458,
+        46423,
+        49210,
+        48748,
+        53422,
+        46410,
+        47888,
+        47210
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        3639656,
+        3570162,
+        3625469,
+        3583574,
+        3538037,
+        3578031,
+        3557959,
+        3650544
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "order/scan/PSO",
+      "omit_one_block": [
+        1.6752806,
+        1.67823255
+      ],
+      "per_block": 300,
+      "ratio": 1.67675657,
+      "reference": [
+        2163332,
+        2131083,
+        2160290,
+        2149294,
+        2222501,
+        2062293,
+        2164251,
+        2119619
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        18958,
+        18163,
+        18501,
+        18043,
+        17960,
+        18666,
+        18375,
+        17499
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "presence/prefix0/1",
+      "omit_one_block": [
+        1.76667322,
+        1.7837447
+      ],
+      "per_block": 18,
+      "ratio": 1.77520896,
+      "reference": [
+        11002,
+        10167,
+        10372,
+        10625,
+        10166,
+        10375,
+        9793,
+        10042
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        2125,
+        1916,
+        2125,
+        2000,
+        2125,
+        2084,
+        2166,
+        2041
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "tail/op/prefix0",
+      "omit_one_block": [
+        1.85244444,
+        2
+      ],
+      "per_block": 18,
+      "ratio": 1.92622222,
+      "reference": [
+        1417,
+        1291,
+        1041,
+        1083,
+        959,
+        1125,
+        1083,
+        1000
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        2000,
+        1916,
+        2042,
+        1958,
+        2125,
+        2041,
+        2166,
+        2041
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "tail/order/prefix0/SOP",
+      "omit_one_block": [
+        2.042,
+        2.166
+      ],
+      "per_block": 3,
+      "ratio": 2.104,
+      "reference": [
+        1000,
+        1000,
+        1000,
+        875,
+        917,
+        833,
+        1000,
+        1000
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        2125,
+        1916,
+        2125,
+        2000,
+        1917,
+        2084,
+        1958,
+        1958
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "tail/order/prefix0/SPO",
+      "omit_one_block": [
+        2.13522356,
+        2.42351454
+      ],
+      "per_block": 3,
+      "ratio": 2.27936905,
+      "reference": [
+        1083,
+        750,
+        791,
+        959,
+        791,
+        1042,
+        792,
+        917
+      ],
+      "wins": 0
+    },
+    {
+      "candidate": [
+        1042,
+        1042,
+        2667,
+        1083,
+        1042,
+        1125,
+        1041,
+        2625
+      ],
+      "control": "pages",
+      "limit": 1.5,
+      "metric": "tail/order/prefix1/PSO",
+      "omit_one_block": [
+        1.42045455,
+        2.50480769
+      ],
+      "per_block": 300,
+      "ratio": 1.96263112,
+      "reference": [
+        416,
+        416,
+        875,
+        833,
+        1125,
+        792,
+        958,
+        292
+      ],
+      "wins": 1
+    }
+  ],
+  "medians": {
+    "grouped": {
+      "batch_ns": 136116938,
+      "calls_per_second": 133476.97058086,
+      "combined_bytes": 15767649,
+      "combined_bytes_per_triple": 1.62218611,
+      "drop_ns": 208,
+      "first": {
+        "calls": 36336,
+        "p50_ns": 3104.5,
+        "p95_ns": 22104.5,
+        "p99_ns": 119000.5,
+        "zeros": 9
+      },
+      "index_bytes": 1182147,
+      "index_bytes_per_triple": 0.12162006,
+      "memory_peak_rss": 6217728,
+      "open_ns": 52927270,
+      "query_peak_rss": 9314304,
+      "query_wall_ns": 333887020.5,
+      "read_ns": 228083.5,
+      "retained_bytes": 1695967,
+      "rss_base": 1982464,
+      "rss_both": 6217728,
+      "rss_live": 6217728,
+      "rss_raw": 3194880,
+      "validate_ns": 52677083,
+      "warm": {
+        "calls": 109008,
+        "p50_ns": 3146,
+        "p95_ns": 21895.5,
+        "p99_ns": 118521,
+        "zeros": 23
+      }
+    },
+    "pages": {
+      "batch_ns": 252570896.5,
+      "calls_per_second": 71932.27908466,
+      "combined_bytes": 25954315,
+      "combined_bytes_per_triple": 2.67019702,
+      "drop_ns": 708.5,
+      "first": {
+        "calls": 36336,
+        "p50_ns": 9521,
+        "p95_ns": 28437.5,
+        "p99_ns": 176749.5,
+        "zeros": 35
+      },
+      "index_bytes": 11368813,
+      "index_bytes_per_triple": 1.16963097,
+      "memory_peak_rss": 54329344,
+      "open_ns": 520026791,
+      "query_peak_rss": 58015744,
+      "query_wall_ns": 1037515353.5,
+      "read_ns": 1909145.5,
+      "retained_bytes": 11402425,
+      "rss_base": 1982464,
+      "rss_both": 54329344,
+      "rss_live": 54329344,
+      "rss_raw": 13369344,
+      "validate_ns": 517905833,
+      "warm": {
+        "calls": 109008,
+        "p50_ns": 9313,
+        "p95_ns": 26729.5,
+        "p99_ns": 173416.5,
+        "zeros": 103
+      }
+    },
+    "shared": {
+      "batch_ns": 131225250,
+      "calls_per_second": 138449.19090778,
+      "combined_bytes": 15746336,
+      "combined_bytes_per_triple": 1.61999342,
+      "drop_ns": 374.5,
+      "first": {
+        "calls": 36336,
+        "p50_ns": 2771,
+        "p95_ns": 22146,
+        "p99_ns": 118625,
+        "zeros": 6
+      },
+      "index_bytes": 1160834,
+      "index_bytes_per_triple": 0.11942737,
+      "memory_peak_rss": 6062080,
+      "open_ns": 53001625,
+      "query_peak_rss": 9256960,
+      "query_wall_ns": 325074000.5,
+      "read_ns": 263312.5,
+      "retained_bytes": 1654266,
+      "rss_base": 1982464,
+      "rss_both": 6062080,
+      "rss_live": 6062080,
+      "rss_raw": 3162112,
+      "validate_ns": 52747521,
+      "warm": {
+        "calls": 109008,
+        "p50_ns": 2812.5,
+        "p95_ns": 22062.5,
+        "p99_ns": 119250,
+        "zeros": 24
+      }
+    },
+    "standalone": {
+      "batch_ns": 674316187.5,
+      "calls_per_second": 26942.85596695,
+      "combined_bytes": 18287717,
+      "combined_bytes_per_triple": 1.88145237,
+      "drop_ns": 3750,
+      "first": {
+        "calls": 36336,
+        "p50_ns": 6770.5,
+        "p95_ns": 45458.5,
+        "p99_ns": 408791.5,
+        "zeros": 6
+      },
+      "index_bytes": 3702215,
+      "index_bytes_per_triple": 0.38088632,
+      "memory_peak_rss": 12984320,
+      "open_ns": 68835583,
+      "query_peak_rss": 16326656,
+      "query_wall_ns": 1439102208.5,
+      "read_ns": 637250,
+      "retained_bytes": 5266547,
+      "rss_base": 1982464,
+      "rss_both": 12984320,
+      "rss_live": 12984320,
+      "rss_raw": 5701632,
+      "validate_ns": 68242229,
+      "warm": {
+        "calls": 109008,
+        "p50_ns": 6583.5,
+        "p95_ns": 44333,
+        "p99_ns": 412312.5,
+        "zeros": 19
+      }
+    }
+  },
+  "pages_by_order": {
+    "OPS": {
+      "prefix0": 1.3998008,
+      "prefix1": 0.26872767,
+      "prefix2": 0.27119318,
+      "prefix3": 0.32380271,
+      "scan": 1.00060199,
+      "seek": 0.31578108
+    },
+    "OSP": {
+      "prefix0": 1.19378684,
+      "prefix1": 0.35810174,
+      "prefix2": 0.36963814,
+      "prefix3": 0.41100277,
+      "scan": 1.04019448,
+      "seek": 0.40503703
+    },
+    "POS": {
+      "prefix0": 0.82960766,
+      "prefix1": 1.31269848,
+      "prefix2": 0.30617897,
+      "prefix3": 0.37497189,
+      "scan": 1.40181071,
+      "seek": 0.37876635
+    },
+    "PSO": {
+      "prefix0": 1.10050158,
+      "prefix1": 2.07559594,
+      "prefix2": 0.73185425,
+      "prefix3": 0.45643383,
+      "scan": 1.67675657,
+      "seek": 0.44059816
+    },
+    "SOP": {
+      "prefix0": 2.12680963,
+      "prefix1": 0.74225742,
+      "prefix2": 0.7774838,
+      "prefix3": 0.73688357,
+      "scan": 1.2585515,
+      "seek": 0.74604846
+    },
+    "SPO": {
+      "prefix0": 2.41801542,
+      "prefix1": 0.59197318,
+      "prefix2": 0.57498095,
+      "prefix3": 0.61642043,
+      "scan": 1.13802021,
+      "seek": 0.62038833
+    }
+  },
+  "paired_ratios": {
+    "grouped": {
+      "all": 0.96174439,
+      "batch": 0.96637284,
+      "first_p99": 1.00511136,
+      "live_rss": 0.9762533,
+      "open": 1.00441143,
+      "query_peak": 0.96961527,
+      "validation_peak": 0.9762533,
+      "warm_p99": 1.00456769
+    },
+    "pages": {
+      "all": 0.52504965,
+      "batch": 0.51951606,
+      "first_p99": 0.67682704,
+      "live_rss": 0.11161392,
+      "open": 0.10176903,
+      "query_peak": 0.15884203,
+      "validation_peak": 0.11161392,
+      "warm_p99": 0.68625828
+    },
+    "standalone": {
+      "all": 0.19311165,
+      "batch": 0.19467197,
+      "first_p99": 0.29018873,
+      "live_rss": 0.46687864,
+      "open": 0.76959904,
+      "query_peak": 0.56371934,
+      "validation_peak": 0.46687864,
+      "warm_p99": 0.28783929
+    }
+  },
+  "sensitivity": {
+    "grouped": {
+      "distinct_failing_cell_tests": 0,
+      "equal_weight_warm_ratios": {
+        "commuted": 0.95497975,
+        "ordered": 0.96122154
+      },
+      "failing_cells_by_limit": {
+        "1.25": 4,
+        "1.5": 0,
+        "1.75": 0,
+        "2.0": 0
+      },
+      "ratio_method_disagreements": {},
+      "request_ids_in_failing_cells": 0,
+      "warm_sum_omitting_operation": {
+        "at": 0.96148054,
+        "intersection": 1.00027446,
+        "lower": 0.96165409,
+        "prefix0": 0.96173484,
+        "prefix1": 0.9593483,
+        "prefix2": 0.9585927,
+        "prefix3": 0.95689559,
+        "scan": 0.94695704,
+        "seek": 0.95740179
+      }
+    },
+    "pages": {
+      "distinct_failing_cell_tests": 13,
+      "equal_weight_warm_ratios": {
+        "commuted": 0.47227146,
+        "ordered": 0.52439908
+      },
+      "failing_cells_by_limit": {
+        "1.25": 27,
+        "1.5": 15,
+        "1.75": 13,
+        "2.0": 5
+      },
+      "ratio_method_disagreements": {
+        "tail/order/prefix1/PSO": {
+          "median_paired_ratio": 1.96263112,
+          "ratio_of_medians": 1.30769231
+        }
+      },
+      "request_ids_in_failing_cells": 330,
+      "warm_sum_omitting_operation": {
+        "at": 0.52527736,
+        "intersection": 0.67502833,
+        "lower": 0.52550468,
+        "prefix0": 0.52498165,
+        "prefix1": 0.52380935,
+        "prefix2": 0.52354503,
+        "prefix3": 0.52553514,
+        "scan": 0.43442245,
+        "seek": 0.5266081
+      }
+    },
+    "standalone": {
+      "distinct_failing_cell_tests": 0,
+      "equal_weight_warm_ratios": {
+        "commuted": 0.17040246,
+        "ordered": 0.19015154
+      },
+      "failing_cells_by_limit": {
+        "1.25": 0,
+        "1.5": 0,
+        "1.75": 0,
+        "2.0": 0
+      },
+      "ratio_method_disagreements": {},
+      "request_ids_in_failing_cells": 0,
+      "warm_sum_omitting_operation": {
+        "at": 0.19246729,
+        "intersection": 0.60070586,
+        "lower": 0.19241435,
+        "prefix0": 0.19308552,
+        "prefix1": 0.18064171,
+        "prefix2": 0.18032457,
+        "prefix3": 0.17842383,
+        "scan": 0.15379765,
+        "seek": 0.17865978
+      }
+    }
+  },
+  "summary": {
+    "blocks": 8,
+    "checked_answers": 1162752,
+    "descriptive": 3,
+    "distinct_triples": 9720000,
+    "effective_calls": {
+      "commuted": 4156,
+      "ordered": 4252
+    },
+    "failures": {
+      "grouped": 1,
+      "pages": 15,
+      "standalone": 0
+    },
+    "first_and_warm_calls": 581376,
+    "gates": 774,
+    "incremental": "HOLD",
+    "memory_processes": 32,
+    "preflight_answers": 18168,
+    "primary": "HOLD",
+    "query_processes": 32,
+    "request_slots": 4542,
+    "strata": 202,
+    "visible_distinct_triples": 6130,
+    "whole_sweep_calls": 581376
+  }
+}

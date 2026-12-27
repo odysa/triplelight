@@ -1,0 +1,701 @@
+{
+  "components": {
+    "core": {
+      "axis_bytes": 60305,
+      "depth": 7,
+      "map_bytes": 388520,
+      "sha256": "0e84a7421ac90adb4b1e893f10bc63cac39f93fa870638632c3eea6d0ff69436"
+    },
+    "evidence": [
+      {
+        "branch_bytes": 8,
+        "classes": 100,
+        "degree": 1,
+        "labels_bytes": 412,
+        "ordinal_map_bytes": 4,
+        "owner": 2,
+        "role_header": 16,
+        "width": 12000
+      },
+      {
+        "branch_bytes": 243552,
+        "classes": 1000,
+        "degree": 1,
+        "labels_bytes": 56,
+        "ordinal_map_bytes": 3952,
+        "owner": 4,
+        "role_header": 16,
+        "width": 1200
+      },
+      {
+        "branch_bytes": 238624,
+        "classes": 24000,
+        "degree": 1,
+        "labels_bytes": 21101,
+        "ordinal_map_bytes": 32859,
+        "owner": 0,
+        "role_header": 16,
+        "width": 50
+      },
+      {
+        "branch_bytes": 0,
+        "classes": 24000,
+        "degree": 2,
+        "labels_bytes": 43498,
+        "ordinal_map_bytes": 47442,
+        "owner": 5,
+        "role_header": 16,
+        "width": 50
+      }
+    ],
+    "fallback": 34009,
+    "incumbent_split": 16793,
+    "observed": {
+      "family": 1080477,
+      "length": 1160834,
+      "nest_patch": 0,
+      "sha256": "a96265260256d41f27ae838122d31e19ed779c8a1969f7156b0a8810ab40f3c7"
+    },
+    "original_core": 448877,
+    "reordered": {
+      "family": 1081001,
+      "length": 1161358,
+      "nest_patch": 524,
+      "sha256": "6af2cd098c0896d38062300a5ada2f50f074166bdeb588a4c1ece6a2f8ee27a6"
+    },
+    "runs": 300,
+    "segment": 45928,
+    "tier_tail": 631576
+  },
+  "trials": {
+    "observed": {
+      "checks": {
+        "fused": {
+          "fallback": 1152,
+          "fixed_intersections": 5760,
+          "local_calls": 4776,
+          "rows_checked": [
+            9720000,
+            9720000,
+            9720000,
+            9720000,
+            9720000,
+            9720000
+          ],
+          "same_body": 4608,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 24
+        },
+        "group": {
+          "fallback": 84,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 126,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 24
+        },
+        "pages": {
+          "fallback": 210,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 0,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 0
+        },
+        "single": {
+          "fallback": 189,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 21,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 0
+        },
+        "units": {
+          "fallback": 210,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 0,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 24
+        }
+      },
+      "layouts": {
+        "fused": {
+          "body_masks": [
+            63,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            46,
+            7,
+            9
+          ],
+          "resident": 1654266,
+          "sha256": "a96265260256d41f27ae838122d31e19ed779c8a1969f7156b0a8810ab40f3c7",
+          "wire": 1160834,
+          "with_dictionary_and_lifts": 15746336
+        },
+        "group": {
+          "body_masks": [
+            53,
+            10,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            30,
+            10,
+            7,
+            9
+          ],
+          "resident": 1695967,
+          "sha256": "98f9894d33ccc99fa928165b621e5834a377f9435515a025472eb4ee4bafb6f6",
+          "wire": 1182147,
+          "with_dictionary_and_lifts": 15767649
+        },
+        "maximal": {
+          "body_masks": [
+            63,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            12,
+            6,
+            8
+          ],
+          "resident": 1654266,
+          "sha256": "a96265260256d41f27ae838122d31e19ed779c8a1969f7156b0a8810ab40f3c7",
+          "wire": 1160834,
+          "with_dictionary_and_lifts": 15746336
+        },
+        "pages": {
+          "body_masks": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 0,
+            "residual": 9720000,
+            "segments": 0
+          },
+          "picks": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "resident": 11402425,
+          "sha256": "42940300d3fed69177c7c1acc9b1475919ef79b9bdc05b19e594aa3acdb2d459",
+          "wire": 11368813,
+          "with_dictionary_and_lifts": 25954315
+        },
+        "single": {
+          "body_masks": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            16,
+            12,
+            17,
+            15,
+            19,
+            23,
+            7,
+            9
+          ],
+          "resident": 5266547,
+          "sha256": "933f0e33dfebf8ceabc21768e1ac4f9dc7df4e22bf4767a6c551d595494d820b",
+          "wire": 3702215,
+          "with_dictionary_and_lifts": 18287717
+        },
+        "units": {
+          "body_masks": [
+            1,
+            10,
+            4,
+            16,
+            32,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 2400000,
+            "residual": 7320000,
+            "segments": 0
+          },
+          "picks": [
+            0,
+            10,
+            2,
+            5,
+            6,
+            7,
+            8
+          ],
+          "resident": 8066963,
+          "sha256": "3828dc6402ec60dcbdd17c05200f5ed45ac084c66a8b269e2df7d7e2bbaf1435",
+          "wire": 7803311,
+          "with_dictionary_and_lifts": 22388813
+        }
+      },
+      "planning": {
+        "bounded": {
+          "candidate_capacity": 1751094,
+          "declines": [],
+          "options": 13,
+          "profiles": 97160800,
+          "rejected_by_price": 1,
+          "source_arrays": 166888393
+        },
+        "catalogue": {
+          "candidate_capacity": 22696364,
+          "declines": [
+            "DENY Strip 1 fragmented",
+            "DENY Strip 2 fragmented",
+            "DENY Strip 8 fragmented",
+            "DENY Strip 16 fragmented",
+            "DENY Strip 32 multi",
+            "DENY Strip 64 multi",
+            "DENY Joint 10 not disjoint ordered roles",
+            "DENY Repair 10 invalid support grammar",
+            "DENY JointFlat 10 not disjoint ordered roles",
+            "DENY RepairFlat 10 invalid support grammar"
+          ],
+          "options": 122,
+          "profiles": 97160800,
+          "rejected_by_price": 1,
+          "source_arrays": 166888393
+        }
+      },
+      "transcript_sha256": "8093f3c16153376a8da9ffb84686ea9709941d89ec9d76bdd2e8e858e6e9f82a"
+    },
+    "reordered": {
+      "checks": {
+        "fused": {
+          "fallback": 1152,
+          "fixed_intersections": 5760,
+          "local_calls": 4776,
+          "rows_checked": [
+            9720000,
+            9720000,
+            9720000,
+            9720000,
+            9720000,
+            9720000
+          ],
+          "same_body": 4608,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 24
+        },
+        "group": {
+          "fallback": 84,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 126,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 0
+        },
+        "pages": {
+          "fallback": 210,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 0,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 0
+        },
+        "single": {
+          "fallback": 189,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 21,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 0
+        },
+        "units": {
+          "fallback": 210,
+          "fixed_intersections": 210,
+          "local_calls": 4776,
+          "rows_checked": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "same_body": 0,
+          "tuple_probes": [
+            619,
+            619,
+            619,
+            619,
+            619,
+            619
+          ],
+          "window_calls": 0
+        }
+      },
+      "layouts": {
+        "fused": {
+          "body_masks": [
+            63,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            46,
+            7,
+            9
+          ],
+          "resident": 1654778,
+          "sha256": "6af2cd098c0896d38062300a5ada2f50f074166bdeb588a4c1ece6a2f8ee27a6",
+          "wire": 1161358,
+          "with_dictionary_and_lifts": 15747388
+        },
+        "group": {
+          "body_masks": [
+            53,
+            2,
+            8,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            30,
+            12,
+            15,
+            7,
+            9
+          ],
+          "resident": 3023052,
+          "sha256": "97c32ed06d9e60b1930ae02fa695ba245a647b6645e83fb3e73472350de05328",
+          "wire": 2103232,
+          "with_dictionary_and_lifts": 16689262
+        },
+        "maximal": {
+          "body_masks": [
+            63,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            12,
+            6,
+            8
+          ],
+          "resident": 1654778,
+          "sha256": "6af2cd098c0896d38062300a5ada2f50f074166bdeb588a4c1ece6a2f8ee27a6",
+          "wire": 1161358,
+          "with_dictionary_and_lifts": 15747388
+        },
+        "pages": {
+          "body_masks": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 0,
+            "residual": 9720000,
+            "segments": 0
+          },
+          "picks": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "resident": 11404222,
+          "sha256": "eb3c3729b5373ed38e6fc03312cad4254dbcdabb59cf14580a802d502dffb531",
+          "wire": 11370610,
+          "with_dictionary_and_lifts": 25956640
+        },
+        "single": {
+          "body_masks": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 8400000,
+            "residual": 48000,
+            "segments": 1272000
+          },
+          "picks": [
+            16,
+            12,
+            17,
+            15,
+            19,
+            23,
+            7,
+            9
+          ],
+          "resident": 5272619,
+          "sha256": "5f2cdcb4ca8741314c2069e34f0cd29da6aaf7d1dd421afa2854304c43994469",
+          "wire": 3708287,
+          "with_dictionary_and_lifts": 18294317
+        },
+        "units": {
+          "body_masks": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128
+          ],
+          "by_kind": {
+            "family": 2400000,
+            "residual": 7320000,
+            "segments": 0
+          },
+          "picks": [
+            0,
+            12,
+            2,
+            15,
+            5,
+            6,
+            7,
+            8
+          ],
+          "resident": 9394048,
+          "sha256": "29a29d9457a03b6fe160a5d2cf6ed05567cbed16b0dd6746b5949f8b363fefe0",
+          "wire": 8724396,
+          "with_dictionary_and_lifts": 23310426
+        }
+      },
+      "planning": {
+        "bounded": {
+          "candidate_capacity": 1752142,
+          "declines": [],
+          "options": 13,
+          "profiles": 97160800,
+          "rejected_by_price": 1,
+          "source_arrays": 166890190
+        },
+        "catalogue": {
+          "candidate_capacity": 22751364,
+          "declines": [
+            "DENY Strip 1 fragmented",
+            "DENY Strip 2 fragmented",
+            "DENY Strip 8 fragmented",
+            "DENY Strip 16 fragmented",
+            "DENY Strip 32 multi",
+            "DENY Strip 64 multi",
+            "DENY Joint 10 not disjoint ordered roles",
+            "DENY JointFlat 10 not disjoint ordered roles",
+            "DENY Joint 10 not disjoint ordered roles",
+            "DENY Repair 10 invalid support grammar",
+            "DENY JointFlat 10 not disjoint ordered roles",
+            "DENY RepairFlat 10 invalid support grammar"
+          ],
+          "options": 122,
+          "profiles": 97160800,
+          "rejected_by_price": 1,
+          "source_arrays": 166890190
+        }
+      },
+      "transcript_sha256": "ecbec5c8038aeb2a48aba0d38883c84b0784e3baac572cff72b78f4355ef0dc5"
+    }
+  },
+  "unit_cases": [
+    "bounded_search_can_lose_on_crossing_supports",
+    "changed_ranks_exact_patches_and_clean_declines",
+    "full_directory_orders_skips_and_covers",
+    "same_marginals_are_insufficient",
+    "shared_levels_mixed_and_repeated_terms",
+    "stable_branch_inverses_and_all_fences",
+    "truncated_streams_directory_and_repaired_crc"
+  ]
+}
