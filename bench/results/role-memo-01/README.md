@@ -79,3 +79,5 @@ For each learning arm in every scored block, 8 of 55 products activated, 47 fini
 S beat raw by median paired count time on 4 of 13 individual ordinary products per layout. Without citations, raw/S was 0.8608 on role and 0.8864 on joint, and SG/S was 0.9878 and 0.9993. Without the collision fixture, supplemental raw/S fell to 0.9383 and 0.9435. Raw won every remaining block in each subset. These findings limit the aggregate result to the measured mix.
 
 All primary estimates retain the original timing outliers. The largest scored difference between process wall time and child user plus system CPU was 53.25 ms at slot 2644, role-compact-neighbors, X, block nine. Its cause is unknown. Block ranges describe repetition on this host. They do not measure variation across independent graphs or hosts.
+
+The [interval traversal experiment](../role-gap-01/README.md) tests how much of the learning benefit remains when the worker can avoid redundant alias reads.
