@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1216" height="980" viewBox="0 0 1216 980" role="img" aria-labelledby="title desc">
+<title id="title">Including /143 reverses the lead in 3 of 4 panels</title>
+<desc id="desc">Unit time divided by subadditive time, geometric mean across 12 blocks. Ratios above one favor subadditive bids. Ranges omit one block at a time. Stock alone timed out on /143. Both price rules matched all ten queries. Wins count blocks with lower subadditive time. Only repeat HTTP keeps the ten-query ratio above 1 after every single-block omission. Rust visits result IDs. HTTP reads the complete response. Rust IDs cold. Query /143 share of unit time 27.8%. 9 shared, 108 pairs, ratio 0.9903, range 0.9808 to 0.9948, 4 wins. All 10, 120 pairs, ratio 1.0044, range 0.9959 to 1.0093, 6 wins. /143 only, 12 pairs, ratio 1.0432, range 1.0375 to 1.0520, 9 wins. Rust IDs repeat. Query /143 share of unit time 26.0%. 9 shared, 108 pairs, ratio 1.0067, range 0.9930 to 1.0158, 5 wins. All 10, 120 pairs, ratio 1.0117, range 0.9999 to 1.0207, 7 wins. /143 only, 12 pairs, ratio 1.0262, range 1.0146 to 1.0373, 7 wins. HTTP cold. Query /143 share of unit time 36.7%. 9 shared, 108 pairs, ratio 0.9919, range 0.9852 to 1.0040, 5 wins. All 10, 120 pairs, ratio 1.0025, range 0.9971 to 1.0124, 6 wins. /143 only, 12 pairs, ratio 1.0216, range 1.0166 to 1.0293, 8 wins. HTTP repeat. Query /143 share of unit time 35.0%. 9 shared, 108 pairs, ratio 0.9932, range 0.9865 to 1.0056, 6 wins. All 10, 120 pairs, ratio 1.0173, range 1.0109 to 1.0302, 10 wins. /143 only, 12 pairs, ratio 1.0660, range 1.0583 to 1.0801, 10 wins.</desc>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0" y="0" width="1216" height="980" fill="#ffffff"/>
+<text x="30" y="34" font-size="20" fill="#00675e" font-weight="700" text-anchor="start">WDBench on Linux   /   10 selected path queries</text>
+<text x="1186" y="34" font-size="19" fill="#435d70" font-weight="700" text-anchor="end">5,712 of 5,760 calls matched</text>
+<text x="30" y="82" font-size="36" fill="#102d40" font-weight="700" text-anchor="start">Including /143 reverses the lead in 3 of 4 panels</text>
+<text x="30" y="119" font-size="21" fill="#102d40" font-weight="400" text-anchor="start">Stock timed out on /143 in all 48 of its sessions. All 12 policies matched the other nine queries.</text>
+<text x="30" y="150" font-size="21" fill="#102d40" font-weight="400" text-anchor="start">Both price rules matched 120/120 calls per panel. The ten-query rows include /143 once per block.</text>
+<rect x="24" y="172" width="1168" height="68" fill="#edf3f7"/>
+<text x="40" y="199" font-size="20" fill="#102d40" font-weight="700" text-anchor="start">Ratio = unit-bid time ÷ subadditive-bid time. Above 1 favors subadditive bids.</text>
+<text x="40" y="226" font-size="19" fill="#102d40" font-weight="400" text-anchor="start">Each block uses summed times. Dots mark 12-block geometric means. Lines span the 12 leave-one-out means.</text>
+<text x="30" y="297" font-size="18" fill="#435d70" font-weight="700" text-anchor="start">Panel</text>
+<text x="174" y="297" font-size="18" fill="#435d70" font-weight="700" text-anchor="start">Queries</text>
+<text x="339" y="297" font-size="18" fill="#435d70" font-weight="700" text-anchor="end">Pairs</text>
+<text x="897" y="297" font-size="18" fill="#435d70" font-weight="700" text-anchor="end">Ratio</text>
+<text x="1013" y="297" font-size="18" fill="#435d70" font-weight="700" text-anchor="middle">Omit one block</text>
+<text x="1186" y="297" font-size="18" fill="#435d70" font-weight="700" text-anchor="end">Wins</text>
+<text x="471" y="266" font-size="17" fill="#91420f" font-weight="700" text-anchor="end">Unit faster</text>
+<text x="499" y="266" font-size="17" fill="#00675e" font-weight="700" text-anchor="start">Subadditive faster</text>
+<text x="407.6" y="297" font-size="17" fill="#435d70" font-weight="400" text-anchor="middle">0.98</text>
+<text x="484.0" y="297" font-size="17" fill="#102d40" font-weight="700" text-anchor="middle">1.00</text>
+<text x="560.4" y="297" font-size="17" fill="#435d70" font-weight="400" text-anchor="middle">1.02</text>
+<text x="636.8" y="297" font-size="17" fill="#435d70" font-weight="400" text-anchor="middle">1.04</text>
+<text x="713.2" y="297" font-size="17" fill="#435d70" font-weight="400" text-anchor="middle">1.06</text>
+<text x="789.6" y="297" font-size="17" fill="#435d70" font-weight="400" text-anchor="middle">1.08</text>
+<rect x="24" y="311" width="1168" height="1" fill="#adc0cb"/>
+<rect x="24" y="312" width="130" height="123" fill="#f1f6fa"/>
+<rect x="154" y="354" width="1038" height="40" fill="#eef3f7"/>
+<text x="36" y="348" font-size="22" fill="#102d40" font-weight="700" text-anchor="start">Rust IDs</text>
+<text x="36" y="376" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">Cold</text>
+<text x="36" y="411" font-size="18" fill="#435d70" font-weight="700" text-anchor="start">27.8%*</text>
+<rect x="406.6" y="312" width="2" height="124" fill="#d8e3e9"/>
+<rect x="483.0" y="312" width="2" height="124" fill="#647f8e"/>
+<rect x="559.4" y="312" width="2" height="124" fill="#d8e3e9"/>
+<rect x="635.8" y="312" width="2" height="124" fill="#d8e3e9"/>
+<rect x="712.2" y="312" width="2" height="124" fill="#d8e3e9"/>
+<rect x="788.6" y="312" width="2" height="124" fill="#d8e3e9"/>
+<text x="174" y="341" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">9 shared</text>
+<text x="339" y="341" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">108</text>
+<rect x="410.79" y="332" width="53.27" height="4" fill="#91420f"/>
+<rect x="409.79" y="326" width="2" height="16" fill="#91420f"/>
+<rect x="463.06" y="326" width="2" height="16" fill="#91420f"/>
+<circle cx="447.01" cy="334" r="7" fill="#91420f" stroke="white" stroke-width="1.5"/>
+<text x="897" y="341" font-size="20" fill="#91420f" font-weight="700" text-anchor="end">0.9903</text>
+<text x="1013" y="341" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">0.9808–0.9948</text>
+<text x="1186" y="341" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">4/12</text>
+<text x="174" y="381" font-size="20" fill="#102d40" font-weight="700" text-anchor="start">All 10</text>
+<text x="339" y="381" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">120</text>
+<rect x="468.35" y="372" width="51.25" height="4" fill="#00675e"/>
+<rect x="467.35" y="366" width="2" height="16" fill="#00675e"/>
+<rect x="518.6" y="366" width="2" height="16" fill="#00675e"/>
+<circle cx="500.79" cy="374" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="381" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0044</text>
+<text x="1013" y="381" font-size="19" fill="#102d40" font-weight="700" text-anchor="middle">0.9959–1.0093</text>
+<text x="1186" y="381" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">6/12</text>
+<text x="174" y="421" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">/143 only</text>
+<text x="339" y="421" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">12</text>
+<rect x="627.24" y="412" width="55.56" height="4" fill="#00675e"/>
+<rect x="626.24" y="406" width="2" height="16" fill="#00675e"/>
+<rect x="681.8" y="406" width="2" height="16" fill="#00675e"/>
+<circle cx="648.9" cy="414" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="421" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0432</text>
+<text x="1013" y="421" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">1.0375–1.0520</text>
+<text x="1186" y="421" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">9/12</text>
+<rect x="24" y="436" width="1168" height="1" fill="#adc0cb"/>
+<rect x="24" y="437" width="130" height="123" fill="#f1f6fa"/>
+<rect x="154" y="479" width="1038" height="40" fill="#eef3f7"/>
+<text x="36" y="473" font-size="22" fill="#102d40" font-weight="700" text-anchor="start">Rust IDs</text>
+<text x="36" y="501" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">Repeat</text>
+<text x="36" y="536" font-size="18" fill="#435d70" font-weight="700" text-anchor="start">26.0%*</text>
+<rect x="406.6" y="437" width="2" height="124" fill="#d8e3e9"/>
+<rect x="483.0" y="437" width="2" height="124" fill="#647f8e"/>
+<rect x="559.4" y="437" width="2" height="124" fill="#d8e3e9"/>
+<rect x="635.8" y="437" width="2" height="124" fill="#d8e3e9"/>
+<rect x="712.2" y="437" width="2" height="124" fill="#d8e3e9"/>
+<rect x="788.6" y="437" width="2" height="124" fill="#d8e3e9"/>
+<text x="174" y="466" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">9 shared</text>
+<text x="339" y="466" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">108</text>
+<rect x="457.08" y="457" width="87.36" height="4" fill="#00675e"/>
+<rect x="456.08" y="451" width="2" height="16" fill="#00675e"/>
+<rect x="543.44" y="451" width="2" height="16" fill="#00675e"/>
+<circle cx="509.53" cy="459" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="466" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0067</text>
+<text x="1013" y="466" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">0.9930–1.0158</text>
+<text x="1186" y="466" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">5/12</text>
+<text x="174" y="506" font-size="20" fill="#102d40" font-weight="700" text-anchor="start">All 10</text>
+<text x="339" y="506" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">120</text>
+<rect x="483.72" y="497" width="79.25" height="4" fill="#00675e"/>
+<rect x="482.72" y="491" width="2" height="16" fill="#00675e"/>
+<rect x="561.97" y="491" width="2" height="16" fill="#00675e"/>
+<circle cx="528.8" cy="499" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="506" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0117</text>
+<text x="1013" y="506" font-size="19" fill="#102d40" font-weight="700" text-anchor="middle">0.9999–1.0207</text>
+<text x="1186" y="506" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">7/12</text>
+<text x="174" y="546" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">/143 only</text>
+<text x="339" y="546" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">12</text>
+<rect x="539.62" y="537" width="86.87" height="4" fill="#00675e"/>
+<rect x="538.62" y="531" width="2" height="16" fill="#00675e"/>
+<rect x="625.49" y="531" width="2" height="16" fill="#00675e"/>
+<circle cx="583.91" cy="539" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="546" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0262</text>
+<text x="1013" y="546" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">1.0146–1.0373</text>
+<text x="1186" y="546" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">7/12</text>
+<rect x="24" y="561" width="1168" height="1" fill="#adc0cb"/>
+<rect x="24" y="562" width="130" height="123" fill="#ebf5f4"/>
+<rect x="154" y="604" width="1038" height="40" fill="#eef3f7"/>
+<text x="36" y="598" font-size="22" fill="#102d40" font-weight="700" text-anchor="start">HTTP</text>
+<text x="36" y="626" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">Cold</text>
+<text x="36" y="661" font-size="18" fill="#435d70" font-weight="700" text-anchor="start">36.7%*</text>
+<rect x="406.6" y="562" width="2" height="124" fill="#d8e3e9"/>
+<rect x="483.0" y="562" width="2" height="124" fill="#647f8e"/>
+<rect x="559.4" y="562" width="2" height="124" fill="#d8e3e9"/>
+<rect x="635.8" y="562" width="2" height="124" fill="#d8e3e9"/>
+<rect x="712.2" y="562" width="2" height="124" fill="#d8e3e9"/>
+<rect x="788.6" y="562" width="2" height="124" fill="#d8e3e9"/>
+<text x="174" y="591" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">9 shared</text>
+<text x="339" y="591" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">108</text>
+<rect x="427.37" y="582" width="72.08" height="4" fill="#91420f"/>
+<rect x="426.37" y="576" width="2" height="16" fill="#91420f"/>
+<rect x="498.45" y="576" width="2" height="16" fill="#91420f"/>
+<circle cx="453.17" cy="584" r="7" fill="#91420f" stroke="white" stroke-width="1.5"/>
+<text x="897" y="591" font-size="20" fill="#91420f" font-weight="700" text-anchor="end">0.9919</text>
+<text x="1013" y="591" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">0.9852–1.0040</text>
+<text x="1186" y="591" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">5/12</text>
+<text x="174" y="631" font-size="20" fill="#102d40" font-weight="700" text-anchor="start">All 10</text>
+<text x="339" y="631" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">120</text>
+<rect x="472.91" y="622" width="58.57" height="4" fill="#00675e"/>
+<rect x="471.91" y="616" width="2" height="16" fill="#00675e"/>
+<rect x="530.48" y="616" width="2" height="16" fill="#00675e"/>
+<circle cx="493.58" cy="624" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="631" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0025</text>
+<text x="1013" y="631" font-size="19" fill="#102d40" font-weight="700" text-anchor="middle">0.9971–1.0124</text>
+<text x="1186" y="631" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">6/12</text>
+<text x="174" y="671" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">/143 only</text>
+<text x="339" y="671" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">12</text>
+<rect x="547.23" y="662" width="48.87" height="4" fill="#00675e"/>
+<rect x="546.23" y="656" width="2" height="16" fill="#00675e"/>
+<rect x="595.1" y="656" width="2" height="16" fill="#00675e"/>
+<circle cx="566.54" cy="664" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="671" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0216</text>
+<text x="1013" y="671" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">1.0166–1.0293</text>
+<text x="1186" y="671" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">8/12</text>
+<rect x="24" y="686" width="1168" height="1" fill="#adc0cb"/>
+<rect x="24" y="687" width="130" height="123" fill="#ebf5f4"/>
+<rect x="154" y="729" width="1038" height="40" fill="#eef3f7"/>
+<text x="36" y="723" font-size="22" fill="#102d40" font-weight="700" text-anchor="start">HTTP</text>
+<text x="36" y="751" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">Repeat</text>
+<text x="36" y="786" font-size="18" fill="#435d70" font-weight="700" text-anchor="start">35.0%*</text>
+<rect x="406.6" y="687" width="2" height="124" fill="#d8e3e9"/>
+<rect x="483.0" y="687" width="2" height="124" fill="#647f8e"/>
+<rect x="559.4" y="687" width="2" height="124" fill="#d8e3e9"/>
+<rect x="635.8" y="687" width="2" height="124" fill="#d8e3e9"/>
+<rect x="712.2" y="687" width="2" height="124" fill="#d8e3e9"/>
+<rect x="788.6" y="687" width="2" height="124" fill="#d8e3e9"/>
+<text x="174" y="716" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">9 shared</text>
+<text x="339" y="716" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">108</text>
+<rect x="432.5" y="707" width="72.73" height="4" fill="#91420f"/>
+<rect x="431.5" y="701" width="2" height="16" fill="#91420f"/>
+<rect x="504.23" y="701" width="2" height="16" fill="#91420f"/>
+<circle cx="458.11" cy="709" r="7" fill="#91420f" stroke="white" stroke-width="1.5"/>
+<text x="897" y="716" font-size="20" fill="#91420f" font-weight="700" text-anchor="end">0.9932</text>
+<text x="1013" y="716" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">0.9865–1.0056</text>
+<text x="1186" y="716" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">6/12</text>
+<text x="174" y="756" font-size="20" fill="#102d40" font-weight="700" text-anchor="start">All 10</text>
+<text x="339" y="756" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">120</text>
+<rect x="525.57" y="747" width="73.74" height="4" fill="#00675e"/>
+<rect x="524.57" y="741" width="2" height="16" fill="#00675e"/>
+<rect x="598.31" y="741" width="2" height="16" fill="#00675e"/>
+<circle cx="550.02" cy="749" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="756" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0173</text>
+<text x="1013" y="756" font-size="19" fill="#102d40" font-weight="700" text-anchor="middle">1.0109–1.0302</text>
+<text x="1186" y="756" font-size="20" fill="#102d40" font-weight="700" text-anchor="end">10/12</text>
+<text x="174" y="796" font-size="20" fill="#102d40" font-weight="400" text-anchor="start">/143 only</text>
+<text x="339" y="796" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">12</text>
+<rect x="706.77" y="787" width="83.35" height="4" fill="#00675e"/>
+<rect x="705.77" y="781" width="2" height="16" fill="#00675e"/>
+<rect x="789.12" y="781" width="2" height="16" fill="#00675e"/>
+<circle cx="735.99" cy="789" r="7" fill="#00675e" stroke="white" stroke-width="1.5"/>
+<text x="897" y="796" font-size="20" fill="#00675e" font-weight="700" text-anchor="end">1.0660</text>
+<text x="1013" y="796" font-size="19" fill="#102d40" font-weight="400" text-anchor="middle">1.0583–1.0801</text>
+<text x="1186" y="796" font-size="20" fill="#102d40" font-weight="400" text-anchor="end">10/12</text>
+<rect x="24" y="811" width="1168" height="1" fill="#adc0cb"/>
+<text x="30" y="844" font-size="22" fill="#102d40" font-weight="700" text-anchor="start">Only repeat HTTP keeps the ten-query ratio above 1 after dropping any one block.</text>
+<text x="30" y="874" font-size="18" fill="#435d70" font-weight="400" text-anchor="start">* Share of total unit-bid time spent on /143. Wins count blocks with lower subadditive time. No ties occurred.</text>
+<text x="30" y="901" font-size="18" fill="#435d70" font-weight="400" text-anchor="start">Rust stops after visiting result IDs, before typed export. HTTP includes the full loopback response.</text>
+<text x="30" y="928" font-size="18" fill="#435d70" font-weight="400" text-anchor="start">Cold starts with zero resident pages observed in six store files. Repeat uses a fresh process without eviction.</text>
+<text x="30" y="955" font-size="18" fill="#435d70" font-weight="400" text-anchor="start">Requests used calibrated0-meeting (unit) and calibrated-meeting (subadditive). Search choices were not traced.</text>
+</g>
+</svg>
