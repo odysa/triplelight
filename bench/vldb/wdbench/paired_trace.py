@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from dispatch import CALIBRATED, batches
+from dispatch import BID_SCHEDULES, CONCAVE, batches
 from paired_cases import require
 from prepare import digest
 from worker import PHYSICAL_AXES, Worker, session
@@ -18,6 +18,7 @@ PLANS = {b"anchor-reuse", b"anchor-product", b"path-scan", b"path-probe", b"path
          b"path-factor-decline", b"closed-domain", b"closed-vertices", b"closed-count", b"closed-components",
          b"path-frontier", b"path-product", b"path-witnesses", b"anchored-chain",
          b"planner", b"greedy", b"ground", b"empty", b"leapfrog"}
+CLOCK_FAULTS = {"clock_invariant", "clock_overflow", "clock_limit"}
 REASONS = {"fixed", "same", "unbound", "unsupported", "eligible", "capacity", "policy", "staging",
            "producer", "observe_capacity", "strip_only", "empty", "invalid"}
 BASIC = ("seeds", "pending", "slots", "scanned", "proof_steps", "staged", "out")
@@ -71,6 +72,11 @@ def bid_fields(item):
     """Only a completed row schedule certifies its final credit ledger."""
     counters = ("items", "edge_items", "reused", "reused_edges", "scheduler_ns", "probe_ns")
     ledger = ("ties", "free_rounds", "bid_cells", "bid_bytes")
+    clock = ("bid_activations", "bid_steps", "bid_ticks")
+    if item["strategy"] in CONCAVE:
+        ledger += clock
+    else:
+        require(not any(k in item for k in clock), "unexpected concave clock")
     stages = ("filter_ns", "group_ns", "replay_ns")
     if item["reason"] == "eligible":
         counters += ledger
@@ -89,15 +95,26 @@ def bid_fields(item):
                 and max(item["free_rounds"], item["ties"]) <= item["rounds"]
                 and item["items"] <= item["bid_cells"] <= item["items"] + item["sources"] + item["targets"]
                 and item["bid_bytes"] <= item["peak_bytes"], "inconsistent bid ledger")
+        if item["strategy"] in CONCAVE:
+            active, steps, ticks = (item[k] for k in clock)
+            rounds, cells = item["rounds"], item["bid_cells"]
+            positive = rounds - item["free_rounds"]
+            require(active <= cells and rounds <= steps <= rounds + active + cells
+                    and positive <= ticks <= positive * 65536, "inconsistent concave clock")
     return counters
 
 
 def dispatch(raw, strategy):
     require(not raw or strategy, "unexpected CRJ events")
     for item in batches(raw.splitlines(keepends=True), strategy):
-        require(item["reason"] in REASONS and all(type(item[k]) is int and item[k] >= 0 for k in COUNTS if k in item),
+        if item["reason"] in CLOCK_FAULTS:
+            require(strategy in CONCAVE and item["eligible"] is True and item["fallback"] is True,
+                    "invalid clock refusal")
+        else:
+            require(item["reason"] in REASONS, "unknown CRJ event")
+        require(all(type(item[k]) is int and item[k] >= 0 for k in COUNTS if k in item),
                 "unknown CRJ event")
-        extra = bid_fields(item) if strategy in CALIBRATED else ()
+        extra = bid_fields(item) if strategy in BID_SCHEDULES else ()
         yield {k: item[k] for k in ("strategy", "eligible", "reason", "fallback", "inverse", "plus", *COUNTS, *extra)
                if k in item}
 
@@ -297,7 +314,7 @@ def project(plan, crj, anchor, strategy, physical=None):
         data["physical"] = events
         compatible = compatible and all(matches_policy(event, physical) for event in events)
     signed = data
-    if strategy in CALIBRATED:
+    if strategy in BID_SCHEDULES:
         signed = dict(data, batches=[{k: v for k, v in batch.items() if not k.endswith("_ns")}
                                      for batch in data["batches"]])
     signature = digest(json.dumps(signed, separators=(",", ":"), sort_keys=True).encode())

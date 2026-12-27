@@ -11,6 +11,20 @@ pub(super) fn modes() -> impl Iterator<Item = Mode> {
     .flat_map(|rule| [false, true].map(move |meeting| Mode::Calibrated { meeting, rule }))
 }
 
+fn fan(n: u64, inverse: bool) -> (Triples, Vec<Row>) {
+    let input: Vec<Row> = (1..=n)
+        .chain([1, n])
+        .map(|s| vec![TermId(s), TermId(900)])
+        .collect();
+    let edges: Vec<_> = (1..=n)
+        .map(|s| (s, 200))
+        .chain((201..=220).map(|t| (200, t)))
+        .chain((300..=650).map(|s| (s, 900)))
+        .map(|(s, t)| if inverse { [t, 8, s] } else { [s, 8, t] })
+        .collect();
+    (Triples::new(&edges), input)
+}
+
 #[test]
 fn disconnected_fan_has_a_closed_form_clock_and_transactional_refusals() {
     // Per forward root: edge and end, 20 leaves and an end at the hub,
@@ -26,18 +40,8 @@ fn disconnected_fan_has_a_closed_form_clock_and_transactional_refusals() {
         (4, (102, 45), (99, 45)),
         (6, (126, 45), (121, 115)),
     ] {
-        let input: Vec<Row> = (1..=n)
-            .chain([1, n])
-            .map(|s| vec![TermId(s), TermId(900)])
-            .collect();
         for inverse in [false, true] {
-            let edges: Vec<_> = (1..=n)
-                .map(|s| (s, 200))
-                .chain((201..=220).map(|t| (200, t)))
-                .chain((300..=650).map(|s| (s, 900)))
-                .map(|(s, t)| if inverse { [t, 8, s] } else { [s, 8, t] })
-                .collect();
-            let graph = Triples::new(&edges);
+            let (graph, input) = fan(n, inverse);
             for mode in modes() {
                 let Mode::Calibrated { rule, .. } = mode else {
                     unreachable!()
@@ -68,4 +72,85 @@ fn disconnected_fan_has_a_closed_form_clock_and_transactional_refusals() {
             }
         }
     }
+}
+
+#[test]
+fn integer_clock_serves_fan_repeats_and_rolls_back_before_replay() {
+    // Separate list replay of the integer reference with Q=65,536.
+    // Width, reverse deliveries, ties, free rounds, activations, steps, ticks.
+    for (n, reverse, ties, free, active, steps, ticks) in [
+        (1, 43, 43, 0, 0, 43, 2_818_048),
+        (2, 61, 45, 0, 41, 102, 4_062_106),
+        (3, 77, 45, 0, 41, 161, 5_047_208),
+        (4, 90, 88, 41, 41, 174, 5_898_240),
+        (9, 141, 53, 82, 41, 475, 9_240_576),
+        (16, 196, 178, 123, 41, 706, 12_845_056),
+    ] {
+        for inverse in [false, true] {
+            let (graph, input) = fan(n, inverse);
+            for meeting in [false, true] {
+                let mode = Mode::Concave { meeting };
+                let events = 43 * n + reverse;
+                let cells = 41 + 2 * n + reverse;
+                let cfg = options(mode);
+                let mut batch =
+                    Crj::new(&graph, link(inverse, false), &cfg, None, 0, None).unwrap();
+                let mut rows = input.clone();
+                batch.filter(&mut rows, (0, 1)).unwrap();
+                assert!(rows.is_empty());
+                assert_eq!(batch.searches.counts(), (n as usize, 1));
+                assert_eq!(
+                    batch.meter.work(),
+                    (events, events - ties, cells, 21 * n + reverse),
+                    "{mode:?} n={n}"
+                );
+                assert_eq!(batch.meter.purchases(), (cells, 20 + n + reverse));
+                let [t, z, _, bytes, a, s, dt] = batch.meter.clock_counts();
+                assert!(bytes > 0 && bytes <= batch.space.peak());
+                assert_eq!((t, z, a, s, dt), (ties, free, active, steps, ticks));
+                if n == 4 {
+                    replay_boundary(&graph, &cfg, inverse, &input, &[], batch.space.peak());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn cached_delivery_remains_a_hit_on_late_refusal() {
+    // In each 64-bit layout the 33rd forward discovery grows
+    // the bank. That discovery replays the cached edge 200 -> 204.
+    let rows: Vec<Row> = (1..=5).map(|s| vec![TermId(s), TermId(900)]).collect();
+    let edges: Vec<_> = (1..=5)
+        .map(|s| [s, 8, 200])
+        .chain((201..=206).map(|t| [200, 8, t]))
+        .chain((300..=650).map(|s| [s, 8, 900]))
+        .collect();
+    let graph = Triples::new(&edges);
+    let cfg = options(Mode::Concave { meeting: false });
+    let peak = {
+        let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+        let mut input = rows.clone();
+        batch.filter(&mut input, (0, 1)).unwrap();
+        assert!(input.is_empty());
+        batch.space.peak()
+    };
+    // Limited frontiers can retry a refused doubling with smaller growth.
+    let [refused, _] = replay_boundary(&graph, &cfg, false, &rows, &[], peak);
+    let budget = MemoryBudget::new(refused);
+    let mut batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+    let mut input = rows.clone();
+    assert!(batch.filter(&mut input, (0, 1)).is_none());
+    assert_eq!(rows, input);
+    let (events, rounds, seeks, edges) = batch.meter.work();
+    let (fresh, edge_reads) = batch.meter.purchases();
+    // No key here ends at u64::MAX. Each new position needs one seek,
+    // even if the requesting root later fails to append its discovery.
+    assert_eq!(fresh, seeks);
+    if cfg!(target_pointer_width = "64") {
+        assert_eq!((events, rounds, seeks, edges), (105, 88, 62, 72));
+        assert_eq!((fresh, edge_reads), (62, 50));
+    }
+    drop(batch);
+    assert_eq!(budget.used(), 0);
 }

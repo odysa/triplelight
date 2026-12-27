@@ -162,6 +162,41 @@ The batch peak already includes those allocations. No final ledger is
 reported on refusal. The diagnostic keeps scheduler and probe clocks
 outside its stable signature. Use a separate `--timing` session for latency.
 
+### Concave prices with a finite clock
+
+See the [finite clock proof, controls and limits](../../results/crj-ticks-01/README.md).
+The diagnostic reasons `clock_overflow`, `clock_limit` and `clock_invariant` mark
+clock refusals. They must carry a fallback flag and omit the final ledger.
+
+Two additional settings use the same input census, posting cache and evidence
+permissions. Use `--crj concave-paired` for direct arrivals and exhaustion, or
+`--crj concave-meeting` to admit meetings too. Both require complete materialized
+rows. Omit `--crj` for the default. No option changes stored data.
+
+For these settings the clock uses 65,536 integer ticks per unit. Each posting
+position has a shared initial balance. Two opposite heads can spend from
+their respective balances together. A record of that overlap can later
+reduce private work at one position. Cursors keep their own partially paid
+heads when parked. On resumption each cursor recomputes what is due.
+An immediately available reply still counts as a delivery. Both heads
+receive their postings on a tie before the operator checks for a proof.
+
+Read these fields only on completed eligible batches. They are included in
+the diagnostic signature. The wall clocks remain separate.
+
+| Field | Interpretation |
+|---|---|
+| `bid_activations` | Positions crossing the private-payment threshold, including cases with no discount |
+| `bid_steps` | Clock transitions, including zero-duration deliveries |
+| `bid_ticks` | Sum of step durations on one side of the paired clock |
+
+Every round ends in a delivery. Every preceding step drains at least one
+initial balance or reaches a threshold. Thus `rounds ≤ bid_steps ≤ rounds +
+bid_cells + bid_activations`. Each positive round takes one to 65,536
+ticks. A zero-duration round counts once in `free_rounds`, including ties.
+The comparison concerns logical postings. Run the untraced arm separately
+to measure latency, and retain the whole request on a budget refusal.
+
 ## Reading the observations
 
 ```text

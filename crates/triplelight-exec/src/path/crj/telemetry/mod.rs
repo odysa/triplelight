@@ -706,6 +706,25 @@ impl Meter {
         Some(())
     }
 
+    /// Each round serves at least one head. All other steps drain a
+    /// reserve or activate a position. No head buys over one unit of
+    /// service across all visits, including its initial reserve share.
+    pub(super) fn close_concave(
+        &mut self, ledger: [u64; 4], [activations, steps, ticks]: [u64; 3],
+    ) -> Option<()> {
+        let [_, free, cells, _] = ledger;
+        let positive = self.rounds.checked_sub(free)?;
+        let internal = steps.checked_sub(self.rounds)?;
+        let limit = positive.saturating_mul(u64::from(super::protocol::SERVICE_TICKS));
+        if activations > cells || internal > cells.saturating_add(activations)
+            || !(positive..=limit).contains(&ticks) {
+            return None
+        }
+        self.close_calibrated(ledger)?;
+        self.clock_totals[4..].copy_from_slice(&[activations, steps, ticks]);
+        Some(())
+    }
+
     pub(super) fn fringe_lookup(&mut self) { self.fringe_lookups += 1 }
 
     pub(super) fn fringe_candidate(&mut self) { self.fringe_candidates += 1 }
@@ -785,9 +804,6 @@ impl Meter {
     #[cfg(test)]
     pub(super) fn pending(&self) -> (u64, u64) { (self.composite_issued, self.composite_pending) }
 
-    #[cfg(test)]
-    pub(super) fn composite_counts(&self) -> [u64;7] { self.clock_totals }
-
     pub(super) fn posting_closed(&self) -> Option<()> {
         (self.posting_visits == self.posting_commits
             && self.clock_totals[0] <= self.posting_visits && self.posting_visits <= self.rounds
@@ -864,7 +880,7 @@ impl Meter {
     }
 
     #[cfg(test)]
-    pub(super) fn balance_counts(&self) -> [u64; 7] { self.clock_totals }
+    pub(super) fn clock_counts(&self) -> [u64; 7] { self.clock_totals }
 
     #[cfg(test)]
     pub(super) fn watermark_counts(&self) -> (usize, u64, u64, u64) {
@@ -932,7 +948,8 @@ impl Meter {
     }
 
     pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, space: Option<&mut Space<'_>>) {
-        let fallback = matches!(reason, "capacity" | "policy" | "staging" | "producer");
+        let fallback = matches!(reason, "capacity" | "policy" | "staging" | "producer"
+            | "clock_invariant" | "clock_overflow" | "clock_limit");
         let eligible = fallback || matches!(reason, "eligible" | "observe_capacity");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
@@ -1160,12 +1177,16 @@ impl Meter {
                     write!(&mut product, ",\"unread_credit\":{}", credit - paid).unwrap();
                 }
             }
-            if matches!(mode, Mode::Calibrated { .. }) && reason == "eligible" {
+            if mode.has_ledger() && reason == "eligible" {
                 use std::fmt::Write;
                 let [ties, free, cells, bytes, ..] = self.clock_totals;
                 write!(&mut product, r#","ties":{ties},"free_rounds":{free},"bid_cells":{cells},"bid_bytes":{bytes}"#).unwrap();
+                if let Mode::Concave { .. } = mode {
+                    let [.., active, steps, ticks] = self.clock_totals;
+                    write!(&mut product, r#","bid_activations":{active},"bid_steps":{steps},"bid_ticks":{ticks}"#).unwrap();
+                }
             }
-            if mode.posts() || mode.tariff().is_some() || matches!(mode, Mode::Calibrated { .. }) {
+            if mode.posts() || mode.tariff().is_some() || mode.has_ledger() {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

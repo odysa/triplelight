@@ -9,6 +9,8 @@ FRONTIERS = ("ordered", "bracket", "both", "limited", "rank", "adaptive")
 FRAME_POLICIES = ("control", "advance", "range", "direct", "meeting", "packed", "carry")
 CALIBRATED = tuple(f"{price}-{proof}" for price in ("calibrated0", "endpoint", "calibrated")
                    for proof in ("paired", "meeting"))
+CONCAVE = ("concave-paired", "concave-meeting")
+BID_SCHEDULES = CALIBRATED + CONCAVE
 STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
               "cover", "cover-reverse", "matched",
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
@@ -23,7 +25,7 @@ STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "pair
               "bid1-events", "bid1-items", "bid1-1", "bid1-4", "bid1-16",
               "bid4-events", "bid4-items", "bid4-1", "bid4-4", "bid4-16", "solo1", "solo4",
               "seed-axis1", "seed-axis4", "seed-cross1", "seed-cross4",
-              *CALIBRATED,
+              *BID_SCHEDULES,
               "balanced-paired", "balanced-meeting",
               "weighted1-paired", "weighted1-meeting",
               "weighted4-paired", "weighted4-meeting",

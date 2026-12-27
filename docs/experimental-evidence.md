@@ -170,6 +170,12 @@ the two frontiers to meet. The first sets the shared price to zero. The second u
 endpoint counts. Omit `--crj` for the default. The full passes and ten-query rotations
 predate these policies.
 
+Two more opt-in modes, `concave-paired` and `concave-meeting`, race a shared reserve
+and retain partial private service per cursor. Their [integer clock and proof](../bench/results/crj-ticks-01/README.md)
+cover a common hidden concave price. A [negative fan](../bench/results/crj-ticks-01/proof.md#one-graph-that-approaches-both-worst-cases)
+can approach both endpoint bounds on one graph. The arithmetic and native worker
+checks are separate from the earlier timings. Neither mode changes the default.
+
 ## Reachability and grouped counts
 
 - [Competitive reachability joins](optimizer.md#competitive-reachability-joins) were tested
