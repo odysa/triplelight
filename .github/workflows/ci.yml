@@ -679,6 +679,12 @@ jobs:
           cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
           TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
           TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Test alias interval skipping and verify the five policies
+        run: |
+          cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::tests::gaps
+          python3 -B -m unittest discover -s bench/results/role-gap-01 -p test_replay.py
+          python3 -B bench/results/role-gap-01/replay.py --json > "$RUNNER_TEMP/role-gap.json"
+          echo "11ec26dc5c9920c6b840b2fbb15750c24d146bdf09083ab069f93a082b23f4fe  $RUNNER_TEMP/role-gap.json" | sha256sum -c -
       - name: Check learned role facts and replay their count clocks
         run: |
           cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::memo::tests

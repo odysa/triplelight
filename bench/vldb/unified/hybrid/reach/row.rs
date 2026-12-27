@@ -6,6 +6,7 @@ use std::{
     collections::{BinaryHeap, HashSet},
 };
 
+mod gaps;
 mod pause;
 pub(super) use pause::{Pause, Separate, Shared};
 
@@ -186,6 +187,10 @@ impl<P: Pause> Row<P> {
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<Option<Hit>, Failure> {
+        let gaps = nav.mode == Projection::Gaps && nav.db.core.terminals.is_none();
+        if J && gaps {
+            return Ok(self.joint_head(nav, order, budget, stats));
+        }
         loop {
             let next = self.resume(nav, order, budget, stats)?;
             let Some((id, head)) = self.smallest(next, budget) else {
@@ -196,10 +201,16 @@ impl<P: Pause> Row<P> {
                 Some(memo) => memo.resolve(nav, order[0], id, head, stats),
                 None => (nav.key(order[0], id, &mut stats.work), false),
             };
-            if matches!(nav.mode, Projection::Marks | Projection::Stream) {
+            if matches!(
+                nav.mode,
+                Projection::Marks | Projection::Stream | Projection::Gaps
+            ) {
                 // A terminal that introduces no incoming class needs no
                 // expansion. A new incoming leader always survives.
                 if continuation.is_none() && id != head {
+                    if gaps {
+                        self.skip_dead(nav, order, id, stats);
+                    }
                     stats.suppressed += 1;
                     continue;
                 }
