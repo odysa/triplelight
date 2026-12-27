@@ -146,7 +146,7 @@ mod tests {
             let mut s = Stats::default();
             let mut f = Literals::open(Some(mode), &mut s.history);
             let mut r = Literals::open(Some(mode), &mut s.history);
-            let mut b = Budget { used: 0, limit: 19 };
+            let mut b = Budget::bare(19);
             assert!(!f.overlaps(&r, &mut s));
             for k in [0, 1, 2, 3, u64::MAX] {
                 assert_eq!(f.insert(k, &mut b, &mut s), Ok(true));

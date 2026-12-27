@@ -2,7 +2,7 @@
 //! preparation, one complete product and every charge, including refusal.
 use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
 use crate::succinct::hybrid::reach::{
-    Guard, Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
+    Guard, Learning, Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -30,6 +30,8 @@ struct Request {
     reuse: Option<String>,
     #[serde(default)]
     guard: Option<String>,
+    #[serde(default)]
+    learn: Option<(String, usize)>,
     owner_keys: usize,
     records: usize,
 }
@@ -117,12 +119,28 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("sealed") => Some(Guard::Sealed),
         _ => return Err(invalid("unknown direct guard")),
     };
+    let learning = match &request.learn {
+        None => None,
+        Some((label, bytes)) => Some((
+            match label.as_str() {
+                "roles" => Learning::Roles,
+                "reciprocal" => Learning::Reciprocal,
+                "singletons" => Learning::Singletons,
+                _ => return Err(invalid("unknown role learning policy")),
+            },
+            *bytes,
+        )),
+    };
     let now = Instant::now();
     let db = Fibers::<J>::open(&fs::read(&args[2])?)?;
     let open = now.elapsed().as_nanos();
     let mut prep = Preparation::default();
     let now = Instant::now();
     let nav = Navigator::prepare(&db, mode, request.mask_words, request.owner_keys, &mut prep);
+    let nav = match learning {
+        Some((policy, bytes)) => nav.and_then(|nav| nav.learn(policy, bytes)),
+        None => nav,
+    };
     let prepare = now.elapsed().as_nanos();
     let mut out = json!({
         "retire":request.retire, "defer":request.defer, "positions":request.positions, "schema":"fiber-reach-v2", "arm":Fibers::<J>::NAME, "size":stats(&db),
@@ -174,6 +192,14 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });
+            if let Some(spec) = &request.learn {
+                let t = &counters.learned;
+                out["learning"] = json!({
+                    "requested":spec, "activated":t.activated,"declined":t.declined,
+                    "bytes":t.bytes,"hits":t.hits,"deliveries":t.deliveries,
+                    "span_hits":t.span_hits,"probes":t.probes,"writes":t.writes,"unique":t.unique,"headers":t.headers,"header_bytes":t.header_bytes
+                });
+            }
             if request.guard.is_some() {
                 let s = &counters.selection;
                 out["selection"] = json!({

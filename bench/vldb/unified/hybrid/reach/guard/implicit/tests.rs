@@ -4,10 +4,7 @@ use super::*;
 fn axis(keys: &[Option<u64>]) -> Factor {
     let mut factor = Factor::default();
     let mut stats = Stats::default();
-    let mut budget = Budget {
-        used: 0,
-        limit: usize::MAX,
-    };
+    let mut budget = Budget::bare(usize::MAX);
     for &key in keys {
         factor.add(key, 1, &mut budget, &mut stats).unwrap();
     }
@@ -28,7 +25,7 @@ fn every_pause_matches_explicit_cut_across_lists() {
             let mut explicit = Window::new(Some(Guard::Finger)).unwrap();
             let mut look = Lookup::default();
             let mut stats = Stats::default();
-            let mut budget = Budget { used: 0, limit: 6 };
+            let mut budget = Budget::bare(6);
             let mut seen = u128::from(initial);
             for arrivals in [seq, 1023] {
                 let prior = seen;
@@ -64,7 +61,7 @@ fn aliases_advance_literal_only_and_cannot_spend_a_bit() {
     let factor = axis(&[Some(100), Some(200), Some(300), Some(400)]);
     let mut cursor = Implicit::<u32>::default();
     let mut stats = Stats::default();
-    let mut budget = Budget { used: 0, limit: 4 };
+    let mut budget = Budget::bare(4);
     let discovery = Discovery::open(None, None, false, &mut budget, &mut stats).unwrap();
     let mut deadline = factor.at(0);
     deadline.literal = 350;
@@ -99,7 +96,7 @@ fn aliases_advance_literal_only_and_cannot_spend_a_bit() {
 #[test]
 fn charge_failure_leaves_empty_suffix_and_literal_uncommitted() {
     let mut stats = Stats::default();
-    let mut budget = Budget { used: 0, limit: 0 };
+    let mut budget = Budget::bare(0);
     let keys = (0..128).rev().map(Some).collect::<Vec<_>>();
     let factor = axis(&keys);
     let mut c = Implicit::<Lanes>::default();

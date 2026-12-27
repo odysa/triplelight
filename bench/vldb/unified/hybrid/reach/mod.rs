@@ -12,6 +12,8 @@ pub use support::Support;
 pub use witness::{History, Reuse, Seed, Tables};
 mod heads;
 mod marks;
+mod memo;
+pub use memo::{Learned, Learning};
 mod row;
 mod search;
 pub use search::Residency;
@@ -76,6 +78,7 @@ pub struct Preparation {
 
 #[derive(Default, Debug)]
 pub struct Stats {
+    pub learned: Learned,
     pub work: Work,
     pub events: [u64; 2],
     pub ends: u64,
@@ -126,6 +129,7 @@ pub struct Navigator<'a, const JOINT: bool> {
     support: Support,
     reuse: Reuse,
     guard: Option<Guard>,
+    learning: Option<(Learning, usize)>,
 }
 
 impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
@@ -157,6 +161,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
             support: Support::All,
             reuse: Reuse::Separate,
             guard: None,
+            learning: None,
         })
     }
 
@@ -207,6 +212,16 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
         self
     }
 
+    /// Bound the retained cell payload separately from logical records.
+    /// Learning has count-local lifetime and never changes the index.
+    pub fn learn(mut self, policy: Learning, bytes: usize) -> Result<Self, Failure> {
+        if self.mode != Projection::Stream {
+            return Err(Failure::Incompatible);
+        }
+        self.learning = Some((policy, bytes));
+        Ok(self)
+    }
+
     fn has_predicate(&self, p: u64, work: &mut Work) -> bool {
         if self.db.core.terminals.is_none() {
             self.db.core.domain[1].lookup(p, work).is_some()
@@ -227,11 +242,21 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
 /// Bound the number of live dynamic records across the factor and all cursors.
 /// This is a logical cap. Byte and RSS observations require a separate meter.
 struct Budget {
+    memo: Option<memo::Memo>,
     used: usize,
     limit: usize,
 }
 
 impl Budget {
+    #[cfg(test)]
+    fn bare(limit: usize) -> Self {
+        Self {
+            limit,
+            used: 0,
+            memo: None,
+        }
+    }
+
     fn add(&mut self, n: usize, stats: &mut Stats) -> Result<(), Failure> {
         if n > self.limit - self.used {
             return Err(Failure::Budget);

@@ -31,6 +31,8 @@ At the revision above, `bench/results/role-prefix-panels/guard.json` supplies th
 
 The release worker from `bench/vldb/unified/trial` used the `fiber` feature and ran `relation-trial G-<partition> reach <image> <request>` on macOS arm64. Each call had a new process, a 420 s timeout, `LC_ALL=C`, `RAYON_NUM_THREADS=1`, `TL_SUCCINCT_CUTS=span`, `TL_FIBER_GAP=bounded` and `TL_FIBER_WALK=both`. File caches could persist. After calibration the guard run used all six arm permutations. The ten stream orders balanced arm positions and adjacent predecessors. Panels alternated between ascending and descending order by block. See `ORDERS` in `replay.py`.
 
+Both studies used a 10-core Apple M1 Max with 64 GiB. The OS reported 19,552.62 MiB of swap in use and pressure level 1 at each boundary. The filesystem event service used about one CPU. The workstation remained active. No other benchmark or build was scheduled on this host during either study. A [follow-up comparison](../role-memo-01/README.md) varies which endpoint facts a count can reuse.
+
 ## Running a fresh comparison
 
 The registered [endpoint packets](packets.json.gz) contain only the ordered
