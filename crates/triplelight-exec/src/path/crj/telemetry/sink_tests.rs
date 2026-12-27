@@ -150,9 +150,20 @@ fn busy_transcript_cannot_be_appended_without_ownership() {
     assert!(attempt(&cfg, 1 << 20, None));
     assert_eq!(held.metadata().unwrap().len(), 0);
     assert!(log(&cfg).contains(r#""trace_omitted":true"#));
-    drop(held);
+    // Releasing a claim must not depend on every copy of its handle
+    // having closed. Keep this handle live across the second attempt.
+    held.unlock().unwrap();
     assert!(attempt(&cfg, 1 << 20, None));
     assert_eq!(fs::read_to_string(path).unwrap().lines().count(), 1);
+    let report = log(&cfg);
+    assert_eq!(report.lines().count(), 2);
+    assert!(
+        report
+            .lines()
+            .last()
+            .unwrap()
+            .contains(r#""trace_omitted":false"#)
+    );
 }
 
 #[test]
