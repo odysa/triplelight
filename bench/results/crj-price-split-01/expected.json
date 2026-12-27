@@ -1,0 +1,283 @@
+{
+  "checks": {
+    "models": 522,
+    "vectors": 128296,
+    "feasible": 90380,
+    "runs": 2088,
+    "steps": 3612,
+    "longest": 3,
+    "separations": 53,
+    "ties": 2272,
+    "free": 24,
+    "unfinished": 3333,
+    "preferenceRuns": 5220
+  },
+  "families": {
+    "counts": {
+      "f": 400,
+      "r": 300,
+      "same": 100,
+      "zero": 360,
+      "odd": 180,
+      "even": 60
+    },
+    "products": {
+      "masks": 87380,
+      "covers": 1012,
+      "histories": 128
+    },
+    "comparisons": [
+      {
+        "m": 1,
+        "pairs": 1,
+        "x": 101,
+        "paid": 206,
+        "best": 103,
+        "limit": 2,
+        "cuts": 2
+      },
+      {
+        "m": 2,
+        "pairs": 3,
+        "x": 101,
+        "paid": 315,
+        "best": 107,
+        "limit": 3,
+        "cuts": 3
+      },
+      {
+        "m": 3,
+        "pairs": 5,
+        "x": 101,
+        "paid": 424,
+        "best": 111,
+        "limit": 4,
+        "cuts": 3
+      },
+      {
+        "m": 4,
+        "pairs": 7,
+        "x": 101,
+        "paid": 533,
+        "best": 115,
+        "limit": 5,
+        "cuts": 3
+      },
+      {
+        "m": 8,
+        "pairs": 15,
+        "x": 101,
+        "paid": 969,
+        "best": 131,
+        "limit": 9,
+        "cuts": 3
+      }
+    ]
+  },
+  "game": {
+    "comparisons": 490,
+    "schedules": 2064,
+    "tariffs": 21506,
+    "maxSupport": 2,
+    "fractional": 23,
+    "nontrivial": 24,
+    "twins": [
+      {
+        "m": 1,
+        "x": 1,
+        "numerator": 6,
+        "denominator": 6
+      },
+      {
+        "m": 1,
+        "x": 3,
+        "numerator": 10,
+        "denominator": 10
+      },
+      {
+        "m": 2,
+        "x": 1,
+        "numerator": 11,
+        "denominator": 10
+      },
+      {
+        "m": 2,
+        "x": 3,
+        "numerator": 17,
+        "denominator": 14
+      },
+      {
+        "m": 3,
+        "x": 1,
+        "numerator": 16,
+        "denominator": 14
+      },
+      {
+        "m": 3,
+        "x": 3,
+        "numerator": 24,
+        "denominator": 18
+      },
+      {
+        "m": 4,
+        "x": 1,
+        "numerator": 21,
+        "denominator": 18
+      },
+      {
+        "m": 4,
+        "x": 3,
+        "numerator": 31,
+        "denominator": 22
+      },
+      {
+        "m": 5,
+        "x": 1,
+        "numerator": 26,
+        "denominator": 22
+      },
+      {
+        "m": 5,
+        "x": 3,
+        "numerator": 38,
+        "denominator": 26
+      }
+    ]
+  },
+  "support": {
+    "restricted": 2035,
+    "cells": 129,
+    "claims": [
+      {
+        "n": 3,
+        "num": 25725,
+        "den": 13874,
+        "mix": [
+          893718,
+          19656,
+          19656,
+          815094
+        ],
+        "adversary": [
+          65,
+          2,
+          2,
+          57
+        ],
+        "restrictedValues": [
+          [
+            "259",
+            "123"
+          ],
+          [
+            "51948",
+            "27828"
+          ],
+          [
+            "3239838",
+            "1747116"
+          ],
+          [
+            "408410100",
+            "220263624"
+          ]
+        ]
+      },
+      {
+        "n": 9,
+        "num": 521379,
+        "den": 259350,
+        "mix": [
+          44878266,
+          529416,
+          529416,
+          529416,
+          529416,
+          529416,
+          529416,
+          529416,
+          529416,
+          39584106
+        ],
+        "adversary": [
+          173,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          153
+        ],
+        "restrictedValues": [
+          [
+            "1780",
+            "855"
+          ],
+          [
+            "4191264",
+            "2080080"
+          ],
+          [
+            "712753992",
+            "354462480"
+          ],
+          [
+            "243896607792",
+            "121315996512"
+          ],
+          [
+            "62563800080952",
+            "31120433226864"
+          ],
+          [
+            "28529749504624320",
+            "14191355329923456"
+          ],
+          [
+            "28529749504624320",
+            "14191355329923456"
+          ],
+          [
+            "834257606885233933248",
+            "414982222282634571648"
+          ],
+          [
+            "285316101554750005170816",
+            "141923920020661023503616"
+          ],
+          [
+            "97580352630066323736478464",
+            "48539477912627284683609600"
+          ]
+        ]
+      }
+    ]
+  },
+  "levels": {
+    "vertices": 26980,
+    "edges": 26980,
+    "demands": 69,
+    "projections": 8192,
+    "plans": 31,
+    "assignments": 256,
+    "support": 5
+  },
+  "scalars": 250240,
+  "traps": {
+    "matching": {
+      "total": 256,
+      "deep": 31,
+      "cuts": 1024
+    },
+    "star": {
+      "total": 16,
+      "deep": 7,
+      "cuts": 64
+    },
+    "cuts": 144,
+    "words": 168
+  }
+}

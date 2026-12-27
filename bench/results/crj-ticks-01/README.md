@@ -4,6 +4,12 @@ Reading the same RDF posting for two search roots may cost less than reading two
 
 The [proof](proof.md) compares a completed run to an offline choice of prefixes on the **same** cursors with the **same** witness rule. For any common normalized nondecreasing discretely concave price the bill is at most $1+\sqrt n+1/Q$ times the optimum, given a valid cap $n\ge2$ on the number of private occurrences of a position. The price can be unknown during execution. At width one the factor is two. This bounds logical purchases. Scheduler time, elapsed time and memory are separate experimental questions.
 
+The [price-split study](../crj-price-split-01/README.md) asks what happens when
+different postings have different price curves. It also gives a lower bound
+for a hidden common price when a key can have arbitrarily many visitors.
+The number of charged copies and the number of possible visitors play
+different roles in those bounds.
+
 ## Opt-in Rust implementation
 
 Set `TL_CRJ=concave-paired` to use direct arrival and exhaustion, or `TL_CRJ=concave-meeting` to accept a shared positive interior vertex too. These experiments apply to eligible materialized row filters. They leave the default executor and factorized counts unchanged. The cap is the larger of the two oriented root counts, including roots that will never touch the posting. For both modes $Q=65536$, adding about $0.00001526$ to the bound.
