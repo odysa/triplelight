@@ -21,7 +21,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Whether the input of `rows` rows must spill even if it fits (`MemoryBudget::with_spill_rows`).
-    pub(super) fn forced_spill(&self, rows: usize) -> bool { self.budget.is_some_and(|b| b.forces_spill(rows)) }
+    pub(crate) fn forced_spill(&self, rows: usize) -> bool { self.budget.is_some_and(|b| b.forces_spill(rows)) }
 
     /// Runs `f` in memory. `None` if it ran out of budget and the query can spill instead (`spillable` and a scratch
     /// directory); its reservations were returned by the unwind. Other stops (cancel, timeout, storage) pass through.

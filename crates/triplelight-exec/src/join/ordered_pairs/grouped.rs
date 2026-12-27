@@ -243,6 +243,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if !opts.count_pushdown
             || opts.general_group
             || opts.auto_wide_tables
+            // The input size is unknown when we choose this in-memory plan.
+            || self.forced_spill(usize::MAX)
             || self.vars.len() > 64
             // Projection::read accepts only a BGP with one built-in
             // comparison, grouped variables, COUNT and direct aliases.

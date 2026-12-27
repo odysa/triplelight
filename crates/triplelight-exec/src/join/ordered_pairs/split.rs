@@ -177,7 +177,7 @@ impl Inputs {
         reverse: bool,
         required: Option<&Variable>,
         source: Source,
-        slots: impl Fn(&TriplePattern) -> [Slot; 3],
+        slots: impl Fn(&TriplePattern) -> Option<[Slot; 3]>,
         index: impl Fn(&Variable) -> Option<usize>,
     ) -> Option<Inputs> {
         let patterns = order.patterns;
@@ -193,13 +193,9 @@ impl Inputs {
         };
         let mut atoms = [0u64; MAX_ATOMS];
         for (atom, pat) in atoms.iter_mut().zip(patterns) {
-            for slot in slots(pat) {
-                match slot {
-                    // Preserve the ordinary BGP's missing-constant shortcut
-                    // before either complete arm can expand hidden witnesses.
-                    Slot::Const(None) => return None,
-                    Slot::Const(Some(_)) => {}
-                    Slot::Var(i) => *atom |= 1u64.checked_shl(i.try_into().ok()?)?,
+            for slot in slots(pat)? {
+                if let Slot::Var(i) = slot {
+                    *atom |= 1u64.checked_shl(i.try_into().ok()?)?;
                 }
             }
         }
@@ -235,6 +231,22 @@ impl Inputs {
     }
 }
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    // Check both arms before materializing either. Even a known term can
+    // have no matches in its required position or combination of positions.
+    // Preserve the ordinary BGP's empty-input shortcut in that case.
+    fn ordered_atom(&self, pattern: &TriplePattern) -> Option<[Slot; 3]> {
+        let slots = self.slots(pattern);
+        if slots.contains(&Slot::Const(None)) {
+            return None;
+        }
+        let fixed = slots.map(|s| match s {
+            Slot::Const(value) => value,
+            Slot::Var(_) => None,
+        });
+        let (perm, prefix, n) = crate::bgp::choose_perm(&fixed);
+        (n == 0 || self.count(perm, &prefix[..n]) != 0).then_some(slots)
+    }
+
     fn complete_roles(
         &self,
         patterns: &[TriplePattern],
@@ -275,7 +287,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             reverse,
             required,
             source,
-            |t| self.slots(t),
+            |t| self.ordered_atom(t),
             |v| self.vars.get(v.as_str()).copied(),
         )?;
         let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(order.patterns, 1));

@@ -36,6 +36,16 @@ and direct aliases. Non-string labels, unresolved constants, additional joins ac
 the cut, outer modifiers, unsupported counts and complex graph patterns
 leave execution to the regular evaluator.
 
+Before materializing an arm, the operator checks the fixed positions
+of every mandatory triple pattern. A known RDF term can still have no
+matches in a required position, or no matches together with another
+constant. In either case the ordinary evaluator handles the empty input.
+Nonempty prefixes do not guarantee a nonempty join.
+
+An explicit forced-spill threshold with a scratch directory also selects
+the ordinary evaluator because the input size is unknown at dispatch.
+A scratch directory by itself leaves the optimization eligible.
+
 Set `TL_LT_GROUP` per process. Leave it unset for the regular evaluator.
 
 | Setting | Treatment when counting distinct partners |
