@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from audit_pack import ordered
-from dispatch import COUNTERS
+from dispatch import COUNTERS, PLATEAUS
 import paired_cases as panels
 import paired_metrics
 import paired_subset as runner
@@ -160,6 +160,33 @@ class Subset(unittest.TestCase):
             with self.assertRaises(ValueError):
                 capture(strategy="endpoint-meeting")
 
+        capped = dict(bid_saturations=2, bid_saturated_first=1, bid_saturated_deliveries=3,
+                      bid_untouched=0, bid_excess=0)
+        with self.assertRaises(ValueError):
+            capture(**capped)
+        self.assertEqual(len(set(PLATEAUS)), 6)
+        for strategy in PLATEAUS:
+            self.assertIn(strategy, runner.CRJ)
+            record["strategy"] = strategy
+            signature = capture(**capped)["signature_sha256"]
+            self.assertNotEqual(signature, capture(**dict(capped, bid_saturated_first=2))["signature_sha256"])
+            for field in capped:
+                with self.assertRaises(ValueError):
+                    capture(**{k: v for k, v in capped.items() if k != field})
+                with self.assertRaises(ValueError):
+                    capture(**dict(capped, **{field: True}))
+            # Both possible heads at n=2 have to invest before the price is flat.
+            with self.assertRaises(ValueError):
+                capture(**dict(capped, bid_untouched=1))
+            with self.assertRaises(ValueError):
+                capture(**capped, free_rounds=0)
+            for invalid in (dict(bid_saturations=3), dict(bid_saturated_first=3), dict(bid_excess=1),
+                            dict(bid_saturations=0, bid_saturated_first=0, bid_saturated_deliveries=2),
+                            dict(bid_saturated_deliveries=5), dict(bid_untouched=3),
+                            dict(bid_saturated_deliveries=1, bid_untouched=0)):
+                with self.assertRaises(ValueError):
+                    capture(**dict(capped, **invalid))
+
         for reason in ("clock_limit", "clock_overflow", "clock_invariant"):
             with self.assertRaises(ValueError):
                 capture(reason=reason, fallback=True)
@@ -167,11 +194,26 @@ class Subset(unittest.TestCase):
                       "ties", "bid_cells", "bid_bytes"):
             record.pop(field)
         for reason in ("clock_limit", "clock_overflow", "clock_invariant"):
-            refusal = capture(reason=reason, fallback=True)["batches"][0]
-            self.assertEqual(refusal["reason"], reason)
-            for invalid in ({"fallback": False}, {"eligible": False}, {"strategy": "endpoint-paired"}):
+            for strategy in (*runner.CONCAVE, *PLATEAUS):
+                refusal = capture(reason=reason, strategy=strategy, fallback=True)["batches"][0]
+                self.assertEqual(refusal["reason"], reason)
+                with self.assertRaises(ValueError):
+                    capture(reason=reason, strategy=strategy, fallback=True, bid_saturations=0)
+            if reason == "clock_invariant":
+                capture(strategy="endpoint-paired", reason=reason, fallback=True)
+            else:
+                with self.assertRaises(ValueError):
+                    capture(strategy="endpoint-paired", reason=reason, fallback=True)
+            for invalid in ({"fallback": False}, {"eligible": False}, {"strategy": "paired"}):
                 with self.assertRaises(ValueError):
                     capture(**dict({"reason": reason, "fallback": True}, **invalid))
+
+        for reason in ("capacity", "policy", "producer", "staging"):
+            capture(reason=reason, fallback=True)
+            with self.assertRaises(ValueError):
+                capture(reason=reason, fallback=False)
+            with self.assertRaises(ValueError):
+                capture(reason=reason, fallback=True, eligible=False)
 
     def test_capture_rejects_truncated_oversized_and_malformed_markers(self):
         with TemporaryFile() as plan, TemporaryFile() as log:

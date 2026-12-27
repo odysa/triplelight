@@ -84,6 +84,8 @@ def tape_fields(batch):
     if (type(batch["probe_ns"]) is not int or batch["probe_ns"] < 0
             or any(type(batch[k]) is not bool for k in ("trace_omitted", "predicate_known"))):
         raise ValueError("invalid diagnostic counters")
+    if batch.get("fallback") and not batch["trace_omitted"]:
+        raise ValueError("refused CRJ attempt cannot publish a tape")
     fields = {k: batch[k] for k in ("scheduler_ns", "probe_ns", "trace_omitted", "predicate_known")}
     if "trace_profile" in batch or "trace_status" in batch:
         status = batch.get("trace_status")
@@ -118,7 +120,11 @@ def tape_receipt(args, offset, log_start):
     clocks = [tape_fields(b) for b in batches(raw.splitlines(keepends=True), args.crj)]
     statuses = [b["trace_status"] for b in clocks if "trace_status" in b]
     tape = dict(offset=offset, bytes=length, sha256=state.hexdigest(), records=lines, batches=clocks)
-    if not complete or (statuses and statuses.count("complete") != lines):
+    # Every non-omitted batch on this serialized request must contribute
+    # exactly one record, including the legacy profile. A completed private
+    # write followed by a missing dispatch must never become an orphan.
+    published = sum(not b["trace_omitted"] for b in clocks)
+    if not complete or len(statuses) not in (0, len(clocks)) or published != lines:
         tape["error"] = "malformed_crj_tape"
     return tape
 

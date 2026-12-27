@@ -2,23 +2,96 @@
 //! replay stream is private, untimed and off by default.
 use super::index::Space;
 use super::protocol::{Config, Counts, FRINGE_K, Mode, Opening, Pair, Proof};
-use crate::{model::TermId, path::Walk};
-use std::{fs::{File, OpenOptions}, io::{self, Write}, path::Path, time::Instant};
+use crate::{model::TermId, path::{Walk, physical::diagnostics}};
+use std::{borrow::Cow, fs::File, path::{Path, PathBuf}, io::{self, Write}, time::Instant};
 
 #[cfg(feature = "crj-expanded-trace")]
 mod expanded;
 #[cfg(test)]
+mod sink_tests;
+#[cfg(test)]
 mod tape_tests;
 
-fn append(path: &Path) -> io::Result<File> {
-    let mut options = OpenOptions::new();
-    options.create(true).append(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+enum Channel {
+    Decisions,
+    Factors,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Publication {
+    Complete,
+    Omitted,
+    Failed,
+}
+
+impl Channel {
+    /// Write only complete aggregate lines. Formatting happens before
+    /// opening the destination so that it is one append in the common case.
+    fn report(self, cfg: &Config, line: &str) {
+        let Some(log) = cfg.log.as_deref() else {
+            return;
+        };
+        let (label, path): (_, Cow<'_, Path>) = match self {
+            Self::Decisions => ("TL_CRJ_LOG", Cow::Borrowed(log)),
+            Self::Factors => {
+                let Some(file) = std::env::var_os("TL_CRJ_FACTOR_LOG") else {
+                    return;
+                };
+                ("TL_CRJ_FACTOR_LOG", Cow::Owned(PathBuf::from(file)))
+            }
+        };
+        diagnostics::aggregate(label, &path, line);
     }
-    options.open(path)
+
+    fn private(
+        self,
+        cfg: &Config,
+        space: &mut Space<'_>,
+        encode: impl FnOnce(&mut io::BufWriter<&File>, &Space<'_>) -> io::Result<()>,
+    ) -> Publication {
+        let Some(trace) = cfg.trace.as_deref() else {
+            return Publication::Omitted;
+        };
+        let factors = std::env::var_os("TL_CRJ_TRACE_FACTORS");
+        let factors = factors.as_deref().map(Path::new);
+        let (label, path, peer) = match self {
+            Self::Decisions => ("TL_CRJ_TRACE", trace, factors),
+            Self::Factors => {
+                let Some(file) = factors else { return Publication::Omitted };
+                ("TL_CRJ_TRACE_FACTORS", file, Some(trace))
+            }
+        };
+        match record(path, [cfg.log.as_deref(), peer], space, encode) {
+            Some(Ok(())) => Publication::Complete,
+            Some(Err(e)) => {
+                let _ = writeln!(io::stderr().lock(), "{label} write failed: {e}");
+                Publication::Failed
+            }
+            None => Publication::Omitted,
+        }
+    }
+}
+
+/// Both collectors reserve their buffer while all input vectors are
+/// still live. A refusal only omits this optional record.
+fn record(
+    path: &Path,
+    reserved: [Option<&Path>; 2],
+    space: &mut Space<'_>,
+    encode: impl FnOnce(&mut io::BufWriter<&File>, &Space<'_>) -> io::Result<()>,
+) -> Option<io::Result<()>> {
+    let mut result = None;
+    space.scratch(|s| {
+        s.check();
+        s.input(diagnostics::BUFFER as u64)?;
+        result = Some(diagnostics::publish(path, reserved, |w| {
+            encode(w, s)?;
+            s.check();
+            Ok(())
+        }));
+        Some(())
+    })?;
+    result
 }
 
 struct Event {
@@ -106,9 +179,13 @@ impl Tiny {
         (65_536, 4_096)
     }
 
-    fn write(&self, file: &Path, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
-        let mut w = io::BufWriter::new(append(file)?);
-        self.encode(&mut w, strategy, plus, inverse, known, cap, |_| {})
+    fn write(&self, cfg: &Config, strategy: &str, flags: [bool; 3], cap: Option<&Cap>, space: &mut Space<'_>) -> Publication {
+        let [plus, inverse, known] = flags;
+        Channel::Decisions.private(cfg, space, |w, s| {
+            self.encode(w, strategy, plus, inverse, known, cap, |i| {
+                if i.is_multiple_of(256) { s.check() }
+            })
+        })
     }
 
     // The expanded recorder must produce exactly the original private v1
@@ -215,6 +292,14 @@ struct Matching {
     ns: u128,
 }
 
+/// Settlement is atomic. A plateau always supplies a reserve ledger
+/// and a reserve always supplies the common round and posting counts.
+pub(super) enum BidReceipt {
+    Calibrated([u64; 4]),
+    Reserve(([u64; 4], [u64; 3])),
+    Plateau(([u64; 4], [u64; 3]), [u64; 5]),
+}
+
 #[derive(Default)]
 pub(super) struct Meter {
     matching: Option<Matching>,
@@ -242,8 +327,9 @@ pub(super) struct Meter {
     posting_visits: u64,
     posting_commits: u64,
     posting_extensions: u64,
-    // Only the selected rolling clock writes these seven aggregate counts.
+    // Only the selected clock writes its aggregate counts.
     clock_totals: [u64; 7],
+    saturation: [u64; 5],
     composite_omitted: u64,
     composite_issued: u64,
     composite_pending: u64,
@@ -695,9 +781,17 @@ impl Meter {
         self.rounds += 1;
     }
 
+    pub(super) fn settle(&mut self, receipt: BidReceipt) -> Option<()> {
+        match receipt {
+            BidReceipt::Calibrated(counts) => self.close_calibrated(counts),
+            BidReceipt::Reserve((ledger, work)) => self.close_concave(ledger, work),
+            BidReceipt::Plateau((ledger, work), counts) => self.close_saturated(ledger, work, counts),
+        }
+    }
+
     /// A tie moves both heads. Every priced round moves at least one.
     /// The directory can also contain partially paid, still unread cells.
-    pub(super) fn close_calibrated(&mut self, [ties, free, cells, bytes]: [u64; 4]) -> Option<()> {
+    fn close_calibrated(&mut self, [ties, free, cells, bytes]: [u64; 4]) -> Option<()> {
         if self.events != self.rounds.checked_add(ties)? || ties > self.rounds
             || free > self.rounds || self.events.checked_sub(self.reused)? > cells {
             return None
@@ -709,7 +803,7 @@ impl Meter {
     /// Each round serves at least one head. All other steps drain a
     /// reserve or activate a position. No head buys over one unit of
     /// service across all visits, including its initial reserve share.
-    pub(super) fn close_concave(
+    fn close_concave(
         &mut self, ledger: [u64; 4], [activations, steps, ticks]: [u64; 3],
     ) -> Option<()> {
         let [_, free, cells, _] = ledger;
@@ -724,6 +818,33 @@ impl Meter {
         self.clock_totals[4..].copy_from_slice(&[activations, steps, ticks]);
         Some(())
     }
+
+    /// A posting can reach its price cap on its first physical read.
+    /// Every subsequent delivery there is a reuse, even for a new root.
+    fn close_saturated(
+        &mut self, ledger: [u64; 4], work: [u64; 3], counts: [u64; 5],
+    ) -> Option<()> {
+        let [saturations, first, delivered, untouched, excess] = counts;
+        // Once the price is flat, every further delivery at that key
+        // makes the whole bid free. A free tie can deliver two such heads.
+        let repeats = delivered.checked_sub(saturations)?;
+        let [ties, free, ..] = ledger;
+        let positive = self.rounds.checked_sub(free)?;
+        if first > saturations || saturations > work[0] || delivered > self.events
+            || excess > repeats || (saturations == 0 && repeats != 0)
+            || saturations > positive.checked_add(positive.min(ties))?
+            || delivered.checked_sub(first)? > self.reused
+            || saturations > self.events.checked_sub(self.reused)?
+            || untouched > repeats || repeats > free.checked_add(free.min(ties))? {
+            return None
+        }
+        self.close_concave(ledger, work)?;
+        self.saturation = counts;
+        Some(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn saturation_counts(&self) -> [u64; 5] { self.saturation }
 
     pub(super) fn fringe_lookup(&mut self) { self.fringe_lookups += 1 }
 
@@ -947,266 +1068,295 @@ impl Meter {
         Some(())
     }
 
-    pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, space: Option<&mut Space<'_>>) {
+    // Only demand accounting can change the reported role cardinalities.
+    // Other groups append counters in wire order without seeing any IDs.
+    fn write_demand(&self, product: &mut String, cardinalities: Counts) -> Counts {
+        use std::fmt::Write;
+        let Counts { mut sources, mut targets, pairs } = cardinalities;
+        if let Some([centers, nodes, tape, skipped]) = self.fan {
+            write!(product, ",\"fan_centers\":{centers},\"prefix_nodes\":{nodes},\"tape_bytes\":{tape},\"prefix_skipped\":{skipped}").unwrap();
+        }
+        if let Some((default, count, bytes)) = self.selection {
+            write!(product, ",\"rescan_default\":{default},\"rescan_exceptions\":{count},\"rescan_bytes\":{bytes}").unwrap();
+        }
+        if let Some(Matching { rectangle, roles, size, probes, passes, ns }) = &self.matching {
+            if let Some(reverse) = rectangle {
+                let side = if *reverse { "reverse" } else { "forward" };
+                write!(product, r#","rectangle_cover":"{side}""#).unwrap();
+            }
+            write!(product, ",\"matched_pairs\":{size},\"matching_probes\":{probes},\"matching_passes\":{passes},\
+                \"matching_ns\":{ns},\"opened_forward\":{sources},\"opened_reverse\":{targets}").unwrap();
+            [sources, targets] = *roles;
+        }
+        if let Some(data) = &self.contact {
+            if let Some(roles) = self.retained_roles { (sources, targets) = roles; }
+            if data.is_empty() {
+                product.push_str(r#","contact":"refused","contact_events":0,"contact_edges":0"#);
+            } else {
+                product.push_str(data);
+            }
+        }
+        if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
+            write!(product, ",\"mask_bytes\":{bytes},\"mask_fills\":{fills},\"mask_hits\":{hits},\"mask_restricted\":{restricted},\"mask_skipped\":{skipped}").unwrap();
+        }
+        Counts { sources, targets, pairs }
+    }
+
+    fn write_replay(&self, product: &mut String, peak: u64) {
+        use std::fmt::Write;
+        if self.input_bytes != 0 {
+            write!(product, ",\"input_bytes\":{},\"scratch_bytes\":{}", self.input_bytes, peak - self.input_bytes).unwrap();
+        }
+        if self.filter_ns != 0 {
+            write!(product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
+                self.filter_ns, self.group_ns, self.replay_ns).unwrap();
+        }
+        if let Some((positions, latest)) = self.ordinal_order {
+            write!(product, ",\"first_rows\":{positions:?},\"latest_rows\":{latest:?}").unwrap();
+        }
+        if let Some(bytes) = self.replay_bytes {
+            write!(product, ",\"replay_bytes\":{bytes}").unwrap();
+        }
+        if let Some(n) = self.retained {
+            write!(product, ",\"retained_rows\":{n}").unwrap();
+        }
+    }
+
+    fn write_selection(&self, product: &mut String) {
+        use std::fmt::Write;
+        if let Some((k, [no, yes], ns)) = self.sign_prefix {
+            if let Some([reads, chunks]) = self.weight_probe {
+                write!(product, ",\"weight_labels\":{k},\"weight_lower_no\":{no},\
+                    \"weight_lower_yes\":{yes},\"weight_ns\":{ns},\"weight_reads\":{reads},\
+                    \"weight_chunks\":{chunks}").unwrap();
+            } else {
+                write!(product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
+                    \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
+            }
+        }
+        if let Some((n, labels, complement, ns)) = self.marked {
+            write!(product, ",\"marked_rows\":{n},\"marked_labels\":{labels},\"complement\":{complement},\"mark_ns\":{ns}").unwrap();
+        }
+        if let Some([covered, selected, writes]) = self.sign_index {
+            write!(product, ",\"indexed_labels\":{covered},\"selected_labels\":{selected},\
+                \"index_words\":{writes}").unwrap();
+        }
+        if let Some(ns) = self.retention_ns {
+            write!(product, ",\"retention_ns\":{ns}").unwrap();
+        }
+        if self.factor_request != 0 {
+            write!(product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
+        }
+    }
+
+    fn write_strips(&self, product: &mut String, fallback: bool) {
+        use std::fmt::Write;
+        if let Some(c) = &self.cap {
+            write!(product, ",\"slots\":{},\"strips\":{},\"completed_strips\":{},\"transposed\":{},\
+                \"peak_cursors\":{},\"row_admissions\":{},\"column_admissions\":{}",
+                c.slots, c.strips, c.completed, c.transposed, c.peak, c.row_admissions, c.column_admissions).unwrap();
+            let skipped = if fallback { 0 } else { c.strips - c.completed };
+            write!(product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
+                c.retire, c.retired, c.future, skipped).unwrap();
+        }
+    }
+
+    fn write_certificates(&self, product: &mut String, mode: Mode) {
+        use std::fmt::Write;
+        if let Mode::Assist(_) = mode {
+            write!(product, ",\"exposures\":{},\"assisted\":{}", self.exposed, self.assisted).unwrap();
+        }
+        if mode.cites() {
+            let [absent, no, yes] = self.citations;
+            write!(product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
+        }
+        if mode.dependent() {
+            write!(product, ",\"sink_frames\":{},\"sink_live\":{},\"sink_max_depth\":{},\
+                \"sink_cycles\":{},\"sink_max_members\":{},\"sink_max_roles\":{},\"sink_roles\":{},\"sink_components\":{}",
+                self.sink_frames, self.sink_live, self.sink_max_depth, self.sink_cycles, self.sink_max_members,
+                self.sink_max_roles, self.offers, self.rounds).unwrap();
+        }
+        if mode.dependent() || matches!(mode, Mode::Spokes { .. }) {
+            let [no, yes] = self.rectangles;
+            write!(product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
+        }
+        if mode.frontier().is_some() || mode.dependent() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
+            write!(product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
+        }
+        if matches!(mode, Mode::Seal { .. } | Mode::Arena { seal: true, .. }) {
+            write!(product, ",\"sealed\":{}", self.sealed).unwrap();
+        }
+        if mode.certificate_direction().is_some() {
+            write!(product, ",\"certificate_roots\":{},\"skipped_vertices\":{},\"pending_skips\":{},\"positive_after_skip\":{},\"sealed\":{}",
+                self.certificate_roots, self.skipped_vertices, self.pending_skips, self.positive_after_skip, self.sealed).unwrap();
+        }
+    }
+
+    fn write_clock(&self, product: &mut String, mode: Mode, completed: bool) {
+        use std::fmt::Write;
+        if matches!(mode, Mode::Union { .. } | Mode::Rolling { .. }) {
+            write!(product, ",\"redundant_roots\":{},\"composed_roots\":{},\"union_vertices\":{},\"union_bytes\":{},\"list_ends\":{}",
+                self.redundant_roots, self.composed_roots, self.union_vertices, self.union_bytes, self.events - self.edges).unwrap();
+        }
+        if mode.watermarked() {
+            write!(product, ",\"watermark_entries\":{},\"watermark_bytes\":{},\"watermark_hits\":{},\"watermark_misses\":{}",
+                self.watermark_entries, self.watermark_bytes, self.watermark_hits, self.watermark_misses).unwrap();
+            if mode.harmonic() {
+                let [f, u, r, idle, paid] = self.harmonic_counts();
+                if completed {
+                    debug_assert!(u <= r && r <= f);
+                    debug_assert_eq!(f, u + self.watermark_hits);
+                    debug_assert_eq!(self.events, f + r);
+                }
+                write!(product, ",\"harmonic_f\":{f},\"harmonic_u\":{u},\"harmonic_r\":{r},\"harmonic_idle_fresh\":{idle},\"harmonic_paid_repeat\":{paid}").unwrap();
+            }
+        }
+        if mode.balanced() {
+            let [m, s, f, u, r, idle, repeat] = self.clock_totals;
+            write!(product, ",\"balance_m\":{m},\"balance_s\":{s},\"balance_f\":{f},\
+                \"balance_u\":{u},\"balance_r\":{r},\"balance_idle_fresh\":{idle},\
+                \"balance_paid_repeat\":{repeat}").unwrap();
+        }
+        if mode.ceiling() {
+            let [m, _, f, u, r, idle, repeat] = self.clock_totals;
+            write!(product, ",\"ceiling_m\":{m},\"ceiling_f\":{f},\"ceiling_u\":{u},\
+                \"ceiling_r\":{r},\"ceiling_idle_fresh\":{idle},\"ceiling_paid_repeat\":{repeat},\
+                \"ceiling_blocked\":{}", self.ceiling_blocked).unwrap();
+        }
+        if mode.online_ceiling() {
+            let [m, _, f, u, r, idle, repeat] = self.clock_totals;
+            write!(product, ",\"online_m\":{m},\"online_f\":{f},\"online_u\":{u},\
+                \"online_r\":{r},\"online_idle_fresh\":{idle},\"online_paid_repeat\":{repeat},\
+                \"online_blocked\":{}", self.ceiling_blocked).unwrap();
+        }
+    }
+
+    fn write_posting(&self, product: &mut String, mode: Mode) {
+        use std::fmt::Write;
+        if let Some(price) = mode.composite() {
+            let (p,q) = price.parts();
+            let [h,f,u,r,early,waived,quotes] = self.clock_totals;
+            write!(product, ",\"composite_p\":{p},\"composite_q\":{q},\"composite_h\":{h},\
+                \"composite_f\":{f},\"composite_u\":{u},\"composite_r\":{r},\
+                \"composite_early\":{early},\"composite_waived\":{waived},\"composite_quotes\":{quotes}").unwrap();
+            if mode.opposite_ties() {
+                write!(product, ",\"composite_issued\":{},\"composite_pending\":{}",
+                    self.composite_issued, self.composite_pending).unwrap();
+            }
+            if mode.rebates() {
+                write!(product, ",\"composite_omitted\":{}", self.composite_omitted).unwrap();
+            }
+        }
+        if mode.posting_meeting() || mode.composite().is_some() {
+            write!(product, ",\"posting_visits\":{},\"posting_commits\":{},\"posting_extensions\":{}",
+                self.posting_visits, self.posting_commits, self.posting_extensions).unwrap();
+        }
+        if matches!(mode, Mode::Fringe { .. }) {
+            write!(product, ",\"fringe_k\":{FRINGE_K},\"fringe_lookups\":{},\"fringe_candidates\":{},\"fringe_vertices\":{},\"fringe_bytes\":{}",
+                self.fringe_lookups, self.fringe_candidates, self.union_vertices, self.union_bytes).unwrap();
+            write!(product, ",\"redundant_roots\":{},\"composed_roots\":{},\"list_ends\":{}",
+                self.redundant_roots, self.composed_roots, self.events - self.edges).unwrap();
+        }
+    }
+
+    fn write_tariff(&self, product: &mut String, mode: Mode, completed: bool) {
+        use std::fmt::Write;
+        if let Mode::Weighted { price, .. } = mode {
+            write!(product, ",\"alpha\":{},\"alpha_max\":{},\"dual\":{},\"funded\":{}", price as u8, self.alpha_max, self.dual, self.funded).unwrap();
+        }
+        if let Mode::Cycle { .. } = mode {
+            let [no, yes] = self.transfers;
+            write!(product, ",\"anchors\":{},\"full_rounds\":{},\"max_streak\":{}",
+                self.anchors, self.rounds - self.anchors, self.max_streak).unwrap();
+            write!(product, ",\"unions\":{},\"transfer_no\":{no},\"transfer_yes\":{yes},\"descent_groups\":{},\"descent_no\":{}",
+                self.merges, self.descents, self.excluded).unwrap();
+        }
+        if let Some(tariff) = mode.tariff() {
+            let (alpha, beta) = tariff.prices();
+            let paid = u128::from(alpha) * u128::from(self.events - self.reused)
+                + u128::from(beta) * u128::from(self.events);
+            let credit = self.debits - self.discount;
+            write!(product, ",\"alpha\":{alpha},\"beta\":{beta},\"paid\":{paid},\"credit\":{credit},\
+                \"dual\":{},\"discount\":{},\"same_key\":{},\"free_rounds\":{}",
+                self.dual, self.discount, self.same_key, self.free_rounds).unwrap();
+            // A capacity refusal can interrupt a partially executed
+            // round. Only completed schedules certify a final balance.
+            if completed {
+                write!(product, ",\"unread_credit\":{}", credit - paid).unwrap();
+            }
+        }
+    }
+
+    fn write_bids(&self, product: &mut String, mode: Mode, completed: bool) {
+        use std::fmt::Write;
+        if mode.has_ledger() && completed {
+            let [ties, free, cells, bytes, ..] = self.clock_totals;
+            write!(product, r#","ties":{ties},"free_rounds":{free},"bid_cells":{cells},"bid_bytes":{bytes}"#).unwrap();
+            if matches!(mode, Mode::Concave { .. } | Mode::Plateau { .. }) {
+                let [.., active, steps, ticks] = self.clock_totals;
+                write!(product, r#","bid_activations":{active},"bid_steps":{steps},"bid_ticks":{ticks}"#).unwrap();
+            }
+            if let Mode::Plateau { .. } = mode {
+                let [capped, first, delivered, untouched, excess] = self.saturation;
+                write!(product, r#","bid_saturations":{capped},"bid_saturated_first":{first},"bid_saturated_deliveries":{delivered},"bid_untouched":{untouched},"bid_excess":{excess}"#).unwrap();
+            }
+        }
+        if mode.posts() || mode.tariff().is_some() || mode.has_ledger() {
+            write!(product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
+                   self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();
+        }
+    }
+
+    fn write_deferred(&self, product: &mut String, mode: Mode) {
+        use std::fmt::Write;
+        if let Mode::Deferred(_) = mode {
+            write!(product, ",\"deferred\":{},\"repaid\":{}", self.deferred, self.repaid).unwrap();
+            if let Mode::Deferred(Opening::Fence { .. }) = mode {
+                let [free, degree] = self.exclusions;
+                write!(product, ",\"fence_free\":{free},\"fence_degree\":{degree},\"fence_counts\":{},\"max_lag\":{}",
+                    self.fence_counts, self.max_lag).unwrap();
+            }
+        }
+    }
+
+    pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, mut space: Option<&mut Space<'_>>) {
         let fallback = matches!(reason, "capacity" | "policy" | "staging" | "producer"
             | "clock_invariant" | "clock_overflow" | "clock_limit");
         let eligible = fallback || matches!(reason, "eligible" | "observe_capacity");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
         let known = walk.is_some_and(|w| w.predicate.is_some());
+        let flags = [plus, inverse, known];
         #[cfg(feature = "crj-expanded-trace")]
-        let (peak, status) = self.expanded_report(cfg, mode, [plus, inverse, known], cardinalities.pairs, reason, space);
+        let status = self.expanded_report(cfg, mode, flags, cardinalities.pairs, reason, space.as_deref_mut());
         #[cfg(not(feature = "crj-expanded-trace"))]
-        let (peak, status) = (space.map_or(0, |s| s.peak()), None::<&str>);
-        if let Some(path) = &cfg.log {
-            let Counts { mut sources, mut targets, pairs } = cardinalities;
+        let status = None::<&str>;
+        // A requested trace is complete only after the record has been
+        // flushed. Expanded traces carry their own status.
+        let legacy_omitted = status.is_none() && cfg.trace.is_some()
+            && (fallback || !self.trace.as_ref().zip(space.as_deref_mut())
+                .is_some_and(|(t, s)| t.write(cfg, &cfg.name(mode), flags, self.cap.as_ref(), s) == Publication::Complete));
+        let peak = space.map_or(0, |s| s.peak());
+        if cfg.log.is_some() {
             let mut product = String::new();
-            if let Some([centers, nodes, tape, skipped]) = self.fan {
-                use std::fmt::Write;
-                write!(&mut product, ",\"fan_centers\":{centers},\"prefix_nodes\":{nodes},\"tape_bytes\":{tape},\"prefix_skipped\":{skipped}").unwrap();
-            }
-            if let Some((default, count, bytes)) = self.selection {
-                use std::fmt::Write;
-                write!(&mut product, ",\"rescan_default\":{default},\"rescan_exceptions\":{count},\"rescan_bytes\":{bytes}").unwrap();
-            }
-            if let Some(Matching { rectangle, roles, size, probes, passes, ns }) = &self.matching {
-                use std::fmt::Write;
-                if let Some(reverse) = rectangle {
-                    let side = if *reverse { "reverse" } else { "forward" };
-                    write!(&mut product, r#","rectangle_cover":"{side}""#).unwrap();
-                }
-                write!(&mut product, ",\"matched_pairs\":{size},\"matching_probes\":{probes},\"matching_passes\":{passes},\
-                    \"matching_ns\":{ns},\"opened_forward\":{sources},\"opened_reverse\":{targets}").unwrap();
-                [sources, targets] = *roles;
-            }
-            if let Some(data) = &self.contact {
-                if let Some(roles) = self.retained_roles { (sources, targets) = roles; }
-                if data.is_empty() {
-                    product.push_str(r#","contact":"refused","contact_events":0,"contact_edges":0"#);
-                } else {
-                    product.push_str(data);
-                }
-            }
-            if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
-                use std::fmt::Write;
-                write!(&mut product, ",\"mask_bytes\":{bytes},\"mask_fills\":{fills},\"mask_hits\":{hits},\"mask_restricted\":{restricted},\"mask_skipped\":{skipped}").unwrap();
-            }
-            if self.input_bytes != 0 {
-                use std::fmt::Write;
-                write!(&mut product, ",\"input_bytes\":{},\"scratch_bytes\":{}", self.input_bytes, peak - self.input_bytes).unwrap();
-            }
-            if self.filter_ns != 0 {
-                use std::fmt::Write;
-                write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
-                    self.filter_ns, self.group_ns, self.replay_ns).unwrap();
-            }
-            if let Some((positions, latest)) = self.ordinal_order {
-                use std::fmt::Write;
-                write!(&mut product, ",\"first_rows\":{positions:?},\"latest_rows\":{latest:?}").unwrap();
-            }
-            if let Some(bytes) = self.replay_bytes {
-                use std::fmt::Write;
-                write!(&mut product, ",\"replay_bytes\":{bytes}").unwrap();
-            }
-            if let Some(n) = self.retained {
-                use std::fmt::Write;
-                write!(&mut product, ",\"retained_rows\":{n}").unwrap();
-            }
-            if let Some((k, [no, yes], ns)) = self.sign_prefix {
-                use std::fmt::Write;
-                if let Some([reads, chunks]) = self.weight_probe {
-                    write!(&mut product, ",\"weight_labels\":{k},\"weight_lower_no\":{no},\
-                        \"weight_lower_yes\":{yes},\"weight_ns\":{ns},\"weight_reads\":{reads},\
-                        \"weight_chunks\":{chunks}").unwrap();
-                } else {
-                    write!(&mut product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
-                        \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
-                }
-            }
-            if let Some((n, labels, complement, ns)) = self.marked {
-                use std::fmt::Write;
-                write!(&mut product, ",\"marked_rows\":{n},\"marked_labels\":{labels},\"complement\":{complement},\"mark_ns\":{ns}").unwrap();
-            }
-            if let Some([covered, selected, writes]) = self.sign_index {
-                use std::fmt::Write;
-                write!(&mut product, ",\"indexed_labels\":{covered},\"selected_labels\":{selected},\
-                    \"index_words\":{writes}").unwrap();
-            }
-            if let Some(ns) = self.retention_ns {
-                use std::fmt::Write;
-                write!(&mut product, ",\"retention_ns\":{ns}").unwrap();
-            }
-            if self.factor_request != 0 {
-                use std::fmt::Write;
-                write!(&mut product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
-            }
-            if let Some(c) = &self.cap {
-                use std::fmt::Write;
-                write!(&mut product, ",\"slots\":{},\"strips\":{},\"completed_strips\":{},\"transposed\":{},\
-                    \"peak_cursors\":{},\"row_admissions\":{},\"column_admissions\":{}",
-                    c.slots, c.strips, c.completed, c.transposed, c.peak, c.row_admissions, c.column_admissions).unwrap();
-                let skipped = if fallback { 0 } else { c.strips - c.completed };
-                write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
-                    c.retire, c.retired, c.future, skipped).unwrap();
-            }
-            if let Mode::Assist(_) = mode {
-                use std::fmt::Write;
-                write!(&mut product, ",\"exposures\":{},\"assisted\":{}", self.exposed, self.assisted).unwrap();
-            }
-            if mode.cites() {
-                use std::fmt::Write;
-                let [absent, no, yes] = self.citations;
-                write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
-            }
-            if mode.dependent() {
-                use std::fmt::Write;
-                write!(&mut product, ",\"sink_frames\":{},\"sink_live\":{},\"sink_max_depth\":{},\
-                    \"sink_cycles\":{},\"sink_max_members\":{},\"sink_max_roles\":{},\"sink_roles\":{},\"sink_components\":{}",
-                    self.sink_frames, self.sink_live, self.sink_max_depth, self.sink_cycles, self.sink_max_members,
-                    self.sink_max_roles, self.offers, self.rounds).unwrap();
-            }
-            if mode.dependent() || matches!(mode, Mode::Spokes { .. }) {
-                use std::fmt::Write;
-                let [no, yes] = self.rectangles;
-                write!(&mut product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
-            }
-            if mode.frontier().is_some() || mode.dependent() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
-                use std::fmt::Write;
-                write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
-            }
-            if matches!(mode, Mode::Seal { .. } | Mode::Arena { seal: true, .. }) {
-                use std::fmt::Write;
-                write!(&mut product, ",\"sealed\":{}", self.sealed).unwrap();
-            }
-            if mode.certificate_direction().is_some() {
-                use std::fmt::Write;
-                write!(&mut product, ",\"certificate_roots\":{},\"skipped_vertices\":{},\"pending_skips\":{},\"positive_after_skip\":{},\"sealed\":{}",
-                    self.certificate_roots, self.skipped_vertices, self.pending_skips, self.positive_after_skip, self.sealed).unwrap();
-            }
-            if matches!(mode, Mode::Union { .. } | Mode::Rolling { .. }) {
-                use std::fmt::Write;
-                write!(&mut product, ",\"redundant_roots\":{},\"composed_roots\":{},\"union_vertices\":{},\"union_bytes\":{},\"list_ends\":{}",
-                    self.redundant_roots, self.composed_roots, self.union_vertices, self.union_bytes, self.events - self.edges).unwrap();
-            }
-            if mode.watermarked() {
-                use std::fmt::Write;
-                write!(&mut product, ",\"watermark_entries\":{},\"watermark_bytes\":{},\"watermark_hits\":{},\"watermark_misses\":{}",
-                    self.watermark_entries, self.watermark_bytes, self.watermark_hits, self.watermark_misses).unwrap();
-                if mode.harmonic() {
-                    let [f, u, r, idle, paid] = self.harmonic_counts();
-                    if reason == "eligible" {
-                        debug_assert!(u <= r && r <= f);
-                        debug_assert_eq!(f, u + self.watermark_hits);
-                        debug_assert_eq!(self.events, f + r);
-                    }
-                    write!(&mut product, ",\"harmonic_f\":{f},\"harmonic_u\":{u},\"harmonic_r\":{r},\"harmonic_idle_fresh\":{idle},\"harmonic_paid_repeat\":{paid}").unwrap();
-                }
-            }
-            if mode.balanced() {
-                use std::fmt::Write;
-                let [m, s, f, u, r, idle, repeat] = self.clock_totals;
-                write!(&mut product, ",\"balance_m\":{m},\"balance_s\":{s},\"balance_f\":{f},\
-                    \"balance_u\":{u},\"balance_r\":{r},\"balance_idle_fresh\":{idle},\
-                    \"balance_paid_repeat\":{repeat}").unwrap();
-            }
-            if mode.ceiling() {
-                use std::fmt::Write;
-                let [m, _, f, u, r, idle, repeat] = self.clock_totals;
-                write!(&mut product, ",\"ceiling_m\":{m},\"ceiling_f\":{f},\"ceiling_u\":{u},\
-                    \"ceiling_r\":{r},\"ceiling_idle_fresh\":{idle},\"ceiling_paid_repeat\":{repeat},\
-                    \"ceiling_blocked\":{}", self.ceiling_blocked).unwrap();
-            }
-            if mode.online_ceiling() {
-                use std::fmt::Write;
-                let [m, _, f, u, r, idle, repeat] = self.clock_totals;
-                write!(&mut product, ",\"online_m\":{m},\"online_f\":{f},\"online_u\":{u},\
-                    \"online_r\":{r},\"online_idle_fresh\":{idle},\"online_paid_repeat\":{repeat},\
-                    \"online_blocked\":{}", self.ceiling_blocked).unwrap();
-            }
-            if let Some(price) = mode.composite() {
-                use std::fmt::Write;
-                let (p,q) = price.parts();
-                let [h,f,u,r,early,waived,quotes] = self.clock_totals;
-                write!(&mut product, ",\"composite_p\":{p},\"composite_q\":{q},\"composite_h\":{h},\
-                    \"composite_f\":{f},\"composite_u\":{u},\"composite_r\":{r},\
-                    \"composite_early\":{early},\"composite_waived\":{waived},\"composite_quotes\":{quotes}").unwrap();
-                if mode.opposite_ties() {
-                    write!(&mut product, ",\"composite_issued\":{},\"composite_pending\":{}",
-                        self.composite_issued, self.composite_pending).unwrap();
-                }
-                if mode.rebates() {
-                    write!(&mut product, ",\"composite_omitted\":{}", self.composite_omitted).unwrap();
-                }
-            }
-            if mode.posting_meeting() || mode.composite().is_some() {
-                use std::fmt::Write;
-                write!(&mut product, ",\"posting_visits\":{},\"posting_commits\":{},\"posting_extensions\":{}",
-                    self.posting_visits, self.posting_commits, self.posting_extensions).unwrap();
-            }
-            if matches!(mode, Mode::Fringe { .. }) {
-                use std::fmt::Write;
-                write!(&mut product, ",\"fringe_k\":{FRINGE_K},\"fringe_lookups\":{},\"fringe_candidates\":{},\"fringe_vertices\":{},\"fringe_bytes\":{}",
-                    self.fringe_lookups, self.fringe_candidates, self.union_vertices, self.union_bytes).unwrap();
-                write!(&mut product, ",\"redundant_roots\":{},\"composed_roots\":{},\"list_ends\":{}",
-                    self.redundant_roots, self.composed_roots, self.events - self.edges).unwrap();
-            }
-            if let Mode::Weighted { price, .. } = mode {
-                use std::fmt::Write;
-                write!(&mut product, ",\"alpha\":{},\"alpha_max\":{},\"dual\":{},\"funded\":{}", price as u8, self.alpha_max, self.dual, self.funded).unwrap();
-            }
-            if let Mode::Cycle { .. } = mode {
-                use std::fmt::Write;
-                let [no, yes] = self.transfers;
-                write!(&mut product, ",\"anchors\":{},\"full_rounds\":{},\"max_streak\":{}",
-                    self.anchors, self.rounds - self.anchors, self.max_streak).unwrap();
-                write!(&mut product, ",\"unions\":{},\"transfer_no\":{no},\"transfer_yes\":{yes},\"descent_groups\":{},\"descent_no\":{}",
-                    self.merges, self.descents, self.excluded).unwrap();
-            }
-            if let Some(tariff) = mode.tariff() {
-                use std::fmt::Write;
-                let (alpha, beta) = tariff.prices();
-                let paid = u128::from(alpha) * u128::from(self.events - self.reused)
-                    + u128::from(beta) * u128::from(self.events);
-                let credit = self.debits - self.discount;
-                write!(&mut product, ",\"alpha\":{alpha},\"beta\":{beta},\"paid\":{paid},\"credit\":{credit},\
-                    \"dual\":{},\"discount\":{},\"same_key\":{},\"free_rounds\":{}",
-                    self.dual, self.discount, self.same_key, self.free_rounds).unwrap();
-                // A capacity refusal can interrupt a partially executed
-                // round. Only completed schedules certify a final balance.
-                if reason == "eligible" {
-                    write!(&mut product, ",\"unread_credit\":{}", credit - paid).unwrap();
-                }
-            }
-            if mode.has_ledger() && reason == "eligible" {
-                use std::fmt::Write;
-                let [ties, free, cells, bytes, ..] = self.clock_totals;
-                write!(&mut product, r#","ties":{ties},"free_rounds":{free},"bid_cells":{cells},"bid_bytes":{bytes}"#).unwrap();
-                if let Mode::Concave { .. } = mode {
-                    let [.., active, steps, ticks] = self.clock_totals;
-                    write!(&mut product, r#","bid_activations":{active},"bid_steps":{steps},"bid_ticks":{ticks}"#).unwrap();
-                }
-            }
-            if mode.posts() || mode.tariff().is_some() || mode.has_ledger() {
-                use std::fmt::Write;
-                write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
-                       self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();
-            }
-            if let Mode::Deferred(_) = mode {
-                use std::fmt::Write;
-                write!(&mut product, ",\"deferred\":{},\"repaid\":{}", self.deferred, self.repaid).unwrap();
-                if let Mode::Deferred(Opening::Fence { .. }) = mode {
-                    let [free, degree] = self.exclusions;
-                    write!(&mut product, ",\"fence_free\":{free},\"fence_degree\":{degree},\"fence_counts\":{},\"max_lag\":{}",
-                        self.fence_counts, self.max_lag).unwrap();
-                }
-            }
+            let completed = reason == "eligible";
+            let Counts { sources, targets, pairs } = self.write_demand(&mut product, cardinalities);
+            self.write_replay(&mut product, peak);
+            self.write_selection(&mut product);
+            self.write_strips(&mut product, fallback);
+            self.write_certificates(&mut product, mode);
+            self.write_clock(&mut product, mode, completed);
+            self.write_posting(&mut product, mode);
+            self.write_tariff(&mut product, mode, completed);
+            self.write_bids(&mut product, mode, completed);
+            self.write_deferred(&mut product, mode);
             self.frames.report(&mut product);
             let omitted = if let Some(status) = status {
                 use std::fmt::Write;
                 write!(&mut product, r#","trace_profile":"expanded-v1","trace_status":"{status}""#).unwrap();
                 status != "complete"
             } else {
-                cfg.trace.is_some() && self.trace.is_none()
+                legacy_omitted
             };
             let [gap_hits, walk_hits] = self.return_reuses;
             let pruned_edges = self.pruned_edges;
@@ -1218,14 +1368,7 @@ impl Meter {
                 cfg.name(mode), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, omitted
             );
-            if let Err(e) = append(path).and_then(|mut f| f.write_all(line.as_bytes())) {
-                eprintln!("TL_CRJ_LOG write failed: {e}");
-            }
-        }
-        if status.is_none() && !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
-            && let Err(e) = trace.write(path, &cfg.name(mode), plus, inverse, known, self.cap.as_ref())
-        {
-            eprintln!("TL_CRJ_TRACE write failed: {e}");
+            Channel::Decisions.report(cfg, &line);
         }
     }
 }
@@ -1233,27 +1376,27 @@ impl Meter {
 impl Meter {
     /// The aggregate stream is safe to publish. Only explicit tracing
     /// of a small complete run also writes private keys and weights.
-    pub(super) fn factor(&self, cfg: &Config, keys: [&[TermId]; 2], mass: [&[u64]; 2], [count,bulk,scanned]: [u64;3]) {
-        if cfg.log.is_some() && let Some(file) = std::env::var_os("TL_CRJ_FACTOR_LOG")
-            && let Err(e) = append(Path::new(&file)).and_then(|mut f|
-                writeln!(f, "{{\"v\":1,\"count\":{count},\"bulk\":{bulk},\"scanned\":{scanned},\"sources\":{},\"targets\":{}}}", keys[0].len(), keys[1].len())) {
-            eprintln!("TL_CRJ_FACTOR_LOG write failed: {e}");
+    pub(super) fn factor(&self, cfg: &Config, keys: [&[TermId]; 2], mass: [&[u64]; 2], [count,bulk,scanned]: [u64;3], space: &mut Space<'_>) {
+        if cfg.log.is_some() {
+            let summary = format!("{{\"v\":1,\"count\":{count},\"bulk\":{bulk},\"scanned\":{scanned},\"sources\":{},\"targets\":{}}}\n", keys[0].len(), keys[1].len());
+            Channel::Factors.report(cfg, &summary);
         }
-        if cfg.trace.is_none() || self.trace.is_none() { return }
-        let Some(file) = std::env::var_os("TL_CRJ_TRACE_FACTORS") else { return };
-        let write = || -> io::Result<()> {
-            let mut w = io::BufWriter::new(append(Path::new(&file))?);
+        if self.trace.is_none() { return }
+        Channel::Factors.private(cfg, space, |w, s| {
             write!(w,"{{\"count\":{count}")?;
             for (i,side) in ["source","target"].iter().enumerate() {
                 write!(w,",\"{side}_ids\":[")?;
                 let mut sep = "";
-                for TermId(k) in keys[i] { write!(w,"{sep}{k}")?; sep = ","; }
+                for (ordinal, TermId(k)) in keys[i].iter().enumerate() {
+                    if ordinal.is_multiple_of(256) { s.check() }
+                    write!(w,"{sep}{k}")?;
+                    sep = ",";
+                }
                 write!(w,"],\"{side}_weights\":{:?}",mass[i])?;
             }
             writeln!(w,"}}")?;
             w.flush()
-        };
-        if let Err(e) = write() { eprintln!("TL_CRJ_TRACE_FACTORS write failed: {e}"); }
+        });
     }
 }
 

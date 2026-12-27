@@ -282,6 +282,16 @@ jobs:
           python3 -IB -W error "$w/probe_chain.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
           python3 -IB -W error "$w/probe_concave.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
           t=bench/results/crj-ticks-01
+          python3 -IB -W error "$w/probe_plateau.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          python3 -IB -W error "$w/probe_rollback.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          python3 -B -W error -m unittest discover -s "$w" -p test_probe_plateau.py
+          python3 -IB -W error "$w/plateau/check.py"
+          ledger_dir=crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred
+          plateau="$t/plateau"
+          node --single-threaded "$plateau/saturation.mjs" | cmp - "$plateau/saturation.json"
+          node --single-threaded "$plateau/saturation.mjs" --trace | cmp - "$plateau/saturation.tsv"
+          python3 -IB -W error "$plateau/saturation_oracle.py" | cmp - "$plateau/saturation_oracle.json"
+          cmp "$plateau/saturation.tsv" "$ledger_dir/saturation.tsv"
           python3 -IB -W error "$t/check.py"
           node --single-threaded "$t/replay.mjs" | cmp - "$t/replay.json"
           python3 -IB -W error "$t/fan.py" | cmp - "$t/fan.txt"
@@ -298,7 +308,7 @@ jobs:
           cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
       - name: Check native reachability schedules and classifiers
         run: |
-          for price in calibrated0 endpoint calibrated concave; do
+          for price in calibrated0 endpoint calibrated concave saturated plateau4 plateau2; do
             for proof in paired meeting; do
               TL_CRJ="$price-$proof" cargo test --locked --features server,async --test query bound_pair_filters_preserve
             done
@@ -655,6 +665,7 @@ jobs:
           python3 -B bench/vldb/crj/frontier_ledger.py bench/results/crj-frontiers > "$RUNNER_TEMP/crj-frontiers.json"
           cmp bench/results/crj-frontiers/review.json "$RUNNER_TEMP/crj-frontiers.json"
           TL_CRJ_FRAME=carry TL_CRJ_FRONTIER=adaptive cargo test --locked -p triplelight-exec --lib path::crj::
+          cargo test --locked -p triplelight-exec --features crj-expanded-trace --lib path::crj::telemetry::
       - name: Verify open sequences and independent HDT receipts
         run: |
           for policy in witness overlap count pivot lazy compact chain cover recover reciprocal orbit; do

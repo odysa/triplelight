@@ -66,7 +66,7 @@ def attempt(args, case, triples, arm, cap):
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as reply:
         folder = Path(tmp)
         for file in ("dispatch", "memory", "trace"):
-            (folder / file).touch()
+            (folder / file).touch(mode=0o600, exist_ok=False)
         scratch = folder / "scratch"
         scratch.mkdir()
         env = worker_env(Namespace(trace_plan=True, isolate_policies=True, memory_log=folder / "memory"))

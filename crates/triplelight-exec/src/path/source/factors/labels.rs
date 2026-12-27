@@ -345,7 +345,6 @@ struct Stats {
 
 impl Stats {
     fn report(&self, policy: Policy, complete: bool, rows: usize) {
-        use std::io::Write;
         let Some(path) = std::env::var_os("TL_CRJ_DOMAIN_LOG") else {
             return;
         };
@@ -353,11 +352,8 @@ impl Stats {
             Policy::Scalar => "scalar",
             Policy::Bits => "bits",
         };
-        let result = std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut file|
-           writeln!(file,"{{\"strategy\":\"{strategy}\",\"complete\":{complete},\"rows\":{rows},\"width\":{},\"reserved\":{},\"subjects\":{},\"groups\":{},\"pivots\":{},\"emitted\":{}}}",
-           self.width,self.reserved,self.subjects,self.groups,self.pivots,self.emitted));
-        if let Err(e) = result {
-            eprintln!("TL_CRJ_DOMAIN_LOG write failed: {e}")
-        }
+        let line = format!("{{\"strategy\":\"{strategy}\",\"complete\":{complete},\"rows\":{rows},\"width\":{},\"reserved\":{},\"subjects\":{},\"groups\":{},\"pivots\":{},\"emitted\":{}}}\n",
+           self.width,self.reserved,self.subjects,self.groups,self.pivots,self.emitted);
+        crate::path::physical::diagnostics::aggregate("TL_CRJ_DOMAIN_LOG", std::path::Path::new(&path), &line);
     }
 }

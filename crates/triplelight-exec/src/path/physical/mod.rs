@@ -1,4 +1,7 @@
-//! Resource scope shared by speculative path operators.
+//! Resource scope shared by speculative path operators. In-memory
+//! buffers and diagnostic files each have their own admission rules.
+pub(super) mod diagnostics;
+
 use super::{PathBuffer, Snapshot};
 use crate::{Interrupt, MemoryBudget};
 

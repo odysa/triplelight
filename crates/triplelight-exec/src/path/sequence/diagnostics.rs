@@ -1,6 +1,6 @@
 //! Optional aggregate counters. No RDF IDs, path text or result cells.
 use crate::plan_trace;
-use std::{fs::OpenOptions, io::Write, path::PathBuf, sync::OnceLock, time::Instant};
+use std::{path::PathBuf, sync::OnceLock, time::Instant};
 
 pub(super) struct Diagnostics {
     trace: Option<plan_trace::Trace>,
@@ -52,19 +52,7 @@ impl Diagnostics {
             let body = format!(
                 "{{\"v\":1,\"strategy\":\"{strategy}\",\"rows\":{rows},\"elapsed_ns\":{elapsed}{fields}}}\n"
             );
-            let mut options = OpenOptions::new();
-            options.create(true).append(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o600);
-            }
-            if let Err(error) = options
-                .open(path)
-                .and_then(|mut f| f.write_all(body.as_bytes()))
-            {
-                eprintln!("property path diagnostics write failed: {error}");
-            }
+            crate::path::physical::diagnostics::aggregate("property path diagnostics", path, &body);
         }
     }
 }

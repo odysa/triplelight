@@ -838,7 +838,8 @@ impl<'g> Searches<'g> {
         &mut self, table: &mut Table<super::Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Result<(), &'static str> {
         match mode {
-            Mode::Concave { meeting } => return self.schedule_concave(table, meeting, meter, space),
+            Mode::Concave { meeting } => return self.schedule_concave(table, meeting, None, meter, space),
+            Mode::Plateau { meeting, cutoff } => return self.schedule_concave(table, meeting, Some(cutoff), meter, space),
             Mode::Calibrated { meeting, rule } => return self.schedule_calibrated(table, meeting, rule, meter, space),
             mode if mode.rolling_census() => self.schedule_balance(table, mode, meter, space),
             Mode::Cover { .. } | Mode::Matched => self.schedule_matching(table, mode, meter, space),

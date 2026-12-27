@@ -29,6 +29,41 @@ A paid list end can be reused. A parked occurrence can acquire a zero quote and 
 
 Successful records include ties, zero-time rounds, retained cells and bytes, activations, virtual steps and ticks. A memory refusal and a clock fault both cancel the staged attempt. The reasons `clock_limit`, `clock_overflow` and `clock_invariant` distinguish invalid clock runs from `capacity`. A fallback has no completed ledger. Never count one as a successful clock run merely because the normal evaluator recovered the answers.
 
+## A price with a known flat part
+
+A charge for repeat deliveries can stop growing after a known width $m$.
+The [saturation proof](plateau/saturation-proof.md) gives a bound of
+$1+\sqrt m+1/Q$ for this smaller price family even if more than $m$
+roots visit a posting. A charge increasing on every later delivery
+lies outside that family when $m<n$.
+
+The [graph experiments](plateau/saturation.md) separate the spending
+limit from the first read of a reply. One deliberately faulty cache
+satisfies the arithmetic checks and loses answers. The [worker
+checks](../../vldb/wdbench/paired_subset.md#prices-that-stop-increasing)
+also verify typed answers and the selected schedule. The default stays
+unchanged.
+
+```mermaid
+flowchart TB
+    B[Registered FIFO heads] --> M[Shared position and parked payment]
+    M --> C[Cumulative price]
+    M --> S[Price flat after a known width]
+    C --> D[Selected heads]
+    S --> D
+    D --> R{Reply already read}
+    R -->|No| F[Fetch edge or list end]
+    R -->|Yes| A[Reuse the recorded reply]
+    F --> P[Advance each selected cursor]
+    A --> P
+    P --> V[Check proof and replay rows]
+```
+
+Use `TL_CRJ=saturated-meeting` for $m=n$, `plateau4-meeting` for
+$m=\min(4,n)$ and `plateau2-meeting` for $m=\min(2,n)$. Replace
+`-meeting` with `-paired` to disable interior meetings. With one
+root per side both implementations take the same unit-price path.
+
 ## Reproduce
 
 Run from the repository root with Python 3.12 or newer, Node with BigInt and ES modules, and the project Rust toolchain. The arithmetic checks use no external data.
@@ -40,6 +75,11 @@ python3 -IB "$t/check.py" -v
 python3 -IB "$t/compact.py" | cmp - "$k/compact.txt"
 python3 -IB "$t/fan.py" | cmp - "$t/fan.txt"
 node --single-threaded "$t/replay.mjs" | cmp - "$t/replay.json"
+s="$t/plateau"
+node --single-threaded "$s/saturation.mjs" | cmp - "$s/saturation.json"
+node --single-threaded "$s/saturation.mjs" --trace | cmp - "$s/saturation.tsv"
+python3 -IB -W error "$s/saturation_oracle.py" | cmp - "$s/saturation_oracle.json"
+cmp "$s/saturation.tsv" "$k/saturation.tsv"
 cargo test --locked -p triplelight-exec --lib path::crj
 ```
 
@@ -50,15 +90,33 @@ export CARGO_TARGET_DIR="$(mktemp -d)"
 cargo build --locked --features server,async --bin triplelight
 cargo build --locked --manifest-path bench/vldb/wdbench/Cargo.toml --features owned --bin wdbench-ids
 python3 -IB bench/vldb/wdbench/probe_concave.py "$CARGO_TARGET_DIR/debug/triplelight" "$CARGO_TARGET_DIR/debug/wdbench-ids"
+python3 -IB bench/vldb/wdbench/probe_plateau.py "$CARGO_TARGET_DIR/debug/triplelight" "$CARGO_TARGET_DIR/debug/wdbench-ids"
+python3 -IB bench/vldb/wdbench/probe_rollback.py "$CARGO_TARGET_DIR/debug/triplelight" "$CARGO_TARGET_DIR/debug/wdbench-ids"
 ```
 
-For a separate verifier, add `--jena-classpath "$JENA_CP"` to the last command.
+For a separate verifier, add `--jena-classpath "$JENA_CP"` to any of the three probes.
 Use an installed Apache Jena distribution with the CLI classes on the classpath.
-The ARQ check evaluates both predicate orientations of a negative fan, a cycle and
-a nullable path on the generated graph. It checks projected variable names, IRI
+The cumulative probe evaluates both predicate orientations of a negative fan, a cycle and
+a nullable path. The saturation probe exercises first reads and repeated aliases on a
+separate graph, including repeated input rows. Both check projected variable names, IRI
 types and bag multiplicities against explicit expectations before starting either
 worker. The development check used Jena 5.4.0. The native checks are also runnable
 without Java.
+
+The rollback probe builds a separate 25,330-triple graph. It sends 160
+requests across both APIs, both directions and all eight cumulative or flat
+price policies. With 64 MiB, the easy and hard variants both complete under
+the requested policy. With 1 MiB, the hard variant must decline during the
+sixth demand. The fallback must reproduce the five-row answer, including a
+later duplicate. An easy request on either side of the refusal checks
+recovery in the same worker. The probe uses explicit RDF terms, per-step
+clock controls and both full answer bags. It measures no speedup.
+
+Private decision and factor traces require different destinations. Keep
+both separate from every aggregate log, including the memory and
+representation logs. On Unix use an owner-only regular file with a single
+link. A conflicting destination omits the private record. These checks
+assume stable paths and a serialized client for each set of files.
 
 ## Scope of checks
 
