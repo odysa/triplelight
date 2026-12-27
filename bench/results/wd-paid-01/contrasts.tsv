@@ -1,0 +1,9 @@
+interface	added	control	target	both_matched	both_failed	gains	losses	gained_cases	lost_cases	gained_rows
+ids	memory_chain	A	B	9	0	2	0	c2rpqs/462,paths/128		297
+ids	memory_chain	C	D	8	1	2	0	c2rpqs/462,paths/128		297
+ids	crj_select	C	A	8	2	1	0	c2rpqs/176		1134
+ids	crj_select	D	B	10	0	1	0	c2rpqs/176		1134
+http	memory_chain	A	B	9	0	2	0	c2rpqs/462,paths/128		297
+http	memory_chain	C	D	8	1	2	0	c2rpqs/462,paths/128		297
+http	crj_select	C	A	8	2	1	0	c2rpqs/176		1134
+http	crj_select	D	B	10	0	1	0	c2rpqs/176		1134

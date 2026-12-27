@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="656" viewBox="0 0 1120 656" role="img" aria-labelledby="title desc">
+<title id="title">Two more answers with the metered chain</title>
+<desc id="desc">Arm A selects bound planning. B requests both options. C requests neither. D requests metering. Both interfaces agree. Memory denotes a query budget refusal. multiple_bgps/171, 0 rows. A Match, B Match, C Match, D Match. Empty-star proof. c2rpqs/273, 1445 rows. A Match, B Match, C Match, D Match. No plan marker. paths/201, 92 rows. A Match, B Match, C Match, D Match. Component closure plan. multiple_bgps/139, 0 rows. A Match, B Match, C Match, D Match. Loop guard exhausted. c2rpqs/6, 0 rows. A Match, B Match, C Match, D Match. No plan marker. c2rpqs/462, 21 rows. A Memory, B Paid match, C Memory, D Paid match. 410 work units per paid event. c2rpqs/217, 183 rows. A Match, B Match, C Match, D Match. Width marker only. paths/128, 276 rows. A Memory, B Paid match, C Memory, D Paid match. 3,022 work units per paid event. c2rpqs/464, 15953 rows. A Match, B Match, C Match, D Match. Path factor plan. c2rpqs/176, 1134 rows. A Match, B Match, C Memory, D Memory. Fixed endpoint declined in A, B. c2rpqs/152, 0 rows. A Match, B Match, C Match, D Match. No plan marker.</desc>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<rect x="0" y="0" width="1120" height="656" rx="3" fill="#ffffff"/>
+<text x="24" y="37" font-size="28" font-weight="700" text-anchor="start" fill="#122938">Two more answers with the metered chain</text>
+<text x="24" y="66" font-size="17" font-weight="400" text-anchor="start" fill="#3b5362">Each tile shows one assignment on both interfaces. Embedded IDs and HTTP agreed on all 44 outcomes.</text>
+<text x="24" y="107" font-size="17" font-weight="700" text-anchor="start" fill="#122938">WDBench case</text>
+<text x="276" y="107" font-size="16" font-weight="700" text-anchor="end" fill="#122938">V3 rows</text>
+<text x="812" y="107" font-size="17" font-weight="700" text-anchor="start" fill="#122938">Evidence in B</text>
+<text x="353" y="107" font-size="16" font-weight="700" text-anchor="middle" fill="#122938">A · Bound</text>
+<text x="480" y="107" font-size="16" font-weight="700" text-anchor="middle" fill="#122938">B · Both</text>
+<text x="607" y="107" font-size="16" font-weight="700" text-anchor="middle" fill="#122938">C · Neither</text>
+<text x="734" y="107" font-size="16" font-weight="700" text-anchor="middle" fill="#122938">D · Metered</text>
+<text x="24" y="144" font-size="16" font-weight="400" text-anchor="start" fill="#122938">multiple_bgps/171</text>
+<text x="276" y="144" font-size="16" font-weight="400" text-anchor="end" fill="#122938">0</text>
+<text x="812" y="144" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">Empty-star proof</text>
+<rect x="294" y="121" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="143" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="121" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="143" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="121" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="143" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="121" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="143" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="183" font-size="16" font-weight="400" text-anchor="start" fill="#122938">c2rpqs/273</text>
+<text x="276" y="183" font-size="16" font-weight="400" text-anchor="end" fill="#122938">1,445</text>
+<text x="812" y="183" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">No plan marker</text>
+<rect x="294" y="160" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="182" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="160" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="182" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="160" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="182" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="160" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="182" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="222" font-size="16" font-weight="400" text-anchor="start" fill="#122938">paths/201</text>
+<text x="276" y="222" font-size="16" font-weight="400" text-anchor="end" fill="#122938">92</text>
+<text x="812" y="222" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">Component closure plan</text>
+<rect x="294" y="199" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="221" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="199" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="221" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="199" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="221" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="199" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="221" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="261" font-size="16" font-weight="400" text-anchor="start" fill="#122938">multiple_bgps/139</text>
+<text x="276" y="261" font-size="16" font-weight="400" text-anchor="end" fill="#122938">0</text>
+<text x="812" y="261" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">Loop guard exhausted</text>
+<rect x="294" y="238" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="260" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="238" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="260" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="238" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="260" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="238" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="260" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="300" font-size="16" font-weight="400" text-anchor="start" fill="#122938">c2rpqs/6</text>
+<text x="276" y="300" font-size="16" font-weight="400" text-anchor="end" fill="#122938">0</text>
+<text x="812" y="300" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">No plan marker</text>
+<rect x="294" y="277" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="299" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="277" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="299" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="277" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="299" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="277" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="299" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="339" font-size="16" font-weight="700" text-anchor="start" fill="#122938">c2rpqs/462</text>
+<text x="276" y="339" font-size="16" font-weight="400" text-anchor="end" fill="#122938">21</text>
+<text x="812" y="339" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">410 work units per paid event</text>
+<rect x="294" y="316" width="119" height="33" rx="3" fill="#fbe5dc"/>
+<text x="353" y="338" font-size="15" font-weight="700" text-anchor="middle" fill="#8b2b14">Memory</text>
+<rect x="421" y="316" width="119" height="33" rx="3" fill="#0d5666"/>
+<text x="480" y="338" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">Paid match</text>
+<rect x="548" y="316" width="119" height="33" rx="3" fill="#fbe5dc"/>
+<text x="607" y="338" font-size="15" font-weight="700" text-anchor="middle" fill="#8b2b14">Memory</text>
+<rect x="675" y="316" width="119" height="33" rx="3" fill="#0d5666"/>
+<text x="734" y="338" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">Paid match</text>
+<text x="24" y="378" font-size="16" font-weight="400" text-anchor="start" fill="#122938">c2rpqs/217</text>
+<text x="276" y="378" font-size="16" font-weight="400" text-anchor="end" fill="#122938">183</text>
+<text x="812" y="378" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">Width marker only</text>
+<rect x="294" y="355" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="377" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="355" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="377" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="355" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="377" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="355" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="377" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="417" font-size="16" font-weight="700" text-anchor="start" fill="#122938">paths/128</text>
+<text x="276" y="417" font-size="16" font-weight="400" text-anchor="end" fill="#122938">276</text>
+<text x="812" y="417" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">3,022 work units per paid event</text>
+<rect x="294" y="394" width="119" height="33" rx="3" fill="#fbe5dc"/>
+<text x="353" y="416" font-size="15" font-weight="700" text-anchor="middle" fill="#8b2b14">Memory</text>
+<rect x="421" y="394" width="119" height="33" rx="3" fill="#0d5666"/>
+<text x="480" y="416" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">Paid match</text>
+<rect x="548" y="394" width="119" height="33" rx="3" fill="#fbe5dc"/>
+<text x="607" y="416" font-size="15" font-weight="700" text-anchor="middle" fill="#8b2b14">Memory</text>
+<rect x="675" y="394" width="119" height="33" rx="3" fill="#0d5666"/>
+<text x="734" y="416" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">Paid match</text>
+<text x="24" y="456" font-size="16" font-weight="400" text-anchor="start" fill="#122938">c2rpqs/464</text>
+<text x="276" y="456" font-size="16" font-weight="400" text-anchor="end" fill="#122938">15,953</text>
+<text x="812" y="456" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">Path factor plan</text>
+<rect x="294" y="433" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="455" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="433" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="455" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="433" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="455" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="433" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="455" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="495" font-size="16" font-weight="700" text-anchor="start" fill="#122938">c2rpqs/176</text>
+<text x="276" y="495" font-size="16" font-weight="400" text-anchor="end" fill="#122938">1,134</text>
+<text x="812" y="495" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">Fixed endpoint declined in A, B</text>
+<rect x="294" y="472" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="472" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="472" width="119" height="33" rx="3" fill="#fbe5dc"/>
+<text x="607" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#8b2b14">Memory</text>
+<rect x="675" y="472" width="119" height="33" rx="3" fill="#fbe5dc"/>
+<text x="734" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#8b2b14">Memory</text>
+<text x="24" y="534" font-size="16" font-weight="400" text-anchor="start" fill="#122938">c2rpqs/152</text>
+<text x="276" y="534" font-size="16" font-weight="400" text-anchor="end" fill="#122938">0</text>
+<text x="812" y="534" font-size="15" font-weight="400" text-anchor="start" fill="#3b5362">No plan marker</text>
+<rect x="294" y="511" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="353" y="533" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="421" y="511" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="480" y="533" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="548" y="511" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="607" y="533" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<rect x="675" y="511" width="119" height="33" rx="3" fill="#e5f0f3"/>
+<text x="734" y="533" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4152">Match</text>
+<text x="24" y="579" font-size="17" font-weight="700" text-anchor="start" fill="#122938">Matches per interface</text>
+<text x="353" y="579" font-size="18" font-weight="700" text-anchor="middle" fill="#122938">9 / 11</text>
+<text x="480" y="579" font-size="18" font-weight="700" text-anchor="middle" fill="#122938">11 / 11</text>
+<text x="607" y="579" font-size="18" font-weight="700" text-anchor="middle" fill="#122938">8 / 11</text>
+<text x="734" y="579" font-size="18" font-weight="700" text-anchor="middle" fill="#122938">10 / 11</text>
+<text x="24" y="615" font-size="16" font-weight="400" text-anchor="start" fill="#3b5362">Bound enables the bound-selection option. Metered attaches the chain to the existing query budget.</text>
+<text x="24" y="639" font-size="16" font-weight="400" text-anchor="start" fill="#3b5362">Memory means a query-budget refusal. A paid match requires a checked answer and a completed chain event.</text>
+</g>
+</svg>

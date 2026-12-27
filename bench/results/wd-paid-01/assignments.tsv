@@ -1,0 +1,75 @@
+arm	slot	case	source	expected	ids_session	ids_worker	ids_outcome	http_session	http_worker	http_outcome	http_code	matched_rows	ids_count	http_count	meeting_decline	meeting_rows	evidence
+gate	1	check-01	jena	1	1	1	ok	2	1	ok		1	1	1			untraced
+gate	2	check-02	none		1	1	oversized_rows	2	1	oversized_bytes			770537				untraced
+gate	3	check-03	none		1	1	memory_limit	2	2	memory_limit	503						untraced
+gate	4	check-04	jena	0	1	1	ok	2	2	ok		0	0	0			untraced
+gate	5	check-05	jena	269	1	1	ok	2	2	ok		269	269	269			untraced
+gate	6	check-06	none		1	1	memory_limit	2	2	memory_limit	503						untraced
+gate	7	check-07	jena	192	1	1	ok	2	2	ok		192	192	192			untraced
+gate	8	check-08	none		1	1	memory_limit	2	2	memory_limit	503						untraced
+gate	9	check-09	jena	2064	1	1	ok	2	2	ok		2064	2064	2064			untraced
+gate	10	check-10	none		1	1	oversized_rows	2	2	oversized_bytes			1636619				untraced
+gate	11	check-11	none		1	1	memory_limit	2	3	memory_limit	503						untraced
+gate	12	check-12	jena	9073	1	1	ok	2	3	ok		9073	9073	9073			untraced
+gate	13	check-13	none		1	1	oversized_rows	2	3	oversized_bytes			44191980				untraced
+gate	14	check-14	jena	1497	1	1	ok	2	4	ok		1497	1497	1497			untraced
+gate	15	check-15	none		1	1	memory_limit	2	4	memory_limit	503						untraced
+gate	16	check-16	none		1	1	oversized_rows	2	4	oversized_bytes			593942				untraced
+gate	17	check-17	none		1	1	oversized_rows	2	5	oversized_rows			284452	284452			untraced
+gate	18	multiple_bgps/171	earlier-hdt	0	1	1	memory_limit	2	5	memory_limit	503						untraced
+gate	19	check-19	none		1	1	oversized_rows	2	5	oversized_rows			256853	256853			untraced
+gate	20	check-20	none		1	1	memory_limit	2	5	memory_limit	503						untraced
+gate	21	check-21	jena	52597	1	1	ok	2	5	ok		52597	52597	52597			untraced
+gate	22	check-22	jena	0	1	1	ok	2	5	ok		0	0	0			untraced
+gate	23	check-23	jena	1	1	1	ok	2	5	ok		1	1	1			untraced
+gate	24	check-24	none		1	1	memory_limit	2	5	memory_limit	503						untraced
+gate	25	check-25	none		1	1	oversized_rows	2	5	oversized_bytes			9182237				untraced
+gate	26	check-26	none		1	1	oversized_rows	2	6	oversized_bytes			752751				untraced
+gate	27	check-27	jena	1	1	1	ok	2	7	ok		1	1	1			untraced
+gate	28	check-28	none		1	1	oversized_rows	2	7	oversized_bytes			2063520				untraced
+gate	29	check-29	jena	0	1	1	ok	2	8	ok		0	0	0			untraced
+gate	30	check-30	jena	6	1	1	ok	2	8	ok		6	6	6			untraced
+A	1	multiple_bgps/171	earlier-hdt	0	3	1	ok	10	1	ok		0	0	0			1/empty_star
+A	2	c2rpqs/273	earlier-hdt	1445	3	1	ok	10	1	ok		1445	1445	1445			no physical event
+A	3	paths/201	earlier-hdt	92	3	1	ok	10	1	ok		92	92	92			no physical event
+A	4	multiple_bgps/139	derived-empty	0	3	1	ok	10	1	ok		0	0	0			loop-guards/Exhausted
+A	5	c2rpqs/6	earlier-hdt	0	3	1	ok	10	1	ok		0	0	0			no physical event
+A	6	c2rpqs/462	mapped-hdt	21	3	1	memory_limit	10	1	memory_limit	503						no physical event
+A	7	c2rpqs/217	earlier-hdt	183	3	1	ok	10	1	ok		183	183	183			width-only
+A	8	paths/128	mapped-hdt	276	3	1	memory_limit	10	1	memory_limit	503				unbound	1	no physical event
+A	9	c2rpqs/464	challenge	15953	3	1	ok	10	1	ok		15953	15953	15953			no physical event
+A	10	c2rpqs/176	mapped-hdt	1134	3	1	ok	10	1	ok		1134	1134	1134	fixed	3033342	no physical event
+A	11	c2rpqs/152	earlier-hdt	0	3	1	ok	10	1	ok		0	0	0			no physical event
+B	1	multiple_bgps/171	earlier-hdt	0	5	1	ok	8	1	ok		0	0	0			1/empty_star
+B	2	c2rpqs/273	earlier-hdt	1445	5	1	ok	8	1	ok		1445	1445	1445			no physical event
+B	3	paths/201	earlier-hdt	92	5	1	ok	8	1	ok		92	92	92			no physical event
+B	4	multiple_bgps/139	derived-empty	0	5	1	ok	8	1	ok		0	0	0			loop-guards/Exhausted
+B	5	c2rpqs/6	earlier-hdt	0	5	1	ok	8	1	ok		0	0	0			no physical event
+B	6	c2rpqs/462	mapped-hdt	21	5	1	ok	8	1	ok		21	21	21			paid-pivots/Complete
+B	7	c2rpqs/217	earlier-hdt	183	5	1	ok	8	1	ok		183	183	183			width-only
+B	8	paths/128	mapped-hdt	276	5	1	ok	8	1	ok		276	276	276			paid-pivots/Complete
+B	9	c2rpqs/464	challenge	15953	5	1	ok	8	1	ok		15953	15953	15953			no physical event
+B	10	c2rpqs/176	mapped-hdt	1134	5	1	ok	8	1	ok		1134	1134	1134	fixed	3033342	no physical event
+B	11	c2rpqs/152	earlier-hdt	0	5	1	ok	8	1	ok		0	0	0			no physical event
+C	1	multiple_bgps/171	earlier-hdt	0	7	1	ok	6	1	ok		0	0	0			1/empty_star
+C	2	c2rpqs/273	earlier-hdt	1445	7	1	ok	6	1	ok		1445	1445	1445			no physical event
+C	3	paths/201	earlier-hdt	92	7	1	ok	6	1	ok		92	92	92			no physical event
+C	4	multiple_bgps/139	derived-empty	0	7	1	ok	6	1	ok		0	0	0			loop-guards/Exhausted
+C	5	c2rpqs/6	earlier-hdt	0	7	1	ok	6	1	ok		0	0	0			no physical event
+C	6	c2rpqs/462	mapped-hdt	21	7	1	memory_limit	6	1	memory_limit	503						no physical event
+C	7	c2rpqs/217	earlier-hdt	183	7	1	ok	6	1	ok		183	183	183			width-only
+C	8	paths/128	mapped-hdt	276	7	1	memory_limit	6	1	memory_limit	503				unbound	1	no physical event
+C	9	c2rpqs/464	challenge	15953	7	1	ok	6	1	ok		15953	15953	15953			no physical event
+C	10	c2rpqs/176	mapped-hdt	1134	7	1	memory_limit	6	1	memory_limit	503						no physical event
+C	11	c2rpqs/152	earlier-hdt	0	7	1	ok	6	1	ok		0	0	0			no physical event
+D	1	multiple_bgps/171	earlier-hdt	0	9	1	ok	4	1	ok		0	0	0			1/empty_star
+D	2	c2rpqs/273	earlier-hdt	1445	9	1	ok	4	1	ok		1445	1445	1445			no physical event
+D	3	paths/201	earlier-hdt	92	9	1	ok	4	1	ok		92	92	92			no physical event
+D	4	multiple_bgps/139	derived-empty	0	9	1	ok	4	1	ok		0	0	0			loop-guards/Exhausted
+D	5	c2rpqs/6	earlier-hdt	0	9	1	ok	4	1	ok		0	0	0			no physical event
+D	6	c2rpqs/462	mapped-hdt	21	9	1	ok	4	1	ok		21	21	21			paid-pivots/Complete
+D	7	c2rpqs/217	earlier-hdt	183	9	1	ok	4	1	ok		183	183	183			width-only
+D	8	paths/128	mapped-hdt	276	9	1	ok	4	1	ok		276	276	276			paid-pivots/Complete
+D	9	c2rpqs/464	challenge	15953	9	1	ok	4	1	ok		15953	15953	15953			no physical event
+D	10	c2rpqs/176	mapped-hdt	1134	9	1	memory_limit	4	1	memory_limit	503						no physical event
+D	11	c2rpqs/152	earlier-hdt	0	9	1	ok	4	1	ok		0	0	0			no physical event
