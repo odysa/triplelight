@@ -3,6 +3,7 @@
 //! Tags use the full quotient. A collision can only cause a miss.
 use super::{Navigator, Stats};
 use std::mem::size_of;
+mod pages;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Routing {
@@ -10,6 +11,12 @@ pub enum Routing {
     Both,
     Empty,
     Delayed,
+    Pinned,
+    Fill,
+    Fill12,
+    Fill16,
+    Pin,
+    Replace,
 }
 
 #[derive(Debug, Default)]
@@ -41,6 +48,19 @@ pub(super) struct Links {
 /// offset. The remaining bits store the full position quotient plus one.
 const INVERSE: u32 = 1 << 31;
 
+impl Routing {
+    // Reuse the u64 carried by the inverse installer. A page never
+    // installs in the opposite direction. MAX cannot precede a further
+    // ID in a strictly increasing list, so it marks the first call.
+    pub(super) fn cursor(self, owner: u64) -> u64 {
+        if self.page().is_some() {
+            u64::MAX
+        } else {
+            owner
+        }
+    }
+}
+
 impl Links {
     pub(super) fn new<const J: bool>(nav: &Navigator<J>) -> Option<Self> {
         let (policy, limit) = nav.routing?;
@@ -71,7 +91,11 @@ impl Links {
         let pairs = self.limit / (2 * size_of::<u32>());
         let max = nav.db.core.bands.edges().checked_next_power_of_two()?;
         self.shift = pairs.min(max).checked_ilog2()?;
-        let slots = 2usize << self.shift;
+        let n = 1usize << self.shift;
+        let slots = 2 * self.policy.page().map_or(n, |p| p.usable(n));
+        if slots == 0 {
+            return None;
+        }
         let mut cells = Vec::new();
         cells.try_reserve_exact(slots).ok()?;
         if cells.capacity() > self.limit / size_of::<u32>() {
@@ -124,7 +148,7 @@ impl Links {
         };
         let slot = &mut self.lanes[at];
         if *slot != 0 {
-            if inverse && self.policy == Routing::Empty {
+            if self.policy == Routing::Pinned || (inverse && self.policy == Routing::Empty) {
                 cost.skipped += 1;
                 return;
             }
@@ -138,7 +162,8 @@ impl Links {
     pub(super) fn resolve<const J: bool>(
         &mut self,
         nav: &Navigator<J>,
-        (out, pos, owner): (usize, usize, u64),
+        (out, pos, end): (usize, usize, usize),
+        state: &mut u64,
         stats: &mut Stats,
     ) -> u64 {
         let side = out / 2;
@@ -149,6 +174,11 @@ impl Links {
         }
         let live = !self.lanes.is_empty();
         if live {
+            if let Some(codec) = self.policy.page() {
+                return self.page_next(codec, side, (pos, end), state, &mut stats.links, || {
+                    nav.db.core.flat_link(out, pos, &mut stats.work).0
+                });
+            }
             if let Some(id) = self.lookup(side, pos, &mut stats.links) {
                 return id;
             }
@@ -156,8 +186,8 @@ impl Links {
         let (value, opposite) = nav.db.core.flat_link(out, pos, &mut stats.work);
         if live {
             self.save(side, pos, value, false, &mut stats.links);
-            if self.policy != Routing::Local {
-                self.save(1 - side, opposite, owner, true, &mut stats.links);
+            if !matches!(self.policy, Routing::Local | Routing::Pinned) {
+                self.save(1 - side, opposite, *state, true, &mut stats.links);
             }
         }
         value
@@ -259,12 +289,18 @@ mod tests {
     #[test]
     fn paired_slot_learns_both_original_endpoints_without_inventing_a_crossing() {
         let data = graph();
-        for cap in [0, 7, 8, 31, 512, 1 << 16] {
+        for cap in [0, 7, 8, 31, 47, 48, 63, 64, 71, 72, 128, 512, 1 << 16] {
             for mode in [
                 Routing::Local,
                 Routing::Empty,
                 Routing::Both,
                 Routing::Delayed,
+                Routing::Pinned,
+                Routing::Fill,
+                Routing::Fill12,
+                Routing::Fill16,
+                Routing::Pin,
+                Routing::Replace,
             ] {
                 let s = sweep::<false>(&data, mode, cap);
                 sweep::<true>(&data, mode, cap);
@@ -323,7 +359,17 @@ mod tests {
                 let expected = run(None, usize::MAX);
                 assert!(expected.0.is_ok());
                 for cap in [0, expected.3 - 1, expected.3] {
-                    assert_eq!(run(Some(Routing::Both), cap), run(None, cap));
+                    for route in [
+                        Routing::Both,
+                        Routing::Pinned,
+                        Routing::Fill,
+                        Routing::Fill12,
+                        Routing::Fill16,
+                        Routing::Pin,
+                        Routing::Replace,
+                    ] {
+                        assert_eq!(run(Some(route), cap), run(None, cap));
+                    }
                 }
             }
         }
