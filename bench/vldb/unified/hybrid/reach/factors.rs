@@ -232,6 +232,9 @@ impl<const J: bool> Navigator<'_, J> {
                 {
                     Product::evaluate::<J, Mask<true>>
                 }
+                (Guard::Selected, _) if self.mode == Projection::Cover => {
+                    Product::evaluate::<J, Horizon<false, super::cover::Frontier>>
+                }
                 (Narrow | Combined, _) => Product::evaluate::<J, Horizon<true>>,
                 _ if stats.selection.wide => Product::evaluate::<J, Horizon<true>>,
                 _ => Product::evaluate::<J, Horizon<false>>,

@@ -29,6 +29,9 @@ pub(super) struct Direct {
 pub(super) trait Evidence: Sized {
     type State: super::row::Pause;
     type Retention: Lifetime;
+    fn frontier(&mut self) -> Option<&mut super::cover::Frontier> {
+        None
+    }
     fn arrived(&self, _key: u64) -> bool {
         unreachable!("posting reuse requires a complete positive register")
     }

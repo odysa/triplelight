@@ -216,6 +216,7 @@ impl Discovery {
         hit: &Hit,
         enqueue_empty: bool,
         meet: bool,
+        expand: bool,
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<(bool, Option<Witness>), Failure> {
@@ -238,11 +239,18 @@ impl Discovery {
                 }
             }
             Store::Least(index) => {
+                if fresh {
+                    // A dominated list can still owe a literal witness.
+                    budget.add(1 + usize::from(expand), stats)?;
+                    if !expand {
+                        stats.lookahead.redundant += 1;
+                    }
+                }
                 update = index.accept(key, arrival, fresh, first, budget, stats)?;
             }
         }
         self.returned |= key == self.root;
-        Ok((fresh, update))
+        Ok((fresh && expand, update))
     }
 
     pub(super) fn matches(&self, value: Witness, stats: &mut Stats) -> bool {

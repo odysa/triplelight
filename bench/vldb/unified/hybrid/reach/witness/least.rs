@@ -195,9 +195,6 @@ impl Least {
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<Option<Witness>, Failure> {
-        if fresh {
-            budget.add(2, stats)?;
-        }
         let Some(k) = key else {
             self.empty |= fresh;
             return Ok(None);

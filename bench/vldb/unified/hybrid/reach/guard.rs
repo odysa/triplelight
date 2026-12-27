@@ -116,20 +116,22 @@ use window::{Lookup, Window};
 
 type Generation = u64;
 
-pub(super) struct Horizon<const NARROW: bool> {
+pub(super) struct Horizon<const NARROW: bool, F = ()> {
+    extra: F,
     first: HashMap<u64, Generation>,
     current: Generation,
     last: u64,
 }
 
-impl<const NARROW: bool> Evidence for Horizon<NARROW> {
+impl<const NARROW: bool, F: super::cover::Extra> Evidence for Horizon<NARROW, F> {
     type State = super::row::Separate;
     type Retention = super::direct::Inline;
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
         stats
             .selection
-            .open(size_of::<Generation>() + size_of::<u64>());
+            .open(size_of::<Generation>() + size_of::<u64>() + size_of::<F>());
         Self {
+            extra: F::default(),
             first: HashMap::new(),
             current: 0,
             last: 0,
@@ -141,13 +143,20 @@ impl<const NARROW: bool> Evidence for Horizon<NARROW> {
     }
 
     fn slots(&self) -> usize {
-        self.first.len()
+        self.first.len() + self.extra.records()
+    }
+
+    fn frontier(&mut self) -> Option<&mut super::cover::Frontier> {
+        self.extra.map()
     }
 
     fn bytes(&self, discovery: &Discovery) -> [usize; 4] {
-        discovery.bytes(
-            [self.first.len(), self.first.capacity()].map(|n| n * size_of::<(u64, Generation)>()),
-        )
+        let [occupied, reserved] = self.extra.bytes();
+        let n = size_of::<(u64, Generation)>();
+        discovery.bytes([
+            self.first.len() * n + occupied,
+            self.first.capacity() * n + reserved,
+        ])
     }
 
     fn arrived(&self, key: u64) -> bool {
@@ -208,7 +217,7 @@ pub(super) trait Terminal: Evidence {
     fn ranks<'a>(&'a self, axis: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a;
 }
 
-impl<const N: bool> Terminal for Horizon<N> {
+impl<const N: bool, F: super::cover::Extra> Terminal for Horizon<N, F> {
     fn cost(&self) -> usize {
         self.first.capacity()
     }

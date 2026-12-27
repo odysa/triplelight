@@ -60,4 +60,35 @@ impl<P: Pause> Row<P> {
             }));
         }
     }
+
+    pub(in super::super) fn cover<const J: bool>(
+        &mut self,
+        nav: &Navigator<J>,
+        (order, predicate): (Order, u64),
+        budget: &mut Budget,
+        stats: &mut Stats,
+        prior: &Discovery,
+        reached: &mut impl super::super::direct::Evidence,
+    ) -> Result<(Option<Hit>, bool), Failure> {
+        loop {
+            let Some(hit) = self.record(nav, order, budget, stats, prior, |head| {
+                reached.arrived(head)
+            })?
+            else {
+                return Ok((None, false));
+            };
+            let Some(next) = hit.continuation else {
+                return Ok((Some(hit), false));
+            };
+            let (changes, enqueue) = reached
+                .frontier()
+                .expect("selected coverage register")
+                .include(nav, order, ([next, predicate], Some(hit.id)), budget, stats)?;
+            // Even a covered owner can owe the first direct credit.
+            if changes || hit.reached == Some(hit.id) {
+                return Ok((Some(hit), enqueue));
+            }
+            stats.lookahead.excluded += 1;
+        }
+    }
 }

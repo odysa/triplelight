@@ -314,3 +314,48 @@ The initial integration failed the warning gate on unused reader surfaces
 and an unchecked expansion result. The first comparison also missed the
 restored degree path. The live adapter now checks those APIs against
 independent input counts, and propagates expansion errors.
+
+### Coverage of pending expansions
+
+The optional `Cover` projection uses the same guard, order and meeting
+policy as `First`. It separates the two jobs of a newly arrived ID.
+It may certify a path even when expanding its list cannot discover
+any new destination.
+
+For each cursor keep one entry per promised destination class. A
+class is present if the initial list or a previously queued continuation
+promises it. The optional value is the smallest *positive* predecessor
+seen so far. Looking at the seed list creates empty entries. It does
+not establish positive evidence for the seed or pay a direct hit.
+For an arrival x, scan the compressed heads in its continuation, lowering
+each predecessor to x if possible. Deliver x if it improves any value
+or gives the first head of a destination class. Queue a new list only
+if it promises a previously unpromised class.
+
+Two facts make these decisions safe for a single predicate.
+
+* If x is the least common positive ID, consider the opposing sorted
+  row through which x arrived. A smaller positive predecessor of that
+  row on this cursor would already be common. Thus x must have lowered
+  the corresponding minimum. The symmetric argument keeps x on the
+  other cursor. A prior smaller ID in the same continuation makes
+  this scan unnecessary. A repeated posting also repeats its entire
+  previous interval.
+* A promised class will be delivered in full before the new list
+  would begin. Removing such a list preserves first positive arrivals
+  and FIFO order. Never cancel a queued list on the strength of a
+  promise made by a later arrival. Direct credit still comes only
+  from the original ordered traversal at a guarded cut.
+
+`cover.heads` counts the extra head probes in `cover.rows` lookaheads.
+They are included in physical work. `seeded` and `promised` count
+distinct insertions from seeds and other rows. `improvements` counts
+new positive minima, `excluded` counts additional suppressed aliases
+and `redundant` counts first live continuations spared a queue slot.
+Each map entry consumes a logical record. Table capacity is metered
+separately from worker RSS and allocator internals.
+
+A single direct answer can require looking through a high-degree
+successor. The hub test charges 128 new entries in just one round.
+A 64-record cap admits First and rejects Cover. The experiment makes
+no bound on extra probes relative to an early-stopping search.
