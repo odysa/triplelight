@@ -679,6 +679,13 @@ jobs:
           cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
           TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
           TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check independent pauses and the first-arrival ablation
+        run: |
+          node bench/vldb/unified/prefix_evidence/verify.cjs | cmp - bench/vldb/unified/prefix_evidence/expected.json
+          cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::tests::first
+          python3 -B -m unittest discover -s bench/results/role-first-01 -p test_replay.py
+          python3 -B bench/results/role-first-01/replay.py --json > "$RUNNER_TEMP/role-first.json"
+          echo "ed9e83a2c0ab2ae002d04b532c6b1090a5f6bfdac6bc6302ed7095a9792a0044  $RUNNER_TEMP/role-first.json" | sha256sum -c -
       - name: Test alias interval skipping and verify the five policies
         run: |
           cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::tests::gaps

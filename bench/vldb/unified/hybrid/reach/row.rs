@@ -8,6 +8,7 @@ use std::{
 
 mod gaps;
 mod pause;
+mod record;
 pub(super) use pause::{Pause, Separate, Shared};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,7 +188,7 @@ impl<P: Pause> Row<P> {
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<Option<Hit>, Failure> {
-        let gaps = nav.mode == Projection::Gaps && nav.db.core.terminals.is_none();
+        let gaps = nav.mode.gaps() && nav.db.core.terminals.is_none();
         if J && gaps {
             return Ok(self.joint_head(nav, order, budget, stats));
         }
@@ -203,7 +204,7 @@ impl<P: Pause> Row<P> {
             };
             if matches!(
                 nav.mode,
-                Projection::Marks | Projection::Stream | Projection::Gaps
+                Projection::Marks | Projection::Stream | Projection::Gaps | Projection::Indexed
             ) {
                 // A terminal that introduces no incoming class needs no
                 // expansion. A new incoming leader always survives.

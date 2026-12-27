@@ -230,6 +230,43 @@ positions in their owner intervals. Early termination may leave part of
 a skipped interval unread even in Stream. Use `search.alias_reads` to
 compare actual alias deliveries to the heap, and include the seek work.
 
+### Reusing earlier completed rows
+
+With `"guard":"selected"`, Meeting and the default separate credit
+policy, two more projections compare the same guarded products.
+Both keep the direct terminal register. Neither uses a row mask.
+
+* `Indexed` delivers Gaps events and stores the least positive literal
+  per live continuation class in the discovery table.
+* `First` uses the same index and suppresses repeated posting heads
+  together with their entire delayed intervals. On a first posting,
+  deliver its head. An alias survives only when it lowers the least
+  positive literal of a live continuation class, including its first
+  positive arrival. The seed alone is never positive.
+
+The least common positive literal x is a witness at any two raw pauses.
+A previously reached smaller y with the same continuation as x would
+also occur earlier in the opposite ordered row that delivered x. Then
+y would already be common. Therefore each side retains x and still has
+it as the least positive literal of its class. A Boolean visited flag
+would lose the proof when a larger ID was reached first.
+
+A leader can occur only once in a row. The cursor completes one row
+before starting another, so a positively recorded leader encountered
+again certifies that the entire interval has already been considered.
+Any new terminal class still pays for its first head. Guarded credit
+matches raw direct hits at the lifts of retained cuts, including row ends.
+The ordered-product prefix bound applies to positive paths. Identity
+payments for star are checked separately.
+
+`first.repeated_heads` counts entire postings skipped. `first.dominated`
+counts live aliases that fail the decrease test. Neither counter includes
+physical work still needed to find a head. Fewer events can move one
+cursor farther while another advances less. A four-node regression takes
+13 paired rounds and 64 peak records with Indexed, versus 12 rounds
+and 66 records with First. At a limit of 64 the latter refuses the
+whole product. Do not infer a memory or latency bound from rounds.
+
 ### Compressed one-step path diagnostic on E
 
 Use `relation-trial E layer IMAGE BATCH.json` after building an E image.

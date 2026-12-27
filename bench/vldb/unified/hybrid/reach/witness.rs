@@ -185,6 +185,16 @@ impl Discovery {
         }
     }
 
+    pub(super) fn dominated(&self, k: u64, id: u64) -> bool {
+        if self.root == Some(k) && !self.returned {
+            return false;
+        }
+        match &self.store {
+            Store::Least(index) => index.minimum(k).is_some_and(|v| v <= id),
+            Store::Full { .. } => unreachable!("first arrivals require minimum witnesses"),
+        }
+    }
+
     pub(super) fn positive(&self, key: Key) -> bool {
         key.is_some()
             && if key == self.root {

@@ -69,7 +69,11 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
                 let unit_classes = J || nav.mode == super::Projection::Raw;
                 let discovered = Discovery::open(
                     root.key(),
-                    meet.then_some(nav.reuse),
+                    meet.then_some(if nav.mode.indexed() {
+                        super::Reuse::Minimum
+                    } else {
+                        nav.reuse
+                    }),
                     unit_classes,
                     budget,
                     stats,
@@ -157,7 +161,13 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
             let root = body.todo.pop_front().expect("live FIFO");
             Row::open(nav, Self::ORDER, root, predicate, stats)
         });
-        let event = row.step(nav, Self::ORDER, budget, stats)?;
+        let event = if nav.mode == super::Projection::First {
+            row.record(nav, Self::ORDER, budget, stats, &body.discovered, |head| {
+                self.reached.arrived(head)
+            })?
+        } else {
+            row.step(nav, Self::ORDER, budget, stats)?
+        };
         stats.events[usize::from(BACK)] += 1;
         let Some(hit) = event else {
             self.reached.end();

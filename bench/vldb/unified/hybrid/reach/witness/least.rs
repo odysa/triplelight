@@ -149,6 +149,10 @@ impl Least {
         }
     }
 
+    pub(super) fn minimum(&self, k: u64) -> Option<u64> {
+        self.get(k).map(|w| w.id)
+    }
+
     pub(super) fn seen(&self, key: Key) -> bool {
         key.map_or(self.empty, |k| self.get(k).is_some())
     }
