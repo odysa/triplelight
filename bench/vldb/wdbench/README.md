@@ -9,6 +9,8 @@ response times and every failure for the embedded Rust and HTTP interfaces.
 The [replay guide](../../results/wd-directions-01/replay.md) covers all 37,212 requests.
 A [separate seven-block study](../../results/wd-rotations-01/README.md) repeats ten path
 queries with larger response caps and fresh processes for both cache conditions.
+The [six-switch diagnostic](../../results/wd-switches-01/README.md) tests which
+settings recovered answers on eleven previously selected memory refusals.
 
 [Build the derived base from the pinned HDT](../hdt/README.md) and keep the
 import and deep verification receipts with the query evidence.

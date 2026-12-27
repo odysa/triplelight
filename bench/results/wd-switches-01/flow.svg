@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="842" viewBox="0 0 1080 842" role="img" aria-labelledby="heading summary">
+<title id="heading">Verified WDBench answers under a 1 GiB query budget</title><desc id="summary">Per interface, 65 of 165 selected observations matched V3. P, X and X-combined matched 0, 8 and 9 of 11 cases. The extra match on multiple_bgps/139 was empty. Memory refusals persisted for c2rpqs/462 and paths/128. Each switch recovered the same cases alone and alongside the other five.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1080" height="842" rx="0" fill="white"/>
+<text x="32" y="47" font-size="30" fill="#17324b" font-weight="700" text-anchor="start">Verified WDBench answers under a 1 GiB query budget</text>
+<text x="32" y="78" font-size="18" fill="#465f73" font-weight="400" text-anchor="start">Linux   /   Embedded IDs and HTTP   /   One pass per setting and interface</text>
+<rect x="32" y="102" width="290" height="80" rx="9" fill="#e9f2f9"/>
+<text x="48" y="134" font-size="19" fill="#265692" font-weight="700" text-anchor="start">Preflight   ·   60 calls</text>
+<text x="48" y="161" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">13/30 matched per interface</text>
+<rect x="364" y="102" width="308" height="80" rx="9" fill="#e9f2f9"/>
+<text x="380" y="134" font-size="19" fill="#265692" font-weight="700" text-anchor="start">Diagnostic   ·   330 calls</text>
+<text x="380" y="161" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">15 settings × 11 cases × 2 interfaces</text>
+<rect x="714" y="102" width="334" height="80" rx="9" fill="#e9f2f9"/>
+<text x="730" y="134" font-size="19" fill="#265692" font-weight="700" text-anchor="start">Per diagnostic interface</text>
+<text x="730" y="161" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">65/165 matched, 100 memory refusals</text>
+<path d="M331 142h23m-8 -8l8 8 -8 8" fill="none" stroke="#265692" stroke-width="2.5"/>
+<path d="M681 142h23m-8 -8l8 8 -8 8" fill="none" stroke="#265692" stroke-width="2.5"/>
+<text x="32" y="213" font-size="17" fill="#465f73" font-weight="400" text-anchor="start">The diagnostic uses 11 earlier memory refusals. Only one case overlaps with preflight.</text>
+<rect x="32" y="234" width="328" height="132" rx="10" fill="#17324b"/>
+<text x="50" y="270" font-size="20" fill="white" font-weight="700" text-anchor="start">P</text>
+<text x="342" y="270" font-size="24" fill="white" font-weight="700" text-anchor="end">0/11</text>
+<rect x="50" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="76" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="102" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="128" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="154" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="180" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="206" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="232" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="258" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="284" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="310" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<text x="50" y="326" font-size="16" fill="#86eedb" font-weight="700" text-anchor="start">0 nonempty</text>
+<text x="182" y="326" font-size="16" fill="#ffd480" font-weight="700" text-anchor="start">0 empty</text>
+<text x="50" y="350" font-size="16" fill="white" font-weight="400" text-anchor="start">0 rows in matched answers</text>
+<rect x="376" y="234" width="328" height="132" rx="10" fill="#17324b"/>
+<text x="394" y="270" font-size="20" fill="white" font-weight="700" text-anchor="start">X</text>
+<text x="686" y="270" font-size="24" fill="white" font-weight="700" text-anchor="end">8/11</text>
+<rect x="394" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="420" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="446" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="472" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="498" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="524" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="550" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="576" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="602" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="628" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="654" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<text x="394" y="326" font-size="16" fill="#86eedb" font-weight="700" text-anchor="start">5 nonempty</text>
+<text x="526" y="326" font-size="16" fill="#ffd480" font-weight="700" text-anchor="start">3 empty</text>
+<text x="394" y="350" font-size="16" fill="white" font-weight="400" text-anchor="start">18,807 rows in matched answers</text>
+<rect x="720" y="234" width="328" height="132" rx="10" fill="#17324b"/>
+<text x="738" y="270" font-size="20" fill="white" font-weight="700" text-anchor="start">X with loop guards</text>
+<text x="1030" y="270" font-size="24" fill="white" font-weight="700" text-anchor="end">9/11</text>
+<rect x="738" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="764" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="790" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="816" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="842" y="287" width="23" height="14" rx="2" fill="#51cfb5"/>
+<rect x="868" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="894" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="920" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="946" y="287" width="23" height="14" rx="2" fill="#ffd480"/>
+<rect x="972" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<rect x="998" y="287" width="23" height="14" rx="2" fill="#52677a"/>
+<text x="738" y="326" font-size="16" fill="#86eedb" font-weight="700" text-anchor="start">5 nonempty</text>
+<text x="870" y="326" font-size="16" fill="#ffd480" font-weight="700" text-anchor="start">4 empty</text>
+<text x="738" y="350" font-size="16" fill="white" font-weight="400" text-anchor="start">18,807 rows in matched answers</text>
+<text x="32" y="410" font-size="23" fill="#17324b" font-weight="700" text-anchor="start">Which cases changed when one switch changed?</text>
+<text x="32" y="439" font-size="17" fill="#465f73" font-weight="400" text-anchor="start">Adding a switch to P gained exactly the cases lost by removing it from X.</text>
+<rect x="32" y="461" width="1016" height="41" rx="4" fill="#e9f2f9"/>
+<text x="48" y="488" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">Switch</text>
+<text x="244" y="488" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">P + switch</text>
+<text x="420" y="488" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">X − switch</text>
+<text x="598" y="488" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">Cases gained or lost</text>
+<text x="48" y="528" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">support</text>
+<rect x="244" y="516" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="244" y="516" width="24" height="12" rx="2" fill="#006e62"/>
+<text x="342" y="528" font-size="16" fill="#006e62" font-weight="700" text-anchor="start">3/11</text>
+<rect x="420" y="516" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="420" y="516" width="40" height="12" rx="2" fill="#265692"/>
+<text x="518" y="528" font-size="16" fill="#265692" font-weight="700" text-anchor="start">5/11</text>
+<text x="598" y="528" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">c2rpqs/273, c2rpqs/6, c2rpqs/152</text>
+<rect x="32" y="542" width="1016" height="40" rx="0" fill="#f3f6f9"/>
+<text x="48" y="568" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">bridge</text>
+<rect x="244" y="556" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="244" y="556" width="8" height="12" rx="2" fill="#006e62"/>
+<text x="342" y="568" font-size="16" fill="#006e62" font-weight="700" text-anchor="start">1/11</text>
+<rect x="420" y="556" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="420" y="556" width="56" height="12" rx="2" fill="#265692"/>
+<text x="518" y="568" font-size="16" fill="#265692" font-weight="700" text-anchor="start">7/11</text>
+<text x="598" y="568" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">c2rpqs/217</text>
+<text x="48" y="608" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">closed</text>
+<rect x="244" y="596" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="244" y="596" width="8" height="12" rx="2" fill="#006e62"/>
+<text x="342" y="608" font-size="16" fill="#006e62" font-weight="700" text-anchor="start">1/11</text>
+<rect x="420" y="596" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="420" y="596" width="56" height="12" rx="2" fill="#265692"/>
+<text x="518" y="608" font-size="16" fill="#265692" font-weight="700" text-anchor="start">7/11</text>
+<text x="598" y="608" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">paths/201</text>
+<rect x="32" y="622" width="1016" height="40" rx="0" fill="#f3f6f9"/>
+<text x="48" y="648" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">crj-select</text>
+<rect x="244" y="636" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="244" y="636" width="8" height="12" rx="2" fill="#006e62"/>
+<text x="342" y="648" font-size="16" fill="#006e62" font-weight="700" text-anchor="start">1/11</text>
+<rect x="420" y="636" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="420" y="636" width="56" height="12" rx="2" fill="#265692"/>
+<text x="518" y="648" font-size="16" fill="#265692" font-weight="700" text-anchor="start">7/11</text>
+<text x="598" y="648" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">c2rpqs/176</text>
+<text x="48" y="688" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">path-factor</text>
+<rect x="244" y="676" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="244" y="676" width="8" height="12" rx="2" fill="#006e62"/>
+<text x="342" y="688" font-size="16" fill="#006e62" font-weight="700" text-anchor="start">1/11</text>
+<rect x="420" y="676" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="420" y="676" width="56" height="12" rx="2" fill="#265692"/>
+<text x="518" y="688" font-size="16" fill="#265692" font-weight="700" text-anchor="start">7/11</text>
+<text x="598" y="688" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">c2rpqs/464</text>
+<rect x="32" y="702" width="1016" height="40" rx="0" fill="#f3f6f9"/>
+<text x="48" y="728" font-size="17" fill="#17324b" font-weight="700" text-anchor="start">disjoint</text>
+<rect x="244" y="716" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="244" y="716" width="8" height="12" rx="2" fill="#006e62"/>
+<text x="342" y="728" font-size="16" fill="#006e62" font-weight="700" text-anchor="start">1/11</text>
+<rect x="420" y="716" width="88" height="12" rx="2" fill="#d4dfe7"/>
+<rect x="420" y="716" width="56" height="12" rx="2" fill="#265692"/>
+<text x="518" y="728" font-size="16" fill="#265692" font-weight="700" text-anchor="start">7/11</text>
+<text x="598" y="728" font-size="17" fill="#17324b" font-weight="400" text-anchor="start">multiple_bgps/171</text>
+<rect x="32" y="761" width="1016" height="1" rx="0" fill="#bdcdd9"/>
+<text x="32" y="790" font-size="18" fill="#006e62" font-weight="700" text-anchor="start">Loop guards added one empty answer on multiple_bgps/139.</text>
+<text x="32" y="818" font-size="17" fill="#465f73" font-weight="400" text-anchor="start">All settings still refused c2rpqs/462 and paths/128 on memory grounds.</text>
+</g></svg>
