@@ -8,12 +8,12 @@ const PAID_PIVOTS: &str = "paid-pivots";
 
 /// Only the guarded workers opt in. Historical TL_PHYSICAL records alone
 /// have no effect. Other physical axes belong to their own consumers.
-fn worker_chain(
+fn request_paid_pivots(
     activation: Option<&OsStr>,
     physical: Option<&OsStr>,
-) -> Result<Option<fn(u64) -> MemoryBudget>, &'static str> {
+) -> Result<bool, &'static str> {
     let Some(request) = activation else {
-        return Ok(None);
+        return Ok(false);
     };
     if request != PAID_PIVOTS {
         return Err("TL_MEMORY_CHAIN requires paid-pivots");
@@ -29,9 +29,7 @@ fn worker_chain(
     if axes.next() != Some(("chain", PAID_PIVOTS)) || axes.next().is_some() {
         return Err("TL_MEMORY_CHAIN requires exactly one chain=paid-pivots in TL_PHYSICAL");
     }
-    Ok(Some(|bytes| {
-        MemoryBudget::spilling(bytes).with_anchored_chain(ChainMode::PaidPivots, 1 << 26, 100_000)
-    }))
+    Ok(true)
 }
 
 /// How to transport hidden intermediate bindings across chain cuts.
@@ -134,10 +132,18 @@ impl MemoryBudget {
     /// is shared across calls, never a budget, report or spill reservation.
     #[doc(hidden)]
     pub fn worker_chain_budget() -> Result<Option<fn(u64) -> Self>, &'static str> {
-        worker_chain(
+        if request_paid_pivots(
             std::env::var_os("TL_MEMORY_CHAIN").as_deref(),
             std::env::var_os("TL_PHYSICAL").as_deref(),
-        )
+        )? {
+            Ok(Some(Self::spilling_paid_pivots))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn spilling_paid_pivots(bytes: u64) -> Self {
+        Self::spilling(bytes).with_anchored_chain(ChainMode::PaidPivots, 1 << 26, 100_000)
     }
 
     /// Opt in to a bounded whole-SELECT chain attempt on this budget.
@@ -312,12 +318,12 @@ impl Drop for Attempt<'_> {
 }
 
 #[test]
-fn worker_chain_requires_a_matching_request_and_fresh_reports() {
+fn worker_chain_requires_a_matching_request() {
     let enabled = Some(OsStr::new("paid-pivots"));
     let legacy = OsStr::new("chain=paid-pivots,product=anchors,sip=auto");
-    assert!(worker_chain(None, Some(legacy)).unwrap().is_none());
-    assert!(worker_chain(Some(OsStr::new("masked")), Some(legacy)).is_err());
-    assert!(worker_chain(enabled, None).is_err());
+    assert!(!request_paid_pivots(None, Some(legacy)).unwrap());
+    assert!(request_paid_pivots(Some(OsStr::new("masked")), Some(legacy)).is_err());
+    assert!(request_paid_pivots(enabled, None).is_err());
     for invalid in [
         "product=anchors",
         "chain=off",
@@ -326,14 +332,16 @@ fn worker_chain_requires_a_matching_request_and_fresh_reports() {
         "chain=paid-pivots,chain=paid-pivots",
         "chain=paid-pivots, chain=off",
     ] {
-        assert!(worker_chain(enabled, Some(OsStr::new(invalid))).is_err());
+        assert!(request_paid_pivots(enabled, Some(OsStr::new(invalid))).is_err());
     }
 
-    let fresh = worker_chain(enabled, Some(legacy)).unwrap().unwrap();
-    let first = fresh(4096);
-    let second = fresh(4096);
-    let policy = first.chain.as_ref().unwrap();
-    assert_eq!((policy.work, policy.rows), (1 << 26, 100_000));
+    assert!(request_paid_pivots(enabled, Some(legacy)).unwrap());
+}
+
+#[test]
+fn worker_chain_meters_each_request_separately() {
+    let first = MemoryBudget::spilling_paid_pivots(4096);
+    let second = MemoryBudget::spilling_paid_pivots(4096);
     let mut attempt = first.begin_chain(None).unwrap();
     assert_eq!(attempt.mode(), ChainMode::PaidPivots);
     attempt.charge(Charge::Seed).unwrap();
