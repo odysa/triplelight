@@ -1,0 +1,74 @@
+{
+  "events": [
+    {
+      "n": 1,
+      "graphs": 2,
+      "tapes": 4,
+      "raw": 6,
+      "selected": 6,
+      "necessary": 2,
+      "classGain": 0,
+      "probes": 2,
+      "charged": 2,
+      "cuts": 13
+    },
+    {
+      "n": 2,
+      "graphs": 16,
+      "tapes": 64,
+      "raw": 192,
+      "selected": 138,
+      "necessary": 54,
+      "classGain": 0,
+      "probes": 88,
+      "charged": 96,
+      "cuts": 1144
+    },
+    {
+      "n": 3,
+      "graphs": 512,
+      "tapes": 3072,
+      "raw": 17280,
+      "selected": 10138,
+      "necessary": 4352,
+      "classGain": 140,
+      "probes": 9888,
+      "charged": 10368,
+      "cuts": 229440
+    },
+    {
+      "n": 4,
+      "graphs": 65536,
+      "tapes": 524288,
+      "raw": 5111808,
+      "selected": 2526224,
+      "necessary": 1118370,
+      "classGain": 45280,
+      "probes": 3340288,
+      "charged": 3407872,
+      "cuts": 134277248
+    }
+  ],
+  "live": [
+    {
+      "n": 1,
+      "sides": 6,
+      "pairs": 5
+    },
+    {
+      "n": 2,
+      "sides": 172,
+      "pairs": 248
+    },
+    {
+      "n": 3,
+      "sides": 14814,
+      "pairs": 37740
+    },
+    {
+      "n": 4,
+      "sides": 4338008,
+      "pairs": 18653096
+    }
+  ]
+}

@@ -79,3 +79,5 @@ The replay verifies weighted answers and the registered search counters for ever
 Citations accounts for 85.3% of role and 85.4% of joint raw count time. GX beat raw on 4 of 13 individual role products and 11 of 13 joint products by median paired ratio. Removing citations gives raw/GX of 0.8800 on role (0/10 blocks) and 1.0156 on joint (9/10). Keeping one product per ordinary image, using the unsuffixed YAGO requests, gives 1.0197 and 1.0983. Removing collision from the synthetic fixtures gives 0.9383 and 1.0573. The subsets change the workload.
 
 The registered estimates retain all timing outliers. The largest scored excess of process wall time over child user plus system CPU was 44.83 ms at slot 1515, role citations, GX, block five. Its cause is unknown. The ranges describe repeated first calls on this host.
+
+The [first-arrival experiment](../role-first-01/README.md) tests when a running minimum can eliminate an entire repeated interval.
