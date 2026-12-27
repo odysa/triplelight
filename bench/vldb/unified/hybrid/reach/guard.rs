@@ -150,6 +150,11 @@ impl<const NARROW: bool> Evidence for Horizon<NARROW> {
         )
     }
 
+    fn arrived(&self, key: u64) -> bool {
+        debug_assert!(!NARROW);
+        self.first.contains_key(&key)
+    }
+
     fn has(&self, goal: Endpoint<'_>, _: &Discovery, _: Option<u64>, stats: &mut Stats) -> bool {
         let Some(origin) = goal.key().and_then(|k| self.first.get(&k)) else {
             return false;

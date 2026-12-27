@@ -29,6 +29,9 @@ pub(super) struct Direct {
 pub(super) trait Evidence: Sized {
     type State: super::row::Pause;
     type Retention: Lifetime;
+    fn arrived(&self, _key: u64) -> bool {
+        unreachable!("posting reuse requires a complete positive register")
+    }
     fn closed(&self, _goal: Endpoint<'_>) -> bool {
         unreachable!("only a complete terminal register can release its traversal")
     }

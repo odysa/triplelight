@@ -44,11 +44,23 @@ pub enum Projection {
     Stream,
     /// Stream with direct joint heads and ordered gaps between live roles.
     Gaps,
+    /// Gaps with a single minimum-witness table per guarded cursor.
+    Indexed,
+    /// Indexed with only first terminal heads and decreasing live arrivals.
+    First,
 }
 
 impl Projection {
+    fn indexed(self) -> bool {
+        matches!(self, Self::Indexed | Self::First)
+    }
+
+    fn gaps(self) -> bool {
+        self == Self::Gaps || self.indexed()
+    }
+
     fn live_only(self) -> bool {
-        matches!(self, Self::Cells | Self::Marks | Self::Stream | Self::Gaps)
+        self.gaps() || matches!(self, Self::Cells | Self::Marks | Self::Stream)
     }
 }
 
@@ -85,6 +97,8 @@ pub struct Stats {
     pub events: [u64; 2],
     pub ends: u64,
     pub alias_reads: u64,
+    pub repeated_heads: u64,
+    pub dominated: u64,
     pub gap_probes: u64,
     pub skipped_aliases: u64,
     pub direct_heads: u64,
@@ -220,7 +234,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
     /// Bound the retained cell payload separately from logical records.
     /// Learning has count-local lifetime and never changes the index.
     pub fn learn(mut self, policy: Learning, bytes: usize) -> Result<Self, Failure> {
-        if !matches!(self.mode, Projection::Stream | Projection::Gaps) {
+        if self.mode != Projection::Stream && !self.mode.gaps() {
             return Err(Failure::Incompatible);
         }
         self.learning = Some((policy, bytes));
@@ -238,8 +252,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
     /// Only a real posting in a joint image proves that the ID is
     /// its own representative on both axes. It may still be inactive.
     fn continuation(&self, axis: usize, id: u64, head: u64, w: &mut Work) -> Key {
-        if JOINT && self.mode == Projection::Gaps && id == head && self.db.core.terminals.is_none()
-        {
+        if JOINT && self.mode.gaps() && id == head && self.db.core.terminals.is_none() {
             self.db.core.domain[axis].lookup(id, w).map(|_| id)
         } else {
             self.key(axis, id, w)

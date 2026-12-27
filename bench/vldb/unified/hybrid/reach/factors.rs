@@ -128,6 +128,13 @@ impl<const J: bool> Navigator<'_, J> {
         {
             return Err(Failure::Incompatible);
         }
+        if self.mode.indexed()
+            && (self.guard != Some(Guard::Selected)
+                || schedule != Schedule::Meeting
+                || self.reuse != Reuse::Separate)
+        {
+            return Err(Failure::Incompatible);
+        }
         let mut selected = self.guard.map(|_| <[Picks; 2]>::default());
         let mut demand = Demand::prepare(self, bags, star, selected.as_mut(), &mut budget, stats)?;
         stats.selection.left = demand.left.len();

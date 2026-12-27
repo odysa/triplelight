@@ -49,6 +49,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         "Cells" => Projection::Cells,
         "Stream" => Projection::Stream,
         "Gaps" => Projection::Gaps,
+        "Indexed" => Projection::Indexed,
+        "First" => Projection::First,
         "Marks" => Projection::Marks,
         _ => return Err(invalid("unknown projection")),
     };
@@ -193,7 +195,16 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });
-            if mode == Projection::Gaps {
+            if mode == Projection::First {
+                out["first"] = json!({
+                    "repeated_heads":counters.repeated_heads,
+                    "dominated":counters.dominated,
+                });
+            }
+            if matches!(
+                mode,
+                Projection::Gaps | Projection::Indexed | Projection::First
+            ) {
                 out["gaps"] = json!({
                     "probes":counters.gap_probes,
                     "skipped_aliases":counters.skipped_aliases,
