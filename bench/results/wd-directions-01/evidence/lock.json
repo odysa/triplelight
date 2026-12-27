@@ -1,0 +1,86 @@
+{
+  "budgets": {
+    "cache_mib": 6144,
+    "cgroup_v2": {
+      "memory.max": 12884901888,
+      "memory.oom.group": 1,
+      "memory.swap.max": 0
+    },
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mib": 1024,
+    "rayon_num_threads": "4"
+  },
+  "driver_sha256": "cdcb8691e32742841d2faa87d936281ada844d2d0cc937290f2609555269bb33",
+  "format": "wd-directions-01",
+  "grace_s": 2,
+  "isolated_v3_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
+  "order": [
+    "baseline-ids",
+    "meeting-http",
+    "forward-ids",
+    "independent-http",
+    "reverse-ids",
+    "paired-http",
+    "heuristic-ids",
+    "heuristic-http",
+    "paired-ids",
+    "reverse-http",
+    "independent-ids",
+    "forward-http",
+    "meeting-ids",
+    "baseline-http"
+  ],
+  "packs": {
+    "baseline-http": "1cd79eb712f958cc78b1995e48ce13a35a84d741957a942b8f70d7cd975b979c",
+    "baseline-ids": "88b02de0ef70096eb33d08f308681af1cd7fca0fced98ad8e8ddf514381d1cd4",
+    "forward-http": "98bb17435cae95b39921f5817cad315b37c32d9f32bd3d00aee41fad1152b76b",
+    "forward-ids": "518dd08a5631879fa93dedbf7b34a829d9d7dc95f1a7efe72b8a045900e2664e",
+    "heuristic-http": "e2c05d0fff45f2ea69f0674310d697248ef191b449441bdbdf0892716d8a70ab",
+    "heuristic-ids": "c1b2b6f122197b832cce91374ebe7b61b85d90a7b3851dedc8f16b1f48edbb76",
+    "independent-http": "879d3af879323016f6ea34852050d43ff0ba145572020e91971d86399f7de0e8",
+    "independent-ids": "6d5f3863af13c97d2f4f0bd4829e6ff7ac072e968caadc9aa091bfa9a78de415",
+    "meeting-http": "c48c5cde0a0b42fbee66233f900084282ff2089c8003fb26e3a7d131af1fd4af",
+    "meeting-ids": "5e0bf1e7fd2cc4a70478d692042ca7e68bda75d3a8c77cd3a8f1cfa21ba624bc",
+    "paired-http": "0233e66be2320258f06005404ef05c932760078c52b430ebcb8823d34ea21a69",
+    "paired-ids": "1b277c88821dc53b58b3f2ae8a6af7386d22ecb744a23dd1e6a50b6794b0612e",
+    "reverse-http": "77700a1ac9922286ae82f43810ec3fb7b983878ed3e9e0a8955ba19bba3181a1",
+    "reverse-ids": "a319441d94d69c6688cb3c6cc48d9e646db17524f440775162d49392ffa9a4d1"
+  },
+  "public_inputs": {
+    "intents": "07ae1b603b42ba78a1780f94a2804c2ea806359ac80855b37b7878db4bb34d5d",
+    "observer": "89223f21c23d349c37ee2e183e003a5c89984894d5c378b7814801ff929d14a7",
+    "panels": {
+      "anchors": "b16ec0fd5e06c62486405a496cd2111c96933d08cf734fecfe87bcb3ae89092a",
+      "anchors-forced": "74ac43d2bbb354898aaf2ae232ebea29c5ea4a4b0ef98e0df90458541a44df61",
+      "crj": "2c8085b0604c0a6ba47d00ceac0c0c2a0b8236d5c5c2bbaf8df82a2cce440811"
+    },
+    "sites": "4b2e073adbce2fba16ee803549a3bf899e547b35fd3fa204ec72692e338985bb",
+    "static": "737100c1afa2a9c7948f046bf35e4066f266f70587db5ef9538e648885ffc0f1",
+    "supplement": "3547590e7d94c93dd274103ca338862088d4b0080e127b1c058ea7cffef54332"
+  },
+  "raw_index_evidence": {
+    "index_sha256": "b453ac7812612bee7b51547bc7b2769cf01091e9bf4ab9fad23368b3ebd902e4",
+    "revision_sha256": "8e69e20b761871e7469e93a982b6ff4a736fc55bd18f6e7880f7d88dd058ef83",
+    "time_sha256": "4d4f688d7b2d281bf10c6413afc2b9bd98c26cc74588ac5bc2c11dd9bd48c033",
+    "workers_sha256": "affcb8cc71e5cdb6e388eb91149ed70c73e1dd4589f5ade1b8ff101f50c978b0"
+  },
+  "reports": {
+    "cases": {
+      "archive_sha256": "e677dea51c6637e96dd5c94bf83ed6a23cbe5211c97f291d516c1e62591d577d",
+      "content_sha256": "44e2f136f3d060039b2442967f7e006527e53b156750d16b04fe206ba853e3e6"
+    },
+    "summary": {
+      "archive_sha256": "9f90f37be9e67336186c4f97bed52d29f3f23d1ba59a8dad200563f7bdd2e522",
+      "content_sha256": "af33bd3a0cd54cd5324864b29baf38ef6532ae75ce7a74fc2194406ceb8298ba"
+    }
+  },
+  "schedule_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "source": "f852799d7b308a8193d610461858b5ba64f0f06b",
+  "store_manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "timeout_s": 60,
+  "workers": {
+    "http": "97a590c8bc66f6aee69b8ad7d3ec2d7ec286a97cd754a1e985b515238cbc242d",
+    "ids": "3ecddde20c30a6fae2ced5fa4120f062a8c06dcc35ba21ad5a0723cd2155dd3f"
+  }
+}

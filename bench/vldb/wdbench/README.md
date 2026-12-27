@@ -4,6 +4,10 @@ This protocol measures how many complete answers TripleLight returns under
 fixed budgets. It runs one observation per query per mode. Use a separate
 repeated-run design for performance rankings.
 
+The [seven-policy comparison](../../results/wd-directions-01/README.md) shows
+response times and every failure for the embedded Rust and HTTP interfaces.
+The [replay guide](../../results/wd-directions-01/replay.md) covers all 37,212 requests.
+
 [Build the derived base from the pinned HDT](../hdt/README.md) and keep the
 import and deep verification receipts with the query evidence.
 

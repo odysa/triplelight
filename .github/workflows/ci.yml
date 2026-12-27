@@ -325,6 +325,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Check all 37212 direction-policy outcomes and regenerate the WDBench comparison
+        run: bash bench/results/wd-directions-01/check.sh
       - name: Replay WDBench Linux import and deep verification
         run: |
           w=bench/vldb/wdbench
