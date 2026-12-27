@@ -10,7 +10,7 @@ use super::super::super::{
     Verdict,
     protocol::{Calibration, SERVICE_TICKS},
 };
-use super::super::{Meter, Pair, Proof, Record, Searches, Space, Table, TermId, UNBOUND};
+use super::super::{Meter, Pair, Proof, Record, Reply, Searches, Space, Table, TermId, UNBOUND};
 
 enum Policy {
     Calibrated(Calibration),
@@ -186,12 +186,14 @@ impl Searches<'_> {
                 let Some((value, reused)) = action.take(|| side.read(root, p, meter)) else {
                     continue;
                 };
+                let reply = if reused {
+                    Reply::Cached(value)
+                } else {
+                    Reply::Read(value)
+                };
                 arrivals[i] = side
-                    .deliver(root, value, pair, reverse, meter, space)
+                    .deliver(root, reply, pair, reverse, meter, space)
                     .ok_or(Refusal::Capacity)?;
-                if reused {
-                    meter.reuse(value.is_some(), space);
-                }
             }
             if let Some(proof) = self.known(pair, (f, r), meter.direct(arrivals), &mut None, space)
             {

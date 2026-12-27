@@ -115,3 +115,40 @@ fn integer_clock_serves_fan_repeats_and_rolls_back_before_replay() {
         }
     }
 }
+
+#[test]
+fn cached_delivery_remains_a_hit_on_late_refusal() {
+    // In the default hash layout the 33rd forward discovery grows
+    // the bank. That discovery replays the cached edge 200 -> 204.
+    let rows: Vec<Row> = (1..=5).map(|s| vec![TermId(s), TermId(900)]).collect();
+    let edges: Vec<_> = (1..=5)
+        .map(|s| [s, 8, 200])
+        .chain((201..=206).map(|t| [200, 8, t]))
+        .chain((300..=650).map(|s| [s, 8, 900]))
+        .collect();
+    let graph = Triples::new(&edges);
+    let cfg = options(Mode::Concave { meeting: false });
+    let peak = {
+        let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+        let mut input = rows.clone();
+        batch.filter(&mut input, (0, 1)).unwrap();
+        assert!(input.is_empty());
+        batch.space.peak()
+    };
+    let budget = MemoryBudget::new(peak - 1);
+    let mut batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+    let mut input = rows.clone();
+    assert!(batch.filter(&mut input, (0, 1)).is_none());
+    assert_eq!(rows, input);
+    let (events, rounds, seeks, edges) = batch.meter.work();
+    let (fresh, edge_reads) = batch.meter.purchases();
+    // No key here ends at u64::MAX. Each new position needs one seek,
+    // even if the requesting root later fails to append its discovery.
+    assert_eq!(fresh, seeks);
+    if cfg!(target_pointer_width = "64") && matches!(frames::layout(), index::Layout::Hash) {
+        assert_eq!((events, rounds, seeks, edges), (105, 88, 62, 72));
+        assert_eq!((fresh, edge_reads), (62, 50));
+    }
+    drop(batch);
+    assert_eq!(budget.used(), 0);
+}

@@ -4,7 +4,7 @@
 //! the key, or end of list in the value. Every real term remains valid.
 mod calibrated;
 
-use super::{Front, Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
+use super::{Front, Meter, Mode, Pair, Proof, Record, Reply, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
     key: Pair,
@@ -67,9 +67,6 @@ impl Side<'_> {
         let front = self.front(root, false, space)?;
         let item = self.acquire(root, p, front, false, meter, space)?;
         self.deliver_seed(root, (item, width), pair, reverse, meter, space)?;
-        if matches!(front, Front::Stored(_)) {
-            meter.reuse(item.is_some(), space);
-        }
         Some(())
     }
 
@@ -93,7 +90,7 @@ impl Side<'_> {
         arena: bool,
         meter: &mut Meter,
         space: &mut Space<'_>,
-    ) -> Option<Option<TermId>> {
+    ) -> Option<Reply> {
         let value = match front {
             Front::Stored(v) => v,
             Front::Missing => self.read(root, predicate, meter),
@@ -105,7 +102,10 @@ impl Side<'_> {
             let (_, fresh) = self.postings.intern(item, space)?;
             debug_assert!(fresh);
         }
-        Some(value)
+        Some(match front {
+            Front::Stored(_) => Reply::Cached(value),
+            Front::Missing => Reply::Read(value),
+        })
     }
 }
 
@@ -172,14 +172,11 @@ impl Searches<'_> {
                     }
                 }
                 if !billed && matches!(cached, Front::Missing) { continue }
-                let value = side.acquire(root, predicate, cached, arena, meter, space)?;
-                arrival[i] = side.deliver(root, value, pair, i == 1, meter, space)?;
-                if seal && value.is_none() {
+                let reply = side.acquire(root, predicate, cached, arena, meter, space)?;
+                arrival[i] = side.deliver(root, reply, pair, i == 1, meter, space)?;
+                if seal && arrival[i].is_none() {
                     side.remember(root);
                     changed = true;
-                }
-                if matches!(cached, Front::Stored(_)) {
-                    meter.reuse(value.is_some(), space);
                 }
             }
             if let Some(proof) = self.known(pair, (f, r), meter.direct(arrival), &mut None, space) {

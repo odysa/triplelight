@@ -62,7 +62,7 @@ def inspect(capture, strategy, shape, inverse):
             and batch["plus"] == (shape != "nullable"), f"unexpected route {batch}")
     if shape == "fan":
         # Four roots each deliver 43 replies. Only two positions per
-        # root are private. The other 41 become active on first reuse.
+        # root are private. The other 41 activate on their second reuse.
         expected = dict(rows=6, pairs=4, sources=4, targets=1, events=262, items=139, edges=174,
                         ties=88, free_rounds=41, bid_activations=41, bid_steps=174, bid_ticks=5_898_240)
         require(all(batch[k] == v for k, v in expected.items()), f"unexpected fan ledger {batch}")

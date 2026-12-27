@@ -146,6 +146,13 @@ enum Front {
     Stored(Option<TermId>),
 }
 
+/// Provenance stays with the reply through the commit to a private FIFO.
+/// Both a cached edge and a cached end are deliveries without a new read.
+enum Reply {
+    Read(Option<TermId>),
+    Cached(Option<TermId>),
+}
+
 /// A batch has one scheduling policy. Its optional byte per role
 /// records either an exposure count or the frozen seed prefix length.
 /// Keeping this separate avoids padding every cursor or arrival.
@@ -267,7 +274,7 @@ impl<'g> Side<'g> {
         meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
         let y = self.read(id, p, meter);
-        self.deliver(id, y, pair, reverse, meter, space)
+        self.deliver(id, Reply::Read(y), pair, reverse, meter, space)
     }
 
     fn read(&mut self, id: u32, p: TermId, meter: &mut Meter) -> Option<TermId> {
@@ -281,9 +288,18 @@ impl<'g> Side<'g> {
     /// Every delivered posting belongs to this root's own frontier,
     /// whether obtained directly or replayed from a different root.
     fn deliver(
-        &mut self, id: u32, y: Option<TermId>, pair: Pair, reverse: bool,
+        &mut self, id: u32, reply: Reply, pair: Pair, reverse: bool,
         meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
+        // event counts the delivery even if trace growth or a discovery
+        // subsequently fails. Classify the hit at the same boundary.
+        let y = match reply {
+            Reply::Read(value) => value,
+            Reply::Cached(value) => {
+                meter.reuse(value.is_some(), space);
+                value
+            }
+        };
         let c = self.roots.edit(id);
         c.work += 1;
         if let Some(value) = y {
