@@ -98,3 +98,5 @@ python3 -B replay.py --oracle-input role-citations | ./prices "$ROWS" | python3 
 The [coverage experiment](cover/README.md) tests whether avoiding more queue insertions saves time. Its separate measurements include both versions of Cover and the First control.
 
 The [position experiment](links/README.md) keeps the First event counts fixed and tests whether retaining decoded neighbors reduces time and reads.
+
+The [gap table comparison](pages/README.md) tests compressed position entries against single-entry and reciprocal policies at equal lane budgets. The pooled gain reverses after omitting the citation graph.

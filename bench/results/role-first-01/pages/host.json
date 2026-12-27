@@ -1,0 +1,19 @@
+{
+  "schema": "gap-pages-host-observations-v1",
+  "scope": "Boundary readings for the registered run only",
+  "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
+  "logical_cpus": 10,
+  "memory_bytes": 68719476736,
+  "start": {
+    "swap_used_mib": 19512.62,
+    "memory_pressure_level": 1,
+    "filesystem_events_cpu_percent": 99,
+    "system_security_scan_cpu_percent": 74.4
+  },
+  "end": {
+    "swap_used_mib": 19512.62,
+    "memory_pressure_level": 1,
+    "filesystem_events_cpu_percent": 100,
+    "system_security_scan_cpu_percent": 83.8
+  }
+}

@@ -702,6 +702,12 @@ jobs:
           python3 -B -m unittest discover -s bench/results/role-first-01/links -p test_links.py
           python3 -B bench/results/role-first-01/links/links_replay.py --json > "$RUNNER_TEMP/role-links.json"
           echo "ae7b7625b35db417e471e7f2289a6d36b99dec98d9bee959fbe3bc52fe1285c5  $RUNNER_TEMP/role-links.json" | sha256sum -c -
+      - name: Replay predecessor gaps, loss cases and cache limits
+        run: |
+          cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::links
+          python3 -B -m unittest discover -s bench/results/role-first-01/pages -p test_pages.py
+          python3 -B bench/results/role-first-01/pages/pages_replay.py --json > "$RUNNER_TEMP/role-pages.json"
+          echo "1b65a75fe662fd46636d931072884760af5353e06e4b931fc7f631fb303a1127  $RUNNER_TEMP/role-pages.json" | sha256sum -c -
       - name: Check independent pauses and the first-arrival ablation
         run: |
           node bench/vldb/unified/prefix_evidence/verify.cjs | cmp - bench/vldb/unified/prefix_evidence/expected.json
