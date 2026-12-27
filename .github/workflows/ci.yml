@@ -355,6 +355,8 @@ jobs:
         run: bash bench/results/wd-prices-01/check.sh
       - name: Replay sparse COUNT on embedded Rust, Python and HTTP with synthetic acquisition tests
         run: bash bench/results/sparse-peer-01/check.sh
+      - name: Verify hidden posting prices and exact reachability certificates
+        run: bash bench/results/crj-price-split-01/check.sh
       - name: Reconcile direct and projected ARQ evidence
         run: |
           python3 -IBS -Werror bench/results/wd-arq-01/check.py

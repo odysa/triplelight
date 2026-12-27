@@ -17,6 +17,10 @@ end-to-end cost.
   through both disk layouts. [The mirrored comparison](attribution.md#the-integrated-held-out-comparison)
   covers two held-out synthetic inputs with verified HTTP and
   embedded responses.
+* [Hidden posting prices](../../bench/results/crj-price-split-01/README.md)
+  compares three information regimes for reachability joins. It gives
+  an exact offline comparator, a randomized lower bound under FIFO
+  disclosure and a test for how much a common-price audit can miss.
 * [The replay analysis](chasing.md) gives a reduction to positive
   body chasing and a separate deterministic rounding argument.
 * [The architecture](architecture.md) follows a weighted path count
