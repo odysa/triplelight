@@ -2,6 +2,8 @@
 //! Reached endpoint roles and expandable roles are distinct. Only an actual
 //! RDF ID, never equality of two unrelated leaders, certifies a meeting.
 mod axis;
+mod cover;
+pub use cover::Lookahead;
 mod direct;
 mod factors;
 mod guard;
@@ -48,11 +50,13 @@ pub enum Projection {
     Indexed,
     /// Indexed with only first terminal heads and decreasing live arrivals.
     First,
+    /// First with a complete one-hop certificate for each new live arrival.
+    Cover,
 }
 
 impl Projection {
     fn indexed(self) -> bool {
-        matches!(self, Self::Indexed | Self::First)
+        matches!(self, Self::Indexed | Self::First | Self::Cover)
     }
 
     fn gaps(self) -> bool {
@@ -93,6 +97,7 @@ pub struct Preparation {
 #[derive(Default, Debug)]
 pub struct Stats {
     pub learned: Learned,
+    pub lookahead: Lookahead,
     pub work: Work,
     pub events: [u64; 2],
     pub ends: u64,

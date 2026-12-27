@@ -157,20 +157,38 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
         stats: &mut Stats,
     ) -> Result<Option<Witness>, Failure> {
         let body = D::Retention::live(&mut self.flight);
-        let row = body.current.get_or_insert_with(|| {
-            let root = body.todo.pop_front().expect("live FIFO");
-            Row::open(nav, Self::ORDER, root, predicate, stats)
-        });
-        let event = if nav.mode == super::Projection::First {
-            row.record(nav, Self::ORDER, budget, stats, &body.discovered, |head| {
-                self.reached.arrived(head)
-            })?
-        } else {
-            row.step(nav, Self::ORDER, budget, stats)?
+        let before = self.reached.bytes(&body.discovered);
+        if body.current.is_none() {
+            let origin = body.todo.pop_front().expect("live FIFO");
+            if let Some(extra) = self.reached.frontier() {
+                extra.seed(nav, Self::ORDER, origin, predicate, budget, stats)?;
+            }
+            body.current = Some(Row::open(nav, Self::ORDER, origin, predicate, stats));
+        }
+        let row = body.current.as_mut().expect("active list");
+        let (event, expand) = match nav.mode {
+            super::Projection::First => (
+                row.record(nav, Self::ORDER, budget, stats, &body.discovered, |head| {
+                    self.reached.arrived(head)
+                })?,
+                true,
+            ),
+            super::Projection::Cover => row.cover(
+                nav,
+                (Self::ORDER, predicate),
+                budget,
+                stats,
+                &body.discovered,
+                &mut self.reached,
+            )?,
+            _ => (row.step(nav, Self::ORDER, budget, stats)?, true),
         };
         stats.events[usize::from(BACK)] += 1;
         let Some(hit) = event else {
             self.reached.end();
+            if nav.mode == super::Projection::Cover {
+                stats.swap_payload(before, self.reached.bytes(&body.discovered));
+            }
             stats.ends += 1;
             budget.used -= 1;
             body.current = None;
@@ -193,16 +211,15 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
         };
         // Only terminal credit expires. Literal bridge certificates and
         // discovery keys can still prove paths to unrelated future targets.
-        let before = self.reached.bytes(&body.discovered);
         if nav.support.trims() && !endpoint.pending(hit.reached) {
             stats.skipped_hits += 1;
         } else {
             self.reached
                 .register(&hit, endpoint, &body.discovered, budget, stats)?;
         }
-        let delivery = body
-            .discovered
-            .arrive(&hit, !nav.mode.live_only(), keep_ids, budget, stats);
+        let delivery =
+            body.discovered
+                .arrive(&hit, !nav.mode.live_only(), keep_ids, expand, budget, stats);
         stats.swap_payload(before, self.reached.bytes(&body.discovered));
         let (enqueue, update) = delivery?;
         if enqueue {

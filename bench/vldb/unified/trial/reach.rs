@@ -51,6 +51,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         "Gaps" => Projection::Gaps,
         "Indexed" => Projection::Indexed,
         "First" => Projection::First,
+        "Cover" => Projection::Cover,
         "Marks" => Projection::Marks,
         _ => return Err(invalid("unknown projection")),
     };
@@ -195,7 +196,15 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });
-            if mode == Projection::First {
+            if mode == Projection::Cover {
+                let c = &counters.lookahead;
+                out["cover"] = json!({
+                    "rows":c.rows, "heads":c.heads, "seeded":c.seeded,
+                    "promised":c.promised, "improvements":c.improvements,
+                    "excluded":c.excluded, "redundant":c.redundant,
+                });
+            }
+            if matches!(mode, Projection::First | Projection::Cover) {
                 out["first"] = json!({
                     "repeated_heads":counters.repeated_heads,
                     "dominated":counters.dominated,
@@ -203,7 +212,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             }
             if matches!(
                 mode,
-                Projection::Gaps | Projection::Indexed | Projection::First
+                Projection::Gaps | Projection::Indexed | Projection::First | Projection::Cover
             ) {
                 out["gaps"] = json!({
                     "probes":counters.gap_probes,
