@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 514" role="img" aria-labelledby="title desc" width="1120" height="514">
+<title id="title">Physical bytes for the repository synthetic university graph</title>
+<desc id="desc">The independent pages layout uses 11,368,813 index bytes and 25,954,315 combined bytes. The unit mappings layout uses 7,803,311 index bytes and 22,388,813 combined bytes. The standalone layout uses 3,702,215 index bytes and 18,287,717 combined bytes. The separate groups layout uses 1,182,147 index bytes and 15,767,649 combined bytes. The shared support layout uses 1,160,834 index bytes and 15,746,336 combined bytes. Every total includes the same dictionary and rank lift.</desc>
+<rect width="1120" height="514" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#12334a" font-size="19">
+<text x="28" y="44" font-size="28" font-weight="bold">What changes when subject sets are shared?</text>
+<text x="28" y="78" font-size="18">9,720,000 distinct triples  ·  8 predicates  ·  all figures in bytes</text>
+<rect x="28" y="101" width="25" height="17" fill="#006965"/>
+<text x="63" y="116" font-size="17">Index</text>
+<rect x="177" y="101" width="25" height="17" fill="#bed2e2"/>
+<text x="212" y="116" font-size="17">Dictionary and rank lift (14,585,502)</text>
+<g text-anchor="end" font-size="17" font-weight="bold"><text x="918" y="116">Index</text><text x="1090" y="116">Combined</text></g>
+<path d="M28 137 H1090" stroke="#8da7b8"/>
+<g>
+<text x="28" y="177">Independent pages</text>
+<rect x="230" y="156" width="230.405" height="29" fill="#006965"/>
+<rect x="460.405" y="156" width="295.595" height="29" fill="#bed2e2"/>
+<text text-anchor="end" x="918" y="177">11,368,813</text>
+<text text-anchor="end" x="1090" y="177">25,954,315</text></g>
+<g>
+<text x="28" y="230">Unit mappings</text>
+<rect x="230" y="209" width="158.145" height="29" fill="#006965"/>
+<rect x="388.145" y="209" width="295.595" height="29" fill="#bed2e2"/>
+<text text-anchor="end" x="918" y="230">7,803,311</text>
+<text text-anchor="end" x="1090" y="230">22,388,813</text></g>
+<g>
+<text x="28" y="283">Standalone</text>
+<rect x="230" y="262" width="75.030" height="29" fill="#006965"/>
+<rect x="305.030" y="262" width="295.595" height="29" fill="#bed2e2"/>
+<text text-anchor="end" x="918" y="283">3,702,215</text>
+<text text-anchor="end" x="1090" y="283">18,287,717</text></g>
+<g>
+<text x="28" y="336">Separate groups</text>
+<rect x="230" y="315" width="23.958" height="29" fill="#006965"/>
+<rect x="253.958" y="315" width="295.595" height="29" fill="#bed2e2"/>
+<text text-anchor="end" x="918" y="336">1,182,147</text>
+<text text-anchor="end" x="1090" y="336">15,767,649</text></g>
+<g font-weight="bold">
+<text x="28" y="389">Shared support</text>
+<rect x="230" y="368" width="23.526" height="29" fill="#006965"/>
+<rect x="253.526" y="368" width="295.595" height="29" fill="#bed2e2"/>
+<text text-anchor="end" x="918" y="389">1,160,834</text>
+<text text-anchor="end" x="1090" y="389">15,746,336</text></g>
+<path d="M28 418 H1090" stroke="#8da7b8"/>
+<text x="28" y="453" font-size="20" font-weight="bold">Final fusion saves 21,313 bytes over separate groups.</text>
+<text x="28" y="484" font-size="17">The bars show serialized size. The comparison makes no claim about speed.</text>
+</g></svg>

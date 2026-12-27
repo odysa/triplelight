@@ -178,6 +178,23 @@ python3 -IB bench/results/wd-recovery-01/verify.py
   separate absolute latency from the increase over each baseline. The replay retains the
   ineligible pilot.
 
+### Sharing the subject partition across predicate groups
+
+The [university graph experiment](../bench/results/university-shared-01/README.md)
+asks how many bytes disappear when several groups share one subject partition.
+On 9,720,000 synthetic triples, grouped storage used 1,182,147 index bytes.
+Sharing reduced that to 1,160,834. The same dictionary and rank map bring the
+shared total to 1.620 bytes/triple. Independent compressed pages needed 2.670.
+This graph has deliberately regular populations and is separate from LUBM UBA.
+
+The [native reader](../bench/results/university-shared-01/timing/README.md)
+checked 1,162,752 timed answers. Shared support used 51.95% of the batch time
+of pages and 96.64% of grouped storage, by median paired ratio. Fifteen checks
+against pages missed their targets. The 3.36% reduction against groups also
+fell short of the required 5%. The [failed comparisons](../bench/results/university-shared-01/timing/README.md#which-requests-missed-the-limits)
+include short scans. Both decisions remain on hold. These measurements cover
+prebuilt rank indexes. SPARQL latency, loading and updates are outside the study.
+
 ## Reader costs on ranked triples
 
 Two BSBM-BI lists of 17,345 and 677 subjects had no subject in common. To count

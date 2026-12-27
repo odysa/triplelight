@@ -1,0 +1,36 @@
+{
+  "compiler_sha256": "408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809",
+  "generator_peak_rss_bytes": 346636288,
+  "images": {
+    "fused": {
+      "sha256": "a96265260256d41f27ae838122d31e19ed779c8a1969f7156b0a8810ab40f3c7",
+      "wire": 1160834
+    },
+    "group": {
+      "sha256": "98f9894d33ccc99fa928165b621e5834a377f9435515a025472eb4ee4bafb6f6",
+      "wire": 1182147
+    },
+    "maximal": {
+      "sha256": "a96265260256d41f27ae838122d31e19ed779c8a1969f7156b0a8810ab40f3c7",
+      "wire": 1160834
+    },
+    "pages": {
+      "sha256": "42940300d3fed69177c7c1acc9b1475919ef79b9bdc05b19e594aa3acdb2d459",
+      "wire": 11368813
+    },
+    "single": {
+      "sha256": "933f0e33dfebf8ceabc21768e1ac4f9dc7df4e22bf4767a6c551d595494d820b",
+      "wire": 3702215
+    },
+    "units": {
+      "sha256": "3828dc6402ec60dcbdd17c05200f5ed45ac084c66a8b269e2df7d7e2bbaf1435",
+      "wire": 7803311
+    }
+  },
+  "native_peak_rss_bytes": 409124864,
+  "profile": "observed",
+  "replay_sha256": "8093f3c16153376a8da9ffb84686ea9709941d89ec9d76bdd2e8e858e6e9f82a",
+  "rows": 9720000,
+  "unit_passes": 7,
+  "zstd_sha256": "55cc7856ad9f52bd8f97f052537400e5788eae22f2e92cbd4057528ebb7839e2"
+}
