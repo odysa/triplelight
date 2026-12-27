@@ -84,6 +84,8 @@ checked separately. Only nine of the earlier ten queries entered the
 primary timing set. The later passes had no dispatch logs. Keep the
 historical observer and the timed worker separate when attributing
 the change in request time.
+[Separate diagnostics](../experimental-evidence.md#checking-wdbench-answers-and-traces)
+show how recorder and response limits affected those ten queries.
 
 The unified comparison is in progress. Data from earlier prototypes
 remain tied to their measured revisions. A control called `main` in

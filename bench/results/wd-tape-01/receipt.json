@@ -1,0 +1,74 @@
+{
+  "attested": {
+    "boots": 1,
+    "initially_cold": 8,
+    "oom_kills": 0,
+    "private_rechecks": 8,
+    "starts": 8,
+    "tracked_files": 6
+  },
+  "caps": {
+    "high": [
+      1000000,
+      536870912
+    ],
+    "primary": [
+      100000,
+      33554432
+    ]
+  },
+  "folds": {
+    "answers": {
+      "high": "4dc168eee6edce9690f480d9f05ce82a8fb86821368fabdaf0f427046707c025",
+      "primary": "ec8e776854d6abd5f0c7fba909eb54c09719df245fa197c0719817b5cac6f7c1"
+    },
+    "frames": {
+      "expanded": {
+        "meeting": "56a31469311c559fd66a3b991a06960da241de429bb7a3cc268101e8f2d2995d",
+        "paired": "aad66fcd262b4eff93c5f16f880e02142003b10c3768f8319dcee43ada281402"
+      },
+      "standard": {
+        "meeting": "e4fb2baebfa51319e8385dafbd59edde711501c097bd7546cb8fe421c3b07836",
+        "paired": "3e35e26fceb556f56bd0e47a0efc5aa696c9d12d0082c2f5119f4b679139a0e1"
+      }
+    }
+  },
+  "format": "wd-tape-01",
+  "grid": [
+    [
+      "standard",
+      "primary",
+      "paired"
+    ],
+    [
+      "expanded",
+      "primary",
+      "meeting"
+    ],
+    [
+      "expanded",
+      "high",
+      "paired"
+    ],
+    [
+      "standard",
+      "high",
+      "meeting"
+    ]
+  ],
+  "panel_sha256": "2c8085b0604c0a6ba47d00ceac0c0c2a0b8236d5c5c2bbaf8df82a2cce440811",
+  "private_commitments": {
+    "checks": "a924469bf08e36eeee69938267e1820744c2e01181d2670b43d1ba9d400aedc8",
+    "comparison": "43a244d075411e5c109b01932797082ff3dd9cefe4e5d1ca18f750cdc0b70f4d",
+    "first_packet": "132b292382026f284c0a87a8d4965f51efadd9312dbc1018d90b9883d2da870f",
+    "packet_indexes": "d3d31d62a06f1a27a131e9fde0aa02856275852d30ce13134b4b4d54000c66de",
+    "plan": "c6aae744e9f97c3365e12f6865e6c3b80485c75b1be468f598f1f56947e4182c"
+  },
+  "reference_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
+  "revision": "f852799d7b308a8193d610461858b5ba64f0f06b",
+  "store_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "worker_sha256": {
+    "expanded": "994dcb99abb3efb5824236962fa700095287afaf6f278a48102c47a7a969b342",
+    "standard": "3ecddde20c30a6fae2ced5fa4120f062a8c06dcc35ba21ad5a0723cd2155dd3f"
+  }
+}
