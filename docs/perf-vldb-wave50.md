@@ -71,7 +71,7 @@ quartiles and IQR. Each peer gets its own interleaved TripleLight arm.
 |---|---|---:|---:|---:|---:|---:|---:|
 | BSBM | HTTP Oxigraph | 25.746 | 264.259 | 10.264 | 2.983 | 2.796–3.316 | 2.983 |
 | BSBM | HTTP Fuseki | 26.621 | 4,086.746 | 152.239 | 14.186 | 12.278–16.382 | 14.186 |
-| BSBM | HTTP QLever | — | — | — | — | 13 answer mismatches | — |
+| BSBM | HTTP QLever | — | — | — | — | 156/240 checks failed (13/20 labels) | — |
 | BSBM | Owned Oxigraph | 11.292 | 233.571 | 20.659 | 5.088 | 4.835–5.585 | 5.088 |
 | LUBM | HTTP Oxigraph | 220.716 | 19,748.230 | 88.959 | 11.224 | 10.384–12.091 | 12.102 |
 | LUBM | HTTP Fuseki | 218.227 | 14,491.355 | 66.831 | 18.783 | 16.887–19.533 | 17.712 |

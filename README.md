@@ -127,6 +127,8 @@ on first creation. Keep `--disk` when reopening a store created by the embedded 
 
 ## Performance
 
+[Engine coverage](#engine-coverage) · [Embedded comparisons](#embedded-queries) · [HTTP comparisons](#http-servers) · [Earlier studies](#other-comparisons)
+
 [Experiments and replay guides](docs/experimental-evidence.md) separate default builds, opt-in
 operators and storage prototypes. Each report identifies its queries, comparison rules and failures.
 
@@ -136,7 +138,13 @@ operators and storage prototypes. Each report identifies its queries, comparison
 - [Seven rotations on ten selected path queries](docs/experimental-evidence.md#ten-selected-path-queries)
   used larger output limits. Each of six opt-in policies matched all 280 attempts. The baseline
   matched 252 and timed out 28 times on one query. [Separate diagnostics](docs/experimental-evidence.md#checking-wdbench-answers-and-traces)
-  checked activation and answers. The timings predate the [new pricing rules](docs/experimental-evidence.md#opt-in-prices-for-shared-reads).
+  checked activation and answers. These runs predate the [opt-in prices for shared reads](docs/experimental-evidence.md#opt-in-prices-for-shared-reads).
+- In the [12-policy study](bench/results/wd-prices-01/README.md), 5,712 of 5,760 calls matched.
+  Stock accounted for [all 48 timeouts](bench/results/wd-prices-01/failures.tsv) on `c2rpqs/143`.
+  The primary pair (unit versus subadditive bids) matched all ten queries.
+  [Adding /143 to the nine shared queries](bench/results/wd-prices-01/prices.svg) reversed the lead in three of four panels.
+  A [separate Jena run](bench/results/wd-arq-01/README.md) matched five of ten on the full
+  graph and timed out on five. All ten matched on reduced graphs.
 - [Expanded controls](docs/experimental-evidence.md#combined-policies) recovered seven more answers
   per interface in a separate study. Median and p99 rose on the shared matches.
 - [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
@@ -152,12 +160,13 @@ exclude term decoding. Owned results include conversion, and HTTP measures recei
 In the [BSBM Explore study](bench/results/bsbm-peer-01/README.md), TripleLight and Oxigraph
 0.5.14 each matched 240 calls per interface across 20 SELECTs and two process pairs.
 Warm medians use calls three through six. Count checks and earlier requests can warm
-caches before the first call for each query.
+caches before the first call for each query. Cache settings differed. [Seven queries](bench/results/bsbm-peer-01/horizons.md)
+still took less time on Oxigraph over all six calls in both orders and on both interfaces.
 
 <details>
 <summary>When do repeated calls repay a slower first call?</summary>
 
-![TripleLight first wins a majority of the 20 cumulative query times at six calls in Rust and four over HTTP in both orders. Including Rust opening and destruction, it leads on total time from four calls.](bench/results/bsbm-peer-01/horizons.svg)
+![TripleLight first wins a majority of the 20 cumulative query times at six calls in Rust and four over HTTP in both orders. Adding one Rust opening and result destruction to summed query times gives it the lead from four calls.](bench/results/bsbm-peer-01/horizons.svg)
 
 [See the counts, omissions and clock boundaries](bench/results/bsbm-peer-01/horizons.md).
 
@@ -165,12 +174,15 @@ caches before the first call for each query.
 
 ### Embedded queries
 
-The latency plots for [eight embedded workloads](bench/results/embedded-controls-01/README.md)
-use only calls that passed strict checks for every configuration in each group. The first
-group compares two TripleLight APIs, PyOxigraph and two DuckDB SQL layouts. The second uses
-fully materialized Python JSON. See the [historical builds and timings](docs/competitors.md#embedded-queries).
+The [eight embedded workloads](bench/results/embedded-controls-01/README.md) targeted
+TripleLight’s opt-in V10 build. Across all systems, 752 of 792 calls matched, 32 differed,
+four raised errors and four were blocked. The plots show latency on shared matches.
+Six of ten generated labels qualified across two TripleLight APIs, PyOxigraph and
+two DuckDB SQL layouts. In a separate comparison using fully materialized Python JSON,
+all 74 labels qualified. PyOxigraph had the lower first-call median and TripleLight
+the lower warm median. See the [historical builds and timings](docs/competitors.md#embedded-queries).
 
-![Warm latency and strict matches for the five embedded configurations and the separate Python JSON pair](docs/site/assets/comparison-embedded.svg)
+![On six shared query labels, TripleLight Rust had the lowest warm median of five configurations. TripleLight Python led on warm median in the separate JSON comparison with PyOxigraph.](docs/site/assets/comparison-embedded.svg)
 
 On [BSBM Explore with owned Rust results](bench/results/bsbm-peer-01/figures/README.md#embedded-rust),
 TripleLight had the lower warm median in all 40 comparisons. Oxigraph took less time on
@@ -179,32 +191,50 @@ Each TripleLight workload process spent about 70% of its time
 [opening the store and waiting for fresh statistics](bench/results/bsbm-peer-01/startup/README.md).
 The query clock excludes that wait.
 
-![BSBM Explore in Rust. First and warm times, six-call ratios and peak memory for TripleLight and Oxigraph.](bench/results/bsbm-peer-01/figures/explore-owned.svg)
+![Owned Rust results on BSBM Explore. TripleLight led on all 40 warm medians. Oxigraph led on 24 first calls and 18 six-call sums and had lower peak worker memory.](bench/results/bsbm-peer-01/figures/explore-owned.svg)
 
 ### HTTP servers
 
-On [seven small training graphs](bench/results/system-peers-01/README.md), only eight SELECT
-cases qualified across all six configurations. The TripleLight candidate had the lowest median
-and highest service throughput. Oxigraph and Virtuoso had lower p95 and p99. See
-[coverage and exclusions for all 63 cases](docs/competitors.md#http-servers).
+On [seven small training graphs](bench/results/system-peers-01/README.md), just eight of
+[63 cases](docs/competitors.md#http-servers) qualified on all six configurations.
+All eight were SELECTs. Across 48 timed requests per configuration, the historical
+TripleLight candidate had the lowest median and highest single-client service rate.
+Oxigraph and Virtuoso had lower p95 and p99. The rate excludes QLever cache clearing.
 
-![Latency, service requests per second and eligible cases for two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso](docs/site/assets/comparison-http.svg)
+![HTTP on eight shared cases. The TripleLight candidate had the lowest median among two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso. Oxigraph had the lowest p95 and p99.](docs/site/assets/comparison-http.svg)
 
 On [BSBM Explore over loopback HTTP](bench/results/bsbm-peer-01/figures/README.md#loopback-http),
 TripleLight had the lower warm median in all 40 comparisons. Oxigraph took less time on
 27 first calls and 15 six-call sums. Its highest sampled server memory was lower in
 both pairs. Samples after three-call groups can miss peaks.
 
-![BSBM Explore over HTTP. First and warm response times, six-call ratios and sampled server memory for TripleLight and Oxigraph.](bench/results/bsbm-peer-01/figures/explore-http.svg)
+![Loopback HTTP on BSBM Explore. TripleLight led on all 40 warm medians. Oxigraph led on 27 first calls and 15 six-call sums and had lower sampled server memory maxima.](bench/results/bsbm-peer-01/figures/explore-http.svg)
 
-An [earlier six-block study](docs/competitors.md#paired-runs-on-larger-graphs) paired engines
-on three graphs in Rust and over HTTP. The [coverage diagram](docs/competitors.md#coverage-by-interface)
-shows which engines have timings, correctness checks or incomplete runs for each interface.
+On a [separate HTTP workload](bench/results/bsbm-peer-01/http/README.md), 60 of 72
+calls matched. All 12 Oxigraph Q3 answers differed in numeric spelling, excluding
+that query from paired timings for both engines.
+
+### Other comparisons
+
+The [six-block study](docs/competitors.md#paired-runs-on-larger-graphs) paired TripleLight
+with Oxigraph in Rust and with Oxigraph, Jena Fuseki and QLever over HTTP.
+Eleven of 12 comparisons qualified across three graphs, giving 1,176 timed request pairs.
+QLever differed on 13 of 20 BSBM labels, so the [paired chart](docs/site/assets/comparison-paired.svg)
+omits that ratio.
 
 See the earlier [embedded](docs/site/assets/history-embedded.svg) and [HTTP](docs/site/assets/history-http.svg)
 charts for Python, Node.js, Java, RDFS, SHACL and analytical workloads.
 The [study notes](docs/competitors.md#earlier-comparisons-and-untimed-checks) explain where
 answer rules, hardware or cache settings differ.
+
+### Engine coverage
+
+Oxigraph was the only peer in the paired Rust runs with owned results. The embedded
+column also includes language bindings and SQL translations. **Chart** marks the
+embedded controls, HTTP controls or six-block study. Other cells mark separate
+timings, checks, stopped runs and exclusions. See the [coverage table and sources](docs/competitors.md#coverage-by-interface).
+
+![Embedded and HTTP evidence by system or binding. TripleLight, Oxigraph, DuckDB SQL, Apache Jena and Eclipse RDF4J have timings on both interfaces across separate studies.](docs/site/assets/comparison-coverage.svg)
 
 ## Features
 

@@ -1,8 +1,9 @@
 # Comparing TripleLight with other engines
 
-The three historical timing charts compare configurations on **the same answers within each group**.
-Each timing includes a call only when every configuration in that group returned an answer
-that passed its strict check. The counts keep every assignment, including failures.
+The embedded controls, HTTP controls and six-block study compare configurations
+on **the same verified answers within each group**. Each timing includes a call
+only when every configuration in its group passed the strict check. The counts
+keep every assignment, including failures.
 The groups use different graphs, result formats and tests. Their timings cannot be pooled.
 
 The embedded and HTTP latency charts use milliseconds on a logarithmic axis. A dot marks
@@ -18,8 +19,9 @@ For a direct Oxigraph comparison, see [first and repeated BSBM Explore calls](#b
 
 ### Generated BSBM, BI11, LUBM and WatDiv queries
 
-The [embedded receipt](../bench/results/embedded-controls-01/README.md) covers a frozen
+The [embedded receipt](../bench/results/embedded-controls-01/README.md) targets a frozen
 [TripleLight V10 build](https://github.com/odysa/triplelight/tree/8e9283fdc2571c551fc48c4220d1bd93688b3203).
+The captured Python workers requested that release. Their loaded builds were not independently attested.
 Ten query labels ran twice, each with a first call and a warm call. **Six labels**
 qualified for every configuration, giving 12 measured calls per phase and configuration.
 They use five distinct query texts. A query on two graphs keeps both observations.
@@ -119,21 +121,64 @@ the changed projections only. The Rust measurements in this study use TripleLigh
 
 A [different Oxigraph run](../bench/results/wd-linux-oxigraph-01/README.md) failed its
 WDBench graph check before issuing a workload request. The [seven WDBench policies](experimental-evidence.md#seven-direction-policies)
-all use TripleLight.
+all use TripleLight. The [Jena path checks](../bench/results/wd-arq-01/README.md)
+report full-graph and projection grades separately. Five 900-second timeouts on the
+full graph remain unresolved.
 
 ## BSBM Explore with Oxigraph
 
-The [paired charts](../bench/results/bsbm-peer-01/figures/README.md) show the same 20 captured
-SELECTs in two process orders. All 480 Explore calls per interface passed the strict checks.
-TripleLight had the lower warm median for every label in both pairs. Oxigraph took less time
-on most first calls and used less memory by each interface’s measure.
+The [paired charts](../bench/results/bsbm-peer-01/figures/README.md) follow 20 captured
+SELECTs on 10,102,032 triples. TripleLight ran first in one process pair and Oxigraph
+0.5.14 first in the other. Each interface matched **480/480** Explore calls against
+saved Jena ARQ 5.4.0 answers. A label needed all 24 matches across the four starts.
 
-The [Rust query clock](../bench/results/bsbm-peer-01/owned/README.md) ends at owned results.
-Oxigraph time divided by TripleLight time was 6.079 and 5.760 for summed query times
-in the two pairs. The [whole worker ratios](../bench/results/bsbm-peer-01/README.md#query-time-and-process-time)
-were 1.728 and 1.615. [HTTP](../bench/results/bsbm-peer-01/http/README.md) includes the
-complete response. Its separate Shapes panel retained 12 lexical disagreements on Q3.
-These pairs use a different schedule from the six-block comparison below.
+The p50 columns pool calls per engine using nearest ranks. The last column counts
+how often TripleLight was faster for the same label and process pair. The primary
+comparison uses each label’s median of calls three through six, averaging the
+middle two times. Count checks and earlier requests can warm the first call.
+Cache settings differed. [Two labels](../bench/results/bsbm-peer-01/figures/README.md#how-query-choice-affects-totals)
+accounted for most of Oxigraph’s warm time on both interfaces. This single serial
+capture cannot establish cold-cache latency or an official BSBM score.
+
+| Interface | Phase | Calls per engine | TripleLight p50 (ms) | Oxigraph p50 (ms) | TripleLight faster |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Rust owned](../bench/results/bsbm-peer-01/owned/phases.csv) | First | 40 | 5.311 | 1.125 | 16/40 |
+| Rust owned | Second | 40 | 0.190 | 0.740 | 40/40 |
+| Rust owned | Warm | 160 | 0.163 | 0.742 | 40/40 |
+| [HTTP](../bench/results/bsbm-peer-01/http/phases.csv) | First | 40 | 6.340 | 2.117 | 13/40 |
+| HTTP | Second | 40 | 0.750 | 1.711 | 40/40 |
+| HTTP | Warm | 160 | 0.645 | 1.703 | 40/40 |
+
+The **[Rust clock](../bench/results/bsbm-peer-01/owned/README.md#measurement-boundaries)**
+covers parsing through owned row materialization. Export and destruction follow.
+TripleLight took less time over all six calls in
+[22/40 comparisons](../bench/results/bsbm-peer-01/owned/pairs.csv). Dividing Oxigraph
+time by TripleLight time gave 6.079 and 5.760 for the sums of 120 calls per worker.
+The [whole worker ratios](../bench/results/bsbm-peer-01/README.md#query-time-and-process-time)
+were 1.728 and 1.615. [Worker peaks](../bench/results/bsbm-peer-01/owned/lifecycle.csv)
+were 153.9–154.1 MiB for TripleLight and 66.4 MiB for Oxigraph.
+
+The **[loopback HTTP clock](../bench/results/bsbm-peer-01/http/README.md#measurement-boundaries)**
+runs from POST through receipt and close of the JSON response. TripleLight took
+less time over all six calls in
+[25/40 comparisons](../bench/results/bsbm-peer-01/http/pairs.csv).
+[Server maxima](../bench/results/bsbm-peer-01/http/lifecycle.csv) were 217.7–225.6 MiB
+for TripleLight and 66.1–66.7 MiB for Oxigraph. Sampling after three-call groups
+can miss peaks. On the [separate Shapes graph](../bench/results/bsbm-peer-01/http/README.md),
+60/72 calls matched. All 12 Oxigraph Q3 responses differed in numeric spelling.
+Q3 has no paired timing for either engine.
+
+**Repeated calls.** A [post hoc check](../bench/results/bsbm-peer-01/horizons.md)
+sums the first one to six calls for each query. In both engine orders, TripleLight
+first led on a majority of the 20 queries at six calls in Rust and four over HTTP.
+Oxigraph still had the lower six-call sum for seven queries in both orders and
+both interfaces. These sums retain the original cache history and exclude opening
+and teardown.
+
+[Omitting `q010` and `q013` after inspection](../bench/results/bsbm-peer-01/horizons.md#total-time-depends-on-the-mix)
+puts Oxigraph ahead by 5.337 and 10.179 ms on the six-call Rust totals. TripleLight
+remains ahead over HTTP by 49.435 and 21.233 ms. This calculation preserves the
+original cache history.
 
 ## Paired runs on larger graphs
 
@@ -142,14 +187,22 @@ These pairs use a different schedule from the six-block comparison below.
 The [six-block study](perf-vldb-wave50.md#six-paired-blocks) used one four-vCPU Linux host
 and boot. Each comparison had a separate interleaved TripleLight run. Each process completed
 a warmup, then a timed pass of 20 BSBM Explore, 14 LUBM or 20 WatDiv requests.
+LUBM has 12 distinct query texts. The Rust timer includes materializing and
+draining owned rows and excludes destruction. HTTP includes the complete
+JSON response. Only TripleLight ran with undecoded IDs.
+
 The plots show **peer time divided by TripleLight time**. A point is the median of the
 six block-level geometric means of paired query ratios. End ticks mark the smallest and
 largest of those six means. The last columns show median whole-suite times. Both medians
 average the two middle values. One expensive WatDiv query dominates some of these totals.
 
-Eleven comparisons passed the typed checks. QLever's BSBM attempts included a startup
-failure, a response rejection and 156 answer mismatches across 13 query labels in the
-last attempt. The figure leaves that comparison without a ratio. The
+Eleven comparisons passed the typed checks, giving **1,176 timed request pairs**.
+Six blocks per comparison cover three eligible pairs on BSBM, four on LUBM and
+four on WatDiv. Oxigraph ran in Rust and HTTP. Jena Fuseki and QLever ran over HTTP.
+QLever’s first two BSBM attempts stopped at startup and during response decoding.
+In the [last attempt](../bench/results/vldb-wave50/bsbm-pc28500-qlever-http-meta/summary.json),
+13 of 20 labels failed on both passes in all six blocks, giving 156/240 mismatches.
+The chart withholds the BSBM ratio for QLever. The
 [17 attempt directories](../bench/results/vldb-wave50/) include those three attempts,
 the 11 eligible pairs and three TripleLight-only ID runs.
 
@@ -248,7 +301,7 @@ and Oxigraph on LUBM and WatDiv. It lists Oxigraph’s owned Rust results separa
 | [HTTP BI](benchmarks.md#analytical-bsbm-business-intelligence-10m-triples-three-engines-one-session) at [two scales](benchmarks.md#analytical-at-100m-bsbm-business-intelligence-989m-triples-three-engines-one-session) | TripleLight and DuckDB SQL passed with rounding. QLever [ran q3 faster than TripleLight](benchmarks.md#where-triplelight-is-behind) but needed value-only checks. Virtuoso failed q5 at 10M and in the [untimed 100M check](virtuoso100-qualification-v1/README.md). |
 | [HTTP aggregates](benchmark-overview.md#server-http) | TripleLight, DuckDB SQL and Virtuoso matched 72/72 exactly. QLever matched [0/72 exactly](benchmarks.md#aggregate-queries-72-count--group-by--distinct-queries-on-lubm-100-and-watdiv-four-engines-one-session) and 72/72 with both integer types accepted for counts. |
 | [Earlier HTTP rounds](report/evaluation.md) | RDF4J (memory and native), Fuseki and Oxigraph ran on macOS. QLever and Virtuoso ran in a Linux VM. Checks erased blank-node labels. Virtuoso [truncated two LUBM answers](report/evaluation.md#answer-agreement). |
-| [10M](perf-vldb-wave22.md#same-mode-comparisons) and [100M](perf-vldb-wave27.md#same-mode-comparisons) Explore | Oxigraph (owned Rust and HTTP) and Fuseki (HTTP) matched 20/20 at both scales. QLever matched 7/20 at each scale. Virtuoso matched 13/20 then 12/20. One [legal tie order](perf-vldb-wave27.md#exact-response-checks) failed the strict check. |
+| [10M](perf-vldb-wave22.md#same-mode-comparisons) and [100M](perf-vldb-wave27.md#same-mode-comparisons) Explore | Oxigraph (owned Rust and HTTP) and Fuseki (HTTP) matched 20/20 at both scales. At 100M, [Oxigraph won embedded q022](perf-vldb-wave27.md#per-query-results) in 0.537 ms versus 0.589 ms for TripleLight. QLever matched 7/20 at each scale. Virtuoso matched 13/20 then 12/20. One [legal tie order](perf-vldb-wave27.md#exact-response-checks) failed the strict check. |
 | [QLever development sweep](benchmarks-development.md) | 84 of 85 eligible queries had paired times. LUBM q14 needed a longer timeout. Other tests detected [cache reuse](perf-vldb-wave11.md#correction-to-the-earlier-competitor-comparison) and [client hashing costs](large-answer-timing-v1/README.md). |
 
 ### Checks without workload timings
@@ -262,6 +315,7 @@ and Oxigraph on LUBM and WatDiv. It lists Oxigraph’s owned Rust results separa
 | Fixture passes | [RDF Fusion](embedded-comparators-laptop-v1/README.md#rdf-fusion), [sparq-rdf](sparq-embedded-qualification-v1/README.md), [Grafeo](grafeo-embedded-qualification-v1/README.md), [goRDFlib](gordflib-embedded-qualification-v1/README.md) and [dotNetRDF](dotnetrdf-embedded-qualification-v1/README.md) passed small tests. |
 | Fixture failures | [Oxiland, Redland with Rasqal and Raptor](embedded-store-inventory.md#completed-evidence), and [Oxrdflib](oxrdflib-disk-qualification-v1/README.md) returned too few groups. The [DuckDB RDF extension](embedded-comparators-laptop-v1/README.md#duckdb-rdf) failed 4/13 checks. The [SQLite adapter](r2rml-tiny-qualification-v1/README.md) rejected 10/13 queries. |
 | Storage checks | [RDFLib](rdflib-tiny-qualification-v1/README.md) returned nine rows for `FILTER(false)` instead of zero. Adapters included [BerkeleyDB](berkeleydb-storage-qualification-v1/README.md), [LevelDB](rdflib-leveldb-qualification-v1/README.md), [SQLAlchemy with SQLite](rdflib-sqlite-qualification-v1/README.md), [COTTAS](cottas-tiny-qualification-v1/README.md), [HDT](rdflib-hdt-qualification-v1/README.md) and [archival Kyoto Cabinet](rdflib-kyotocabinet-qualification-v1/README.md). |
+| Tiny storage tests | Oxilite passed 24/24 on nine quads in each of the [macOS](oxilite-tiny-qualification-v1/README.md) and [Linux](oxilite-linux-tiny-qualification-v1/README.md) studies. |
 | Work stopped | [Oxilite](oxilite-lubm100-resource-stop-v1/README.md) hit 12 GiB during import. [Mulgara](mulgara-embedded-startup-v1/README.md) stopped at startup. [Oxigraph](experimental-evidence.md#wdbench-on-linux) imported 39,672 fewer WDBench triples, blocking queries. |
 | [License exclusions](embedded-store-inventory.md#remaining-candidates-and-next-actions) | The study excluded GraphDB and RDFox at the license review stage. It reports no measurements for either. |
 
@@ -282,14 +336,17 @@ and [Jena study](rdfs-shacl-laptop-v1/README.md). They retain the precision of t
 These checks reproduce the arithmetic.
 The embedded public records omit raw bodies. HTTP has a separate replay from saved responses.
 
-Run from the repository root with Python 3.12 or later.
+Run from the repository root with Python 3.12 or later. The last command checks
+the separate BSBM Explore charts, query records and Rust startup measurements.
 
 ```sh
 python3 -IB bench/vldb/system/peer_charts.py
 python3 -IB bench/vldb/system/peer_history.py
 python3 -B -m unittest discover -s bench/vldb/system -p 'test_peers*.py'
+bash bench/results/bsbm-peer-01/check.sh
 ```
 
-Pass `--write` to regenerate the SVG files in `docs/site/assets/`. To verify the inputs,
+Pass `--write` to either chart generator to regenerate the SVG files in `docs/site/assets/`.
+To verify the inputs,
 follow the [embedded replay](../bench/results/embedded-controls-01/README.md#reproduce-the-arithmetic)
 and [HTTP answer replay](../bench/results/system-peers-01/README.md#offline-verification).

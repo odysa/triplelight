@@ -1,0 +1,11 @@
+case	role	reference_rows	mapped	projected	tables	loaded_edges	retained_edges
+c2rpqs/234	control	9	pass	pass	3	6117651	68
+c2rpqs/129	target	189	incomplete/timeout	match	4	13047979	8447291
+c2rpqs/133	target	234	incomplete/timeout	match	3	10076961	5984435
+c2rpqs/125	target	209	incomplete/timeout	match	4	13047979	8640840
+c2rpqs/126	target	21220	match	match	4	13047979	68702
+c2rpqs/143	target	709993	incomplete/timeout	match	2	11659405	5121874
+c2rpqs/124	target	0	match	match	4	13047979	8609
+c2rpqs/132	target	198	incomplete/timeout	match	4	13047979	8644940
+c2rpqs/127	target	10	match	match	4	13047979	68712
+c2rpqs/123	target	13	match	match	4	13047979	70525

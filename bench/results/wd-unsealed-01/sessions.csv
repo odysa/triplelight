@@ -1,0 +1,13 @@
+session,phase,arm,interface,assigned,terminated_lines,final_lf,empty_lines,independent_pin,scoring,release
+1,gate,A,ids,30,30,yes,0,failed_missing,unscored,withheld
+2,gate,B,ids,30,30,yes,0,failed_missing,unscored,withheld
+3,gate,B,http,30,30,yes,0,failed_missing,unscored,withheld
+4,gate,A,http,30,30,yes,0,failed_missing,unscored,withheld
+5,diagnostic,A,ids,72,72,yes,0,failed_missing,unscored,withheld
+6,diagnostic,B,ids,72,72,yes,0,failed_missing,unscored,withheld
+7,diagnostic,B,http,72,72,yes,0,failed_missing,unscored,withheld
+8,diagnostic,A,http,72,72,yes,0,failed_missing,unscored,withheld
+9,full,A,ids,2658,2658,yes,0,failed_missing,unscored,withheld
+10,full,B,ids,2658,2658,yes,0,failed_missing,unscored,withheld
+11,full,B,http,2658,2658,yes,0,failed_missing,unscored,withheld
+12,full,A,http,2658,2658,yes,0,failed_missing,unscored,withheld
