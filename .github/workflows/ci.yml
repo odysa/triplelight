@@ -291,6 +291,11 @@ jobs:
           cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
       - name: Check native reachability schedules and classifiers
         run: |
+          for price in calibrated0 endpoint calibrated; do
+            for proof in paired meeting; do
+              TL_CRJ="$price-$proof" cargo test --locked --features server,async --test query bound_pair_filters_preserve
+            done
+          done
           TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
           for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online fan-rescan fan-rescan-all; do
             TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs

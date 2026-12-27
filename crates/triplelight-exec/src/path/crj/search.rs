@@ -615,7 +615,7 @@ impl<'g> Searches<'g> {
             scheduler: if mode.composite().is_some() {
                 let packed = mode.opposite_ties() && composite::packed_marks();
                 Scheduler::Composite(watermark::Directory::with_marks(packed), composite::Clock::new(mode.rebates(), mode.opposite_ties()))
-            } else if mode.censused() || mode.online_ceiling() {
+            } else if mode.rolling_census() || mode.online_ceiling() {
                 let capped = mode.ceiling() || mode.online_ceiling();
                 Scheduler::Balance(watermark::Directory::new(), balance::Clock::new(capped))
             } else if mode.harmonic() {
@@ -822,7 +822,8 @@ impl<'g> Searches<'g> {
         &mut self, table: &mut Table<super::Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<()> {
         match mode {
-            mode if mode.censused() => self.schedule_balance(table, mode, meter, space),
+            Mode::Calibrated { meeting, rule } => self.schedule_calibrated(table, meeting, rule, meter, space),
+            mode if mode.rolling_census() => self.schedule_balance(table, mode, meter, space),
             Mode::Cover { .. } | Mode::Matched => self.schedule_matching(table, mode, meter, space),
             _ => self.schedule_sink(table, mode, meter, space),
         }
@@ -831,6 +832,7 @@ impl<'g> Searches<'g> {
     pub(super) fn resolve(
         &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
+        if matches!(mode, Mode::Calibrated { .. }) { return None }
         let (s, t) = pair;
         // Each distinct pair in a common-goal batch has a distinct
         // selected root. Retain its verdict and the independent table

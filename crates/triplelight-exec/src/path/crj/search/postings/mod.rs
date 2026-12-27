@@ -2,6 +2,8 @@
 //! The local key is (vertex, previous neighbor). Graph, predicate and
 //! orientation are constant in a Side. UNBOUND means list start in
 //! the key, or end of list in the value. Every real term remains valid.
+mod calibrated;
+
 use super::{Front, Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
@@ -36,13 +38,13 @@ impl Side<'_> {
     // it cannot be partly funded, so only shared credits survive a round.
     fn price(&self, root: u32, known: bool, alpha: u32) -> u32 {
         if known { return 1 }
-        let Some(i) = self.credits.find(self.cell(root)) else { return alpha + 1 };
+        let Some(i) = self.credits.find(self.next_cell(root)) else { return alpha + 1 };
         let paid = self.credits.get(i).paid;
         if paid == u32::MAX { 1 } else { 1 + alpha - paid }
     }
 
     pub(super) fn hold(&mut self, root: u32, alpha: u32, remaining: u32, space: &mut Space<'_>) -> Option<()> {
-        let key = self.cell(root);
+        let key = self.next_cell(root);
         let paid = if remaining == 0 { u32::MAX } else { alpha - remaining };
         let (index, fresh) = self.credits.intern(Credit { key, paid }, space)?;
         if !fresh {
@@ -55,7 +57,7 @@ impl Side<'_> {
     /// Quote only the shared part of a scheduled event. A snapshot
     /// covers all roles in a component before any of them can move.
     pub(super) fn posting_quote(&self, root: u32, alpha: u32) -> (Pair, u32) {
-        let key = self.cell(root);
+        let key = self.next_cell(root);
         (key, self.price(root, self.postings.find(key).is_some(), alpha) - 1)
     }
 
@@ -71,16 +73,11 @@ impl Side<'_> {
         Some(())
     }
 
-    fn cell(&self, root: u32) -> Pair {
-        let cursor = self.roots.get(root);
-        (cursor.node, cursor.last)
-    }
-
     fn front(&mut self, root: u32, arena: bool, space: &mut Space<'_>) -> Option<Front> {
         if arena {
             return self.arena.front(root, self.roots.get(root).node, space);
         }
-        let Some(slot) = self.postings.find(self.cell(root)) else { return Some(Front::Missing) };
+        let Some(slot) = self.postings.find(self.next_cell(root)) else { return Some(Front::Missing) };
         let value = self.postings.get(slot).value;
         Some(Front::Stored((value != UNBOUND).then_some(value)))
     }
@@ -104,7 +101,7 @@ impl Side<'_> {
         if arena {
             self.arena.advance(root, value, space)?;
         } else if matches!(front, Front::Missing) {
-            let item = Item { key: self.cell(root), value: value.unwrap_or(UNBOUND) };
+            let item = Item { key: self.next_cell(root), value: value.unwrap_or(UNBOUND) };
             let (_, fresh) = self.postings.intern(item, space)?;
             debug_assert!(fresh);
         }

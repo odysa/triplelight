@@ -92,7 +92,11 @@ pub(super) enum Race {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Calibration { Linear, Endpoint, Subadditive }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
+    Calibrated { meeting: bool, rule: Calibration },
     Cycle { wide: bool, rule: Cycle },
     Bid { wide: bool, tariff: Tariff },
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
@@ -139,7 +143,7 @@ impl Mode {
     }
 
     pub(super) fn watermarked(self) -> bool {
-        self.censused() || self.online_ceiling() || self.composite().is_some()
+        self.rolling_census() || self.online_ceiling() || self.composite().is_some()
             || self.harmonic()
             || matches!(self, Self::Rolling { schedule: Race::Watermark { .. }, .. })
     }
@@ -164,7 +168,12 @@ impl Mode {
         matches!(self, Self::Rolling { schedule: Race::PostingMeeting, .. })
     }
 
-    pub(super) fn censused(self) -> bool { self.balanced() || self.ceiling() }
+    pub(super) fn rolling_census(self) -> bool { self.balanced() || self.ceiling() }
+
+    /// A fixed cap requires all distinct endpoints before the first bid.
+    pub(super) fn needs_census(self) -> bool {
+        self.rolling_census() || matches!(self, Self::Calibrated { .. })
+    }
 
     /// All certificate policies require one fixed opposite role.
     pub(super) fn certificate_direction(self) -> Option<bool> {
@@ -208,6 +217,12 @@ impl Mode {
 
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
+            "calibrated-paired" => Self::Calibrated { meeting: false, rule: Calibration::Subadditive },
+            "calibrated-meeting" => Self::Calibrated { meeting: true, rule: Calibration::Subadditive },
+            "endpoint-paired" => Self::Calibrated { meeting: false, rule: Calibration::Endpoint },
+            "endpoint-meeting" => Self::Calibrated { meeting: true, rule: Calibration::Endpoint },
+            "calibrated0-paired" => Self::Calibrated { meeting: false, rule: Calibration::Linear },
+            "calibrated0-meeting" => Self::Calibrated { meeting: true, rule: Calibration::Linear },
             "observe" => Self::Observe,
             "observe-order" => Self::ObserveOrder,
             "forward" => Self::Forward,
@@ -367,6 +382,12 @@ impl Mode {
 
     pub(super) fn name(self) -> &'static str {
         match self {
+            Self::Calibrated { meeting: false, rule: Calibration::Subadditive } => "calibrated-paired",
+            Self::Calibrated { meeting: true, rule: Calibration::Subadditive } => "calibrated-meeting",
+            Self::Calibrated { meeting: false, rule: Calibration::Endpoint } => "endpoint-paired",
+            Self::Calibrated { meeting: true, rule: Calibration::Endpoint } => "endpoint-meeting",
+            Self::Calibrated { meeting: false, rule: Calibration::Linear } => "calibrated0-paired",
+            Self::Calibrated { meeting: true, rule: Calibration::Linear } => "calibrated0-meeting",
             Self::Observe => "observe",
             Self::ObserveOrder => "observe-order",
             Self::Bid { wide: false, tariff: Tariff::Events } => "bid1-events",
@@ -641,6 +662,30 @@ pub(super) fn config() -> Option<&'static Config> {
 
 #[cfg(test)]
 #[test]
+fn calibration_requires_complete_rows_and_an_explicit_proof_rule() {
+    for (name, mode) in [
+        ("calibrated-paired", Mode::Calibrated { meeting: false, rule: Calibration::Subadditive }),
+        ("calibrated-meeting", Mode::Calibrated { meeting: true, rule: Calibration::Subadditive }),
+        ("endpoint-paired", Mode::Calibrated { meeting: false, rule: Calibration::Endpoint }),
+        ("endpoint-meeting", Mode::Calibrated { meeting: true, rule: Calibration::Endpoint }),
+        ("calibrated0-paired", Mode::Calibrated { meeting: false, rule: Calibration::Linear }),
+        ("calibrated0-meeting", Mode::Calibrated { meeting: true, rule: Calibration::Linear }),
+    ] {
+        let cfg = Config::parse(name).unwrap();
+        assert_eq!(cfg.mode, mode);
+        assert_eq!(cfg.name(mode), name);
+        assert!(mode.needs_census());
+        assert!(mode.certificate_direction().is_none());
+        assert!(!mode.watermarked() && !mode.staged());
+        assert!(Config::parse(&format!("slot-{name}")).is_none());
+    }
+    for name in ["calibrated", "endpoint", "calibrated0", "calibrated-auto"] {
+        assert!(Config::parse(name).is_none());
+    }
+}
+
+#[cfg(test)]
+#[test]
 fn posting_meeting_is_a_distinct_online_only_control() {
     for (side, reverse) in [("forward", false), ("reverse", true)] {
         let name = format!("union-posting-meeting-{side}");
@@ -648,7 +693,7 @@ fn posting_meeting_is_a_distinct_online_only_control() {
         assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::PostingMeeting });
         assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
         assert!(cfg.mode.posting_meeting() && cfg.mode.online_ceiling() && cfg.mode.watermarked());
-        assert!(!cfg.mode.censused() && !cfg.mode.staged());
+        assert!(!cfg.mode.rolling_census() && !cfg.mode.staged());
         assert_eq!(cfg.name(cfg.mode), name);
         assert!(Config::parse(&format!("union-posting-{side}")).is_none());
         assert!(Config::parse(&format!("plain-{name}")).is_none());
@@ -665,7 +710,7 @@ fn online_clock_never_enters_a_census_or_indexed_layout() {
         assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::OnlineMeeting });
         assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
         assert!(cfg.mode.online_ceiling() && cfg.mode.watermarked());
-        assert!(!cfg.mode.censused() && !cfg.mode.staged());
+        assert!(!cfg.mode.rolling_census() && !cfg.mode.staged());
         assert_eq!(cfg.name(cfg.mode), name);
         assert!(Config::parse(&format!("union-online-{side}")).is_none());
         assert!(Config::parse(&format!("plain-{name}")).is_none());
@@ -681,7 +726,7 @@ fn ceiling_requires_meetings_and_an_explicit_materialized_direction() {
         let cfg = Config::parse(&name).unwrap();
         assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::CeilingMeeting });
         assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
-        assert!(cfg.mode.ceiling() && cfg.mode.censused() && cfg.mode.watermarked());
+        assert!(cfg.mode.ceiling() && cfg.mode.rolling_census() && cfg.mode.watermarked());
         assert!(!cfg.mode.balanced() && !cfg.mode.staged());
         assert_eq!(cfg.name(cfg.mode), name);
         assert!(Config::parse(&format!("union-ceiling-{side}")).is_none());
@@ -736,7 +781,7 @@ fn harmonic_modes_require_an_explicit_direction() {
             assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::Harmonic { meeting } });
             assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
             assert!(cfg.mode.harmonic() && cfg.mode.watermarked());
-            assert!(!cfg.mode.censused() && !cfg.mode.online_ceiling() && !cfg.mode.staged());
+            assert!(!cfg.mode.rolling_census() && !cfg.mode.online_ceiling() && !cfg.mode.staged());
             assert!(cfg.replay.is_none());
             assert_eq!(cfg.name(cfg.mode), name);
             assert!(Config::parse(&format!("plain-{name}")).is_none());
@@ -818,7 +863,7 @@ fn composite_prices_require_direction_and_evidence() {
                 let name = format!("union-composite-{price}-{evidence}-{side}");
                 let cfg = Config::parse(&name).unwrap();
                 assert!(cfg.mode.composite().is_some() && cfg.mode.watermarked());
-                assert!(!cfg.mode.censused() && !cfg.mode.staged() && !cfg.mode.online_ceiling());
+                assert!(!cfg.mode.rolling_census() && !cfg.mode.staged() && !cfg.mode.online_ceiling());
                 assert_eq!(cfg.mode.certificate_direction(), Some(side == "reverse"));
                 assert_eq!(cfg.name(cfg.mode), name);
             }

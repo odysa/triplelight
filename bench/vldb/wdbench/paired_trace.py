@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from dispatch import batches
+from dispatch import CALIBRATED, batches
 from paired_cases import require
 from prepare import digest
 from worker import PHYSICAL_AXES, Worker, session
@@ -67,12 +67,38 @@ def handoff(line):
     return dict(event, observed=observed, outcome=outcome, stopped=stopped)
 
 
+def bid_fields(item):
+    """Only a completed row schedule certifies its final credit ledger."""
+    counters = ("items", "edge_items", "reused", "reused_edges", "scheduler_ns", "probe_ns")
+    ledger = ("ties", "free_rounds", "bid_cells", "bid_bytes")
+    stages = ("filter_ns", "group_ns", "replay_ns")
+    if item["reason"] == "eligible":
+        counters += ledger
+    else:
+        require(not any(k in item for k in ledger), "ledger for incomplete batch")
+    if any(k in item for k in stages):
+        counters += stages
+    require(all(type(item.get(k)) is int and item[k] >= 0 for k in counters + COUNTS), "bad bid counters")
+    require(item["events"] == item["items"] + item["reused"]
+            and item["edges"] == item["edge_items"] + item["reused_edges"]
+            and item["edge_items"] <= item["items"] and item["reused_edges"] <= item["reused"],
+            "bad posting counts")
+    if item["reason"] == "eligible":
+        require(item["eligible"] and not item["fallback"]
+                and item["events"] == item["rounds"] + item["ties"]
+                and max(item["free_rounds"], item["ties"]) <= item["rounds"]
+                and item["items"] <= item["bid_cells"] <= item["items"] + item["sources"] + item["targets"]
+                and item["bid_bytes"] <= item["peak_bytes"], "inconsistent bid ledger")
+    return counters
+
+
 def dispatch(raw, strategy):
     require(not raw or strategy, "unexpected CRJ events")
     for item in batches(raw.splitlines(keepends=True), strategy):
         require(item["reason"] in REASONS and all(type(item[k]) is int and item[k] >= 0 for k in COUNTS if k in item),
                 "unknown CRJ event")
-        yield {k: item[k] for k in ("strategy", "eligible", "reason", "fallback", "inverse", "plus", *COUNTS)
+        extra = bid_fields(item) if strategy in CALIBRATED else ()
+        yield {k: item[k] for k in ("strategy", "eligible", "reason", "fallback", "inverse", "plus", *COUNTS, *extra)
                if k in item}
 
 
@@ -233,7 +259,11 @@ def project(plan, crj, anchor, strategy, physical=None):
     if physical:
         data["physical"] = events
         compatible = compatible and all(matches_policy(event, physical) for event in events)
-    signature = digest(json.dumps(data, separators=(",", ":"), sort_keys=True).encode())
+    signed = data
+    if strategy in CALIBRATED:
+        signed = dict(data, batches=[{k: v for k, v in batch.items() if not k.endswith("_ns")}
+                                     for batch in data["batches"]])
+    signature = digest(json.dumps(signed, separators=(",", ":"), sort_keys=True).encode())
     return dict(data, signature_sha256=signature, error=None if compatible else "policy_conflict")
 
 

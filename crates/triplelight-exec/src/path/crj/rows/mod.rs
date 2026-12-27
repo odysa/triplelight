@@ -225,9 +225,9 @@ impl Crj<'_> {
         let mut accept = Vec::new();
         self.space.grow(&mut accept, n)?;
         accept.resize(n, 0u64);
-        // Both census clocks require the complete first-occurrence order.
+        // Census clocks require the complete first-occurrence order.
         // Leave indexed, factorized and streaming control sets unchanged.
-        if self.mode.staged() || self.mode.censused() {
+        if self.mode.staged() || self.mode.needs_census() {
             let started = self.meter.begin();
             self.group(rows, (a,b), None)?;
             self.meter.grouped(started);
