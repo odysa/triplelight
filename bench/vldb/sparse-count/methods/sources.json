@@ -1,0 +1,182 @@
+{
+  "compiler": "1.100.0",
+  "exact_ranges": [
+    {
+      "file": "worker.py",
+      "length": 6728,
+      "offset": 78,
+      "origin": "http-worker",
+      "sha256": "7d6a67979e912d997e19091c572e344994059056c4e5511482dba6b6acfa9845",
+      "start": 85
+    },
+    {
+      "file": "first-listener.txt",
+      "length": 946,
+      "offset": 0,
+      "origin": "binding-worker",
+      "sha256": "0fb305c75b4fed71af95ea7718b5e6ccac2e20e55dde02bb4775922ca28f9ae0",
+      "start": 2977
+    },
+    {
+      "file": "worker.py",
+      "length": 2586,
+      "offset": 384,
+      "origin": "binding-worker",
+      "sha256": "7a0435e5ff3b37477c48c82ac0876a525480bc1ded426724b0f24b24ae387ed4",
+      "start": 391
+    },
+    {
+      "file": "worker.py",
+      "length": 2537,
+      "offset": 4269,
+      "origin": "binding-worker",
+      "sha256": "846caf04b8211cc2fb18ca632b82dabd15ac9666e7e44a912fd4d8ebe10640a5",
+      "start": 3941
+    },
+    {
+      "file": "protocol.py",
+      "length": 263,
+      "offset": 207,
+      "origin": "definitions",
+      "sha256": "5e60de92e1878ebeb2f5b511b18da263a976ef84ad1d9ea1b51ee24f8c6632a6",
+      "start": 490
+    },
+    {
+      "file": "protocol.py",
+      "length": 823,
+      "offset": 472,
+      "origin": "definitions",
+      "sha256": "59bc638fd6d87cb836081b4976aaf867d1e2bc5a718782bd133fea5d4b630363",
+      "start": 1635
+    },
+    {
+      "file": "protocol.py",
+      "length": 296,
+      "offset": 1295,
+      "origin": "definitions",
+      "sha256": "d7f0a0606945b85571482ba10e19b33839f49d0f1207184c6e0305db7e5a5f5f",
+      "start": 4467
+    },
+    {
+      "file": "protocol.py",
+      "length": 1024,
+      "offset": 1591,
+      "origin": "definitions",
+      "sha256": "119e0f5c8980b97bc7f2c9e74f7fab51098ab780c8353cfc120b8cc7be5be58e",
+      "start": 5811
+    },
+    {
+      "file": "transport.py",
+      "length": 91,
+      "offset": 193,
+      "origin": "lifecycle",
+      "sha256": "2625e55ce2eccb50d84abd64a1ce35b2d42b8d32fc922134e5df0e86b7cc5012",
+      "start": 351
+    },
+    {
+      "file": "transport.py",
+      "length": 177,
+      "offset": 284,
+      "origin": "lifecycle",
+      "sha256": "b6e2d9d1b04e703dea4a14e904848426b4705c8e6c988855c99c6ddf4491360a",
+      "start": 708
+    },
+    {
+      "file": "transport.py",
+      "length": 2111,
+      "offset": 1685,
+      "origin": "lifecycle",
+      "sha256": "42b8bac42229ce9db6191b0eabef9dd26037543373b992d732675217b09679e4",
+      "start": 2433
+    },
+    {
+      "file": "native.py",
+      "length": 3130,
+      "offset": 231,
+      "origin": "native-decoder",
+      "sha256": "78109c56b653e63f75867fd245da78b7552486d11ba7ac6524f21709d1a69d4c",
+      "start": 821
+    },
+    {
+      "file": "native.py",
+      "length": 2415,
+      "offset": 3363,
+      "origin": "native-controller",
+      "sha256": "bbe6b38dfc62d0470a26889d003ac2b62145dabedd6cbfdbdf81a66384028cb8",
+      "start": 2845
+    },
+    {
+      "file": "native.py",
+      "length": 524,
+      "offset": 5778,
+      "origin": "native-controller",
+      "sha256": "0d58204551ded81df21c51c6766e32992e48614a4bcafafc5f6e77c810fe45bd",
+      "start": 5431
+    },
+    {
+      "file": "rust/calls.rs",
+      "length": 1874,
+      "offset": 0,
+      "origin": "calls.rs",
+      "sha256": "f5bba1ed424f84c2aee769252aa0770eea4f63e2b2afa2a44d71070dcad96d2d",
+      "start": 0
+    },
+    {
+      "file": "rust/ox/src/main.rs",
+      "length": 836,
+      "offset": 0,
+      "origin": "ox/src/main.rs",
+      "sha256": "3a46cb1d0797417f2a1e90830ce1354fe2029a9300ca1a0abd682ac99dadd07a",
+      "start": 0
+    },
+    {
+      "file": "rust/tl/src/main.rs",
+      "length": 454,
+      "offset": 0,
+      "origin": "tl/src/main.rs",
+      "sha256": "395d11767e6b507ac445eca92d15f43dddfe15cdb06f9765b5c76d96e2b217a3",
+      "start": 0
+    }
+  ],
+  "files": {
+    "first-listener.txt": "0fb305c75b4fed71af95ea7718b5e6ccac2e20e55dde02bb4775922ca28f9ae0",
+    "native.py": "6b32ee9605a8985fc469ec3358200dd51a7ffa0db8a3bf48613918bbd097e012",
+    "protocol.py": "880e648f9a6be14b39111f9afa015b3bead99e62529e166e10a89b062bfe0262",
+    "rust/calls.rs": "f5bba1ed424f84c2aee769252aa0770eea4f63e2b2afa2a44d71070dcad96d2d",
+    "rust/ox/Cargo.lock.in": "41f249f1d43dfec3284d7532d949e964a80b115f7006e290a649cac9a694652b",
+    "rust/ox/Cargo.toml.in": "2673405d65194f61bdb3e77c8fc5fbd8048668dbacdea1dc627a47abcfd7dec0",
+    "rust/ox/src/main.rs": "3a46cb1d0797417f2a1e90830ce1354fe2029a9300ca1a0abd682ac99dadd07a",
+    "rust/tl/Cargo.lock.in": "9f894e84ecb475c4c43bd28bcd353234c3f4f241be94c0ca3facd0563382a571",
+    "rust/tl/Cargo.toml.in": "bd71180be1aaa27c75c8e016dc653b6a48c99849be895a0fd90af146affdec6a",
+    "rust/tl/src/main.rs": "395d11767e6b507ac445eca92d15f43dddfe15cdb06f9765b5c76d96e2b217a3",
+    "transport.py": "522da1ee08de33e77ee3b4aa7d02407709f3d0750206bb467df2da507d16bca4",
+    "worker.py": "9c98bf74498efccf50e86fa3abf2b7fe02ebb8878dc2bceeb1de9afa33ae1705"
+  },
+  "native_executables": {
+    "OX": "3dd966ce030b704b062b2d947393051f0b7952d930add37a00f26ab645b3702a",
+    "TL": "8fb42cf7e72d13a58e732a0dd8512afd6dee707d63cf8ae88d3868151fa805c3"
+  },
+  "original_sources": {
+    "binding-worker": "34b474180d8401e63c90c2aa5a5cfbaf47d592dae1ab07d664e7a15511b657fa",
+    "calls.rs": "f5bba1ed424f84c2aee769252aa0770eea4f63e2b2afa2a44d71070dcad96d2d",
+    "definitions": "7bef4e9f6297698bf5d3a79d06c2eb401a4059ffdbc4d35b403b3cef911e08c2",
+    "http-worker": "419dc2d15935bddbdf439fcb80f8b2e2b995451a8b7e2f6d3686f5e94d5431a6",
+    "lifecycle": "1ca6db28dfa7443dcd5e8ef115f658dd50f27ee359bd84879cf409a07926bcd3",
+    "native-controller": "984782d637fddaf94c89fdfe18b1093543246cd9e6e9e7489a30ca411b8d1e47",
+    "native-decoder": "14f48d59e20a8920b0807df18855c813a079574019644f2ee294a6eb6bc4ba09",
+    "ox/Cargo.lock": "cb3d06c88dc2dd80aa116fcd1bee8708d322282e3531e7f8f50e97a07b8713ac",
+    "ox/Cargo.toml": "5e33c0d06a8a5b86be1e7b1d34680ca97cdc220a54e5c7122892860cc6d7d8d1",
+    "ox/src/main.rs": "3a46cb1d0797417f2a1e90830ce1354fe2029a9300ca1a0abd682ac99dadd07a",
+    "tl/Cargo.lock": "284984d3c413857d3d3deb2684a018a946380391213608c91aa0b72aec8e430a",
+    "tl/Cargo.toml": "5d2acfeb33d17930f7b9cb154123be17686effc2a1d1273db6e881965ddbbc63",
+    "tl/src/main.rs": "395d11767e6b507ac445eca92d15f43dddfe15cdb06f9765b5c76d96e2b217a3"
+  },
+  "oxigraph": "0.5.14",
+  "registered_engine_sha256": {
+    "OX": "c16175c93b476022c92152ac58e33678d3fab9e92346d19aa5b90ed81fcc30d7",
+    "OX binding": "27335c2ff2e6fa0ad53fb1ea8e722b9e192b0149d0c007d4c1cc2b728da9f087",
+    "TL": "6e928cd1317be745b334f6dd985845d23b30bdacb4108e4c58de3ada6f7ed234",
+    "TL binding": "0ab042de7c52383f95eff494a8add6da17e89d957f43859ae3ccac4115c42f9b"
+  },
+  "revision": "8e9283fdc2571c551fc48c4220d1bd93688b3203"
+}

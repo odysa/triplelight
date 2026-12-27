@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="804" viewBox="0 0 1200 804" role="img" aria-labelledby="title detail">
+<title id="title">Sparse COUNT query times by interface and sweep</title>
+<desc id="detail">Each range covers four block geometric means of 15 paired COUNT query ratios. The two sweeps share a process. Each interface measures a different clock. Embedded Rust, first sweep. Oxigraph divided by TripleLight, median 36.26, range 17.55 to 38.24. TripleLight took less time in 60 of 60 pairs. Embedded Rust, repeat sweep. Oxigraph divided by TripleLight, median 74.15, range 27.70 to 80.46. TripleLight took less time in 60 of 60 pairs. Embedded Python, first sweep. Oxigraph divided by TripleLight, median 46.02, range 44.84 to 49.33. TripleLight took less time in 60 of 60 pairs. Embedded Python, repeat sweep. Oxigraph divided by TripleLight, median 92.65, range 91.02 to 95.83. TripleLight took less time in 60 of 60 pairs. Loopback HTTP, first sweep. Oxigraph divided by TripleLight, median 8.10, range 6.74 to 8.67. TripleLight took less time in 58 of 60 pairs. Loopback HTTP, repeat sweep. Oxigraph divided by TripleLight, median 12.37, range 9.79 to 13.47. TripleLight took less time in 60 of 60 pairs. First HTTP sweep, block 1, forward position 11. Oxigraph 7.463 milliseconds, TripleLight 7.969 milliseconds. First HTTP sweep, block 2, reverse position 10. Oxigraph 17.537 milliseconds, TripleLight 18.639 milliseconds. The initial HTTP launch failed its listener check. Only the rerun has HTTP times.</desc>
+<rect width="1200" height="804" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#102b3d">
+<text x="36" y="37" font-size="17" fill="#006e62" font-weight="700" text-anchor="start">SPARSE COUNT</text>
+<text x="1163" y="37" font-size="18" fill="#415b6c" font-weight="400" text-anchor="end">53,375 triples   /   15 queries   /   4 paired blocks (0–3)</text>
+<text x="34" y="85" font-size="38" fill="#102b3d" font-weight="700" text-anchor="start">Oxigraph time ÷ TripleLight time</text>
+<text x="36" y="118" font-size="19" fill="#415b6c" font-weight="400" text-anchor="start">Above 1×, TripleLight took less time. The first sweep follows a graph check. The repeat uses the same process.</text>
+<line x1="36" y1="141" x2="1164" y2="141" stroke="#d3dfe5" stroke-width="1"/>
+<text x="36" y="172" font-size="17" fill="#415b6c" font-weight="700" text-anchor="start">Interface</text>
+<text x="244" y="172" font-size="17" fill="#415b6c" font-weight="700" text-anchor="start">Sweep</text>
+<text x="845" y="172" font-size="17" fill="#415b6c" font-weight="700" text-anchor="middle">Median</text>
+<text x="990" y="172" font-size="17" fill="#415b6c" font-weight="700" text-anchor="middle">Block range</text>
+<text x="1122" y="172" font-size="17" fill="#415b6c" font-weight="700" text-anchor="middle">TL lower</text>
+<rect x="24" y="294" width="1152" height="110" fill="#f3f7f9"/>
+<text x="350" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">1×</text>
+<line x1="350" y1="184" x2="350" y2="514" stroke="#8da2ae" stroke-width="1.6"/>
+<text x="408" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">2×</text>
+<line x1="408" y1="184" x2="408" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="466" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">4×</text>
+<line x1="466" y1="184" x2="466" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="524" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">8×</text>
+<line x1="524" y1="184" x2="524" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="582" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">16×</text>
+<line x1="582" y1="184" x2="582" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="640" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">32×</text>
+<line x1="640" y1="184" x2="640" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="698" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">64×</text>
+<line x1="698" y1="184" x2="698" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="756" y="172" font-size="16" fill="#415b6c" font-weight="700" text-anchor="middle">128×</text>
+<line x1="756" y1="184" x2="756" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<line x1="36" y1="184" x2="1164" y2="184" stroke="#d3dfe5" stroke-width="1"/>
+<line x1="36" y1="294" x2="1164" y2="294" stroke="#d3dfe5" stroke-width="1"/>
+<line x1="36" y1="404" x2="1164" y2="404" stroke="#d3dfe5" stroke-width="1"/>
+<line x1="36" y1="514" x2="1164" y2="514" stroke="#d3dfe5" stroke-width="1"/>
+<text x="36" y="236" font-size="20" fill="#102b3d" font-weight="700" text-anchor="start">Embedded Rust</text>
+<text x="36" y="261" font-size="16" fill="#415b6c" font-weight="400" text-anchor="start">Parse to JSON bytes</text>
+<text x="244" y="222" font-size="18" fill="#2651a2" font-weight="700" text-anchor="start">First</text>
+<g><title>Embedded Rust, first. Blocks 0–3 in order are 17.553×, 34.374×, 38.238×, 38.155×</title>
+<line x1="589.75" y1="223" x2="654.9" y2="223" stroke="#2651a2" stroke-width="2.5"/>
+<line x1="589.75" y1="218" x2="589.75" y2="228" stroke="#2651a2" stroke-width="2"/>
+<line x1="654.9" y1="218" x2="654.9" y2="228" stroke="#2651a2" stroke-width="2"/>
+<line x1="650.47" y1="212" x2="650.47" y2="223" stroke="#2651a2" stroke-width="1.7"/>
+<circle cx="650.47" cy="210" r="6.5" fill="#2651a2"/>
+</g>
+<text x="845" y="223" font-size="21" fill="#2651a2" font-weight="700" text-anchor="middle">36.26×</text>
+<text x="990" y="222" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">17.55–38.24×</text>
+<text x="1122" y="222" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">60 / 60</text>
+<text x="244" y="268" font-size="18" fill="#006e62" font-weight="700" text-anchor="start">Repeat</text>
+<g><title>Embedded Rust, repeat. Blocks 0–3 in order are 27.697×, 69.801×, 80.460×, 78.490×</title>
+<line x1="627.92" y1="269" x2="717.15" y2="269" stroke="#006e62" stroke-width="2.5"/>
+<line x1="627.92" y1="264" x2="627.92" y2="274" stroke="#006e62" stroke-width="2"/>
+<line x1="717.15" y1="264" x2="717.15" y2="274" stroke="#006e62" stroke-width="2"/>
+<line x1="710.31" y1="258" x2="710.31" y2="269" stroke="#006e62" stroke-width="1.7"/>
+<path d="M710.31 248l8 8 -8 8 -8 -8z" fill="#006e62"/>
+</g>
+<text x="845" y="269" font-size="21" fill="#006e62" font-weight="700" text-anchor="middle">74.15×</text>
+<text x="990" y="268" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">27.70–80.46×</text>
+<text x="1122" y="268" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">60 / 60</text>
+<text x="36" y="346" font-size="20" fill="#102b3d" font-weight="700" text-anchor="start">Embedded Python</text>
+<text x="36" y="371" font-size="16" fill="#415b6c" font-weight="400" text-anchor="start">Call to UTF-8 bytes</text>
+<text x="244" y="332" font-size="18" fill="#2651a2" font-weight="700" text-anchor="start">First</text>
+<g><title>Embedded Python, first. Blocks 0–3 in order are 45.637×, 44.844×, 49.327×, 46.400×</title>
+<line x1="668.24" y1="333" x2="676.21" y2="333" stroke="#2651a2" stroke-width="2.5"/>
+<line x1="668.24" y1="328" x2="668.24" y2="338" stroke="#2651a2" stroke-width="2"/>
+<line x1="676.21" y1="328" x2="676.21" y2="338" stroke="#2651a2" stroke-width="2"/>
+<line x1="670.4" y1="322" x2="670.4" y2="333" stroke="#2651a2" stroke-width="1.7"/>
+<circle cx="670.4" cy="320" r="6.5" fill="#2651a2"/>
+</g>
+<text x="845" y="333" font-size="21" fill="#2651a2" font-weight="700" text-anchor="middle">46.02×</text>
+<text x="990" y="332" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">44.84–49.33×</text>
+<text x="1122" y="332" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">60 / 60</text>
+<text x="244" y="378" font-size="18" fill="#006e62" font-weight="700" text-anchor="start">Repeat</text>
+<g><title>Embedded Python, repeat. Blocks 0–3 in order are 92.429×, 91.015×, 95.832×, 92.881×</title>
+<line x1="727.47" y1="379" x2="731.78" y2="379" stroke="#006e62" stroke-width="2.5"/>
+<line x1="727.47" y1="374" x2="727.47" y2="384" stroke="#006e62" stroke-width="2"/>
+<line x1="731.78" y1="374" x2="731.78" y2="384" stroke="#006e62" stroke-width="2"/>
+<line x1="728.96" y1="368" x2="728.96" y2="379" stroke="#006e62" stroke-width="1.7"/>
+<path d="M728.96 358l8 8 -8 8 -8 -8z" fill="#006e62"/>
+</g>
+<text x="845" y="379" font-size="21" fill="#006e62" font-weight="700" text-anchor="middle">92.65×</text>
+<text x="990" y="378" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">91.02–95.83×</text>
+<text x="1122" y="378" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">60 / 60</text>
+<text x="36" y="456" font-size="20" fill="#102b3d" font-weight="700" text-anchor="start">Loopback HTTP</text>
+<text x="36" y="481" font-size="16" fill="#415b6c" font-weight="400" text-anchor="start">POST to close</text>
+<text x="244" y="442" font-size="18" fill="#2651a2" font-weight="700" text-anchor="start">First</text>
+<g><title>Loopback HTTP, first. Blocks 0–3 in order are 7.914×, 6.744×, 8.672×, 8.278×</title>
+<line x1="509.71" y1="443" x2="530.75" y2="443" stroke="#2651a2" stroke-width="2.5"/>
+<line x1="509.71" y1="438" x2="509.71" y2="448" stroke="#2651a2" stroke-width="2"/>
+<line x1="530.75" y1="438" x2="530.75" y2="448" stroke="#2651a2" stroke-width="2"/>
+<line x1="525.0" y1="432" x2="525.0" y2="443" stroke="#2651a2" stroke-width="1.7"/>
+<circle cx="525.0" cy="430" r="6.5" fill="#2651a2"/>
+</g>
+<text x="845" y="443" font-size="21" fill="#2651a2" font-weight="700" text-anchor="middle">8.10×</text>
+<text x="990" y="442" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">6.74–8.67×</text>
+<text x="1122" y="442" font-size="18" fill="#102b3d" font-weight="700" text-anchor="middle">58 / 60</text>
+<text x="244" y="488" font-size="18" fill="#006e62" font-weight="700" text-anchor="start">Repeat</text>
+<g><title>Loopback HTTP, repeat. Blocks 0–3 in order are 12.125×, 12.618×, 13.474×, 9.790×</title>
+<line x1="540.89" y1="489" x2="567.62" y2="489" stroke="#006e62" stroke-width="2.5"/>
+<line x1="540.89" y1="484" x2="540.89" y2="494" stroke="#006e62" stroke-width="2"/>
+<line x1="567.62" y1="484" x2="567.62" y2="494" stroke="#006e62" stroke-width="2"/>
+<line x1="560.48" y1="478" x2="560.48" y2="489" stroke="#006e62" stroke-width="1.7"/>
+<path d="M560.48 468l8 8 -8 8 -8 -8z" fill="#006e62"/>
+</g>
+<text x="845" y="489" font-size="21" fill="#006e62" font-weight="700" text-anchor="middle">12.37×</text>
+<text x="990" y="488" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">9.79–13.47×</text>
+<text x="1122" y="488" font-size="18" fill="#102b3d" font-weight="400" text-anchor="middle">60 / 60</text>
+<text x="36" y="544" font-size="17" fill="#415b6c" font-weight="400" text-anchor="start">Each block uses the geometric mean of 15 paired time ratios. Markers show medians. Lines span the four block values.</text>
+<text x="36" y="570" font-size="17" fill="#415b6c" font-weight="400" text-anchor="start">Each tick doubles the ratio. The final column counts pairs in which TripleLight (TL) took less time.</text>
+<rect x="24" y="595" width="1152" height="116" fill="#f7f6f1"/>
+<rect x="24" y="595" width="5" height="116" fill="#aa6328"/>
+<text x="48" y="628" font-size="21" fill="#102b3d" font-weight="700" text-anchor="start">Oxigraph led in two first-sweep HTTP pairs</text>
+<text x="48" y="660" font-size="18" fill="#415b6c" font-weight="400" text-anchor="start">Oxigraph started first in both blocks.</text>
+<text x="48" y="686" font-size="18" fill="#415b6c" font-weight="400" text-anchor="start">These observations cannot isolate an order effect.</text>
+<text x="563" y="628" font-size="16" fill="#415b6c" font-weight="700" text-anchor="start">Block and query position</text>
+<text x="959" y="628" font-size="16" fill="#415b6c" font-weight="700" text-anchor="end">Oxigraph</text>
+<text x="1145" y="628" font-size="16" fill="#415b6c" font-weight="700" text-anchor="end">TripleLight</text>
+<text x="563" y="660" font-size="18" fill="#102b3d" font-weight="400" text-anchor="start">Block 1  ·  forward  ·  #11</text>
+<text x="959" y="660" font-size="18" fill="#102b3d" font-weight="700" text-anchor="end">7.463 ms</text>
+<text x="1145" y="660" font-size="18" fill="#102b3d" font-weight="400" text-anchor="end">7.969 ms</text>
+<text x="563" y="687" font-size="18" fill="#102b3d" font-weight="400" text-anchor="start">Block 2  ·  reverse  ·  #10</text>
+<text x="959" y="687" font-size="18" fill="#102b3d" font-weight="700" text-anchor="end">17.537 ms</text>
+<text x="1145" y="687" font-size="18" fill="#102b3d" font-weight="400" text-anchor="end">18.639 ms</text>
+<text x="36" y="749" font-size="17" fill="#415b6c" font-weight="400" text-anchor="start">All 720 measured SELECT responses matched Jena. All 24 completed graph checks passed. HTTP times use the full rerun.</text>
+<text x="36" y="777" font-size="17" fill="#415b6c" font-weight="400" text-anchor="start">The first HTTP attempt failed its listener check before any call, leaving 240 SELECTs and 8 graph checks ungraded.</text>
+</g>
+</svg>

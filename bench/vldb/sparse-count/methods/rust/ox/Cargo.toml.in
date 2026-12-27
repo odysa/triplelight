@@ -1,0 +1,14 @@
+[package]
+name = "peer-count-ox"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[dependencies]
+oxigraph = "=0.5.14"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+mimalloc = {version = "=0.1.52", default-features = false}

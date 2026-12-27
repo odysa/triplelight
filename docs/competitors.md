@@ -180,6 +180,47 @@ puts Oxigraph ahead by 5.337 and 10.179 ms on the six-call Rust totals. TripleLi
 remains ahead over HTTP by 49.435 and 21.233 ms. This calculation preserves the
 original cache history.
 
+## Sparse COUNT with Oxigraph
+
+This local pilot compares a [historical TripleLight build](https://github.com/odysa/triplelight/tree/8e9283fdc2571c551fc48c4220d1bd93688b3203)
+with Oxigraph 0.5.14 on one
+[synthetic graph](../bench/vldb/sparse-count/) of 53,375 triples. Each of the
+15 SELECTs returns one integer. Two counts are zero. The query texts differ,
+but `q-rare` and `q-defeat` intersect identical lists under different subject
+names at this scale. Both keep their registered positions.
+
+![Oxigraph time divided by TripleLight time for sparse COUNT, by interface. The lines span four observed block means.](../bench/results/sparse-peer-01/sparse-count.svg)
+
+| Interface | First sweep | Repeat | TripleLight took less time, first / repeat |
+| --- | ---: | ---: | ---: |
+| Embedded Rust, complete JSON bytes | 36.26× | 74.15× | 60/60 · 60/60 |
+| Embedded Python, complete UTF-8 JSON bytes | 46.02× | 92.65× | 60/60 · 60/60 |
+| Loopback HTTP, POST through response close | 8.10× | 12.37× | 58/60 · 60/60 |
+
+The ratios divide Oxigraph time by TripleLight time. Each is the median of four block geometric means. Each block pairs
+Oxigraph and TripleLight times at 15 matching query positions. Oxigraph
+took less time on `q-residue` and `q-rare` in two first-sweep HTTP pairs.
+The first Rust sweep ranged from 17.55× to 38.24× across blocks.
+On repeat the range was 27.70× to 80.46×.
+
+The recorded counts matched the Jena ARQ 5.4.0 reference on all 720 measured
+SELECTs. Jena supplied answers only. All 24 completed graph COUNT checks
+passed. The first HTTP launch failed listener verification before any query,
+leaving 240 SELECTs and eight graph checks ungraded. HTTP times come from
+the full rerun.
+
+Each start followed a fresh load and reopen. A graph check preceded the first
+sweep. The repeat shared process state. Forward order came first in time,
+and no cache reset separated sweeps. Compare engines within each row.
+These observations cannot isolate a cache, language or optimizer effect.
+
+[Python and HTTP results](../bench/results/sparse-peer-01/results.md) and
+[Rust results](../bench/results/sparse-peer-01/rust-results.md) give service times
+and block summaries. The public records support replay of counts and arithmetic.
+The reduced records omit the original wire types. The
+[measurement procedures](../bench/vldb/sparse-count/methods/) describe the
+timed code, build requirements and a separate driver for fresh runs.
+
 ## Paired runs on larger graphs
 
 ![Median ratios and suite totals on three roughly ten-million-triple graphs for embedded Rust and HTTP](site/assets/comparison-paired.svg)
@@ -336,14 +377,15 @@ and [Jena study](rdfs-shacl-laptop-v1/README.md). They retain the precision of t
 These checks reproduce the arithmetic.
 The embedded public records omit raw bodies. HTTP has a separate replay from saved responses.
 
-Run from the repository root with Python 3.12 or later. The last command checks
-the separate BSBM Explore charts, query records and Rust startup measurements.
+Run from the repository root with Python 3.12 or later. The last two commands check
+the BSBM Explore and sparse COUNT charts, ledgers and reproduction scripts.
 
 ```sh
 python3 -IB bench/vldb/system/peer_charts.py
 python3 -IB bench/vldb/system/peer_history.py
 python3 -B -m unittest discover -s bench/vldb/system -p 'test_peers*.py'
 bash bench/results/bsbm-peer-01/check.sh
+bash bench/results/sparse-peer-01/check.sh
 ```
 
 Pass `--write` to either chart generator to regenerate the SVG files in `docs/site/assets/`.

@@ -353,6 +353,8 @@ jobs:
         run: bash bench/results/wd-rotations-01/check.sh
       - name: Replay 5760 Rust and HTTP pricing calls including failures
         run: bash bench/results/wd-prices-01/check.sh
+      - name: Replay sparse COUNT on embedded Rust, Python and HTTP with synthetic acquisition tests
+        run: bash bench/results/sparse-peer-01/check.sh
       - name: Reconcile direct and projected ARQ evidence
         run: |
           python3 -IBS -Werror bench/results/wd-arq-01/check.py
