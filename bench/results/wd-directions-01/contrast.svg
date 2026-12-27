@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1216" height="927" viewBox="0 0 1216 927" role="img" aria-labelledby="title desc">
+<title id="title">Where the time changed on WDBench</title>
+<desc id="desc">Compared with each baseline, the same four queries save at least 35 seconds on all six alternatives. For the remaining 1,232 verified queries, all six save time in embedded Rust and take longer over HTTP. The cohorts come from earlier analysis. Only one pass per policy and interface was measured.</desc>
+<rect width="1216" height="927" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="36" y="39" font-size="15" font-weight="700" text-anchor="start" fill="#007265">WDBENCH     /     1.254 BILLION TRIPLES</text>
+<text x="36" y="81" font-size="33" font-weight="700" text-anchor="start" fill="#142c3d">Four path queries account for most of the time saved</text>
+<text x="36" y="114" font-size="19" font-weight="400" text-anchor="start" fill="#142c3d">Change in total seconds against each baseline on the same 1,236 verified queries.</text>
+<text x="922" y="113" font-size="17" font-weight="700" text-anchor="start" fill="#007265">−  Faster</text>
+<text x="1054" y="113" font-size="17" font-weight="700" text-anchor="start" fill="#a43a12">+  Slower</text>
+<text x="36" y="164" font-size="23" font-weight="700" text-anchor="start" fill="#142c3d">Embedded Rust</text>
+<text x="1180" y="164" font-size="18" font-weight="400" text-anchor="end" fill="#456275">Baseline total   393.30 s</text>
+<text x="36" y="202" font-size="16" font-weight="700" text-anchor="start" fill="#456275">Policy</text>
+<text x="348" y="202" font-size="16" font-weight="700" text-anchor="middle" fill="#456275">Four queries</text>
+<text x="748" y="202" font-size="16" font-weight="700" text-anchor="middle" fill="#456275">Remaining 1,232</text>
+<text x="1027" y="202" font-size="16" font-weight="700" text-anchor="end" fill="#456275">Net change</text>
+<text x="1180" y="202" font-size="16" font-weight="700" text-anchor="end" fill="#456275">Over 1.5×</text>
+<rect x="36" y="215" width="1144" height="1" fill="#bacad3"/>
+<rect x="28" y="219" width="1160" height="37" fill="#f1f6f8"/>
+<text x="36" y="243" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Forward</text>
+<rect x="257.66" y="231" width="256.34" height="13" fill="#007265"/>
+<text x="248.66" y="243" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−38.3</text>
+<rect x="708.8" y="231" width="39.2" height="13" fill="#007265"/>
+<text x="699.8" y="243" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−5.9</text>
+<text x="1027" y="243" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−44.1</text>
+<text x="1180" y="243" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">95</text>
+<text x="36" y="282" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Reverse</text>
+<rect x="259.97" y="270" width="254.03" height="13" fill="#007265"/>
+<text x="250.97" y="282" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−37.9</text>
+<rect x="720.94" y="270" width="27.06" height="13" fill="#007265"/>
+<text x="711.94" y="282" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−4.0</text>
+<text x="1027" y="282" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−42.0</text>
+<text x="1180" y="282" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">95</text>
+<rect x="28" y="297" width="1160" height="37" fill="#f1f6f8"/>
+<text x="36" y="321" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Heuristic</text>
+<rect x="257.61" y="309" width="256.39" height="13" fill="#007265"/>
+<text x="248.61" y="321" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−38.3</text>
+<rect x="679.2" y="309" width="68.8" height="13" fill="#007265"/>
+<text x="670.2" y="321" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−10.3</text>
+<text x="1027" y="321" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−48.5</text>
+<text x="1180" y="321" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">87</text>
+<text x="36" y="360" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Independent</text>
+<rect x="258.8" y="348" width="255.2" height="13" fill="#007265"/>
+<text x="249.8" y="360" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−38.1</text>
+<rect x="708.27" y="348" width="39.73" height="13" fill="#007265"/>
+<text x="699.27" y="360" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−5.9</text>
+<text x="1027" y="360" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−44.0</text>
+<text x="1180" y="360" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">94</text>
+<rect x="28" y="375" width="1160" height="37" fill="#f1f6f8"/>
+<text x="36" y="399" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Paired</text>
+<rect x="260.28" y="387" width="253.72" height="13" fill="#007265"/>
+<text x="251.28" y="399" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−37.9</text>
+<rect x="684" y="387" width="64" height="13" fill="#007265"/>
+<text x="675.0" y="399" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−9.6</text>
+<text x="1027" y="399" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−47.4</text>
+<text x="1180" y="399" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">103</text>
+<text x="36" y="438" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Meeting</text>
+<rect x="255.7" y="426" width="258.3" height="13" fill="#007265"/>
+<text x="246.7" y="438" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−38.6</text>
+<rect x="686.14" y="426" width="61.86" height="13" fill="#007265"/>
+<text x="677.14" y="438" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−9.2</text>
+<text x="1027" y="438" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−47.8</text>
+<text x="1180" y="438" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">119</text>
+<rect x="514" y="215" width="1" height="236" fill="#8095a1"/>
+<rect x="748" y="215" width="1" height="236" fill="#8095a1"/>
+<text x="36" y="496" font-size="23" font-weight="700" text-anchor="start" fill="#142c3d">HTTP server</text>
+<text x="1180" y="496" font-size="18" font-weight="400" text-anchor="end" fill="#456275">Baseline total   346.76 s</text>
+<text x="36" y="534" font-size="16" font-weight="700" text-anchor="start" fill="#456275">Policy</text>
+<text x="348" y="534" font-size="16" font-weight="700" text-anchor="middle" fill="#456275">Four queries</text>
+<text x="748" y="534" font-size="16" font-weight="700" text-anchor="middle" fill="#456275">Remaining 1,232</text>
+<text x="1027" y="534" font-size="16" font-weight="700" text-anchor="end" fill="#456275">Net change</text>
+<text x="1180" y="534" font-size="16" font-weight="700" text-anchor="end" fill="#456275">Over 1.5×</text>
+<rect x="36" y="547" width="1144" height="1" fill="#bacad3"/>
+<rect x="28" y="551" width="1160" height="37" fill="#f1f6f8"/>
+<text x="36" y="575" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Forward</text>
+<rect x="272.75" y="563" width="241.25" height="13" fill="#007265"/>
+<text x="263.75" y="575" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−36.0</text>
+<rect x="748" y="563" width="8.73" height="13" fill="#a43a12"/>
+<text x="765.73" y="575" font-size="17" font-weight="600" text-anchor="start" fill="#a43a12">+1.3</text>
+<text x="1027" y="575" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−34.7</text>
+<text x="1180" y="575" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">21</text>
+<text x="36" y="614" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Reverse</text>
+<rect x="272.99" y="602" width="241.01" height="13" fill="#007265"/>
+<text x="263.99" y="614" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−36.0</text>
+<rect x="748" y="602" width="38.36" height="13" fill="#a43a12"/>
+<text x="795.36" y="614" font-size="17" font-weight="600" text-anchor="start" fill="#a43a12">+5.7</text>
+<text x="1027" y="614" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−30.2</text>
+<text x="1180" y="614" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">37</text>
+<rect x="28" y="629" width="1160" height="37" fill="#f1f6f8"/>
+<text x="36" y="653" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Heuristic</text>
+<rect x="273.1" y="641" width="240.9" height="13" fill="#007265"/>
+<text x="264.1" y="653" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−36.0</text>
+<rect x="748" y="641" width="43.34" height="13" fill="#a43a12"/>
+<text x="800.34" y="653" font-size="17" font-weight="600" text-anchor="start" fill="#a43a12">+6.5</text>
+<text x="1027" y="653" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−29.5</text>
+<text x="1180" y="653" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">29</text>
+<text x="36" y="692" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Independent</text>
+<rect x="272.82" y="680" width="241.18" height="13" fill="#007265"/>
+<text x="263.82" y="692" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−36.0</text>
+<rect x="748" y="680" width="60.44" height="13" fill="#a43a12"/>
+<text x="817.44" y="692" font-size="17" font-weight="600" text-anchor="start" fill="#a43a12">+9.0</text>
+<text x="1027" y="692" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−27.0</text>
+<text x="1180" y="692" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">25</text>
+<rect x="28" y="707" width="1160" height="37" fill="#f1f6f8"/>
+<text x="36" y="731" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Paired</text>
+<rect x="273.34" y="719" width="240.66" height="13" fill="#007265"/>
+<text x="264.34" y="731" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−35.9</text>
+<rect x="748" y="719" width="29.2" height="13" fill="#a43a12"/>
+<text x="786.2" y="731" font-size="17" font-weight="600" text-anchor="start" fill="#a43a12">+4.4</text>
+<text x="1027" y="731" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−31.6</text>
+<text x="1180" y="731" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">36</text>
+<text x="36" y="770" font-size="18" font-weight="600" text-anchor="start" fill="#142c3d">Meeting</text>
+<rect x="273.37" y="758" width="240.63" height="13" fill="#007265"/>
+<text x="264.37" y="770" font-size="17" font-weight="600" text-anchor="end" fill="#007265">−35.9</text>
+<rect x="748" y="758" width="64.19" height="13" fill="#a43a12"/>
+<text x="821.19" y="770" font-size="17" font-weight="600" text-anchor="start" fill="#a43a12">+9.6</text>
+<text x="1027" y="770" font-size="18" font-weight="700" text-anchor="end" fill="#142c3d">−26.3</text>
+<text x="1180" y="770" font-size="18" font-weight="400" text-anchor="end" fill="#142c3d">35</text>
+<rect x="514" y="547" width="1" height="236" fill="#8095a1"/>
+<rect x="748" y="547" width="1" height="236" fill="#8095a1"/>
+<rect x="36" y="816" width="1144" height="1" fill="#bacad3"/>
+<text x="36" y="847" font-size="17" font-weight="400" text-anchor="start" fill="#142c3d">The four queries are c2rpqs/125, /129, /132 and /133, selected after the earlier W1 run.</text>
+<text x="36" y="874" font-size="17" font-weight="400" text-anchor="start" fill="#142c3d">Over 1.5× counts individual regressions across all 1,236 matches. Each pass attempted all 2,658 queries.</text>
+<text x="36" y="901" font-size="17" font-weight="400" text-anchor="start" fill="#456275">One pass per policy and interface. Order, worker restarts and cache state can affect the results.</text>
+</g>
+</svg>
