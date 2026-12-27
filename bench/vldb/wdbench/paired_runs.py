@@ -12,7 +12,8 @@ from audit_pack import ABORTS, FAILURES, SUPPORT, encoded, ordered, parse, requi
 from dispatch import COUNTERS, STRATEGIES, batches
 from prepare import FILES, REVISION, digest
 from run import ISOLATED_BNODES, agreement, coverage, graph
-from worker import ANCHOR_POLICIES, CRJ_MODIFIERS, DISJOINT_POLICIES, MODIFIER_FIELDS, PHYSICAL_AXES, UNARY_CONTROLS
+from worker import (ANCHOR_POLICIES, CRJ_MODIFIERS, DISJOINT_POLICIES, MODIFIER_FIELDS,
+                    PHYSICAL_AXES, SUBSET_CONTROLS, check_chain)
 
 
 @dataclass
@@ -172,19 +173,20 @@ def strategy(meta, diagnostic):
             require(meta.get("crj") in ("auto", "meeting") and
                     (meta[name] in choices or (meta["suite"] != "subset" and name != "crj_bridge"
                                                and meta[name] is None)), "invalid CRJ modifier")
-    for name, choices in UNARY_CONTROLS.items():
+    for name, choices in SUBSET_CONTROLS.items():
         if name in meta:
-            require(meta["suite"] == "subset" and meta[name] in choices, "invalid unary path control")
+            require(meta["suite"] == "subset" and meta[name] in choices, "invalid subset control")
     if "physical" in meta:
         controls = meta["physical"]
         require(isinstance(controls, dict) and controls and all(
             axis in PHYSICAL_AXES and value in PHYSICAL_AXES[axis] for axis, value in controls.items()
         ), "invalid physical controls")
+    check_chain(meta.get("memory_chain"), meta.get("physical", {}).get("chain"))
     require("crj_anchor" not in meta or meta["crj_anchor"] in ANCHOR_POLICIES, "unknown anchor policy")
     if "crj_disjoint" in meta:
         require(meta["suite"] == "subset" and meta["crj_disjoint"] in DISJOINT_POLICIES,
                 "invalid disjoint control")
-    keys = ("crj", *modifiers, *UNARY_CONTROLS, "crj_anchor", "physical", "crj_disjoint")
+    keys = ("crj", *modifiers, *SUBSET_CONTROLS, "crj_anchor", "physical", "crj_disjoint")
     return {key: meta[key] for key in keys if meta.get(key) is not None}
 
 

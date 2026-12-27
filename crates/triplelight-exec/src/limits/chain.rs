@@ -1,7 +1,38 @@
 //! Per-query opt-in and counters for whole SELECTs over anchored chains.
 //! An unsuccessful attempt never owns results across the fallback.
 use super::{Interrupt, MemoryBudget};
+use std::ffi::OsStr;
 use std::sync::Mutex;
+
+const PAID_PIVOTS: &str = "paid-pivots";
+
+/// Only the guarded workers opt in. Historical TL_PHYSICAL records alone
+/// have no effect. Other physical axes belong to their own consumers.
+fn worker_chain(
+    activation: Option<&OsStr>,
+    physical: Option<&OsStr>,
+) -> Result<Option<fn(u64) -> MemoryBudget>, &'static str> {
+    let Some(request) = activation else {
+        return Ok(None);
+    };
+    if request != PAID_PIVOTS {
+        return Err("TL_MEMORY_CHAIN requires paid-pivots");
+    }
+    let mut axes = physical
+        .and_then(OsStr::to_str)
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|entry| {
+            let (axis, value) = entry.split_once('=').unwrap_or((entry, ""));
+            (axis.trim() == "chain").then_some((axis, value))
+        });
+    if axes.next() != Some(("chain", PAID_PIVOTS)) || axes.next().is_some() {
+        return Err("TL_MEMORY_CHAIN requires exactly one chain=paid-pivots in TL_PHYSICAL");
+    }
+    Ok(Some(|bytes| {
+        MemoryBudget::spilling(bytes).with_anchored_chain(ChainMode::PaidPivots, 1 << 26, 100_000)
+    }))
+}
 
 /// How to transport hidden intermediate bindings across chain cuts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +130,16 @@ pub(super) struct Policy {
 }
 
 impl MemoryBudget {
+    /// Validate the worker's explicit request at startup. Only the constructor
+    /// is shared across calls, never a budget, report or spill reservation.
+    #[doc(hidden)]
+    pub fn worker_chain_budget() -> Result<Option<fn(u64) -> Self>, &'static str> {
+        worker_chain(
+            std::env::var_os("TL_MEMORY_CHAIN").as_deref(),
+            std::env::var_os("TL_PHYSICAL").as_deref(),
+        )
+    }
+
     /// Opt in to a bounded whole-SELECT chain attempt on this budget.
     /// Any resource refusal leaves the ordinary query in charge.
     #[doc(hidden)]
@@ -187,6 +228,22 @@ impl Attempt<'_> {
         self.policy.mode
     }
 
+    /// Emit the paired diagnostic's aggregate fields from this finished
+    /// attempt. The output count is supplied separately by the consumer.
+    pub(crate) fn paid_pivot_notes(&self, mut note: impl FnMut(&str, &dyn std::fmt::Display)) {
+        debug_assert_eq!(self.mode(), ChainMode::PaidPivots);
+        let r = &self.report;
+        note("mode", &PAID_PIVOTS);
+        note("outcome", &format_args!("{:?}", r.outcome));
+        note("work", &r.work);
+        note("seeks", &r.seeks);
+        note("probes", &r.probes);
+        note("seeds", &r.seeds);
+        note("arrivals", &r.arrivals);
+        note("transfers", &r.transfers);
+        note("staged_rows", &r.rows);
+    }
+
     pub(crate) fn record_matrix(&mut self, heads: bool) {
         // At most one such observation per paid closure decision.
         if heads {
@@ -252,4 +309,37 @@ impl Drop for Attempt<'_> {
     fn drop(&mut self) {
         *self.policy.last.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.report);
     }
+}
+
+#[test]
+fn worker_chain_requires_a_matching_request_and_fresh_reports() {
+    let enabled = Some(OsStr::new("paid-pivots"));
+    let legacy = OsStr::new("chain=paid-pivots,product=anchors,sip=auto");
+    assert!(worker_chain(None, Some(legacy)).unwrap().is_none());
+    assert!(worker_chain(Some(OsStr::new("masked")), Some(legacy)).is_err());
+    assert!(worker_chain(enabled, None).is_err());
+    for invalid in [
+        "product=anchors",
+        "chain=off",
+        "chain=paid-terminal",
+        "subchain=paid-pivots",
+        "chain=paid-pivots,chain=paid-pivots",
+        "chain=paid-pivots, chain=off",
+    ] {
+        assert!(worker_chain(enabled, Some(OsStr::new(invalid))).is_err());
+    }
+
+    let fresh = worker_chain(enabled, Some(legacy)).unwrap().unwrap();
+    let first = fresh(4096);
+    let second = fresh(4096);
+    let policy = first.chain.as_ref().unwrap();
+    assert_eq!((policy.work, policy.rows), (1 << 26, 100_000));
+    let mut attempt = first.begin_chain(None).unwrap();
+    assert_eq!(attempt.mode(), ChainMode::PaidPivots);
+    attempt.charge(Charge::Seed).unwrap();
+    assert_eq!(attempt.finish(Ok(())), Some(()));
+    drop(attempt);
+    assert_eq!(first.anchored_chain_report().unwrap().seeds, 1);
+    assert!(second.anchored_chain_report().is_none());
+    assert!(!MemoryBudget::spilling(4096).chain_enabled());
 }

@@ -23,6 +23,36 @@ named targets in `bindings` and `memory` hit the memory limit in each of
 the ten earlier schedules. That observation does not establish which
 physical operators will run in a new build.
 
+## Paid pivots under a query budget
+
+Use `--chain paid-pivots` for the historical physical request. For the
+experimental arm add `--memory-chain paid-pivots` to that same request.
+Both subset entry points clear inherited policy variables. Only the latter
+arm sends `TL_MEMORY_CHAIN=paid-pivots` to the worker, so this comparison
+keeps the `TL_PHYSICAL` setting constant. Missing and conflicting chain
+settings are rejected. Use a worker revision supporting the new control.
+
+The receipt records `memory_chain` on the experimental arm. The summary
+binds it under `requested_modifiers`. A recorded request alone cannot
+establish activation. Check the diagnostic trace for a metered chain event
+with mode `paid-pivots`, its outcome and its work counters. A width-only
+`anchored-chain` marker may come from the bridge. Even a complete metered
+chain does not identify the internal representation used for its contacts.
+Compare typed bags on both interfaces and keep refused attempts in the
+denominator. Run untraced timings separately.
+
+Add `--verify-chain-budget` to both `paired_guards.py` arms to reject
+metered attempts in the control and require well-formed root events
+within the work and row caps. Activating the budget also enables these
+checks on traced subset runs. A query can still return an answer without
+entering a chain. Check the actual outcome and output count on each
+eligible target.
+
+The native check `python3 -IB probe_chain.py TRIPLELIGHT WDBENCH_IDS`
+uses two disjoint cycles. It checks a complete 27-row bag, fallback
+at 100,000 staged rows on a 103,823-row answer and the 27-row bag
+again on the same worker. Supply a CLI built with the server feature.
+
 ## Package and run
 
 From `bench/vldb/wdbench`, regenerate the ID files using the frozen

@@ -354,7 +354,7 @@ impl Read for JsonBody {
 fn error_code(kind: QueryErrorKind) -> u16 { match kind { QueryErrorKind::Syntax => 400, QueryErrorKind::Unsupported => 501, QueryErrorKind::Storage => 500, QueryErrorKind::GraphState => 400, QueryErrorKind::Cancelled | QueryErrorKind::Timeout | QueryErrorKind::ResourceLimit => 503 } }
 
 /// A runtime explanation, requested explicitly with a raw SPARQL query body.
-fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap: &S, opts: Options<'_>, timeout: Option<std::time::Duration>, memory: Option<u64>) -> Resp {
+fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap: &S, opts: Options<'_>, timeout: Option<std::time::Duration>, make_budget: impl FnOnce() -> Option<MemoryBudget>) -> Resp {
     let reply = |body, code| tiny_http::Response::from_string(body).with_status_code(code);
     if req.method() != &tiny_http::Method::Post {
         return reply("use POST with a SPARQL query body".to_string(), 405)
@@ -374,7 +374,7 @@ fn explain<S: triplelight::storage::Snapshot>(req: &mut tiny_http::Request, snap
     }
     if query.len() as u64 > MAX_QUERY_BYTES { return reply("query too large".to_string(), 413); }
     let interrupt = timeout.map(Interrupt::with_timeout);
-    let budget = memory.map(MemoryBudget::spilling);
+    let budget = make_budget();
     let opts = Options { entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..opts };
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| triplelight::exec::plan_trace::explain(snap, &query, &opts))) {
         Ok(Ok(report)) => reply(report, 200),
@@ -522,7 +522,7 @@ fn serve_store(args: &[String], auth: &UpdateAuth) {
                 let st = stats.read().unwrap().clone();
                 let st = st.filter(|(base, _)| snap.delta_len() == 0 && *base == snap.base_id());
                 let opts = Options { stats: st.as_ref().map(|(_, s)| &**s), ..ablations };
-                let resp = explain(&mut req, &*snap, opts, timeout, memory);
+                let resp = explain(&mut req, &*snap, opts, timeout, || memory.map(MemoryBudget::spilling));
                 let _ = req.respond(resp);
                 continue;
             }
@@ -744,6 +744,14 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
             let ablations = ablations(args);
             let timeout = query_timeout(args);
             let memory = query_memory(args);
+            let make_budget = match MemoryBudget::worker_chain_budget() {
+                Ok(Some(_)) if memory.is_none() => {
+                    eprintln!("TL_MEMORY_CHAIN requires --query-memory-mb");
+                    std::process::exit(2)
+                }
+                Ok(budget) => budget.unwrap_or(MemoryBudget::spilling),
+                Err(message) => { eprintln!("{message}"); std::process::exit(2) }
+            };
             if memory.is_some() { sweep_stale_spills() }
             let server = listen(port);
             eprintln!("serving SPARQL at http://127.0.0.1:{port}/sparql");
@@ -764,7 +772,7 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
                 if url.split('?').next() == Some("/explain") {
                     let st = stats.read().unwrap().clone();
                     let opts = Options { stats: st.as_deref(), ..ablations };
-                    let resp = explain(&mut req, snap, opts, timeout, memory);
+                    let resp = explain(&mut req, snap, opts, timeout, || memory.map(make_budget));
                     let _ = req.respond(resp);
                     continue;
                 }
@@ -782,7 +790,7 @@ fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
                     (_, Err(e)) => tiny_http::Response::from_string(e).with_status_code(400),
                     (Some(q), Ok(entailment)) => {
                         let interrupt = timeout.map(Interrupt::with_timeout);
-                        let budget = memory.map(MemoryBudget::spilling);
+                        let budget = memory.map(make_budget);
                         let opts = Options { stats: st.as_deref(), raw_ids: fmt.raw_ids(timeout, memory), entailment, interrupt: interrupt.as_ref(), memory_budget: budget.as_ref(), ..ablations };
                         match answer(snap, &q, &opts, fmt) { Reply::Whole(r) => r, Reply::Stream(r) => { writers.respond(r, req, snap); continue } }
                     }

@@ -138,6 +138,32 @@ def chain(fields):
     return dict(axis="chain", mode=mode, outcome=outcome, counters=values)
 
 
+def budget_chain(line):
+    """Validate the raw worker header before dropping root metadata and elapsed time."""
+    fields = header(line)
+    root = {"strategy", "patterns", "in", "out", "us"}
+    require(fields["in"] == "1" and fields["us"].isdecimal() and fields["out"].isdecimal(),
+            "invalid anchored-chain header")
+    if "width" in fields:
+        # path/source/support.rs admits two triple patterns and scalar/bit batches.
+        require(fields.keys() == root | {"width"} and fields["patterns"] == "2"
+                and fields["width"] in ("1", "64"), "invalid bridge header")
+        return None
+    require(fields["patterns"] == "0" and b" | " not in line and fields.keys() == root | {
+        "mode", "outcome", "work", "seeks", "probes", "seeds", "arrivals", "transfers", "staged_rows"
+    }, "invalid budget root")
+    event = chain(fields)
+    counts, outcome = event["counters"], event["outcome"]
+    work, staged = counts["work"], counts["staged_rows"]
+    # Every attempt charges an anchor lookup before any reported subcounter.
+    visible = sum(n for k, n in counts.items() if k not in ("work", "out"))
+    require(visible < work <= 1 << 26 and staged <= 100_000
+            and (outcome != "WorkLimit" or work == 1 << 26)
+            and (outcome != "RowLimit" or (staged == 100_000 and work < 1 << 26)),
+            "invalid chain budget")
+    return event
+
+
 def product(fields):
     outcome, consumer = fields["outcome"], fields["consumer"]
     require(outcome in {"accepted", "budget", "frontier", "overflow"} and consumer in {"count", "select"},
@@ -218,6 +244,8 @@ def physical_summary(traces):
 
 def matches_policy(event, physical):
     requested = physical.get(event["axis"], "off")
+    if event["axis"] == "chain" and "memory_chain" in physical:
+        return event["mode"] == requested == physical["memory_chain"]
     if event["axis"] == "disjoint" and requested == STAR_LOOP:
         # The combined selector emits the proof that actually settled each BGP.
         if event["mode"] == "loop-guards":
@@ -235,6 +263,8 @@ def matches_policy(event, physical):
 
 def project(plan, crj, anchor, strategy, physical=None):
     routes, markers, events = Counter(), [], []
+    verify = physical and "memory_chain" in physical
+    metered = False
     for line in plan.splitlines(keepends=True):
         require(not line.startswith(b"TL_CRJ_LOG write failed:"), "missing CRJ log")
         route = None
@@ -246,6 +276,13 @@ def project(plan, crj, anchor, strategy, physical=None):
             routes[route.decode("ascii") if named else "other"] += 1
             if route == b"anchor-reuse":
                 markers.append(handoff(line))
+        if verify and (route == b"anchored-chain" or b"mode=paid-pivots" in line.partition(b" | ")[0]):
+            require(route == b"anchored-chain", "misplaced budget event")
+            if event := budget_chain(line):
+                require(not metered, "duplicate chain attempt")
+                events.append(event)
+                metered = True
+            continue
         if physical and (route or line.startswith(b"physical_trace ")):
             require(line.endswith(b"\n"), "partial physical trace")
             if physical.get("disjoint") == STAR_LOOP and route and route.startswith(b"disjoint-"):

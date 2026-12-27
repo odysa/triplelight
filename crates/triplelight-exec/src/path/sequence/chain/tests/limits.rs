@@ -6,6 +6,68 @@ fn all_reachable() -> MemSnap {
 }
 
 #[test]
+fn paid_pivot_trace_distinguishes_staged_rows_from_a_committed_bag() {
+    let g = all_reachable();
+    let reference = bag(&g, THREE, None, false);
+    for ordinary in [MemoryBudget::spilling(1 << 22), budget(ChainMode::Masked)] {
+        let (answer, lines) = crate::plan_trace::capture(|| bag(&g, THREE, Some(&ordinary), true));
+        assert_eq!(answer, reference);
+        assert!(lines.iter().all(|line| !line.contains("mode=paid-pivots")));
+    }
+    for (cap, outcome, committed) in [
+        (26, ChainOutcome::RowLimit, 0),
+        (27, ChainOutcome::Complete, 27),
+    ] {
+        let b = MemoryBudget::spilling(1 << 22)
+            .with_accounting()
+            .with_anchored_chain(ChainMode::PaidPivots, 1 << 26, cap);
+        let (answer, lines) = crate::plan_trace::capture(|| bag(&g, THREE, Some(&b), true));
+        assert_eq!(answer, reference);
+        let r = counters(&b);
+        assert_eq!((r.outcome, r.rows), (outcome, cap));
+        let mut events = lines
+            .iter()
+            .filter(|line| line.contains("mode=paid-pivots"));
+        let line = events.next().expect("missing metered chain trace");
+        assert!(events.next().is_none());
+        assert!(line.starts_with(&format!(
+            "plan_trace strategy=anchored-chain patterns=0 in=1 out={committed} us="
+        )));
+        assert!(line.ends_with(&format!(
+            " mode=paid-pivots outcome={outcome:?} work={} seeks={} probes={} seeds={} arrivals={} transfers={} staged_rows={cap}",
+            r.work, r.seeks, r.probes, r.seeds, r.arrivals, r.transfers
+        )));
+    }
+}
+
+#[test]
+fn paid_pivot_budget_reaches_the_buffered_json_path() {
+    use crate::results::{JsonQuery, query_for_json};
+
+    let g = all_reachable();
+    let b = MemoryBudget::spilling(1 << 22)
+        .with_accounting()
+        .with_anchored_chain(ChainMode::PaidPivots, 1 << 26, 100_000);
+    let options = Options {
+        raw_ids: true,
+        memory_budget: Some(&b),
+        ..Default::default()
+    };
+    let (result, lines) =
+        crate::plan_trace::capture(|| query_for_json(&g, &query(THREE), &options));
+    let JsonQuery::Buffered(QueryResult::Ids(ids)) = result.unwrap() else {
+        panic!("budgeted JSON must finish before streaming")
+    };
+    assert_eq!(ids.rows, 27);
+    assert_eq!(counters(&b).outcome, ChainOutcome::Complete);
+    assert!(
+        lines
+            .iter()
+            .any(|s| s.contains("mode=paid-pivots outcome=Complete"))
+    );
+}
+
+#[test]
 fn no_prefix_escape_after_a_late_refusal() {
     let g = all_reachable();
     let reference = bag(&g, THREE, None, false);

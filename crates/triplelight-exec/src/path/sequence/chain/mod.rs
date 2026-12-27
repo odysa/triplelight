@@ -331,7 +331,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             budget: Some(budget),
             interrupt: self.interrupt,
         };
+        let trace = (meter.mode() == ChainMode::PaidPivots && crate::plan_trace::enabled())
+            .then(|| crate::plan_trace::Trace::new(&[], 1));
         let result = evaluate(&scope, plan, &mut meter);
-        meter.finish(result)
+        let answer = meter.finish(result);
+        if let Some(mut trace) = trace {
+            meter.paid_pivot_notes(|key, value| trace.note(key, value));
+            trace.finish("anchored-chain", answer.as_ref().map_or(0, |ids| ids.rows));
+        }
+        answer
     }
 }

@@ -12,6 +12,23 @@ import time
 from framed import Oversized, read
 
 
+def check_count(body, expected):
+    """Require the one typed COUNT binding from this worker, without echoing its body."""
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError
+        return obj
+
+    cell = dict(type="literal", value=str(expected), datatype="http://www.w3.org/2001/XMLSchema#integer")
+    try:
+        answer = json.loads(body, object_pairs_hook=unique)
+    except (ValueError, TypeError, RecursionError):
+        raise RuntimeError("invalid HTTP startup count") from None
+    if answer != {"head": {"vars": ["n"]}, "results": {"bindings": [{"n": cell}]}}:
+        raise RuntimeError("wrong or malformed HTTP startup count")
+
+
 class DeadlineExceeded(Exception):
     """Separate from OSError so socket retries cannot swallow the alarm."""
 
@@ -97,8 +114,9 @@ ANCHOR_POLICIES = ("early", "resume", "frontier")
 DISJOINT_POLICIES = ("1", "loop", "loop-guards")
 CRJ_MODIFIERS = {"support": ("scalar", "bits"), "bridge": ("scalar", "bits"),
                  "closed": ("domain", "vertices", "components", "count")}
-UNARY_CONTROLS = {"crj_select": ("bound",), "path_factor": ("bag", "point", "tail", "both")}
-MODIFIER_FIELDS = {**{k: "crj_" + k for k in CRJ_MODIFIERS}, **{k: k for k in UNARY_CONTROLS}}
+SUBSET_CONTROLS = {"crj_select": ("bound",), "path_factor": ("bag", "point", "tail", "both"),
+                   "memory_chain": ("paid-pivots",)}
+MODIFIER_FIELDS = {**{k: "crj_" + k for k in CRJ_MODIFIERS}, **{k: k for k in SUBSET_CONTROLS}}
 PHYSICAL_AXES = {
     "chain": ("off", "replay", "weighted", "masked", "layered", "closed-fifo", "closed-layered",
               "paid-fifo", "paid-heads", "paid-returns", "paid-pivots", "paid-terminal"),
@@ -116,6 +134,12 @@ def physical_options(parser):
         parser.add_argument("--" + axis, choices=modes, help=f"explicit {axis} physical policy")
 
 
+def check_chain(request, policy):
+    """An opted-in budget can execute only the explicitly requested chain."""
+    if request is not None and (request not in SUBSET_CONTROLS["memory_chain"] or policy != request):
+        raise ValueError("--memory-chain paid-pivots requires --chain paid-pivots")
+
+
 def physical_controls(args):
     """Only explicitly selected physical axes, in canonical wire order."""
     controls = {}
@@ -125,6 +149,7 @@ def physical_controls(args):
             if value not in modes:
                 raise ValueError(f"unsupported {axis} control")
             controls[axis] = value
+    check_chain(getattr(args, "memory_chain", None), controls.get("chain"))
     return controls
 
 
@@ -143,8 +168,9 @@ def worker_env(args):
         ("factor_lifetime", "TL_FACTOR_LIFETIME", ("tracked",)),
         ("factor_roots", "TL_FACTOR_ROOTS", ("stats", "directory")),
         ("sweep", "TL_CRJ_SWEEP", ("row", "column", "auto")),
-        ("crj_select", "TL_CRJ_SELECT", UNARY_CONTROLS["crj_select"]),
-        ("path_factor", "TL_FACTOR_PATH", UNARY_CONTROLS["path_factor"]),
+        ("crj_select", "TL_CRJ_SELECT", SUBSET_CONTROLS["crj_select"]),
+        ("path_factor", "TL_FACTOR_PATH", SUBSET_CONTROLS["path_factor"]),
+        ("memory_chain", "TL_MEMORY_CHAIN", SUBSET_CONTROLS["memory_chain"]),
         ("anchor", "TL_CRJ_ANCHOR", ANCHOR_POLICIES),
     ):
         value = getattr(args, field, None)
@@ -254,14 +280,9 @@ class Worker:
     def await_ready(self):
         with deadline(self.args.startup_timeout):
             if self.mode == "http":
-                count = self.http_count()
-            else:
-                fields = self.proc.stdout.readline(128).split()
-                if len(fields) != 2 or fields[0] != b"ready" or not fields[1].isdigit():
-                    raise RuntimeError(f"{self.mode} worker failed startup verification")
-                count = int(fields[1])
-            if count != self.args.expected_triples:
-                raise RuntimeError(f"wrong store cardinality ({count})")
+                self.http_count()
+            elif self.proc.stdout.readline(128) != f"ready {self.args.expected_triples}\n".encode("ascii"):
+                raise RuntimeError(f"{self.mode} worker failed startup verification")
             if self.proc.poll() is not None:
                 raise RuntimeError("worker exited during startup")
 
@@ -280,7 +301,7 @@ class Worker:
             raise TimeoutError("HTTP startup count timed out")
         if record["status"] != "ok":
             raise RuntimeError("HTTP startup count failed")
-        return int(json.loads(body)["results"]["bindings"][0]["n"]["value"])
+        check_count(body, self.args.expected_triples)
 
     def stop(self, reason="complete"):
         proc, self.proc = self.proc, None

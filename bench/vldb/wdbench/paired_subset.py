@@ -17,8 +17,8 @@ from paired_cases import FULL, PINS, check_reference, encoded, select
 from paired_trace import TRACE_LIMIT, physical_summary, traced
 from prepare import manifest
 import run
-from worker import (ANCHOR_POLICIES, CRJ_MODIFIERS, DISJOINT_POLICIES, MODIFIER_FIELDS, UNARY_CONTROLS,
-                    physical_controls, physical_options, session)
+from worker import (ANCHOR_POLICIES, CRJ_MODIFIERS, DISJOINT_POLICIES, MODIFIER_FIELDS, SUBSET_CONTROLS,
+                    check_chain, physical_controls, physical_options, session)
 
 CRJ = ("forward", "reverse", "heuristic", "independent", "paired", "meeting", "auto", "observe", *CALIBRATED)
 
@@ -51,6 +51,8 @@ def receipt(args, panel, selected, workers):
         max_rows=args.max_rows, max_bytes=args.max_bytes,
     )
     data.update(modifiers(args))
+    if getattr(args, "verify_chain_budget", False):
+        data["verify_chain_budget"] = True
     if physical := physical_controls(args):
         data["physical"] = physical
     if getattr(args, "disjoint", None):
@@ -132,6 +134,10 @@ def sample(worker, capture, args, case, expected):
         controls = physical_controls(args)
         if getattr(args, "disjoint", None):
             controls["disjoint"] = args.disjoint
+        if getattr(args, "verify_chain_budget", False) or getattr(args, "memory_chain", None):
+            # None denotes an explicit no-budget control. Omission preserves
+            # historical workers where the physical selector alone could run.
+            controls["memory_chain"] = args.memory_chain
         record["trace"] = capture.finish(args.anchor or "baseline", args.crj, controls)
         if args.crj_tape:
             try:
@@ -245,7 +251,7 @@ def parser(description=__doc__, disjoint=DISJOINT_POLICIES):
     cli.add_argument("--anchor", choices=("baseline", *ANCHOR_POLICIES), default="baseline")
     cli.add_argument("--crj", choices=CRJ, help="independent CRJ policy")
     cli.add_argument("--disjoint", choices=disjoint, help="empty-star or self-loop guard")
-    for field, modes in {**CRJ_MODIFIERS, **UNARY_CONTROLS}.items():
+    for field, modes in {**CRJ_MODIFIERS, **SUBSET_CONTROLS}.items():
         cli.add_argument("--" + field.replace("_", "-"), choices=modes)
     cli.add_argument("--timing", action="store_true", help="separate untraced pass")
     cli.add_argument("--crj-tape", action="store_true",
@@ -268,6 +274,10 @@ def parser(description=__doc__, disjoint=DISJOINT_POLICIES):
 
 
 def execute(cli, args):
+    try:
+        check_chain(args.memory_chain, args.chain)
+    except ValueError as exc:
+        cli.error(str(exc))
     if any(getattr(args, k) for k in CRJ_MODIFIERS) and args.crj not in ("meeting", "auto"):
         cli.error("--support, --closed and --bridge require --crj meeting or --crj auto")
     if args.crj_tape and (modifiers(args) or args.disjoint):
