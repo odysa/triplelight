@@ -55,6 +55,10 @@ end-to-end cost.
   from checked campaign reports. It includes [weighted endpoint products](experiments.md#positive-path-count-replays),
   [grouped Q4 variants](experiments.md#ordered-counts-derived-from-q4)
   and [seven WDBench policies](experiments.md#wdbench-direction-policies).
+* The [guide to reader costs on ranked triples](../experimental-evidence.md#reader-costs-on-ranked-triples)
+  shows how weighting, request selection and clock boundaries change the result.
+  Compare the [batch inversion controls](../../bench/results/batch-inverse-01/README.md)
+  and the [matched reader and predicate-body studies](../../bench/results/matched-readers-01/README.md).
 * [The roadmap](roadmap.md) registers comparisons, admission rules,
   research targets and open engineering work.
 * [The current proofs](../crj-theory.md) give the certificate model,

@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1064" height="921" viewBox="0 0 1064 921" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, Liberation Sans, sans-serif">
+<title id="title">Three ways a timing comparison can reverse</title>
+<desc id="description">Each line links two candidate-to-control time ratios on a logarithmic scale. Circles fall below parity and diamonds exceed it. Four of twelve packet comparisons change sign with weighting. A118 takes less time than Auto on the original intersections and over nine times as long on the extra POS cases. The B126 query mixture takes less time in every primary comparison, while the measured pipeline takes more.</desc>
+<rect width="1064" height="921" fill="white"/>
+<text x="28" y="39" fill="#14334a" font-size="30" font-weight="700" text-anchor="start">Three ways a timing comparison can reverse</text>
+<text x="28" y="69" fill="#415d71" font-size="18" font-weight="400" text-anchor="start">Candidate time ÷ control time   ·   Below 1× favors the candidate   ·   Log scale   ·   Compare within rows only</text>
+<line x1="24" y1="90" x2="1040" y2="90" stroke="#c4d4dd" stroke-width="1.6"/>
+<text x="28" y="124" fill="#14334a" font-size="23" font-weight="700" text-anchor="start">Weighting changes the result in 4 of 12 packet comparisons</text>
+<text x="28" y="152" fill="#415d71" font-size="17" font-weight="400" text-anchor="start">A115 lift or A116 band-lift vs cross. The mean weights 24 directions equally. The total uses 288 intervals per arm.</text>
+<text x="28" y="183" fill="#415d71" font-size="16" font-weight="700" text-anchor="start">All four reversals</text>
+<text x="309" y="183" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">0.25×</text>
+<line x1="309" y1="193" x2="309" y2="333" stroke="#d2dde4" stroke-width="1"/>
+<text x="379" y="183" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">0.5×</text>
+<line x1="379" y1="193" x2="379" y2="333" stroke="#d2dde4" stroke-width="1"/>
+<text x="449" y="183" fill="#14334a" font-size="16" font-weight="700" text-anchor="middle">1×</text>
+<line x1="449" y1="193" x2="449" y2="333" stroke="#526d7e" stroke-width="2"/>
+<text x="519" y="183" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">2×</text>
+<line x1="519" y1="193" x2="519" y2="333" stroke="#d2dde4" stroke-width="1"/>
+<text x="589" y="183" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">4×</text>
+<line x1="589" y1="193" x2="589" y2="333" stroke="#d2dde4" stroke-width="1"/>
+<text x="659" y="183" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">8×</text>
+<line x1="659" y1="193" x2="659" y2="333" stroke="#d2dde4" stroke-width="1"/>
+<text x="729" y="183" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">16×</text>
+<line x1="729" y1="193" x2="729" y2="333" stroke="#d2dde4" stroke-width="1"/>
+<circle cx="782.00" cy="177" r="6" fill="#006b60"/>
+<path d="M925.00 170l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="183" fill="#006b60" font-size="16" font-weight="700" text-anchor="end">Mean</text>
+<text x="1037" y="183" fill="#a7360b" font-size="16" font-weight="700" text-anchor="end">Total</text>
+<g id="A115-watdiv-extended">
+<text x="28" y="218" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">A115 · WatDiv extended</text>
+<line x1="433.13" y1="212" x2="490.48" y2="212" stroke="#708a9a" stroke-width="3"/>
+<circle cx="433.13" cy="212" r="6" fill="#006b60"/>
+<path d="M490.48 205l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="218" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.855×</text>
+<text x="1037" y="218" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.508×</text>
+</g>
+<g id="A116-lubm-frozen">
+<text x="28" y="252" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">A116 · LUBM frozen</text>
+<line x1="407.24" y1="246" x2="542.97" y2="246" stroke="#708a9a" stroke-width="3"/>
+<circle cx="407.24" cy="246" r="6" fill="#006b60"/>
+<path d="M542.97 239l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="252" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.661×</text>
+<text x="1037" y="252" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">2.536×</text>
+</g>
+<g id="A116-lubm-extended">
+<text x="28" y="286" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">A116 · LUBM extended</text>
+<line x1="390.04" y1="280" x2="517.63" y2="280" stroke="#708a9a" stroke-width="3"/>
+<circle cx="390.04" cy="280" r="6" fill="#006b60"/>
+<path d="M517.63 273l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="286" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.558×</text>
+<text x="1037" y="286" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.973×</text>
+</g>
+<g id="A116-watdiv-extended">
+<text x="28" y="320" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">A116 · WatDiv extended</text>
+<line x1="338.98" y1="314" x2="472.77" y2="314" stroke="#708a9a" stroke-width="3"/>
+<circle cx="338.98" cy="314" r="6" fill="#006b60"/>
+<path d="M472.77 307l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="320" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.336×</text>
+<text x="1037" y="320" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.265×</text>
+</g>
+<line x1="24" y1="350" x2="1040" y2="350" stroke="#c4d4dd" stroke-width="1.6"/>
+<text x="28" y="384" fill="#14334a" font-size="23" font-weight="700" text-anchor="start">A different set of intersections exposes a loss</text>
+<text x="28" y="412" fill="#415d71" font-size="17" font-weight="400" text-anchor="start">A119 compares A118 with Auto on overlapping YAGO projections. The ratios are geometric means over six paired blocks.</text>
+<text x="28" y="443" fill="#415d71" font-size="16" font-weight="700" text-anchor="start">Projection</text>
+<text x="309" y="443" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">0.25×</text>
+<line x1="309" y1="453" x2="309" y2="525" stroke="#d2dde4" stroke-width="1"/>
+<text x="379" y="443" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">0.5×</text>
+<line x1="379" y1="453" x2="379" y2="525" stroke="#d2dde4" stroke-width="1"/>
+<text x="449" y="443" fill="#14334a" font-size="16" font-weight="700" text-anchor="middle">1×</text>
+<line x1="449" y1="453" x2="449" y2="525" stroke="#526d7e" stroke-width="2"/>
+<text x="519" y="443" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">2×</text>
+<line x1="519" y1="453" x2="519" y2="525" stroke="#d2dde4" stroke-width="1"/>
+<text x="589" y="443" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">4×</text>
+<line x1="589" y1="453" x2="589" y2="525" stroke="#d2dde4" stroke-width="1"/>
+<text x="659" y="443" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">8×</text>
+<line x1="659" y1="453" x2="659" y2="525" stroke="#d2dde4" stroke-width="1"/>
+<text x="729" y="443" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">16×</text>
+<line x1="729" y1="453" x2="729" y2="525" stroke="#d2dde4" stroke-width="1"/>
+<circle cx="782.00" cy="437" r="6" fill="#006b60"/>
+<path d="M925.00 430l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="443" fill="#006b60" font-size="16" font-weight="700" text-anchor="end">576 original</text>
+<text x="1037" y="443" fill="#a7360b" font-size="16" font-weight="700" text-anchor="end">12 new POS</text>
+<g id="A119-compact">
+<text x="28" y="478" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">YAGO · compact</text>
+<line x1="414.43" y1="472" x2="682.37" y2="472" stroke="#708a9a" stroke-width="3"/>
+<circle cx="414.43" cy="472" r="6" fill="#006b60"/>
+<path d="M682.37 465l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="478" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.710×</text>
+<text x="1037" y="478" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">10.083×</text>
+</g>
+<g id="A119-expanded">
+<text x="28" y="512" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">YAGO · expanded</text>
+<line x1="432.67" y1="506" x2="676.59" y2="506" stroke="#708a9a" stroke-width="3"/>
+<circle cx="432.67" cy="506" r="6" fill="#006b60"/>
+<path d="M676.59 499l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="512" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.851×</text>
+<text x="1037" y="512" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">9.522×</text>
+</g>
+<line x1="24" y1="542" x2="1040" y2="542" stroke="#c4d4dd" stroke-width="1.6"/>
+<text x="28" y="576" fill="#14334a" font-size="23" font-weight="700" text-anchor="start">The faster query mixture comes with a slower pipeline</text>
+<text x="28" y="604" fill="#415d71" font-size="17" font-weight="400" text-anchor="start">B126 compares the trial with forward (role) and inverse (flip) controls. Each ratio is a median over six paired blocks.</text>
+<text x="28" y="635" fill="#415d71" font-size="16" font-weight="700" text-anchor="start">Primary case and control</text>
+<text x="309" y="635" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">0.25×</text>
+<line x1="309" y1="645" x2="309" y2="853" stroke="#d2dde4" stroke-width="1"/>
+<text x="379" y="635" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">0.5×</text>
+<line x1="379" y1="645" x2="379" y2="853" stroke="#d2dde4" stroke-width="1"/>
+<text x="449" y="635" fill="#14334a" font-size="16" font-weight="700" text-anchor="middle">1×</text>
+<line x1="449" y1="645" x2="449" y2="853" stroke="#526d7e" stroke-width="2"/>
+<text x="519" y="635" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">2×</text>
+<line x1="519" y1="645" x2="519" y2="853" stroke="#d2dde4" stroke-width="1"/>
+<text x="589" y="635" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">4×</text>
+<line x1="589" y1="645" x2="589" y2="853" stroke="#d2dde4" stroke-width="1"/>
+<text x="659" y="635" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">8×</text>
+<line x1="659" y1="645" x2="659" y2="853" stroke="#d2dde4" stroke-width="1"/>
+<text x="729" y="635" fill="#415d71" font-size="16" font-weight="400" text-anchor="middle">16×</text>
+<line x1="729" y1="645" x2="729" y2="853" stroke="#d2dde4" stroke-width="1"/>
+<circle cx="782.00" cy="629" r="6" fill="#006b60"/>
+<path d="M925.00 622l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="635" fill="#006b60" font-size="16" font-weight="700" text-anchor="end">Queries</text>
+<text x="1037" y="635" fill="#a7360b" font-size="16" font-weight="700" text-anchor="end">Pipeline</text>
+<g id="B126-bsbm-primary-role">
+<text x="28" y="670" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">BSBM · vs role</text>
+<line x1="437.75" y1="664" x2="503.88" y2="664" stroke="#708a9a" stroke-width="3"/>
+<circle cx="437.75" cy="664" r="6" fill="#006b60"/>
+<path d="M503.88 657l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="670" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.895×</text>
+<text x="1037" y="670" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.722×</text>
+</g>
+<g id="B126-bsbm-primary-flip">
+<text x="28" y="704" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">BSBM · vs flip</text>
+<line x1="446.27" y1="698" x2="460.02" y2="698" stroke="#708a9a" stroke-width="3"/>
+<circle cx="446.27" cy="698" r="6" fill="#006b60"/>
+<path d="M460.02 691l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="704" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.973×</text>
+<text x="1037" y="704" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.115×</text>
+</g>
+<g id="B126-lubm-a-role">
+<text x="28" y="738" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">LUBM A · vs role</text>
+<line x1="445.27" y1="732" x2="509.23" y2="732" stroke="#708a9a" stroke-width="3"/>
+<circle cx="445.27" cy="732" r="6" fill="#006b60"/>
+<path d="M509.23 725l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="738" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.964×</text>
+<text x="1037" y="738" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.816×</text>
+</g>
+<g id="B126-lubm-a-flip">
+<text x="28" y="772" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">LUBM A · vs flip</text>
+<line x1="446.16" y1="766" x2="466.32" y2="766" stroke="#708a9a" stroke-width="3"/>
+<circle cx="446.16" cy="766" r="6" fill="#006b60"/>
+<path d="M466.32 759l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="772" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.972×</text>
+<text x="1037" y="772" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.187×</text>
+</g>
+<g id="B126-lubm-b-role">
+<text x="28" y="806" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">LUBM B · vs role</text>
+<line x1="445.22" y1="800" x2="508.75" y2="800" stroke="#708a9a" stroke-width="3"/>
+<circle cx="445.22" cy="800" r="6" fill="#006b60"/>
+<path d="M508.75 793l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="806" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.963×</text>
+<text x="1037" y="806" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.807×</text>
+</g>
+<g id="B126-lubm-b-flip">
+<text x="28" y="840" fill="#14334a" font-size="18" font-weight="400" text-anchor="start">LUBM B · vs flip</text>
+<line x1="445.16" y1="834" x2="465.63" y2="834" stroke="#708a9a" stroke-width="3"/>
+<circle cx="445.16" cy="834" r="6" fill="#006b60"/>
+<path d="M465.63 827l7 7-7 7-7-7Z" fill="#a7360b"/>
+<text x="895" y="840" fill="#006b60" font-size="19" font-weight="700" text-anchor="end">0.963×</text>
+<text x="1037" y="840" fill="#a7360b" font-size="19" font-weight="700" text-anchor="end">1.179×</text>
+</g>
+<line x1="24" y1="870" x2="1040" y2="870" stroke="#c4d4dd" stroke-width="1"/>
+<text x="28" y="900" fill="#415d71" font-size="17" font-weight="400" text-anchor="start">The pipeline adds construction, checked open and release to 16 query kernels. Setup and the fixed companion are separate.</text>
+</svg>

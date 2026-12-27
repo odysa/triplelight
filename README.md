@@ -120,7 +120,7 @@ on first creation. Keep `--disk` when reopening a store created by the embedded 
   `--init`. Several servers can read the same directory while writers are excluded.
 - **Query limits** are optional. Set `--query-timeout=SECONDS` and `--query-memory-mb=N` to limit
   execution time and estimated working memory per query. Hitting either limit returns HTTP 503.
-  A declared `/sparql` body above 16 MiB returns 413 before the server reads it.
+  `serve-store` returns HTTP 413 before reading a `/sparql` body declared larger than 16 MiB.
 - **Large responses** can use [stream isolation](docs/perf-vldb-wave31.md) with `--isolate-streams`.
   Up to four extra writers can finish eligible JSON responses for slow clients. This can increase
   memory use and latency. A query memory budget keeps writes on query workers.
