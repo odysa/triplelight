@@ -1,6 +1,6 @@
 """Uniform physical policy controls, without creating workers or reading private inputs."""
 
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 import argparse
 import json
@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import paired_metrics
+import paired_runs
 import paired_subset
 import paired_trace
 from prepare import Case
@@ -80,6 +81,59 @@ class Physical(Fixture):
                 self.assertNotIn("crj_anchor", meta)
                 self.assertNotIn("crj", meta)
                 self.assertNotIn("urn:p", json.dumps(meta))
+
+    def test_paid_pivot_activation_is_explicit_and_bound_in_both_modes(self):
+        binary = self.root / "MANIFEST"
+        binary.write_bytes(b"fake")
+        case = Case("paths", 128, b"SELECT * WHERE { ?s <urn:p> ?o }")
+
+        @contextmanager
+        def session(mode, _, args):
+            env = worker_env(args)
+            seen[mode] = env.get("TL_PHYSICAL"), env.get("TL_MEMORY_CHAIN")
+            reply = dict(status="memory_limit", start=1, wall_ns=100)
+            yield SimpleNamespace(mode=mode, ask=lambda query: (reply.copy(), None))
+
+        for enabled in (False, True):
+            seen = {}
+            target = self.root / f"chain-{enabled}"
+            argv = [str(self.root), str(self.root), str(target), "--http", str(binary), "--ids", str(binary),
+                    "--timing", "--case-list", "bindings", "--chain", "paid-pivots"]
+            if enabled:
+                argv.extend(["--memory-chain", "paid-pivots"])
+            with patch.object(paired_subset, "session", session), redirect_stdout(StringIO()), \
+                    patch.object(paired_subset, "select", return_value=("bindings", [case])), \
+                    patch.dict("os.environ", {"TL_MEMORY_CHAIN": "paid-pivots", "TL_PHYSICAL": "chain=off"}):
+                self.assertEqual(paired_subset.main(argv), 0)
+            expected = "paid-pivots" if enabled else None
+            self.assertEqual(seen, dict.fromkeys(("ids", "http"), ("chain=paid-pivots", expected)))
+            meta = json.loads((target / "receipt.json").read_bytes())
+            summary = json.loads((target / "summary.json").read_bytes())
+            self.assertEqual(meta["physical"], {"chain": "paid-pivots"})
+            self.assertEqual("memory_chain" in meta, enabled)
+            self.assertEqual("requested_modifiers" in summary, enabled)
+            self.assertEqual(paired_runs.strategy(meta, False).get("memory_chain"), expected)
+            if enabled:
+                self.assertEqual(summary["requested_modifiers"], {"memory_chain": expected})
+
+    def test_reject_missing_or_conflicting_chain_before_start_and_on_replay(self):
+        for chain in (None, "off", "weighted", "paid-terminal"):
+            controls = {"chain": chain} if chain else {}
+            args = SimpleNamespace(memory_chain="paid-pivots", **controls)
+            with self.assertRaisesRegex(ValueError, "requires --chain paid-pivots"):
+                worker_env(args)
+            meta = {"suite": "subset", "memory_chain": "paid-pivots"}
+            if chain:
+                meta["physical"] = controls
+            with self.assertRaisesRegex(ValueError, "requires --chain paid-pivots"):
+                paired_runs.strategy(meta, False)
+            argv = [".", ".", ".", "--case-list", "bindings", "--memory-chain", "paid-pivots"]
+            error = StringIO()
+            with redirect_stderr(error), self.assertRaises(SystemExit):
+                paired_subset.main(argv + (["--chain", chain] if chain else []))
+            self.assertIn("requires --chain paid-pivots", error.getvalue())
+        with self.assertRaisesRegex(ValueError, "invalid subset control"):
+            paired_runs.strategy({"suite": "full", "memory_chain": "paid-pivots", "physical": SETTINGS}, False)
 
     def test_arm_agreement_including_dispatch(self):
         a = fixture(self.root / "base", ["match"])

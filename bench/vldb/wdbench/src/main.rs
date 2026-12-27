@@ -134,6 +134,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         max_rows: max_rows.parse()?,
         max_bytes: max_bytes.parse()?,
     };
+    let make_budget = MemoryBudget::worker_chain_budget()?.unwrap_or(MemoryBudget::spilling);
     disk_index::set_cache_budget_mb(cache.parse()?)?;
     let snapshot = DiskSnapshot::open(base)?;
     #[cfg(feature = "runtime-probe")]
@@ -143,7 +144,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     output.flush()?;
     for line in io::stdin().lock().lines() {
         let line = line?;
-        let budget = MemoryBudget::spilling(limits.memory_bytes);
+        let budget = make_budget(limits.memory_bytes);
         #[cfg(feature = "runtime-probe")]
         let budget = match &probe {
             Some(p) => p.enable(budget),
