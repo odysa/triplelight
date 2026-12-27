@@ -5,8 +5,9 @@ bindings and index counts. EXPLAIN executes the query once and reports the
 observed basic graph pattern (BGP) steps. Use it for read-only diagnostics.
 It discards query answers and returns plain text with the join strategy,
 pattern order, access paths, available estimates, actual row counts, and
-observed time. Timings include trace overhead. Paths, filters, aggregation,
-and sorting outside the recorded BGP steps have no separate plan entries.
+observed time. Timings include trace overhead. The report also records list
+intersections when execution reaches that operator. It does not give a
+separate breakdown for each filter, path, aggregate or sort.
 
 ## Rust
 
@@ -51,3 +52,36 @@ unsupported feature, storage, and timeout errors return 400, 501, 500,
 and 503 respectively. The response includes a truncation
 notice if the trace exceeds 256 KiB, and an empty-plan notice if no BGP
 was traced. The text is intended for people and may change between versions.
+
+## How to tell which intersection ran
+
+For a star query, selecting a packed intersection does not guarantee that
+storage can execute it. The following three-list count asks for a packed
+reader on a backend that declines the request.
+
+```text
+physical intersection request=packed selected=Packed reason=Forced prices=none arms=3 output=count reader=declined next=caller
+physical fallback operator=tail-count kernel=scan-seek matches=1
+```
+
+Read the first line from left to right.
+
+| Field | What it means |
+|---|---|
+| `request` | The experimental `TL_REPR_INTERSECT` setting. An unset or unrecognized value leaves the choice to storage. |
+| `selected` and `reason` | The planner's choice. `cursor` and `packed` force a choice. `auto` can use a cost estimate for two through eight lists. |
+| `prices=none` | The planner has no complete, usable cost comparison. When present, the two scores are model units. |
+| `reader` | `accepted` means the reader returned a result. `skipped` means the planner chose a cursor. `declined` means the reader returned control without a result. |
+
+`next=caller` leaves the next step open. The `matches` field counts
+local intersections. A later join or aggregate can change the final row
+count. A separate `physical fallback`
+line confirms that the ordinary scan-and-seek count completed. A query can
+take another path before reaching this operator. A missing line gives no
+evidence about which kernel ran.
+
+Set the controls before starting the process. The detailed `TL_REPR_LOG`
+file requests input profiles even for a forced choice. Leave it unset when
+measuring how many profile requests the planner can skip.
+[The controlled examples](../bench/results/intersection-choices-01/README.md)
+include cases where changing the matching subjects leaves the count unchanged.

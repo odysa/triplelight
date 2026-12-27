@@ -1,0 +1,42 @@
+{
+  "base": {
+    "bench/results/bitmap-sip-controls-01/README.md": "6c0d76cd095b14fa2329760d97a700c782302aa12d6ab3f83342196bf1cab8aa",
+    "bench/vldb/system/system_plan.py": "9b88df971d36585276349145ea316b5703763fc00500d1b34197c30c79acde3d",
+    "bench/vldb/wdbench/worker.py": "3288824b39ad07873b048382d78d4ae680a344ebffba6c9316cf07249894486b",
+    "bench/vldb/yago_http/policy.json": "d7af7fb2de6ab3381337c432971b3cba3ad65096e714102f44e7d303d9024f98",
+    "crates/triplelight-core/src/storage.rs": "0ba438c90e96a32afa246b69ba075800b777e20bddbf9c315621b1dc4b48177e",
+    "crates/triplelight-exec/src/agg/count.rs": "422209a5a38968b53a468c3a7cd354a712aa9ac4156fa19274522660e81dfacd",
+    "crates/triplelight-exec/src/agg/count/ordered.rs": "7ed0b99238323a59c3126f97cd2bc8ceef6a882ce77be31fdfb692e3d2b5af0c",
+    "crates/triplelight-exec/src/bgp/flat/mod.rs": "38f67f160335609643a78e242b07b7af61ab8a9f613241d9767d1585a83cb07b",
+    "crates/triplelight-exec/src/bgp/mod.rs": "d8e1360239e2aada9923ac445f92e5116206164671afa9c0824f19039fcc8c98",
+    "crates/triplelight-exec/src/bgp/nested/seed/mod.rs": "69c8dfd720c96d6500d17f90079c26661a6199c33c9683f61e36242f61b57f6a",
+    "crates/triplelight-exec/src/limits/chain.rs": "f42804eaab76b6f435bdb0bd6149c363b6172d35710a467230b81febb256a8b6",
+    "crates/triplelight-exec/src/plan_trace.rs": "b008ac7c5a9a199e26ab5cc64879e130356ab48ef5410b5186106b74cdd12e34",
+    "crates/triplelight-plan/src/representation.rs": "6389a8a5355a6e9d877d5c8c8275e50f0886fc56ac8d3702f4335ef532dac1f0",
+    "crates/triplelight-plan/src/representation/tests.rs": "7c374a9195046912dbe3b22567ddd07213da7ef3a71b77f8a9feb7b2dbf5803d",
+    "crates/triplelight-storage/src/block_codec/mod.rs": "f1765c93d0943a6f7cdbfe0de18e30f1caf97298461ef6d00806bec14b3f0475",
+    "crates/triplelight-storage/src/disk_index/mod.rs": "010448650559084369bf0827fc96b82f549f3a28d24859c9da1fe2937d6e1811",
+    "crates/triplelight-storage/src/disk_index/packed.rs": "38fb91f38ba79c27351a30a74115d658c80c70c4f86f5486d9d51065c43359e6",
+    "crates/triplelight-storage/src/disk_index/packed/certificates.rs": "0600212507ed632becc60d66ffde85ab4c77c06a49dd621b710e398b7f2bed55",
+    "crates/triplelight-storage/src/disk_index/packed/words.rs": "e58e49373956a3288d38bd1c2051915ac7c93d6b46d907d92053ae4b8f0bc5e6",
+    "crates/triplelight-storage/src/disk_index/profile.rs": "ea102229dd15750d59f63eb653950df6bd3b95e71bfda9fec4fff219473177d4",
+    "crates/triplelight-storage/src/disk_index/reader.rs": "fcb6b58b3813c0f23cc51039411954d14d59837790db353fb59eb784d791cb68",
+    "crates/triplelight-storage/src/disk_index/reader/access.rs": "2bb9eefc5cb2f5f3c279aaf9e6f6f83aad5f64d0703d47d77d46f7105ddb4ce2",
+    "crates/triplelight-storage/src/disk_snapshot/mod.rs": "c0a554eec3517f31df94ec11c047435fee5107d5763e5b2181eac242c7813b5e",
+    "crates/triplelight-storage/src/disk_snapshot/packed_guard.rs": "dd9f9b0a98feb6f0786e35634beec12444c037b5f90a0daeb9d23702a2991b32",
+    "crates/triplelight-storage/src/external_build/mod.rs": "4f8124ce59b3c57da6024300fc2d6bf03fd2728a821b00c6eb141b80d9473203",
+    "crates/triplelight-storage/src/memory.rs": "fa9a47e1c5b2d51b54e25ed61267c3cb5c624d9d58db0361e4508f318855e85b",
+    "crates/triplelight-storage/src/store.rs": "570287671c7509d9b177b479a2a094d2ab0a0976fddc66b501d7771e334a0c6e",
+    "src/bin/triplelight.rs": "96ad07161e09d4de277884eda0c0e301778d9ad946cb75eb29ac02861b1b5173",
+    "tests/explain.rs": "4b52886071387498ce6023aae24f98290b825f679a82f13a02a8549edd76e3f6"
+  },
+  "overlay": "96a1f5b3c03b3e8e0225d777cacd69183afd0af33d974d2a14e1fd71cef481c2",
+  "patched": {
+    "crates/triplelight-exec/src/bgp/mod.rs": "0ec56358105d4e2daf23d6a26df7428490a2173415a44670f1c10f14dcc9d049",
+    "crates/triplelight-exec/src/plan_trace.rs": "adc66e7fb2fffef53a1e84984494aead6ae5120c2f93a0f509f417ddfdf26a39",
+    "crates/triplelight-plan/src/representation.rs": "b032ed473a6b77e253e285713d7aa9085e719e9fd23031e62d1c407d7636e30d",
+    "crates/triplelight-plan/src/representation/tests.rs": "8aec25d8e40db31ef95118cadf1d3665923de1905b1317135799751e9fb10430",
+    "tests/explain.rs": "4dc70e27d84750755b9b46dbefb1a218170141ef31a3e4bbdf4243b5317c3d25"
+  },
+  "revision": "b034a321791328c1872c5d1307038f3c7e1ab5b2"
+}

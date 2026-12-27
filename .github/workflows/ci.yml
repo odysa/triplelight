@@ -526,6 +526,8 @@ jobs:
           python3 -B -m bench.vldb.crj.eviction.price_checks | cmp - bench/results/crj-eviction/intervals.json
       - name: Select the repository toolchain for standalone storage probes
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Replay archived intersection decisions and typed answers
+        run: bash bench/results/intersection-choices-01/check.sh
       - name: Replay warm intersection calls and paired reader and predicate costs
         run: |
           (cd bench/results/batch-inverse-01

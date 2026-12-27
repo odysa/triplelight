@@ -8,6 +8,14 @@ use std::sync::OnceLock;
 #[cfg(test)]
 mod tests;
 
+// Resolve once so an explicit logger always gets the original complete
+// profile. Opening the stream stays lazy until the first actual record.
+fn log_path() -> Option<&'static std::ffi::OsStr> {
+    static PATH: OnceLock<Option<std::ffi::OsString>> = OnceLock::new();
+    PATH.get_or_init(|| std::env::var_os("TL_REPR_LOG"))
+        .as_deref()
+}
+
 /// A selection records intent. The executor still has to obtain resources
 /// and report whether the chosen implementation actually ran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,7 +168,7 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
         use std::sync::Mutex;
         static LOG: OnceLock<Option<Mutex<File>>> = OnceLock::new();
         let Some(file) = LOG.get_or_init(|| {
-            let path = std::env::var_os("TL_REPR_LOG")?;
+            let path = log_path()?;
             match OpenOptions::new().create(true).append(true).open(path) {
                 Ok(file) => Some(Mutex::new(file)),
                 Err(e) => {
@@ -434,10 +442,23 @@ impl Access {
         }
     }
 
-    /// Unset preserves the executor's existing storage experiment switches.
+    fn setting() -> Result<Self, &'static str> {
+        static ACCESS: OnceLock<Result<Access, &'static str>> = OnceLock::new();
+        *ACCESS.get_or_init(|| {
+            let raw = std::env::var_os("TL_REPR_INTERSECT").ok_or("unset")?;
+            raw.to_str().and_then(Self::parse).ok_or("unrecognized")
+        })
+    }
+
+    /// Unset and unrecognized settings preserve the existing storage dispatch.
     pub fn configured() -> Option<Self> {
-        static ACCESS: OnceLock<Option<Access>> = OnceLock::new();
-        *ACCESS.get_or_init(|| Self::parse(&std::env::var("TL_REPR_INTERSECT").ok()?))
+        Self::setting().ok()
+    }
+
+    /// Forced choices and unsupported automatic shapes never consult
+    /// costs. An opt-in repr-1 log still receives all original inputs.
+    pub fn requires_profiles(self, arms: usize) -> bool {
+        (self == Self::Auto && priceable(arms as u64)) || log_path().is_some()
     }
 }
 
@@ -447,16 +468,51 @@ pub enum Kernel {
     Packed,
 }
 
+const MAX_ARMS: usize = 8;
+
+fn priceable(arms: u64) -> bool {
+    (2..=MAX_ARMS as u64).contains(&arms)
+}
+
 /// Bounded candidate state. Admission to the storage kernel, including
 /// transient and retained cache reservations, remains with the reader.
 #[derive(Default)]
 pub struct Intersection {
-    arms: [(u64, Option<PrefixProfile>); 8],
+    arms: [(u64, Option<PrefixProfile>); MAX_ARMS],
     profiles: Profiles,
     estimated: bool,
 }
 
 impl Intersection {
+    /// Explain planner intent independently of the reader's result.
+    /// Never quote the truncated prefix of an oversized fan-in or
+    /// substitute zeroes for missing profiles.
+    pub fn explain(decision: Option<&Decision<Kernel>>) -> String {
+        let Some(d) = decision else {
+            let request = Access::setting().err().unwrap_or("not-evaluated");
+            return format!("request={request} selected=inherited prices=none");
+        };
+        // A caller may have supplied a policy directly to choose().
+        let request = match (d.reason, d.operator) {
+            (Reason::Forced, Kernel::Cursor) => "cursor",
+            (Reason::Forced, Kernel::Packed) => "packed",
+            _ => "auto",
+        };
+        let p = d.profiles;
+        let head = format!(
+            "request={request} selected={:?} reason={:?}",
+            d.operator, d.reason
+        );
+        if !priceable(p.arms) || p.known != p.arms {
+            return format!("{head} prices=none");
+        }
+        let [cursor, packed] = d.scores();
+        format!(
+            "{head} exact_inputs={} sampled={} cursor_units={cursor} packed_units={packed}",
+            d.exact_inputs, p.sampled
+        )
+    }
+
     /// Reuse the executor's counts if known. With only directory metadata
     /// take the midpoint of the two fence bounds. Never probe for a cost.
     #[must_use]
@@ -503,7 +559,7 @@ impl Intersection {
         let (operator, reason) = match policy {
             Access::Cursor => (Kernel::Cursor, Reason::Forced),
             Access::Packed => (Kernel::Packed, Reason::Forced),
-            Access::Auto if !(2..=8).contains(&n) => (Kernel::Cursor, Reason::Unsupported),
+            Access::Auto if !priceable(n) => (Kernel::Cursor, Reason::Unsupported),
             Access::Auto if self.profiles.known != n => (Kernel::Cursor, Reason::MissingProfile),
             Access::Auto if smallest < 32 || largest < 512 => (Kernel::Cursor, Reason::Cardinality),
             Access::Auto if packed.score() < cursor.score() => (Kernel::Packed, Reason::Cost),

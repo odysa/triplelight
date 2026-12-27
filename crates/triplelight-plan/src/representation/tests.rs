@@ -152,6 +152,28 @@ fn fixed_endpoints_distinguish_cost_from_storage_admission() {
 }
 
 #[test]
+fn only_complete_intersection_quotes_report_scores() {
+    let p = profile(2048, Encoding::Packed, false);
+    let quote = |n, arm| {
+        let inputs = (0..n).fold(Intersection::default(), |acc, _| acc.arm(None, arm));
+        Intersection::explain(Some(&inputs.choose(Access::Auto)))
+    };
+    for (policy, label) in [(Access::Cursor, "cursor"), (Access::Packed, "packed")] {
+        let decision = Intersection::default().arm(None, p).choose(policy);
+        let line = Intersection::explain(Some(&decision));
+        assert!(line.starts_with(&format!("request={label} ")), "{line}");
+    }
+    let full = quote(3, p);
+    assert!(full.starts_with("request=auto "));
+    assert!(full.contains("exact_inputs=false"));
+    assert!(full.contains("cursor_units=") && full.contains("packed_units="));
+    for incomplete in [quote(3, None), quote(9, p), quote(1, p)] {
+        assert!(incomplete.contains("prices=none"));
+        assert!(!incomplete.contains("_units="));
+    }
+}
+
+#[test]
 fn extreme_inputs_saturate_without_affecting_storage_answers() {
     let extreme = Some(PrefixProfile::new(
         Encoding::Adaptive,

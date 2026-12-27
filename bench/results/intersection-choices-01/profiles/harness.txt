@@ -1,0 +1,30 @@
+compiler rustc 1.100.0 (0ef1bc386 2026-11-09)
+orig pre-panel tests 7
+next pre-panel tests 9
+unset silent profiles 0 0 retained counts 0 0 legacy records 0
+unset logger profiles 0 0 retained counts 0 0 legacy records 0
+unrecognized-private-control silent profiles 0 0 retained counts 0 0 legacy records 0
+unrecognized-private-control logger profiles 0 0 retained counts 0 0 legacy records 0
+calibrated silent profiles 0 0 retained counts 0 0 legacy records 0
+calibrated logger profiles 0 0 retained counts 0 0 legacy records 0
+adaptive silent profiles 0 0 retained counts 0 0 legacy records 0
+adaptive logger profiles 0 0 retained counts 0 0 legacy records 0
+cardinality silent profiles 0 0 retained counts 0 0 legacy records 0
+cardinality logger profiles 0 0 retained counts 0 0 legacy records 0
+cursor silent profiles 83 0 retained counts 81 0 legacy records 0
+cursor logger profiles 83 83 retained counts 81 81 legacy records 10
+packed silent profiles 83 0 retained counts 81 0 legacy records 0
+packed logger profiles 83 83 retained counts 81 81 legacy records 10
+auto silent profiles 83 17 retained counts 81 15 legacy records 0
+auto logger profiles 83 83 retained counts 81 81 legacy records 10
+unset count physical intersection request=unset selected=inherited prices=none arms=2 output=count reader=accepted matches=2 next=return
+calibrated decline physical intersection request=unrecognized selected=inherited prices=none arms=2 output=count reader=declined next=caller
+cursor count physical intersection request=cursor selected=Cursor reason=Forced prices=none arms=2 output=count reader=skipped next=caller
+packed decline physical intersection request=packed selected=Packed reason=Forced prices=none arms=2 output=count reader=declined next=caller
+packed error physical intersection request=packed selected=Packed reason=Forced prices=none arms=2 output=ids reader=error next=abort
+auto empty physical intersection request=auto selected=Packed reason=Cost exact_inputs=true sampled=0 cursor_units=1012736 packed_units=419584 arms=2 output=count reader=accepted matches=0 next=return
+auto missing physical intersection request=auto selected=Cursor reason=MissingProfile prices=none arms=3 output=count reader=skipped next=caller
+auto estimated physical intersection request=auto selected=Packed reason=Cost exact_inputs=false sampled=0 cursor_units=987136 packed_units=417536 arms=2 output=ids reader=accepted matches=2 next=return
+auto wide physical intersection request=auto selected=Cursor reason=Unsupported prices=none arms=65 output=count reader=skipped next=caller
+auto tiny physical intersection request=auto selected=Cursor reason=Cardinality exact_inputs=true sampled=0 cursor_units=14792 packed_units=407368 arms=2 output=count reader=skipped next=caller
+PASS 160 before/after cases, 30 byte-equivalent repr-1 records, 6 configured interruption comparisons, serial fallback checked

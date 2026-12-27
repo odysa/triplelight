@@ -184,6 +184,7 @@ fn hash_join_matches_probes_in_order() {
 /// Stateful cursor probe over `Triples` that remembers its last row index and counts probe calls,
 /// mirroring `DiskIndex::Cursor` to verify stateful-cursor leapfrog correctness.
 struct CountingSnap {
+    profiles: AtomicUsize,
     inner: Triples,
     probe_seeks: std::sync::atomic::AtomicUsize,
     stateless_seeks: std::sync::atomic::AtomicUsize,
@@ -197,6 +198,7 @@ pub(crate) fn indexed(t: &[[u64; 3]]) -> impl Snapshot {
 impl CountingSnap {
     fn new(t: &[[u64; 3]]) -> Self {
         Self {
+            profiles: AtomicUsize::new(0),
             inner: Triples::new(t),
             probe_seeks: std::sync::atomic::AtomicUsize::new(0),
             stateless_seeks: std::sync::atomic::AtomicUsize::new(0),
@@ -238,6 +240,10 @@ impl Dictionary for CountingSnap {
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> { self.inner.with_term(id, f) }
 }
 impl Snapshot for CountingSnap {
+    fn prefix_profile(&self, _: Perm, _: &[TermId]) -> Option<crate::storage::PrefixProfile> {
+        self.profiles.fetch_add(1, AtomicOrdering::Relaxed);
+        None
+    }
     fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
         self.inner.scan(perm, prefix)
     }
@@ -249,6 +255,44 @@ impl Snapshot for CountingSnap {
     fn probe(&self, perm: Perm) -> Box<dyn Probe + '_> {
         let rows = &self.inner.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
         Box::new(CursorProbe { rows, pos: 0, seeks: &self.probe_seeks })
+    }
+}
+
+#[test]
+fn profiles_only_for_priced_or_logged_intersections() {
+    const CHILD: &str = "TL_TEST_INTERSECTION_PROFILES";
+    if let Ok(policy) = std::env::var(CHILD) {
+        let logged = std::env::var_os("TL_REPR_LOG").is_some();
+        let snap = CountingSnap::new(&[]);
+        let lists = [(Perm::Pos, [TermId(1), TermId(2)]); 9];
+        for n in [1, 2, 8, 9] {
+            let result = planned_intersection(&snap, &lists[..n], &[], &|| {}, None).unwrap();
+            assert!(result.is_none());
+            let priced = policy == "auto" && (2..=8).contains(&n);
+            let requests = snap.profiles.swap(0, AtomicOrdering::Relaxed);
+            let expected = if priced || (logged && policy != "inherit") { n } else { 0 };
+            assert_eq!(requests, expected, "{policy} arms={n} logged={logged}");
+        }
+        return;
+    }
+    // Each child gets a fresh process-wide policy and log.
+    for policy in ["inherit", "cursor", "packed", "auto"] {
+        for logged in [false, true] {
+            let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+            cmd.args(["--exact", "bgp::sorted_probe_tests::profiles_only_for_priced_or_logged_intersections"])
+                .env_remove("TL_REPR_INTERSECT")
+                .env_remove("TL_REPR_LOG")
+                .env(CHILD, policy);
+            if policy != "inherit" {
+                cmd.env("TL_REPR_INTERSECT", policy);
+            }
+            if logged {
+                cmd.env("TL_REPR_LOG", if cfg!(windows) { "NUL" } else { "/dev/null" });
+            }
+            let output = cmd.output().unwrap();
+            assert!(output.status.success(), "{policy} logged={logged}: {output:?}");
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"), "{output:?}");
+        }
     }
 }
 

@@ -1,0 +1,13 @@
+unchanged count, stale stride membership detected
+unchanged count, stale short membership detected
+old small32 count detected
+old small count detected
+numeric spelling detected
+wrong subtype detected
+missing datatype detected
+unordered reversal retained
+one duplicate replaces one missing subject detected
+unbound subject detected
+inventory reversal detected
+reordered projection detected
+duplicate JSON key detected
