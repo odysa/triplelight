@@ -1,6 +1,9 @@
 # Benchmark overview
 
-[Compare embedded queries and HTTP servers](competitors.md) on the same verified answers within each group.
+The [comparison guide](competitors.md) gives the eligible answers, failed runs and timing
+rules for each group. For the same 20 BSBM Explore SELECTs, compare TripleLight with Oxigraph
+on [owned Rust rows](../bench/results/bsbm-peer-01/figures/README.md#embedded-rust)
+or [complete HTTP responses](../bench/results/bsbm-peer-01/figures/README.md#loopback-http).
 
 For WDBench, strict answer checks, opt-in query plans and storage experiments, start with
 [experiments and replay guides](experimental-evidence.md). The earlier

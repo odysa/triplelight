@@ -115,6 +115,10 @@ The [Oxigraph 0.5.14 control](../bench/results/wd-linux-oxigraph-01/README.md) h
 triples after import. The audit traced the deficit to decimal spellings. The graph check
 blocked all query dispatch, so this run supplies no peer latency comparison.
 
+A [later comparison of paid pivots](../bench/results/wd-unsealed-01/README.md)
+recorded 11,040 lines, including four 2,658-query sweeps. The independent closing
+digest is missing, so all 12 sessions remain unscored. None enter the comparisons above.
+
 ### Checking WDBench answers and traces
 
 Two diagnostics revisited [ten registered queries](../bench/vldb/wdbench/paired_cases/crj.json).
@@ -128,6 +132,12 @@ remaining 120. Nine queries yielded 126 typed matches.
 Query `c2rpqs/143` hit 12 output limits and two observer timeouts. On both interfaces,
 the heuristic used fewer events than forward search overall. Forward search used fewer
 across the nine verified queries alone.
+
+The [independent Jena check](../bench/results/wd-arq-01/README.md) used
+Apache Jena ARQ 4.3.2 on these ten queries. The control and four of nine targets
+matched on the full mapped HDT graph. Five reached 900 seconds. On query-specific
+projections the control and all nine targets matched. The original timing cohorts,
+V3 grades and five full-graph timeouts are unchanged.
 
 The [Rust IDs study](../bench/results/wd-tape-01/README.md) varied response and recorder
 limits independently. Of 80 attempts, 76 matched the typed reference, 76 matched the

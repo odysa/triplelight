@@ -107,6 +107,8 @@ def build():
     bench = ROOT.parents[1] / "bench"
     copyfile(bench / "results/wd-directions-01/contrast.svg", assets / "wd-directions.svg")
     copyfile(bench / "vldb/sp2/ordered/comparison.svg", assets / "ordered-counts.svg")
+    for name in ("explore-owned.svg", "explore-http.svg"):
+        copyfile(bench / "results/bsbm-peer-01/figures" / name, assets / name)
     index = []
     for slug, doc in DOCS.items():
         url = href(slug)

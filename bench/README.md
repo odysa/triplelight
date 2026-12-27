@@ -1,6 +1,12 @@
 # Benchmarks
 
-For comparable HTTP and embedded Rust measurements, see the
+The [comparison guide](../docs/competitors.md) separates embedded bindings, SQL translations
+and HTTP servers. The [BSBM Explore charts](results/bsbm-peer-01/figures/README.md) compare
+TripleLight with Oxigraph on owned Rust rows and on complete HTTP responses. Compare times
+within one interface and workload. Check the [coverage table](../docs/competitors.md#coverage-by-interface)
+for failed or untimed qualifications.
+
+To run the same SELECTs over HTTP and embedded Rust, see the
 [query benchmark](vldb/README.md#compare-http-and-embedded-rust).
 It checks complete SELECT results across all three modes, records warm-ups
 and retains every timed sample.

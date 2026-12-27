@@ -4,7 +4,7 @@ from html import escape
 from textwrap import dedent
 
 REVISION = "14a9c5d43ea55853ea120a7c9111e54dafabeedf"
-SOURCE = f"https://github.com/odysa/triplelight/blob/{REVISION}/"
+EXPLORE_REVISION = "b034a321791328c1872c5d1307038f3c7e1ab5b2"
 
 GROUPS = [
     ("Get started", ["", "quickstart", "clients"]),
@@ -21,8 +21,9 @@ def code(language, sample):
 </div>'''
 
 
-def source(path, label):
-    return f'<a href="{SOURCE}{path}">{escape(label)} <span aria-hidden="true">↗</span></a>'
+def source(path, label, revision=REVISION):
+    url = f"https://github.com/odysa/triplelight/blob/{revision}/{path}"
+    return f'<a href="{url}">{escape(label)} <span aria-hidden="true">↗</span></a>'
 
 
 def card(href, title, description):
@@ -226,18 +227,34 @@ DOCS = {
             </dl>"""),
             ("timing", "What the timers include", """<p>Rust ID timers can stop before decoding. Owned Rust results include conversion to RDF terms. The Python studies measure iterator consumption or complete JSON. HTTP timings for successful calls include the request and complete response. Use the report for each cohort to check storage mode, cache and resource settings, query mix, and warmup schedule.</p>
                 <p>DuckDB uses SQL translations over triples or a query-specific schema. The benchmark-specific answer gates include checks against Apache Jena, with the documented comparison rules for each suite.</p>"""),
-            ("embedded", "Embedded queries", f"""<p>Six of ten generated query labels matched on all five configurations. They cover five distinct texts. The Python JSON comparison uses 74 labels with 72 distinct texts. Open the figure for a larger view.</p>
+            ("coverage", "Coverage by interface", f"""<p>Oxigraph was the only peer in the paired Rust runs with owned results. The embedded column also includes language bindings and SQL translations. Chart marks the <a href="#embedded">embedded controls</a>, <a href="#http">HTTP controls</a> or <a href="#paired">six-block study</a>. A dash means this inventory has no result for that interface.</p>
+                <a href="assets/comparison-coverage.svg"><img class="comparison" src="assets/comparison-coverage.svg" alt="Coverage by interface. TripleLight and Oxigraph have timing charts in both modes. Jena, DuckDB and RDF4J also have results in both modes across separate studies."></a>
+                <details><summary>Systems by study</summary>
+                <ul>
+                    <li>The charts compare TripleLight with Oxigraph in Rust and over HTTP, PyOxigraph and DuckDB SQL in embedded workloads, and Apache Jena Fuseki, QLever and Virtuoso over HTTP.</li>
+                    <li><a href="#earlier-embedded">Earlier embedded timings</a> include Apache Jena, Eclipse RDF4J, Oxigraph JS, quadstore + Comunica, HDT + Jena and LadybugDB. <a href="#earlier-http">Earlier HTTP timings</a> include wrappers for DuckDB SQL and RDF4J.</li>
+                    <li>Embedded checks include successes and failures for Blazegraph, Ontop on DuckDB, RDF Fusion, sparq-rdf, Grafeo, goRDFlib, dotNetRDF, Oxiland, Redland with Rasqal and Raptor, Oxrdflib, DuckDB RDF and a SQLite adapter.</li>
+                    <li>Tests of RDFLib and storage adapters include BerkeleyDB, LevelDB, SQLAlchemy with SQLite, COTTAS, HDT and archival Kyoto Cabinet.</li>
+                    <li>Oxilite passed 24/24 tiny checks on both macOS and Linux. Its LUBM import stopped at 12 GiB. Mulgara stopped at startup. License screening excluded GraphDB and RDFox.</li>
+                </ul></details>
+                <p>{source("docs/competitors.md#coverage-by-interface", "Coverage, study limits and linked evidence")}</p>"""),
+            ("embedded", "Embedded queries", f"""<p>The embedded study targeted the opt-in TripleLight V10 build alongside Python and SQL controls. Across configurations, 752 of 792 calls matched, 32 differed, four raised errors and four were blocked. Six of ten generated labels matched on all five configurations, covering five distinct texts. The Python JSON comparison uses 74 labels with 72 distinct texts. PyOxigraph had the lower first-call median and TripleLight the lower warm median. Open the figure for a larger view.</p>
                 <a href="assets/comparison-embedded.svg"><img class="comparison" src="assets/comparison-embedded.svg" alt="Warm embedded latency. TripleLight Rust has the lowest median on the six shared query labels. The JSON rows use separate timings."></a>
                 <p>{source("bench/results/embedded-controls-01/README.md", "Embedded results, answer differences and replay")}</p>"""),
-            ("http", "HTTP servers", f"""<p>Eight of 63 cases qualified on all six configurations. They were SELECTs on six of seven graphs. The TripleLight candidate had the lowest median. Oxigraph and Virtuoso had lower p95 and p99.</p>
+            ("http", "HTTP servers", f"""<p>Eight of 63 cases qualified on all six configurations. They were SELECTs on six of seven graphs. The historical TripleLight candidate had the lowest median. Oxigraph and Virtuoso had lower p95 and p99. Service QPS divides 48 requests per configuration by their total service time in seconds. One client issued the requests. QLever cache clearing falls outside this clock.</p>
                 <a href="assets/comparison-http.svg"><img class="comparison" src="assets/comparison-http.svg" alt="Latency and service throughput for two TripleLight versions, Oxigraph, Jena Fuseki, QLever and Virtuoso on 48 requests per configuration."></a>
                 <p>{source("bench/results/system-peers-01/README.md", "HTTP results, exclusions and replay")}</p>"""),
-            ("paired", "Larger graphs", f"""<p>On graphs of roughly ten million triples, each peer had its own interleaved TripleLight control. The chart shows the median and range of six geometric mean ratios per pair. The QLever comparison on BSBM failed the answer check.</p>
+            ("explore", "BSBM Explore with Oxigraph", f"""<p>Twenty captured SELECTs ran in two process pairs with opposite engine orders. Each interface matched all 480 Explore calls. Each query needed 24 matches. Cache settings differed. Earlier checks and requests can warm the cache before the first call for each query.</p>
+                <p>In both interfaces TripleLight had the lower median of calls three through six in all 40 comparisons. Oxigraph was faster on most first calls and had lower Rust worker peaks and lower sampled HTTP server maxima.</p>
+                <p><strong>Embedded Rust.</strong> The clock ends after materializing owned rows. The peak covers the whole worker, including opening the store, exporting and dropping results.</p>
+                <a href="assets/explore-owned.svg"><img class="comparison" src="assets/explore-owned.svg" alt="Oxigraph took less time on 24 of 40 first calls and 18 six-call totals in Rust. TripleLight had the lower warm median in both process orders for every query."></a>
+                <p><strong>Loopback HTTP.</strong> Timing includes receiving and closing the JSON response. Server memory samples after three-call groups can miss peaks.</p>
+                <a href="assets/explore-http.svg"><img class="comparison" src="assets/explore-http.svg" alt="Over HTTP Oxigraph took less time on 27 of 40 first calls and 15 six-call totals. TripleLight had the lower warm median for all 40 comparisons."></a>
+                <p>A separate HTTP panel matched 60 of 72 calls. All 12 Oxigraph Q3 responses differed in numeric spelling, so Q3 has no paired timing.</p>
+                <p>{source("bench/results/bsbm-peer-01/README.md", f"Explore measurements and replay at {EXPLORE_REVISION[:8]}", EXPLORE_REVISION)} · {source("bench/results/bsbm-peer-01/horizons.md", "Cumulative times by engine order", EXPLORE_REVISION)}</p>"""),
+            ("paired", "Earlier paired runs", f"""<p>On graphs of roughly ten million triples, each peer had its own interleaved TripleLight control. Each point shows the median of six block geometric means of peer time divided by TripleLight time. The line spans the six means. Eleven comparisons qualified across the three graphs, giving 1,176 timed request pairs. QLever differed on 13 of 20 BSBM labels, failing 156 of 240 checks across both passes. The chart omits that ratio.</p>
                 <a href="assets/comparison-paired.svg"><img class="comparison" src="assets/comparison-paired.svg" alt="Paired Rust and HTTP runs on BSBM, LUBM and WatDiv. Eleven comparisons qualified and one has no timing."></a>
-                <p>{source("docs/perf-vldb-wave50.md", "Six paired runs per workload and configuration")}</p>"""),
-            ("coverage", "Coverage by interface", f"""<p>Chart marks a system in one of the plots above. Timed means another study reports workload times. Checked includes passes and failures. A dash means this inventory has no result for that interface.</p>
-                <a href="assets/comparison-coverage.svg"><img class="comparison" src="assets/comparison-coverage.svg" alt="Coverage by interface. TripleLight and Oxigraph have timing charts in both modes. Jena, DuckDB and RDF4J also have results in both modes across separate studies."></a>
-                <p>{source("docs/competitors.md#coverage-by-interface", "Coverage, study limits and linked evidence")}</p>"""),
+                <p>{source("docs/perf-vldb-wave50.md", "Six paired runs per workload and configuration")} · {source("docs/perf-vldb-wave50.md#three-incomplete-attempts", "QLever exclusions by check and label")}</p>"""),
             ("earlier-embedded", "Earlier embedded studies", f"""<p>Compare engines within one group and column. The first seven groups show seconds per pass. The graph mapping, inference and validation studies show milliseconds. Jena reused indexes in SHACL validation and TripleLight rebuilt them.</p>
                 <a href="assets/history-embedded.svg"><img class="comparison" src="assets/history-embedded.svg" alt="Python, Node.js and Java timings, LadybugDB graph mappings and Jena comparisons. TripleLight led on inferred query totals. Jena led on validation."></a>
                 <p>{source("docs/competitors.md#earlier-embedded-sessions", "Embedded workloads, limits and failures")}</p>"""),
