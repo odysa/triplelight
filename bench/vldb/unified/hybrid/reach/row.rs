@@ -164,7 +164,7 @@ impl<P: Pause> Row<P> {
                 stats.work.buffered += 1;
             }
         }
-        Ok(next.or_else(|| self.heads.next(nav, order, stats)))
+        Ok(next.or_else(|| self.heads.next(nav, order, budget, stats)))
     }
 
     fn smallest(&mut self, next: Key, budget: &mut Budget) -> Option<(u64, u64)> {

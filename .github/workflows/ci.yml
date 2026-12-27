@@ -696,6 +696,12 @@ jobs:
           python3 -B -m unittest discover -s bench/results/role-first-01/cover -p test_cover.py
           python3 -B bench/results/role-first-01/cover/cover_replay.py --json > "$RUNNER_TEMP/role-cover.json"
           echo "4e8d0099763acc16c13eafb2baed4f86a072d061f95f4a578558c060770c2467  $RUNNER_TEMP/role-cover.json" | sha256sum -c -
+      - name: Check position reuse and replay five cache policies
+        run: |
+          cargo test --locked --manifest-path bench/vldb/unified/trial/Cargo.toml --features fiber hybrid::reach::links::tests
+          python3 -B -m unittest discover -s bench/results/role-first-01/links -p test_links.py
+          python3 -B bench/results/role-first-01/links/links_replay.py --json > "$RUNNER_TEMP/role-links.json"
+          echo "ae7b7625b35db417e471e7f2289a6d36b99dec98d9bee959fbe3bc52fe1285c5  $RUNNER_TEMP/role-links.json" | sha256sum -c -
       - name: Check independent pauses and the first-arrival ablation
         run: |
           node bench/vldb/unified/prefix_evidence/verify.cjs | cmp - bench/vldb/unified/prefix_evidence/expected.json

@@ -26,6 +26,11 @@ impl Reverse {
             .map(|terminal| index.endpoints(terminal, w).0)
     }
 
+    #[cfg(feature = "fiber")]
+    pub(super) fn into_positions(self) -> Span {
+        self.span
+    }
+
     pub fn len(&self) -> usize {
         self.span.len()
     }

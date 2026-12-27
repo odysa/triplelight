@@ -16,6 +16,8 @@ mod heads;
 mod marks;
 mod memo;
 pub use memo::{Learned, Learning};
+mod links;
+pub use links::{LinkWork, Routing};
 mod row;
 mod search;
 pub use search::Residency;
@@ -97,6 +99,7 @@ pub struct Preparation {
 #[derive(Default, Debug)]
 pub struct Stats {
     pub learned: Learned,
+    pub links: LinkWork,
     pub lookahead: Lookahead,
     pub work: Work,
     pub events: [u64; 2],
@@ -154,6 +157,7 @@ pub struct Navigator<'a, const JOINT: bool> {
     reuse: Reuse,
     guard: Option<Guard>,
     learning: Option<(Learning, usize)>,
+    routing: Option<(Routing, usize)>,
 }
 
 impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
@@ -186,6 +190,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
             reuse: Reuse::Separate,
             guard: None,
             learning: None,
+            routing: None,
         })
     }
 
@@ -246,6 +251,12 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
         Ok(self)
     }
 
+    /// Configure a query-local partial inverse for unit posting edges.
+    pub fn routes(mut self, policy: Routing, cap: usize) -> Self {
+        self.routing = Some((policy, cap));
+        self
+    }
+
     fn has_predicate(&self, p: u64, work: &mut Work) -> bool {
         if self.db.core.terminals.is_none() {
             self.db.core.domain[1].lookup(p, work).is_some()
@@ -277,6 +288,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
 /// This is a logical cap. Byte and RSS observations require a separate meter.
 struct Budget {
     memo: Option<memo::Memo>,
+    links: Option<links::Links>,
     used: usize,
     limit: usize,
 }
@@ -288,6 +300,7 @@ impl Budget {
             limit,
             used: 0,
             memo: None,
+            links: None,
         }
     }
 

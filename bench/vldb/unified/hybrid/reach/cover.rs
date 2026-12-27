@@ -83,7 +83,7 @@ impl Frontier {
         let mut heads = Heads::open(nav, order, Some(prefix), stats);
         let mut changed = false;
         let mut enqueue = false;
-        while let Some(head) = heads.next(nav, order, stats) {
+        while let Some(head) = heads.next(nav, order, budget, stats) {
             let cost = &mut stats.lookahead;
             cost.heads += 1;
             match self.promises.entry(head) {

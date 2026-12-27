@@ -2,7 +2,8 @@
 //! preparation, one complete product and every charge, including refusal.
 use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
 use crate::succinct::hybrid::reach::{
-    Guard, Learning, Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
+    Guard, Learning, Navigator, Preparation, Projection, Reuse, Routing, Schedule, Seed, Stats,
+    Support,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -32,6 +33,8 @@ struct Request {
     guard: Option<String>,
     #[serde(default)]
     learn: Option<(String, usize)>,
+    #[serde(default)]
+    routes: Option<(String, usize)>,
     owner_keys: usize,
     records: usize,
 }
@@ -135,6 +138,19 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             *bytes,
         )),
     };
+    let routing = match &request.routes {
+        None => None,
+        Some((name, bytes)) => Some((
+            match name.as_str() {
+                "local" => Routing::Local,
+                "both" => Routing::Both,
+                "empty" => Routing::Empty,
+                "delayed" => Routing::Delayed,
+                _ => return Err(invalid("unknown route policy")),
+            },
+            *bytes,
+        )),
+    };
     let now = Instant::now();
     let db = Fibers::<J>::open(&fs::read(&args[2])?)?;
     let open = now.elapsed().as_nanos();
@@ -144,6 +160,10 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     let nav = match learning {
         Some((policy, bytes)) => nav.and_then(|nav| nav.learn(policy, bytes)),
         None => nav,
+    };
+    let nav = match routing {
+        None => nav,
+        Some((mode, bytes)) => nav.map(|n| n.routes(mode, bytes)),
     };
     let prepare = now.elapsed().as_nanos();
     let mut out = json!({
@@ -218,6 +238,16 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "probes":counters.gap_probes,
                     "skipped_aliases":counters.skipped_aliases,
                     "direct_heads":counters.direct_heads
+                });
+            }
+            if let Some(spec) = &request.routes {
+                let z = &counters.links;
+                out["links"] = json!({
+                    "requested":spec, "lookups":z.lookups, "hits":z.hits,
+                    "inverse_hits":z.inverse_hits, "installed":z.installed,
+                    "seeded":z.seeded, "replaced":z.replaced, "skipped":z.skipped,
+                    "refused":z.refused, "payload_bytes":z.payload_bytes,
+                    "capacity_bytes":z.capacity_bytes,
                 });
             }
             if let Some(spec) = &request.learn {

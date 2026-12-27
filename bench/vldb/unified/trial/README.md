@@ -359,3 +359,39 @@ A single direct answer can require looking through a high-degree
 successor. The hub test charges 128 new entries in just one round.
 A 64-record cap admits First and rejects Cover. The experiment makes
 no bound on extra probes relative to an early-stopping search.
+
+### Reusing both positions of a decoded edge
+
+For an opt-in experiment on flat posting lists set `"positions":true`
+and `"routes":["both",131072]` on a reach request. This cache lives
+for one count. The cap covers the two arrays of cells together, and is
+independent of `learn`, the logical record limit and process RSS.
+
+Consider a physical posting (s, p, o). A forward decode at position i
+already determines its terminal position j. A reverse decode at j
+recovers i. The two positions are global across predicates within their
+respective directions. A forward miss writes o at i and can also write s
+at j. A reverse miss does the converse. Each ID is a physical list head.
+A lookup leaves alias enumeration, positive-return tests and payments
+to the original operator. Only an actual read can populate either cell.
+
+* `local` installs only the requested endpoint.
+* `both` also installs its mate, replacing any colliding entry.
+* `empty` installs the mate only into a vacant cell.
+* `delayed` serves 1,024 physical positions without a table, then
+  follows `both`.
+
+Each direction has the same power-of-two slot count S. For position
+i the address selects i modulo S. A 32-bit cell stores one provenance
+bit, an exact endpoint delta against the smallest role ID and the full
+quotient floor(i / S) plus one. Zero denotes vacancy. A matching tag and
+slot therefore identify a single position, even when several positions
+compete for that slot. A tag mismatch, an unrepresentable value or a
+failed allocation falls back to ordinary decoding. The two directions
+can have different delta widths. Non-flat lists use the existing cursor.
+
+The `links` report separates hits on partner installations from all
+hits. A hit should save exactly one decoded head. It does not remove a
+logical arrival. Compare identical schedules and charge setup, reads,
+replacement and memory even on inputs with no hits. Omitting `routes`
+retains the existing path. No persisted relation or server option changes.
