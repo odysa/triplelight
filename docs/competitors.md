@@ -1,6 +1,6 @@
 # Comparing TripleLight with other engines
 
-The three timing charts compare historical configurations on **the same answers within each group**.
+The three historical timing charts compare configurations on **the same answers within each group**.
 Each timing includes a call only when every configuration in that group returned an answer
 that passed its strict check. The counts keep every assignment, including failures.
 The groups use different graphs, result formats and tests. Their timings cannot be pooled.
@@ -10,6 +10,7 @@ p50 and the line ends at p99. Percentiles use nearest ranks. Small samples often
 maximum at p95 or p99. The [paired chart](#paired-runs-on-larger-graphs) uses time ratios.
 See [coverage by interface](#coverage-by-interface) for the full set of systems.
 The [grouped count comparison](#grouped-counts-over-http) uses a separate HTTP workload.
+For a direct Oxigraph comparison, see [first and repeated BSBM Explore calls](#bsbm-explore-with-oxigraph).
 
 ## Embedded queries
 
@@ -119,6 +120,20 @@ the changed projections only. The Rust measurements in this study use TripleLigh
 A [different Oxigraph run](../bench/results/wd-linux-oxigraph-01/README.md) failed its
 WDBench graph check before issuing a workload request. The [seven WDBench policies](experimental-evidence.md#seven-direction-policies)
 all use TripleLight.
+
+## BSBM Explore with Oxigraph
+
+The [paired charts](../bench/results/bsbm-peer-01/figures/README.md) show the same 20 captured
+SELECTs in two process orders. All 480 Explore calls per interface passed the strict checks.
+TripleLight had the lower warm median for every label in both pairs. Oxigraph took less time
+on most first calls and used less memory by each interface’s measure.
+
+The [Rust query clock](../bench/results/bsbm-peer-01/owned/README.md) ends at owned results.
+Oxigraph time divided by TripleLight time was 6.079 and 5.760 for summed query times
+in the two pairs. The [whole worker ratios](../bench/results/bsbm-peer-01/README.md#query-time-and-process-time)
+were 1.728 and 1.615. [HTTP](../bench/results/bsbm-peer-01/http/README.md) includes the
+complete response. Its separate Shapes panel retained 12 lexical disagreements on Q3.
+These pairs use a different schedule from the six-block comparison below.
 
 ## Paired runs on larger graphs
 

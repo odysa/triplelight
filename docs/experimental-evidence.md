@@ -32,7 +32,7 @@ The [mapping](../bench/vldb/wdbench/README.md) replaces 55 objects affecting 56 
 indexes, dictionary and manifest occupy 26,451,598,094 logical bytes, or 21.1011 bytes per triple.
 This one build took 1,787.28 seconds. Input, scratch and logs are extra.
 
-Each run attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB cache and a
+Each full pass attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB cache and a
 1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
 and 32 MiB. The primary V3 reference covers 1,249 queries.
 
@@ -56,6 +56,28 @@ on the remaining 1,232. The timed passes had no dispatch trace. Compare
 within an interface. The [release check](../bench/results/wd-directions-01/README.md#verify-the-release)
 verifies the records and regenerates the diagram.
 [Separate checks](#checking-wdbench-answers-and-traces) examine activation and answer verification.
+
+### Ten selected path queries
+
+An earlier observer found eligible pairs of bound endpoints in [ten queries](../bench/vldb/wdbench/paired_cases/crj.json).
+The [rotation study](../bench/results/wd-rotations-01/README.md) used a different revision and
+raised the output limits to one million rows and 512 MiB. Each policy occupied each of seven
+slots once per interface. All [196 sessions](../bench/results/wd-rotations-01/protocol.md)
+started fresh processes. Cold starts had no resident pages in the six monitored files before
+launch. The runner skipped eviction before repeats.
+
+![In each panel the baseline matched 63 of 70 attempts at 0.085–0.086 verified queries per second. Each opt-in policy matched 70 of 70 at 0.375–0.489 per second.](../bench/results/wd-rotations-01/throughput.svg)
+
+[Verified throughput](../bench/results/wd-rotations-01/throughput.md) divides matches by total
+session time, including startup, answer checks and all 28 baseline timeouts on `c2rpqs/143`.
+Each successful answer to that query had 709,993 rows. The baseline omitted `--crj`.
+The timed sessions did not record operator dispatch. Replay uses the recorded V3 grades.
+
+[Paired latency](../bench/results/wd-rotations-01/report.md) uses the nine queries every policy
+answered correctly in every block. For cold Rust IDs, the geometric mean of seven block ratios
+of heuristic time to meeting time was 1.002 on those nine and [0.988 on all ten](../bench/results/wd-rotations-01/sensitivity.tsv)
+in a post hoc check. Both are close to parity. This selected panel cannot predict performance
+across all 2,658 queries.
 
 ### Combined policies
 
@@ -85,6 +107,7 @@ Run these offline checks from the root of a full checkout with Bash and Python 3
 bash bench/vldb/wdbench/w1_replay.sh
 bash bench/vldb/wdbench/w4_replay.sh
 bash bench/results/wd-directions-01/check.sh
+bash bench/results/wd-rotations-01/check.sh
 ```
 
 The [Oxigraph 0.5.14 control](../bench/results/wd-linux-oxigraph-01/README.md) had 39,672 fewer
@@ -132,6 +155,20 @@ python3 -IB bench/results/wd-activation-01/replay.py
 python3 -IB bench/results/wd-tape-01/replay.py
 python3 -IB bench/results/wd-recovery-01/verify.py
 ```
+
+### Opt-in prices for shared reads
+
+With the [six newer policies](../bench/vldb/wdbench/paired_subset.md#fixed-width-bids-for-two-way-search),
+roots searching in the same direction can reuse a posting read. A result shared by
+`k` roots counts as one distinct position (**U**) and `k` deliveries (**E**). The scheduler
+charges a private price per delivery and a shared price once. These prices guide traversal.
+They do not estimate time.
+
+In the [subset runner](../bench/vldb/wdbench/paired_subset.md#package-and-run), compare
+`--crj calibrated0-meeting` with `--crj calibrated-meeting`. Both reuse reads and allow
+the two frontiers to meet. The first sets the shared price to zero. The second uses distinct
+endpoint counts. Omit `--crj` for the default. The full passes and ten-query rotations
+predate these policies.
 
 ## Reachability and grouped counts
 
@@ -233,6 +270,12 @@ python3 -IB bench/results/matched-readers-01/replay.py A119 --view pairs
 ## Cross-engine comparisons
 
 [View the charts, full counts and first-call results](competitors.md).
+
+The [BSBM Explore comparison](../bench/results/bsbm-peer-01/README.md) separates
+[owned Rust rows](../bench/results/bsbm-peer-01/figures/README.md#embedded-rust)
+from [HTTP responses](../bench/results/bsbm-peer-01/figures/README.md#loopback-http).
+The [opening measurements](../bench/results/bsbm-peer-01/startup/README.md)
+reconcile the same Rust workers, adding no new starts.
 
 The [eight embedded suites](../bench/results/embedded-controls-01/README.md) retain 792 assignments
 across implementations and layouts. Of these, 752 matched strictly, 32 differed, four failed

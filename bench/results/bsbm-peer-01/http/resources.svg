@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="616" viewBox="0 0 1160 616" role="img" aria-labelledby="title desc">
+<title id="title">Loopback HTTP · storage and memory by start</title><desc id="desc">Bars start at zero. Each metric uses the same scale across panels. Oxigraph build RSS is the higher stage peak.</desc>
+<g font-family="DejaVu Sans, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0.00" y="0.00" width="1160.00" height="616.00" fill="#ffffff"/>
+<text x="32.00" y="40.00" text-anchor="start" fill="#142e45" font-size="24" font-weight="bold">Loopback HTTP · storage and memory by start</text>
+<text x="33.00" y="68.00" text-anchor="start" fill="#435d70" font-size="15">Bars start at zero. Each metric uses the same scale across panels. Oxigraph build RSS is the higher stage peak.</text>
+<text x="37.00" y="115.00" text-anchor="start" fill="#435d70" font-size="14" font-weight="bold">Start order</text>
+<text x="230.00" y="101.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Store</text>
+<text x="230.00" y="121.00" text-anchor="start" fill="#435d70" font-size="13">bytes / triple</text>
+<text x="458.00" y="101.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Preparation</text>
+<text x="458.00" y="121.00" text-anchor="start" fill="#435d70" font-size="13">M triples / s</text>
+<text x="686.00" y="101.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Build peak RSS</text>
+<text x="686.00" y="121.00" text-anchor="start" fill="#435d70" font-size="13">MiB</text>
+<text x="914.00" y="101.00" text-anchor="start" fill="#142e45" font-size="14" font-weight="bold">Sampled server RSS</text>
+<text x="914.00" y="121.00" text-anchor="start" fill="#435d70" font-size="13">MiB</text>
+<rect x="26.00" y="138.00" width="1108.00" height="32.00" fill="#142e45"/>
+<text x="37.00" y="160.00" text-anchor="start" fill="#ffffff" font-size="15" font-weight="bold">Explore    ·    10,102,032 triples</text>
+<text x="38.00" y="193.00" text-anchor="start" fill="#435d70" font-size="13">Pair 1</text>
+<text x="99.00" y="193.00" text-anchor="start" fill="#006e68" font-size="15" font-weight="bold">TripleLight</text>
+<rect x="230.00" y="181.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="181.00" width="23.90" height="12.00" fill="#006e68"/>
+<text x="428.00" y="193.00" text-anchor="end" fill="#142e45" font-size="14">35.35</text>
+<rect x="458.00" y="181.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="181.00" width="53.44" height="12.00" fill="#006e68"/>
+<text x="656.00" y="193.00" text-anchor="end" fill="#142e45" font-size="14">1.149</text>
+<rect x="686.00" y="181.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="181.00" width="29.52" height="12.00" fill="#006e68"/>
+<text x="884.00" y="193.00" text-anchor="end" fill="#142e45" font-size="14">748.5</text>
+<rect x="914.00" y="181.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="181.00" width="78.84" height="12.00" fill="#006e68"/>
+<text x="1112.00" y="193.00" text-anchor="end" fill="#142e45" font-size="14">225.6</text>
+<rect x="26.00" y="208.00" width="1108.00" height="38.00" fill="#f1f6fa"/>
+<text x="38.00" y="231.00" text-anchor="start" fill="#435d70" font-size="13">Pair 1</text>
+<text x="99.00" y="231.00" text-anchor="start" fill="#794176" font-size="15" font-weight="bold">Oxigraph</text>
+<rect x="230.00" y="219.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="219.00" width="126.00" height="12.00" fill="#794176"/>
+<text x="428.00" y="231.00" text-anchor="end" fill="#142e45" font-size="14">186.39</text>
+<rect x="458.00" y="219.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="219.00" width="11.99" height="12.00" fill="#794176"/>
+<text x="656.00" y="231.00" text-anchor="end" fill="#142e45" font-size="14">0.258</text>
+<rect x="686.00" y="219.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="219.00" width="126.00" height="12.00" fill="#794176"/>
+<text x="884.00" y="231.00" text-anchor="end" fill="#142e45" font-size="14">3194.4</text>
+<rect x="914.00" y="219.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="219.00" width="23.29" height="12.00" fill="#794176"/>
+<text x="1112.00" y="231.00" text-anchor="end" fill="#142e45" font-size="14">66.7</text>
+<text x="38.00" y="269.00" text-anchor="start" fill="#435d70" font-size="13">Pair 2</text>
+<text x="99.00" y="269.00" text-anchor="start" fill="#794176" font-size="15" font-weight="bold">Oxigraph</text>
+<rect x="230.00" y="257.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="257.00" width="126.00" height="12.00" fill="#794176"/>
+<text x="428.00" y="269.00" text-anchor="end" fill="#142e45" font-size="14">186.39</text>
+<rect x="458.00" y="257.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="257.00" width="11.76" height="12.00" fill="#794176"/>
+<text x="656.00" y="269.00" text-anchor="end" fill="#142e45" font-size="14">0.253</text>
+<rect x="686.00" y="257.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="257.00" width="125.57" height="12.00" fill="#794176"/>
+<text x="884.00" y="269.00" text-anchor="end" fill="#142e45" font-size="14">3183.5</text>
+<rect x="914.00" y="257.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="257.00" width="23.10" height="12.00" fill="#794176"/>
+<text x="1112.00" y="269.00" text-anchor="end" fill="#142e45" font-size="14">66.1</text>
+<rect x="26.00" y="284.00" width="1108.00" height="38.00" fill="#f1f6fa"/>
+<text x="38.00" y="307.00" text-anchor="start" fill="#435d70" font-size="13">Pair 2</text>
+<text x="99.00" y="307.00" text-anchor="start" fill="#006e68" font-size="15" font-weight="bold">TripleLight</text>
+<rect x="230.00" y="295.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="295.00" width="23.90" height="12.00" fill="#006e68"/>
+<text x="428.00" y="307.00" text-anchor="end" fill="#142e45" font-size="14">35.35</text>
+<rect x="458.00" y="295.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="295.00" width="53.50" height="12.00" fill="#006e68"/>
+<text x="656.00" y="307.00" text-anchor="end" fill="#142e45" font-size="14">1.150</text>
+<rect x="686.00" y="295.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="295.00" width="29.26" height="12.00" fill="#006e68"/>
+<text x="884.00" y="307.00" text-anchor="end" fill="#142e45" font-size="14">741.8</text>
+<rect x="914.00" y="295.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="295.00" width="76.08" height="12.00" fill="#006e68"/>
+<text x="1112.00" y="307.00" text-anchor="end" fill="#142e45" font-size="14">217.7</text>
+<rect x="26.00" y="345.00" width="1108.00" height="32.00" fill="#142e45"/>
+<text x="37.00" y="367.00" text-anchor="start" fill="#ffffff" font-size="15" font-weight="bold">Shapes    ·    9,207,080 triples</text>
+<text x="38.00" y="400.00" text-anchor="start" fill="#435d70" font-size="13">Pair 1</text>
+<text x="99.00" y="400.00" text-anchor="start" fill="#006e68" font-size="15" font-weight="bold">TripleLight</text>
+<rect x="230.00" y="388.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="388.00" width="9.03" height="12.00" fill="#006e68"/>
+<text x="428.00" y="400.00" text-anchor="end" fill="#142e45" font-size="14">13.35</text>
+<rect x="458.00" y="388.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="388.00" width="123.65" height="12.00" fill="#006e68"/>
+<text x="656.00" y="400.00" text-anchor="end" fill="#142e45" font-size="14">2.658</text>
+<rect x="686.00" y="388.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="388.00" width="19.29" height="12.00" fill="#006e68"/>
+<text x="884.00" y="400.00" text-anchor="end" fill="#142e45" font-size="14">489.0</text>
+<rect x="914.00" y="388.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="388.00" width="126.00" height="12.00" fill="#006e68"/>
+<text x="1112.00" y="400.00" text-anchor="end" fill="#142e45" font-size="14">360.6</text>
+<rect x="26.00" y="415.00" width="1108.00" height="38.00" fill="#f1f6fa"/>
+<text x="38.00" y="438.00" text-anchor="start" fill="#435d70" font-size="13">Pair 1</text>
+<text x="99.00" y="438.00" text-anchor="start" fill="#794176" font-size="15" font-weight="bold">Oxigraph</text>
+<rect x="230.00" y="426.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="426.00" width="93.78" height="12.00" fill="#794176"/>
+<text x="428.00" y="438.00" text-anchor="end" fill="#142e45" font-size="14">138.72</text>
+<rect x="458.00" y="426.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="426.00" width="13.50" height="12.00" fill="#794176"/>
+<text x="656.00" y="438.00" text-anchor="end" fill="#142e45" font-size="14">0.290</text>
+<rect x="686.00" y="426.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="426.00" width="110.86" height="12.00" fill="#794176"/>
+<text x="884.00" y="438.00" text-anchor="end" fill="#142e45" font-size="14">2810.6</text>
+<rect x="914.00" y="426.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="426.00" width="78.95" height="12.00" fill="#794176"/>
+<text x="1112.00" y="438.00" text-anchor="end" fill="#142e45" font-size="14">225.9</text>
+<text x="38.00" y="476.00" text-anchor="start" fill="#435d70" font-size="13">Pair 2</text>
+<text x="99.00" y="476.00" text-anchor="start" fill="#794176" font-size="15" font-weight="bold">Oxigraph</text>
+<rect x="230.00" y="464.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="464.00" width="93.78" height="12.00" fill="#794176"/>
+<text x="428.00" y="476.00" text-anchor="end" fill="#142e45" font-size="14">138.72</text>
+<rect x="458.00" y="464.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="464.00" width="13.22" height="12.00" fill="#794176"/>
+<text x="656.00" y="476.00" text-anchor="end" fill="#142e45" font-size="14">0.284</text>
+<rect x="686.00" y="464.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="464.00" width="107.07" height="12.00" fill="#794176"/>
+<text x="884.00" y="476.00" text-anchor="end" fill="#142e45" font-size="14">2714.5</text>
+<rect x="914.00" y="464.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="464.00" width="80.03" height="12.00" fill="#794176"/>
+<text x="1112.00" y="476.00" text-anchor="end" fill="#142e45" font-size="14">229.0</text>
+<rect x="26.00" y="491.00" width="1108.00" height="38.00" fill="#f1f6fa"/>
+<text x="38.00" y="514.00" text-anchor="start" fill="#435d70" font-size="13">Pair 2</text>
+<text x="99.00" y="514.00" text-anchor="start" fill="#006e68" font-size="15" font-weight="bold">TripleLight</text>
+<rect x="230.00" y="502.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="230.00" y="502.00" width="9.03" height="12.00" fill="#006e68"/>
+<text x="428.00" y="514.00" text-anchor="end" fill="#142e45" font-size="14">13.35</text>
+<rect x="458.00" y="502.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="458.00" y="502.00" width="126.00" height="12.00" fill="#006e68"/>
+<text x="656.00" y="514.00" text-anchor="end" fill="#142e45" font-size="14">2.709</text>
+<rect x="686.00" y="502.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="686.00" y="502.00" width="18.83" height="12.00" fill="#006e68"/>
+<text x="884.00" y="514.00" text-anchor="end" fill="#142e45" font-size="14">477.4</text>
+<rect x="914.00" y="502.00" width="126.00" height="12.00" fill="#e1e9ef"/>
+<rect x="914.00" y="502.00" width="124.49" height="12.00" fill="#006e68"/>
+<text x="1112.00" y="514.00" text-anchor="end" fill="#142e45" font-size="14">356.3</text>
+<text x="35.00" y="559.00" text-anchor="start" fill="#435d70" font-size="14">Preparation includes Oxigraph optimize. TripleLight verification is separate. Store size sums regular-file lengths.</text>
+<text x="35.00" y="585.00" text-anchor="start" fill="#435d70" font-size="14">Server RSS is the largest observation after a three-call group. A higher instantaneous peak may have occurred.</text>
+</g>
+</svg>

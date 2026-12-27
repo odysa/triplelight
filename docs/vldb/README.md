@@ -90,6 +90,9 @@ historical observer and the timed worker separate when attributing
 the change in request time.
 [Separate diagnostics](../experimental-evidence.md#checking-wdbench-answers-and-traces)
 show how recorder and response limits affected those ten queries.
+In [seven rotations](../experimental-evidence.md#ten-selected-path-queries)
+with higher output limits, throughput covers all ten selected queries.
+The primary paired latency comparison covers the nine that every policy answered.
 
 The unified comparison is in progress. Data from earlier prototypes
 remain tied to their measured revisions. A control called `main` in

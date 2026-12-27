@@ -1,0 +1,501 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1180" viewBox="0 0 1160 1180" role="img" aria-labelledby="title description">
+<title id="title">BSBM Explore · Rust-owned results</title><desc id="description">Oxigraph divided by TripleLight. 20 of 20 labels qualified. Warm uses the median of calls three through six per label and start. Each ratio requires four healthy starts, 24 exact Jena ARQ matches for the label and positive times. A dash means unavailable. First call, 24 lower for Oxigraph, 16 for TripleLight, 0 tied and 0 missing. Warm median, 0 lower for Oxigraph, 40 for TripleLight, 0 tied and 0 missing. Sum of six calls, 18 lower for Oxigraph, 22 for TripleLight, 0 tied and 0 missing. Explore    ·    480 matched    ·    0 rejected    ·    0 timed out    ·    0 blocked    ·    0 unpaired exports    ·    0 other errors. TripleLight first, 40 qualified calls, p50 5.311 and p95 33.174 ms. TripleLight warm, 160 qualified calls, p50 0.163 and p95 2.693 ms. Oxigraph first, 40 qualified calls, p50 1.125 and p95 107.921 ms. Oxigraph warm, 160 qualified calls, p50 0.742 and p95 100.901 ms. Owner peak RSS in Explore, pair 1 TripleLight 153.9 MiB, pair 1 Oxigraph 66.4 MiB, pair 2 Oxigraph 66.4 MiB, pair 2 TripleLight 154.1 MiB. Embedded Rust time includes parsing and materializing owned rows. Peak RSS spans opening, queries, exports and teardown. First means call one per label in each process. Earlier requests and count checks may have warmed the cache. A separate worker checks the count twice per start. Export and result destruction fall outside the query timer.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1160" height="1180" rx="0" fill="white"/>
+<text x="28" y="43" font-size="31" fill="#142e42" font-weight="700" text-anchor="start">BSBM Explore · Rust-owned results</text>
+<text x="1132" y="41" font-size="17" fill="#425a6d" font-weight="600" text-anchor="end">20/20 captured SELECTs qualified · 480 scheduled calls</text>
+<text x="28" y="77" font-size="18" fill="#142e42" font-weight="700" text-anchor="start">Time ratio   ·   Oxigraph / TripleLight</text>
+<text x="393" y="77" font-size="17" fill="#963600" font-weight="700" text-anchor="start">Below 1 favors Oxigraph</text>
+<text x="661" y="77" font-size="17" fill="#00635c" font-weight="700" text-anchor="start">Above 1 favors TripleLight</text>
+<text x="1132" y="77" font-size="16" fill="#425a6d" font-weight="400" text-anchor="end">1 = equal time</text>
+<rect x="28" y="99" width="358" height="75" rx="9" fill="#142e42"/>
+<text x="43" y="126" font-size="18" fill="white" font-weight="700" text-anchor="start">First call</text>
+<text x="370" y="126" font-size="15" fill="#c2d6e8" font-weight="400" text-anchor="end">40/40 ratios</text>
+<text x="43" y="156" font-size="17" fill="#ffd1a8" font-weight="700" text-anchor="start">Oxigraph 24</text>
+<text x="169" y="156" font-size="17" fill="#86ead7" font-weight="700" text-anchor="start">TripleLight 16</text>
+<text x="369" y="156" font-size="15" fill="white" font-weight="400" text-anchor="end">Ties 0</text>
+<rect x="401" y="99" width="358" height="75" rx="9" fill="#142e42"/>
+<text x="416" y="126" font-size="18" fill="white" font-weight="700" text-anchor="start">Warm median</text>
+<text x="743" y="126" font-size="15" fill="#c2d6e8" font-weight="400" text-anchor="end">40/40 ratios</text>
+<text x="416" y="156" font-size="17" fill="#ffd1a8" font-weight="700" text-anchor="start">Oxigraph 0</text>
+<text x="542" y="156" font-size="17" fill="#86ead7" font-weight="700" text-anchor="start">TripleLight 40</text>
+<text x="742" y="156" font-size="15" fill="white" font-weight="400" text-anchor="end">Ties 0</text>
+<rect x="774" y="99" width="358" height="75" rx="9" fill="#142e42"/>
+<text x="789" y="126" font-size="18" fill="white" font-weight="700" text-anchor="start">Sum of six calls</text>
+<text x="1116" y="126" font-size="15" fill="#c2d6e8" font-weight="400" text-anchor="end">40/40 ratios</text>
+<text x="789" y="156" font-size="17" fill="#ffd1a8" font-weight="700" text-anchor="start">Oxigraph 18</text>
+<text x="915" y="156" font-size="17" fill="#86ead7" font-weight="700" text-anchor="start">TripleLight 22</text>
+<text x="1115" y="156" font-size="15" fill="white" font-weight="400" text-anchor="end">Ties 0</text>
+<circle cx="34" cy="201" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<text x="48" y="206" font-size="16" fill="#142e42" font-weight="400" text-anchor="start">First call per label</text>
+<path d="M225 196l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="239" y="206" font-size="16" fill="#142e42" font-weight="400" text-anchor="start">Warm median of calls 3–6</text>
+<text x="491" y="206" font-size="16" fill="#425a6d" font-weight="400" text-anchor="start">Counts show which engine took less time per label and pair.</text>
+<text x="29" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="start">Label</text>
+<text x="32" y="295" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q001</text>
+<rect x="28" y="301" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="318" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q002</text>
+<text x="32" y="341" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q003</text>
+<rect x="28" y="347" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="364" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q004</text>
+<text x="32" y="387" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q005</text>
+<rect x="28" y="393" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="410" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q006</text>
+<text x="32" y="433" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q007</text>
+<rect x="28" y="439" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="456" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q008</text>
+<text x="32" y="479" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q009</text>
+<rect x="28" y="485" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="502" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q010</text>
+<text x="32" y="525" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q011</text>
+<rect x="28" y="531" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="548" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q012</text>
+<text x="32" y="571" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q013</text>
+<rect x="28" y="577" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="594" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q014</text>
+<text x="32" y="617" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q015</text>
+<rect x="28" y="623" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="640" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q016</text>
+<text x="32" y="663" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q019</text>
+<rect x="28" y="669" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="686" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q022</text>
+<text x="32" y="709" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q023</text>
+<rect x="28" y="715" width="1104" height="23" rx="0" fill="#f2f6f9"/>
+<text x="32" y="732" font-size="16" fill="#142e42" font-weight="600" text-anchor="start">q024</text>
+<text x="101" y="238" font-size="18" fill="#142e42" font-weight="700" text-anchor="start">Pair 1 · TripleLight then Oxigraph</text>
+<text x="588" y="238" font-size="15" fill="#425a6d" font-weight="400" text-anchor="end">Log scale</text>
+<rect x="96" y="278" width="112.19999999999999" height="460" rx="0" fill="#fff2e7"/>
+<rect x="208.2" y="278" width="165.8" height="460" rx="0" fill="#e4f5f0"/>
+<text x="101.0" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">0.0625</text>
+<rect x="100.3" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="154.6" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">0.25</text>
+<rect x="153.9" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="208.2" y="264" font-size="14" fill="#142e42" font-weight="700" text-anchor="middle">1</text>
+<rect x="207.5" y="278" width="1.4" height="460" rx="0" fill="#586e80"/>
+<text x="261.8" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">4</text>
+<rect x="261.1" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="315.4" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">16</text>
+<rect x="314.7" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="369.0" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">64</text>
+<rect x="368.3" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="445" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="end">First</text>
+<text x="515" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="end">Warm</text>
+<text x="588" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="end">All six</text>
+<g><title>q001, pair 1. First call 1.22, Warm median 10.86, Sum of six calls 2.67</title>
+<path d="M215.98 289L300.41 289" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="215.98" cy="289" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M300.41 284l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="295" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.22</text>
+<text x="515" y="295" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">10.86</text>
+<text x="588" y="295" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">2.67</text>
+</g>
+<g><title>q002, pair 1. First call 0.12, Warm median 3.82, Sum of six calls 0.37</title>
+<path d="M127.4 312L260.02 312" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="127.4" cy="312" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M260.02 307l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="318" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.12</text>
+<text x="515" y="318" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.82</text>
+<text x="588" y="318" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.37</text>
+</g>
+<g><title>q003, pair 1. First call 0.12, Warm median 4.39, Sum of six calls 0.46</title>
+<path d="M124.91 335L265.37 335" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="124.91" cy="335" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M265.37 330l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="341" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.12</text>
+<text x="515" y="341" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.39</text>
+<text x="588" y="341" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.46</text>
+</g>
+<g><title>q004, pair 1. First call 1.83, Warm median 10.10, Sum of six calls 4.35</title>
+<path d="M231.62 358L297.61 358" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="231.62" cy="358" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M297.61 353l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="364" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.83</text>
+<text x="515" y="364" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">10.10</text>
+<text x="588" y="364" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.35</text>
+</g>
+<g><title>q005, pair 1. First call 0.09, Warm median 3.79, Sum of six calls 0.37</title>
+<path d="M116.97 381L259.71 381" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="116.97" cy="381" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M259.71 376l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="387" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="515" y="387" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.79</text>
+<text x="588" y="387" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.37</text>
+</g>
+<g><title>q006, pair 1. First call 0.09, Warm median 4.50, Sum of six calls 0.37</title>
+<path d="M114.82 404L266.33 404" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="114.82" cy="404" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M266.33 399l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="410" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="515" y="410" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.50</text>
+<text x="588" y="410" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.37</text>
+</g>
+<g><title>q007, pair 1. First call 1.06, Warm median 17.67, Sum of six calls 3.58</title>
+<path d="M210.5 427L319.25 427" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="210.5" cy="427" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M319.25 422l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="433" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.06</text>
+<text x="515" y="433" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">17.67</text>
+<text x="588" y="433" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.58</text>
+</g>
+<g><title>q008, pair 1. First call 0.09, Warm median 3.72, Sum of six calls 0.38</title>
+<path d="M116.36 450L258.99 450" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="116.36" cy="450" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M258.99 445l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="456" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="515" y="456" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.72</text>
+<text x="588" y="456" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.38</text>
+</g>
+<g><title>q009, pair 1. First call 0.09, Warm median 3.58, Sum of six calls 0.36</title>
+<path d="M115.1 473L257.47 473" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="115.1" cy="473" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M257.47 468l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="479" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="515" y="479" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.58</text>
+<text x="588" y="479" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.36</text>
+</g>
+<g><title>q010, pair 1. First call 2.90, Warm median 40.71, Sum of six calls 10.62</title>
+<path d="M249.39 496L351.51 496" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="249.39" cy="496" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M351.51 491l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="502" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">2.90</text>
+<text x="515" y="502" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">40.71</text>
+<text x="588" y="502" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">10.62</text>
+</g>
+<g><title>q011, pair 1. First call 0.47, Warm median 3.58, Sum of six calls 1.14</title>
+<path d="M178.72 519L257.52 519" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="178.72" cy="519" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M257.52 514l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="525" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.47</text>
+<text x="515" y="525" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.58</text>
+<text x="588" y="525" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.14</text>
+</g>
+<g><title>q012, pair 1. First call 0.39, Warm median 5.87, Sum of six calls 1.26</title>
+<path d="M171.52 542L276.6 542" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="171.52" cy="542" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M276.6 537l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="548" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.39</text>
+<text x="515" y="548" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">5.87</text>
+<text x="588" y="548" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.26</text>
+</g>
+<g><title>q013, pair 1. First call 3.25, Warm median 39.27, Sum of six calls 12.18</title>
+<path d="M253.81 565L350.12 565" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="253.81" cy="565" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M350.12 560l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="571" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.25</text>
+<text x="515" y="571" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">39.27</text>
+<text x="588" y="571" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">12.18</text>
+</g>
+<g><title>q014, pair 1. First call 0.29, Warm median 3.00, Sum of six calls 0.98</title>
+<path d="M160.93 588L250.69 588" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="160.93" cy="588" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M250.69 583l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="594" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.29</text>
+<text x="515" y="594" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.00</text>
+<text x="588" y="594" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.98</text>
+</g>
+<g><title>q015, pair 1. First call 0.32, Warm median 3.62, Sum of six calls 1.02</title>
+<path d="M163.86 611L257.93 611" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="163.86" cy="611" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M257.93 606l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="617" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.32</text>
+<text x="515" y="617" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.62</text>
+<text x="588" y="617" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.02</text>
+</g>
+<g><title>q016, pair 1. First call 0.16, Warm median 4.07, Sum of six calls 0.64</title>
+<path d="M136.43 634L262.49 634" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="136.43" cy="634" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M262.49 629l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="640" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.16</text>
+<text x="515" y="640" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.07</text>
+<text x="588" y="640" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.64</text>
+</g>
+<g><title>q019, pair 1. First call 0.18, Warm median 3.77, Sum of six calls 0.69</title>
+<path d="M142.54 657L259.47 657" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="142.54" cy="657" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M259.47 652l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="663" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.18</text>
+<text x="515" y="663" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.77</text>
+<text x="588" y="663" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.69</text>
+</g>
+<g><title>q022, pair 1. First call 2.42, Warm median 5.03, Sum of six calls 3.94</title>
+<path d="M242.41 680L270.63 680" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="242.41" cy="680" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M270.63 675l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="686" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">2.42</text>
+<text x="515" y="686" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">5.03</text>
+<text x="588" y="686" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.94</text>
+</g>
+<g><title>q023, pair 1. First call 2.50, Warm median 5.36, Sum of six calls 4.05</title>
+<path d="M243.58 703L273.08 703" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="243.58" cy="703" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M273.08 698l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="709" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">2.50</text>
+<text x="515" y="709" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">5.36</text>
+<text x="588" y="709" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.05</text>
+</g>
+<g><title>q024, pair 1. First call 4.92, Warm median 3.97, Sum of six calls 4.36</title>
+<path d="M269.81 721L261.54 731" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="269.81" cy="721" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M261.54 726l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="445" y="732" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.92</text>
+<text x="515" y="732" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.97</text>
+<text x="588" y="732" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.36</text>
+</g>
+<text x="633" y="238" font-size="18" fill="#142e42" font-weight="700" text-anchor="start">Pair 2 · Oxigraph then TripleLight</text>
+<text x="1120" y="238" font-size="15" fill="#425a6d" font-weight="400" text-anchor="end">Log scale</text>
+<rect x="628" y="278" width="112.20000000000005" height="460" rx="0" fill="#fff2e7"/>
+<rect x="740.2" y="278" width="165.79999999999995" height="460" rx="0" fill="#e4f5f0"/>
+<text x="633.0" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">0.0625</text>
+<rect x="632.3" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="686.6" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">0.25</text>
+<rect x="685.9" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="740.2" y="264" font-size="14" fill="#142e42" font-weight="700" text-anchor="middle">1</text>
+<rect x="739.5" y="278" width="1.4" height="460" rx="0" fill="#586e80"/>
+<text x="793.8" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">4</text>
+<rect x="793.0999999999999" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="847.4" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">16</text>
+<rect x="846.6999999999999" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="901.0" y="264" font-size="14" fill="#142e42" font-weight="400" text-anchor="middle">64</text>
+<rect x="900.3" y="278" width="1" height="460" rx="0" fill="#c3d2d6"/>
+<text x="977" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="end">First</text>
+<text x="1047" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="end">Warm</text>
+<text x="1120" y="264" font-size="16" fill="#425a6d" font-weight="700" text-anchor="end">All six</text>
+<g><title>q001, pair 2. First call 1.35, Warm median 13.15, Sum of six calls 2.95</title>
+<path d="M751.94 289L839.83 289" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="751.94" cy="289" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M839.83 284l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="295" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.35</text>
+<text x="1047" y="295" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">13.15</text>
+<text x="1120" y="295" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">2.95</text>
+</g>
+<g><title>q002, pair 2. First call 0.10, Warm median 4.07, Sum of six calls 0.38</title>
+<path d="M650.5 312L794.44 312" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="650.5" cy="312" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M794.44 307l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="318" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.10</text>
+<text x="1047" y="318" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.07</text>
+<text x="1120" y="318" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.38</text>
+</g>
+<g><title>q003, pair 2. First call 0.11, Warm median 4.03, Sum of six calls 0.44</title>
+<path d="M653.25 335L794.08 335" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="653.25" cy="335" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M794.08 330l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="341" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.11</text>
+<text x="1047" y="341" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.03</text>
+<text x="1120" y="341" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.44</text>
+</g>
+<g><title>q004, pair 2. First call 1.78, Warm median 10.52, Sum of six calls 4.34</title>
+<path d="M762.57 358L831.2 358" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="762.57" cy="358" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M831.2 353l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="364" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.78</text>
+<text x="1047" y="364" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">10.52</text>
+<text x="1120" y="364" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.34</text>
+</g>
+<g><title>q005, pair 2. First call 0.09, Warm median 4.21, Sum of six calls 0.36</title>
+<path d="M645.36 381L795.79 381" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="645.36" cy="381" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M795.79 376l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="387" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="1047" y="387" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.21</text>
+<text x="1120" y="387" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.36</text>
+</g>
+<g><title>q006, pair 2. First call 0.09, Warm median 3.92, Sum of six calls 0.36</title>
+<path d="M645.39 404L793.05 404" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="645.39" cy="404" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M793.05 399l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="410" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="1047" y="410" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.92</text>
+<text x="1120" y="410" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.36</text>
+</g>
+<g><title>q007, pair 2. First call 1.09, Warm median 14.35, Sum of six calls 3.45</title>
+<path d="M743.37 427L843.19 427" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="743.37" cy="427" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M843.19 422l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="433" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.09</text>
+<text x="1047" y="433" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">14.35</text>
+<text x="1120" y="433" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.45</text>
+</g>
+<g><title>q008, pair 2. First call 0.09, Warm median 4.10, Sum of six calls 0.37</title>
+<path d="M645.97 450L794.71 450" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="645.97" cy="450" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M794.71 445l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="456" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.09</text>
+<text x="1047" y="456" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.10</text>
+<text x="1120" y="456" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.37</text>
+</g>
+<g><title>q009, pair 2. First call 0.08, Warm median 3.96, Sum of six calls 0.34</title>
+<path d="M643.34 473L793.43 473" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="643.34" cy="473" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M793.43 468l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="479" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.08</text>
+<text x="1047" y="479" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.96</text>
+<text x="1120" y="479" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.34</text>
+</g>
+<g><title>q010, pair 2. First call 2.80, Warm median 33.90, Sum of six calls 9.73</title>
+<path d="M779.97 496L876.43 496" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="779.97" cy="496" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M876.43 491l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="502" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">2.80</text>
+<text x="1047" y="502" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">33.90</text>
+<text x="1120" y="502" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">9.73</text>
+</g>
+<g><title>q011, pair 2. First call 0.32, Warm median 3.20, Sum of six calls 0.81</title>
+<path d="M696.28 519L785.17 519" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="696.28" cy="519" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M785.17 514l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="525" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.32</text>
+<text x="1047" y="525" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.20</text>
+<text x="1120" y="525" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.81</text>
+</g>
+<g><title>q012, pair 2. First call 0.37, Warm median 5.41, Sum of six calls 1.15</title>
+<path d="M701.27 542L805.51 542" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="701.27" cy="542" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M805.51 537l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="548" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.37</text>
+<text x="1047" y="548" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">5.41</text>
+<text x="1120" y="548" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.15</text>
+</g>
+<g><title>q013, pair 2. First call 3.14, Warm median 38.25, Sum of six calls 12.24</title>
+<path d="M784.49 565L881.1 565" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="784.49" cy="565" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M881.1 560l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="571" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.14</text>
+<text x="1047" y="571" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">38.25</text>
+<text x="1120" y="571" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">12.24</text>
+</g>
+<g><title>q014, pair 2. First call 0.29, Warm median 3.42, Sum of six calls 1.01</title>
+<path d="M692.01 588L787.76 588" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="692.01" cy="588" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M787.76 583l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="594" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.29</text>
+<text x="1047" y="594" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.42</text>
+<text x="1120" y="594" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.01</text>
+</g>
+<g><title>q015, pair 2. First call 0.31, Warm median 4.28, Sum of six calls 1.01</title>
+<path d="M695.11 611L796.45 611" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="695.11" cy="611" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M796.45 606l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="617" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.31</text>
+<text x="1047" y="617" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.28</text>
+<text x="1120" y="617" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.01</text>
+</g>
+<g><title>q016, pair 2. First call 0.17, Warm median 3.81, Sum of six calls 0.66</title>
+<path d="M671.5 634L791.94 634" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="671.5" cy="634" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M791.94 629l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="640" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.17</text>
+<text x="1047" y="640" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.81</text>
+<text x="1120" y="640" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.66</text>
+</g>
+<g><title>q019, pair 2. First call 0.18, Warm median 3.93, Sum of six calls 0.68</title>
+<path d="M672.82 657L793.09 657" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="672.82" cy="657" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M793.09 652l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="663" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.18</text>
+<text x="1047" y="663" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.93</text>
+<text x="1120" y="663" font-size="16" fill="#963600" font-weight="600" text-anchor="end">0.68</text>
+</g>
+<g><title>q022, pair 2. First call 1.90, Warm median 5.28, Sum of six calls 3.74</title>
+<path d="M764.94 680L804.51 680" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="764.94" cy="680" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M804.51 675l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="686" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.90</text>
+<text x="1047" y="686" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">5.28</text>
+<text x="1120" y="686" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.74</text>
+</g>
+<g><title>q023, pair 2. First call 1.62, Warm median 4.68, Sum of six calls 3.42</title>
+<path d="M758.83 703L799.91 703" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="758.83" cy="703" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M799.91 698l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="709" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">1.62</text>
+<text x="1047" y="709" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.68</text>
+<text x="1120" y="709" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.42</text>
+</g>
+<g><title>q024, pair 2. First call 3.43, Warm median 5.28, Sum of six calls 4.39</title>
+<path d="M787.87 726L804.53 726" stroke="#5e7482" stroke-width="1.7"/>
+<circle cx="787.87" cy="726" r="4.75" stroke="#142e42" stroke-width="1.75" fill="white"/>
+<path d="M804.53 721l5 5 -5 5 -5 -5z" fill="#142e42"/>
+<text x="977" y="732" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">3.43</text>
+<text x="1047" y="732" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">5.28</text>
+<text x="1120" y="732" font-size="16" fill="#00635c" font-weight="600" text-anchor="end">4.39</text>
+</g>
+<rect x="607" y="220" width="1" height="518" rx="0" fill="#b7c8d3"/>
+<text x="28" y="770" font-size="19" fill="#142e42" font-weight="700" text-anchor="start">Per-call latency on qualified SELECTs</text>
+<text x="1132" y="770" font-size="16" fill="#425a6d" font-weight="600" text-anchor="end">Both starts per engine · nearest ranks in milliseconds</text>
+<rect x="28" y="783" width="532" height="94" rx="8" fill="#edf3f8"/>
+<text x="42" y="807" font-size="16" fill="#425a6d" font-weight="700" text-anchor="start">First calls · 40/40 per engine</text>
+<text x="410" y="807" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">p50</text>
+<text x="543" y="807" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">p95</text>
+<g id="first-TripleLight">
+<text x="42" y="836" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">TripleLight</text>
+<text x="410" y="836" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">5.311</text>
+<text x="543" y="836" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">33.174</text>
+</g>
+<g id="first-Oxigraph">
+<text x="42" y="863" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">Oxigraph</text>
+<text x="410" y="863" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">1.125</text>
+<text x="543" y="863" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">107.921</text>
+</g>
+<rect x="600" y="783" width="532" height="94" rx="8" fill="#edf3f8"/>
+<text x="614" y="807" font-size="16" fill="#425a6d" font-weight="700" text-anchor="start">Calls 3–6 · 160/160 per engine</text>
+<text x="982" y="807" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">p50</text>
+<text x="1115" y="807" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">p95</text>
+<g id="warm-TripleLight">
+<text x="614" y="836" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">TripleLight</text>
+<text x="982" y="836" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">0.163</text>
+<text x="1115" y="836" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">2.693</text>
+</g>
+<g id="warm-Oxigraph">
+<text x="614" y="863" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">Oxigraph</text>
+<text x="982" y="863" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">0.742</text>
+<text x="1115" y="863" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">100.901</text>
+</g>
+<text x="28" y="905" font-size="19" fill="#142e42" font-weight="700" text-anchor="start">Checks by start · Owner peak RSS in MiB</text>
+<text x="1132" y="905" font-size="16" fill="#425a6d" font-weight="600" text-anchor="end">Oxigraph had lower RSS in both pairs</text>
+<rect x="28" y="918" width="532" height="94" rx="8" fill="#edf3f8"/>
+<text x="42" y="942" font-size="16" fill="#425a6d" font-weight="700" text-anchor="start">Pair 1 in start order</text>
+<text x="265" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">Probes</text>
+<text x="352" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">Matched</text>
+<text x="453" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">RSS</text>
+<text x="545" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">Healthy</text>
+<g id="start-1-TripleLight">
+<text x="42" y="971" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">TripleLight</text>
+<text x="265" y="971" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">2/2</text>
+<text x="352" y="971" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">120/120</text>
+<text x="453" y="971" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">153.9</text>
+<text x="545" y="971" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">Yes</text>
+</g>
+<g id="start-1-Oxigraph">
+<text x="42" y="998" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">Oxigraph</text>
+<text x="265" y="998" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">2/2</text>
+<text x="352" y="998" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">120/120</text>
+<text x="453" y="998" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">66.4</text>
+<text x="545" y="998" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">Yes</text>
+</g>
+<rect x="600" y="918" width="532" height="94" rx="8" fill="#edf3f8"/>
+<text x="614" y="942" font-size="16" fill="#425a6d" font-weight="700" text-anchor="start">Pair 2 in start order</text>
+<text x="837" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">Probes</text>
+<text x="924" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">Matched</text>
+<text x="1025" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">RSS</text>
+<text x="1117" y="942" font-size="15" fill="#425a6d" font-weight="700" text-anchor="end">Healthy</text>
+<g id="start-2-Oxigraph">
+<text x="614" y="971" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">Oxigraph</text>
+<text x="837" y="971" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">2/2</text>
+<text x="924" y="971" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">120/120</text>
+<text x="1025" y="971" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">66.4</text>
+<text x="1117" y="971" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">Yes</text>
+</g>
+<g id="start-2-TripleLight">
+<text x="614" y="998" font-size="17" fill="#142e42" font-weight="600" text-anchor="start">TripleLight</text>
+<text x="837" y="998" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">2/2</text>
+<text x="924" y="998" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">120/120</text>
+<text x="1025" y="998" font-size="16" fill="#142e42" font-weight="600" text-anchor="end">154.1</text>
+<text x="1117" y="998" font-size="16" fill="#142e42" font-weight="400" text-anchor="end">Yes</text>
+</g>
+<text x="28" y="1042" font-size="17" fill="#142e42" font-weight="700" text-anchor="start">Explore    ·    480 matched    ·    0 rejected    ·    0 timed out    ·    0 blocked    ·    0 unpaired exports    ·    0 other errors</text>
+<text x="28" y="1072" font-size="16" fill="#142e42" font-weight="400" text-anchor="start">Each ratio requires four healthy starts, 24 exact Jena ARQ matches for the label and positive times. A dash means unavailable.</text>
+<text x="28" y="1099" font-size="16" fill="#142e42" font-weight="400" text-anchor="start">Embedded Rust time includes parsing and materializing owned rows. Peak RSS spans opening, queries, exports and teardown.</text>
+<text x="28" y="1126" font-size="16" fill="#142e42" font-weight="400" text-anchor="start">First means call one per label in each process. Earlier requests and count checks may have warmed the cache.</text>
+<text x="28" y="1153" font-size="16" fill="#425a6d" font-weight="600" text-anchor="start">A separate worker checks the count twice per start. Export and result destruction fall outside the query timer.</text>
+</g></svg>
