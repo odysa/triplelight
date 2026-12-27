@@ -3,6 +3,7 @@
 **Start here**
 - [README](../README.md): what TripleLight is, quickstart, language bindings.
 - [Embedded Rust API](embedded/README.md), including the async API.
+- [Build the documentation site](site/README.md) with local search and benchmark charts.
 - [Short technical report](report/technical-report.md) and the [demo paper](paper/main.pdf).
 
 **How it works**
@@ -12,6 +13,12 @@
 - [Optimizer](optimizer.md).
 
 **Measurements**
+- [Embedded comparisons](competitors.md#embedded-queries), [HTTP servers](competitors.md#http-servers)
+  and [coverage by engine](competitors.md#coverage-by-interface), including failed qualifications.
+- [Seven WDBench policies](experimental-evidence.md#seven-direction-policies) and
+  [other replay guides](experimental-evidence.md) explain the timing and answer checks.
+- [Experiment ledger](vldb/experiments.md), [architecture of a weighted count](vldb/architecture.md)
+  and [research roadmap](vldb/roadmap.md).
 - [Benchmark overview](benchmark-overview.md) and [full benchmark method and results](benchmarks.md).
 - [Evaluation summary](report/evaluation.md).
 - [Embedded-store inventory](embedded-store-inventory.md): which other engines were evaluated, and how.

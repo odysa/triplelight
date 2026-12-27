@@ -58,6 +58,19 @@ The overlap on generated LUBM-like data was 80,926 bytes out of
 1,126 out of 1,228. A general statement about complementarity would
 discard the second case.
 
+**Value order and aggregate order require separate checks.** A
+[lossless term encoding](architecture.md#term-identity-grouping-and-path-evidence)
+can change the order in which an aggregate receives its inputs. In the
+[eight-workload study](../../bench/results/value-ids-local-01/README.md)
+the final panel retained 72 strict disagreements among 6,264 calls.
+The stratified source arm matched all 3,024 of its calls.
+On a [separate stress panel](../../bench/results/value-folds-local-01/README.md)
+V10 matched the historical main build on 120 of 120 fixed folds
+and Jena on 40. Floating-point order and integer overflow both mattered.
+Five more paired-layout disagreements remained on filtered or wrapped
+stars. Preserve the typed inputs and compare fold order, intermediate
+types and overflow before attributing a difference to encoding.
+
 ### Level 4 and the single-payload claim
 
 The [registration](roadmap.md) separates candidate designs from
@@ -196,6 +209,24 @@ These results support the specific end-to-end composition on this
 family. They do not establish the same effect for an arbitrary
 path join, a different activated plan or a new graph distribution.
 
+### Isolating the cost of a second ranking
+
+The [grouped comparison](../../bench/vldb/sp2/group_counts.md) changes
+the projection of SP²Bench Q4. On the larger graph, grouping by the
+lower name, `replay` ranked 166,456 occurrences and `mirror` ranked
+83,228 after the same single read. Both produced 78,350 groups.
+The relevant control holds the binary and the shared read fixed.
+
+The [serial replay](../../bench/vldb/sp2/ordered/README.md) links all
+4,192 calls in 524 processes to typed reference summaries for eight
+derived queries. Across two scales, Rust IDs, owned Rust terms, HTTP
+and two sweeps, the 12 ratios of summed request time for `replay`
+over `mirror` ranged from 1.147 to 1.577. Mirror lost nine of 480
+individual slots despite winning every four-query block sum in that
+comparison. The fixed baseline changes binaries. These runs predate
+the spill and empty-prefix checks. Test admission and fallback costs
+again before extrapolating to another workload or to concurrent use.
+
 ## 3. Competitive reachability joins
 
 ### From a graph quotient to an interrupted proof
@@ -255,7 +286,61 @@ simultaneous table lifetimes on the same traversal. A reduction in
 the number of records does not establish a reduction in occupied
 bytes, allocation pressure or dynamic lookup cost.
 
+### When fewer events cost more
+
+The relation worker counts weighted endpoint pairs connected by a
+positive-length path. It takes supplied products. Count time includes
+demand preparation and search. Image opening, reader preparation,
+SPARQL factor production and response delivery lie outside this clock.
+The studies reuse development inputs. Compare arms within each study
+and keep ordinary products separate from synthetic fixtures and controls.
+
+| Test | What the comparison isolates |
+|---|---|
+| [Guard and stream, #732](../../bench/results/role-clock-01/README.md) | Raw counting won every scored ordinary block against both guarded policies on both layouts in the guard trial. On the role layout, the median guarded/streaming ratio was 0.9906 for count alone and 8.3469 including reader preparation once per product. |
+| [Bounded learning, #733](../../bench/results/role-memo-01/README.md) | Of 13 ordinary products per layout, only citations activated the table. It contributed about 85% of raw count time. Report activation and product weights before interpreting the aggregate. |
+| [Traversal, #734](../../bench/results/role-gap-01/README.md) | Skipping aliases on the role layout and delivering heads directly on joint change physical work at fixed logical event counts. In a post hoc check excluding citations, the combined traversal and learning policy beat raw in zero of ten role blocks and nine of ten joint blocks. |
+| [First arrival, #735](../../bench/results/role-first-01/README.md) | Hold the indexed witness table and reciprocal learning fixed. First saved events but decoded more postings. It won ten of ten ordinary blocks against Indexed on role and three on joint. |
+| [One-hop coverage, #736](../../bench/results/role-first-01/cover/README.md) | With learning enabled on both arms, Cover reduced aggregate events yet took roughly three times as long as First on ordinary products. Lookahead reads and peak records rose. First won by median paired count time on all 55 individual products. |
+
+**Do position hits predict savings?** The [paired-position experiment](../../bench/results/role-first-01/links/README.md)
+(#738) kept the table budget fixed. Installing the inverse mapping too
+won the median comparison on eight of 13 ordinary role products
+and ten of 13 joint products. It lost all ten pooled blocks on each
+layout. On role, 756 inverse hits came with a drop in total hits from
+76,746 to 29,238 per ordinary block.
+
+The [page experiment](../../bench/results/role-first-01/pages/README.md)
+(#739) used those same products to tune the policy. The 10-bit `fill` rule
+beat single-entry `local` on all ten ordinary block sums per layout. It lost 76 of
+130 individual role slots and 73 of 130 joint slots. Removing citations
+reversed both median ratios. The joint advantage survived removal
+of any single block, including [block four](../../bench/results/role-first-01/pages/README.md#joint-citations-in-block-4)
+with the largest differences between wall and child CPU times.
+Compare [pin, replace and fill](experiments.md#positive-path-count-replays)
+at fixed width to isolate admission. Comparing with `local` also
+changes the encoding.
+
+A repeated block tests timing variation on these products. To test a
+selector, freeze its admission rule and vary alias locality and skew
+on new graphs. Charge lookahead and table construction even when they
+eliminate later deliveries.
+
 ### Scheduling and charging
+
+**One cutoff for both prices.** In the [common-goal replay](../../bench/results/crj-composite-release-01/README.md)
+(#721), the minimum delivery and distinct-key costs required different
+opposite cutoffs in 36 of 432 jobs. Minimize the combined bill over
+one feasible cutoff. The completed jobs stayed within twice this
+optimum. Interrupting just after an opposite delivery exceeded twice
+the partial optimum at 144 of 252 unresolved strict crossings. Pricing
+each ambiguous preview at one extra unit on the online side broke the
+unchanged bound on 32 jobs.
+
+The [packed pending marks](../../bench/results/crj-packed-01/README.md)
+(#725) saved eight charged bytes on 180 of 432 requests and tied on
+252 with recording off and the tie rule fixed. The maximum stayed
+at 2,184 bytes. Peak process memory and latency remain separate tests.
 
 | Closest precedent | Overlap a reviewer should credit | Distinction to test in TripleLight | What would weaken the claim |
 |---|---|---|---|

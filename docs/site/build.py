@@ -4,7 +4,7 @@ from html import escape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
-from shutil import copytree
+from shutil import copyfile, copytree
 
 from content import DOCS, GROUPS, REVISION
 
@@ -102,7 +102,11 @@ def page(slug, doc):
 
 def build():
     OUTPUT.mkdir(exist_ok=True)
-    copytree(ROOT / "assets", OUTPUT / "assets", dirs_exist_ok=True)
+    assets = OUTPUT / "assets"
+    copytree(ROOT / "assets", assets, dirs_exist_ok=True)
+    bench = ROOT.parents[1] / "bench"
+    copyfile(bench / "results/wd-directions-01/contrast.svg", assets / "wd-directions.svg")
+    copyfile(bench / "vldb/sp2/ordered/comparison.svg", assets / "ordered-counts.svg")
     index = []
     for slug, doc in DOCS.items():
         url = href(slug)

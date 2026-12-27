@@ -130,11 +130,13 @@ on first creation. Keep `--disk` when reopening a store created by the embedded 
 [Experiments and replay guides](docs/experimental-evidence.md) separate default builds, opt-in
 operators and storage prototypes. Each report identifies its queries, comparison rules and failures.
 
-- [WDBench](bench/results/wd-linux-expanded-01/README.md) covers 2,658 queries on a mapped
-  1.25-billion-triple graph. On both Rust IDs and HTTP, two opt-in policies matched 1,239 and 1,246
-  of 1,249 primary references. The second had higher median and p99 latency on the shared matches.
-- [Embedded comparisons](bench/results/embedded-controls-01/README.md) cover eight workloads.
-  The [HTTP comparison](bench/results/system-peers-01/README.md) uses seven small training graphs.
+- [Seven WDBench policies](docs/experimental-evidence.md#seven-direction-policies) ran 2,658 queries
+  each over Rust IDs and HTTP on a mapped 1.25-billion-triple graph. All matched the same 1,236
+  primary references. Four path queries accounted for most of the time saved.
+- [Expanded controls](docs/experimental-evidence.md#combined-policies) recovered seven more answers
+  per interface in a separate study. Median and p99 rose on the shared matches.
+- [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
+  with 4,192 successful calls linked to typed summaries across two Rust result modes and HTTP.
 - [Earlier benchmark tables](docs/benchmark-overview.md), [methodology](docs/benchmarks.md) and
   [warm QLever comparison](docs/benchmarks-development.md) describe separate sessions.
 
@@ -143,17 +145,19 @@ exclude term decoding. Owned results include conversion, and HTTP measures recei
 
 ### Embedded queries
 
-Each latency plot includes only calls that matched across all configurations in its group.
-The generated workloads compare two TripleLight APIs, PyOxigraph and two DuckDB SQL layouts.
-The second group compares fully materialized Python JSON. These are [historical builds and timings](docs/competitors.md#embedded-queries).
+The latency plots for [eight embedded workloads](bench/results/embedded-controls-01/README.md)
+use only calls that passed strict checks for every configuration in each group. The first
+group compares two TripleLight APIs, PyOxigraph and two DuckDB SQL layouts. The second uses
+fully materialized Python JSON. See the [historical builds and timings](docs/competitors.md#embedded-queries).
 
 ![Warm latency and strict matches for the five embedded configurations and the separate Python JSON pair](docs/site/assets/comparison-embedded.svg)
 
 ### HTTP servers
 
-On the eight shared SELECT cases the TripleLight candidate had the lowest median and highest
-service throughput. Oxigraph and Virtuoso had lower p95 and p99. The other 55 cases did not
-qualify across all six configurations. See [coverage and exclusions](docs/competitors.md#http-servers).
+On [seven small training graphs](bench/results/system-peers-01/README.md), only eight SELECT
+cases qualified across all six configurations. The TripleLight candidate had the lowest median
+and highest service throughput. Oxigraph and Virtuoso had lower p95 and p99. See
+[coverage and exclusions for all 63 cases](docs/competitors.md#http-servers).
 
 ![Latency, service requests per second and eligible cases for two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso](docs/site/assets/comparison-http.svg)
 
@@ -242,7 +246,8 @@ The server ignores wildcards and falls back to SPARQL JSON. ASK and graph result
 
 ## Learn more
 
-- [Embedded store comparisons](docs/embedded-store-inventory.md)
+- [Engine comparisons and qualification checks](docs/competitors.md#coverage-by-interface)
+- [Experiment ledger](docs/vldb/experiments.md) and [research roadmap](docs/vldb/roadmap.md)
 - [Historical technical report](docs/report/technical-report.md)
 - [Architecture](DESIGN.md) and [design rationale](docs/design/first-principles.md)
 - [Persistence and disk formats](docs/persistence.md)

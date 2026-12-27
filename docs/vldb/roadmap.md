@@ -49,6 +49,57 @@ an inspected fixture to a held-out test.
 | [Embedded native snapshots](https://github.com/odysa/triplelight/blob/71e1a41d1e7567f2569d7a20c9f98ba5ddb75388/bench/results/system-yago-v7/README.md) give opposite time ratios for IDs and owned terms on expanded YAGO. No packed intersection was logged on that graph. | Repeat with single changes, matched clocks and actual dispatch. Count a rejected plan as a separate outcome and price planning before fallback. |
 | [OPTIONAL mass](https://github.com/odysa/triplelight/blob/478c4ab91697eb95afcd7853bd8549a4c2b663b1/bench/vldb/wdbench/optional_mass.md) covers a restricted family of COUNT rewrites. [Wide path replay](https://github.com/odysa/triplelight/blob/6178647dce6993ab8e6a47678ee02f2952796d75/bench/vldb/crj/bounded_replay.md) restores duplicate rows in `c2rpqs/526`. | Validate typed SELECT bags and COUNT mirrors independently, preserving the original full-sweep outcomes and caps. Keep blank-node scope explicit. |
 
+### Development results and open comparisons
+
+The [evidence guide](../experimental-evidence.md) separates clocks and
+answer rules. The results below apply to the archived builds. They
+leave the integrated comparison and its rejection criteria in place.
+
+**Coverage and latency.** On the [mapped WDBench import](../../bench/results/wd-linux-import-01/README.md),
+each full pass attempted 2,658 requests. The primary reference covered
+1,249. [Pairing by verified query ID](../../bench/vldb/wdbench/paired_metrics.md)
+(#696) keeps a change in completion from silently changing the timing
+sample. Report the rest of the schedule alongside each paired result.
+
+| Comparison | What changed | Remaining question |
+|---|---|---|
+| [Bundled policies, #702](../../bench/results/wd-linux-full-01/README.md) | The experimental build changed the binary and several controls. Primary matches rose from 1,236 to 1,239 per interface. Four path requests more than accounted for the reduction in verified time. HTTP p95 rose. | Can one policy retain the gains outside those four requests? |
+| [Startup and repeats, #705](../../bench/results/wd-linux-thermal-01/README.md) | Across six requested CRJ policies, Rust IDs and HTTP matched 432 of 480 calls. Nine of ten cases completed throughout. Output limits excluded `c2rpqs/143`. | Separate startup, first request and repeats. For nine first calls p99 is the maximum. Check dispatch independently. |
+| [Expanded controls, #715](../../bench/results/wd-linux-expanded-01/README.md) | A new comparison held the worker revision fixed. Six settings changed together, recovering seven memory refusals per interface. Median and p99 rose on the 1,239 common matches. | Removing the slowest 13 pairs per interface leaves only 0.870 s saved for Rust IDs and 0.335 s for HTTP. [Retain all pairs](../../bench/results/wd-linux-expanded-01/review/results.md) and vary one setting at a time. |
+| [Seven direction policies](../experimental-evidence.md#seven-direction-policies) | The baseline and six alternatives matched the same 1,236 primary references in each interface. The four path queries identified earlier drove most of the reduction in total time. | On the other 1,232 matches every alternative saved time in Rust IDs and cost time over HTTP. Repeat with balanced orders and separate dispatch traces before attributing that difference to the scheduler. |
+
+**Representation and tails.** The [100M projection](../../bench/results/unified-scale-01/README.md)
+prices indexes over opaque IDs. In the [reverse-list replay](../../bench/results/unified-reverse-01/README.md)
+(#697), four accesses to one posting drove the reduction in total
+time. With those four removed from the first repeated pass, D-lists
+took 287.95 ms against 278.66 ms for production adapter A. D-lists
+lost to A on 604 of 697 repeated slots on one start and 605 on the other. In the [admission
+follow-up](../../bench/results/unified-reverse-01/tier.md) (#719), 29 extra
+postings covered zero additional direct requests. All four compact
+readers missed the 1.5× criterion and timed out on both broad proofs.
+Charge the 180 s limit to the process. Preserve blocked suffixes. Test
+misses and unrestricted scans before expanding the directory again.
+
+**Build and update costs.** Holding the lag codec and value layout fixed,
+[shared POS](../../bench/results/value-builds-local-01/README.md) saved 9.71%
+of store bytes and raised paired median build time by 5.48% on one
+synthetic BI graph. The [WAL replay](../../bench/vldb/wal_replay/README.md)
+(#716) used a separate experimental build. On the linked fixture the
+source-ID arm had lower absolute foreground p99 in four of four write
+pairs and three of four compaction pairs. Its median block multiplier
+over its own baseline was higher for both. Keep both endpoints and the
+pilot that failed the overlap rule in any repeat.
+
+**External controls.** [Eight embedded suites](../../bench/results/embedded-controls-01/README.md)
+gave 752 strict matches, 32 disagreements, four failures and four
+blocked assignments. In the second [six-configuration HTTP study](../../bench/results/system-peers-01/README.md)
+only eight of 63 cases qualified across all engines on seven small
+training graphs. Require graph identity before timing. The
+[Oxigraph WDBench attempt](../../bench/results/wd-linux-oxigraph-01/README.md)
+found a 39,672-triple deficit from decimal spelling changes. The graph
+check blocked every workload request. [Jena's in-memory model choice](../../bench/vldb/identity/README.md)
+changed 19 of 57 SELECT bags on a four-triple fixture.
+
 ## Registration for the integrated comparison
 
 The [native count trials](example/README.md) have now measured
@@ -319,7 +370,13 @@ separate pending endpoint hits, first returns to a seed and the cost
 of packing witnesses. A smaller steady table can have a larger
 replacement peak or much higher insertion work. Retain cap refusals,
 direct probes and shifted words when comparing candidate policies.
-The next experiment must exercise distinct terms that share a role
-including the zero-length identity case. Verify the ordered arrival
-of demand within each source and target class before inferring any
-new bound on certificate reuse.
+The [matched positive-path studies](novelty.md#when-fewer-events-cost-more)
+separate preparation, lookup and traversal on supplied products.
+[Position reuse](architecture.md#reusing-positions-in-the-relation-worker)
+and gap admission need a new workload with different posting lengths.
+Freeze the table budget and compare independent graphs with and
+without a dominant product.
+An open test is to exercise distinct terms that share a role under
+zero-or-more paths, including the zero-length identity case. Verify
+the ordered arrival of demand within each source and target class
+before inferring any new bound on certificate reuse.
