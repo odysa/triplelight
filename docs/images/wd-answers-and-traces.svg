@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="636" viewBox="0 0 1000 636" role="img" aria-labelledby="title desc">
+  <title id="title">Verified WDBench answers, matched transcripts and the two costs of a search</title>
+  <desc id="desc">Paired and meeting ran 10 of 2,658 WDBench queries on Rust IDs at four limit settings. Nine queries passed both checks every time. Query 143 needed more recorder space for its transcript and a larger response limit for its answer. Query 124 passed both checks even at the lower limits. Both policies spent 1,092 deliveries against a minimum of 602 and 202 distinct cells against 98. Only the latter ratio exceeds two.</desc>
+  <rect width="1000" height="636" fill="#ffffff"/>
+  <g font-family="Arial, Helvetica, Liberation Sans, sans-serif" font-size="19" fill="#142c3d">
+    <text x="30" y="35" fill="#007265" font-size="16" font-weight="700" letter-spacing="1">WDBENCH   /   10 OF 2,658 QUERIES</text>
+    <text x="970" y="35" fill="#456275" text-anchor="end">Rust IDs · Paired and meeting</text>
+    <text x="30" y="79" font-size="32" font-weight="700">76 verified answers, 76 matched transcripts, 74 with both</text>
+    <text x="30" y="112" fill="#456275">10 queries × 2 policies × 2 response limits × 2 recorder limits = 80 attempts</text>
+
+    <text x="30" y="161" font-size="22" font-weight="700">c2rpqs/143</text>
+    <text x="184" y="161">413,014 distinct endpoint pairs and 709,993 answer rows</text>
+
+    <g font-weight="700" text-anchor="middle">
+      <rect x="30" y="183" width="940" height="68" fill="#edf3f6"/>
+      <text x="174" y="210">Recorder limit</text>
+      <text x="482" y="210">Lower response limit</text>
+      <text x="808" y="210">Higher response limit</text>
+      <g fill="#456275" font-weight="400" font-size="17">
+        <text x="174" y="236">Pairs and events</text>
+        <text x="482" y="236">100,000 rows and 32 MiB</text>
+        <text x="808" y="236">1,000,000 rows and 512 MiB</text>
+      </g>
+      <rect x="30" y="255" width="288" height="56" fill="#f5f8fa"/>
+      <rect x="30" y="315" width="288" height="56" fill="#f5f8fa"/>
+      <g font-weight="400">
+        <text x="174" y="290">4,096 and 65,536</text>
+        <text x="174" y="350">524,288 and 1,048,576</text>
+      </g>
+      <rect x="322" y="255" width="320" height="56" fill="#fbeee6"/>
+      <rect x="646" y="255" width="324" height="56" fill="#e8f0fa"/>
+      <rect x="322" y="315" width="320" height="56" fill="#e8f0fa"/>
+      <rect x="646" y="315" width="324" height="56" fill="#d9f1eb"/>
+      <text x="482" y="290" fill="#93370f">Neither</text>
+      <text x="808" y="290" fill="#235785">Answer only</text>
+      <text x="482" y="350" fill="#235785">Transcript only</text>
+      <text x="808" y="350" fill="#006557">Both</text>
+    </g>
+    <text x="30" y="403" fill="#456275">Both policies gave these outcomes. All 72 attempts on the other nine queries passed both checks.</text>
+
+    <path d="M30 430H970" stroke="#b8cbd5"/>
+    <text x="30" y="469" font-size="22" font-weight="700">c2rpqs/124</text>
+    <text x="184" y="469">28 unreachable pairs, a verified empty answer and the same costs for both policies</text>
+    <g fill="#456275" font-size="17">
+      <text x="30" y="511">Unit of work</text>
+      <text x="223" y="511" text-anchor="middle">0</text>
+      <text x="423" y="511" text-anchor="middle">1×</text>
+      <text x="623" y="511" text-anchor="middle">2×</text>
+      <text x="851" y="511" text-anchor="end">Paid / optimum</text>
+      <text x="970" y="511" text-anchor="end">Ratio</text>
+    </g>
+    <path d="M223 521V614 M423 521V614" stroke="#b8cbd5"/>
+    <text x="30" y="551" font-weight="700">E · Deliveries</text>
+    <text x="30" y="602" font-weight="700">U · Distinct cells</text>
+    <rect id="events" x="223" y="531" width="362.791" height="25" fill="#007265"/>
+    <rect id="cells" x="223" y="582" width="412.245" height="25" fill="#a43a12"/>
+    <path d="M623 521V614" stroke="#142c3d" stroke-width="2" stroke-dasharray="5 4"/>
+    <g text-anchor="end" font-size="21">
+      <text x="851" y="551">1,092 / 602</text>
+      <text x="851" y="602">202 / 98</text>
+      <text x="970" y="551" fill="#007265" font-weight="700">1.81×</text>
+      <text x="970" y="602" fill="#a43a12" font-weight="700">2.06×</text>
+    </g>
+  </g>
+</svg>

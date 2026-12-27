@@ -18,6 +18,7 @@ physical pages, decoded bytes or server throughput.
 | Planning question | Result |
 |---|---|
 | [Can we price each distinct read once?](#exact-conflict-graph-and-cut) | Exact cut and a factor-two online policy |
+| [Does the delivery bound also cover distinct cells?](experimental-evidence.md#checking-wdbench-answers-and-traces) | The paired and meeting schedules each used 202 distinct cells against an optimum of 98 on WDBench query 124. |
 | [What if cursor updates also cost work?](#pricing-both-readings-and-per-root-work) | Exact mixed-price cut and a tight order of growth for the simultaneous guarantee |
 | [What if final role counts are unknown?](#increasing-the-price-without-knowing-the-batch-size) | Adaptive bids with a square-root bound |
 | [How much can already read edges prove?](#a-negative-certificate-using-only-observed-edges) | A compact dual witness and a stronger negative cut |

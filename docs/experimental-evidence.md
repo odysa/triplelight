@@ -55,6 +55,7 @@ on the remaining 1,232. The timed passes had no dispatch trace. Compare
 [latency, individual regressions and whole-pass rates](../bench/results/wd-directions-01/metrics.md)
 within an interface. The [release check](../bench/results/wd-directions-01/README.md#verify-the-release)
 verifies the records and regenerates the diagram.
+[Separate checks](#checking-wdbench-answers-and-traces) examine activation and answer verification.
 
 ### Combined policies
 
@@ -89,6 +90,48 @@ bash bench/results/wd-directions-01/check.sh
 The [Oxigraph 0.5.14 control](../bench/results/wd-linux-oxigraph-01/README.md) had 39,672 fewer
 triples after import. The audit traced the deficit to decimal spellings. The graph check
 blocked all query dispatch, so this run supplies no peer latency comparison.
+
+### Checking WDBench answers and traces
+
+Two diagnostics revisited [ten registered queries](../bench/vldb/wdbench/paired_cases/crj.json).
+These traces cannot establish which operators ran in the timed passes or how often CRJ
+runs across the corpus.
+
+[Activation counters](../bench/results/wd-activation-01/README.md) show 140 eligible
+batches across Rust IDs and HTTP. The observer counted demand in 20 batches and left
+evaluation to the ordinary engine. The six executing policies recorded traversal in the
+remaining 120. Nine queries yielded 126 typed matches.
+Query `c2rpqs/143` hit 12 output limits and two observer timeouts. On both interfaces,
+the heuristic used fewer events than forward search overall. Forward search used fewer
+across the nine verified queries alone.
+
+The [Rust IDs study](../bench/results/wd-tape-01/README.md) varied response and recorder
+limits independently. Of 80 attempts, 76 matched the typed reference, 76 matched the
+historical event transcript and **74 passed both checks**.
+
+![Query 143 needed both higher limits to pass both checks. Query 124 used 1,092 deliveries against 602 and 202 distinct cells against 98.](images/wd-answers-and-traces.svg)
+
+**E** counts each neighbor or list end delivered to a search root, including repeats.
+**U** counts [distinct posting cells](crj-posting-oracle.md#frozen-wdbench-comparison) by direction,
+list and resume position within a request. On the verified empty answer for `c2rpqs/124`,
+both policies used less than twice the optimum in E and more than twice the optimum in U.
+The [historical minima](../bench/vldb/crj/prefixes/subset.md) apply separately to each
+policy and cost on matching transcripts from the registered snapshot.
+
+[Separate answer checks](../bench/results/wd-recovery-01/README.md) verified all six
+comparisons on three queries by consistently renaming blank nodes across each answer.
+For two large queries, six of eight attempts passed with limits of 1,250,000 rows,
+512 MiB and 180 seconds including verification. Both baseline attempts on one
+query timed out, one after an HTTP success header.
+
+Use Python 3.11 or later from the root of a full checkout to verify the counts and digests.
+The bundles omit private responses and event streams. Earlier counts remain unchanged.
+
+```sh
+python3 -IB bench/results/wd-activation-01/replay.py
+python3 -IB bench/results/wd-tape-01/replay.py
+python3 -IB bench/results/wd-recovery-01/verify.py
+```
 
 ## Reachability and grouped counts
 
