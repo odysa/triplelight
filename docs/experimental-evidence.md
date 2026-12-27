@@ -108,6 +108,7 @@ bash bench/vldb/wdbench/w1_replay.sh
 bash bench/vldb/wdbench/w4_replay.sh
 bash bench/results/wd-directions-01/check.sh
 bash bench/results/wd-rotations-01/check.sh
+bash bench/results/wd-prices-01/check.sh
 ```
 
 The [Oxigraph 0.5.14 control](../bench/results/wd-linux-oxigraph-01/README.md) had 39,672 fewer
@@ -169,6 +170,36 @@ In the [subset runner](../bench/vldb/wdbench/paired_subset.md#package-and-run), 
 the two frontiers to meet. The first sets the shared price to zero. The second uses distinct
 endpoint counts. Omit `--crj` for the default. The full passes and ten-query rotations
 predate these policies.
+
+The later [12-policy pricing experiment](../bench/results/wd-prices-01/README.md)
+repeated the ten selected queries on the [mapped graph](../bench/results/wd-linux-import-01/README.md).
+Of 5,760 calls, 5,712 matched their typed reference. Every [timeout](../bench/results/wd-prices-01/failures.tsv)
+came from stock on `c2rpqs/143`. The reference was Jena for `/234` and HDT for the other
+nine queries. Each successful call to `/143` returned 709,993 rows.
+
+**The set of queries changes the conclusion.** The main test compared unit and
+subadditive bids with sharing and meeting enabled in both. It used the nine queries
+all 12 policies answered correctly in every block. The two pricing policies also
+completed `/143`. Including it favors subadditive bids in all four comparisons.
+On the nine common queries, only the repeated embedded run favored them.
+
+| Interface and start | Nine common | Both policies, all ten | `/143` alone |
+| --- | ---: | ---: | ---: |
+| Embedded Rust IDs, cold | 0.9903 | 1.0044 | 1.0432 |
+| Embedded Rust IDs, repeat | 1.0067 | 1.0117 | 1.0262 |
+| HTTP, cold | 0.9919 | 1.0025 | 1.0216 |
+| HTTP, repeat | 0.9932 | 1.0173 | 1.0660 |
+
+Values above one favor subadditive bids. Each entry is the geometric mean of 12
+ratios of elapsed query time summed within a block, unit divided by subadditive.
+The [results](../bench/results/wd-prices-01/report.md) include every policy,
+the peak worker memory charge and the effect of removing each block. On `/125`,
+one cold embedded call took 1.501 times as long with subadditive bids. Another block
+favored that policy by more than 1.5 times. The [protocol](../bench/results/wd-prices-01/protocol.md)
+defines cold at process start. No operator trace was collected during timing.
+In a [separate sensitivity check](../bench/results/wd-prices-01/sensitivity.md),
+removing one block reversed the repeated embedded result. These small, mixed
+changes leave the default in place.
 
 Two more opt-in modes, `concave-paired` and `concave-meeting`, race a shared reserve
 and retain partial private service per cursor. Their [integer clock and proof](../bench/results/crj-ticks-01/README.md)
