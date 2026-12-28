@@ -1,0 +1,82 @@
+{
+  "assignments": {
+    "diagnostic_assigned": 328,
+    "full_assigned": 10632,
+    "gate_assigned": 120
+  },
+  "per_interface": {
+    "http": {
+      "arms": {
+        "G": {
+          "completed": 1263,
+          "error": 0,
+          "incomplete": 1395,
+          "match": 1247,
+          "memory_limit": 740,
+          "mismatch": 0,
+          "oom": 0,
+          "output_limit": 649,
+          "timeout": 3,
+          "unsupported_bnode": 3,
+          "unverified": 16
+        },
+        "N": {
+          "completed": 1252,
+          "error": 0,
+          "incomplete": 1406,
+          "match": 1236,
+          "memory_limit": 753,
+          "mismatch": 0,
+          "oom": 0,
+          "output_limit": 646,
+          "timeout": 4,
+          "unsupported_bnode": 3,
+          "unverified": 16
+        }
+      },
+      "gains": 11,
+      "losses": 0,
+      "verified_by_both": 1236,
+      "verified_by_neither": 1411
+    },
+    "ids": {
+      "arms": {
+        "G": {
+          "completed": 1263,
+          "error": 0,
+          "incomplete": 1395,
+          "match": 1247,
+          "memory_limit": 739,
+          "mismatch": 0,
+          "oom": 0,
+          "output_limit": 649,
+          "timeout": 4,
+          "unsupported_bnode": 3,
+          "unverified": 16
+        },
+        "N": {
+          "completed": 1252,
+          "error": 0,
+          "incomplete": 1406,
+          "match": 1236,
+          "memory_limit": 752,
+          "mismatch": 0,
+          "oom": 0,
+          "output_limit": 645,
+          "timeout": 6,
+          "unsupported_bnode": 3,
+          "unverified": 16
+        }
+      },
+      "gains": 11,
+      "losses": 0,
+      "verified_by_both": 1236,
+      "verified_by_neither": 1411
+    }
+  },
+  "possible_gain_overlap_across_interfaces": [
+    0,
+    11
+  ],
+  "total": 11080
+}

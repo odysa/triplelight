@@ -1,0 +1,9 @@
+Reproduce the frozen cold control crossover (unchanged public score). Additional screens
+are diagnostics over six paired blocks and describe effects on this boot only. For each
+interface separately, show first-probe A/U after the power and short primers, both absolute
+differences, their ratio of ratios and all leave-one-block-out geometric means. Screen
+for history dependence at >1.25 interaction, all omissions over one and at least 1 ms
+mean loss after the power primer. At least 1 ms loss under both primers instead motivates
+a fresh unprimed comparison. Neither threshold is a significance test or a causal claim.
+Preserve all 24 plus 360 positions. No timing after a failed diagnostic. No estimates
+after an incomplete timing panel. No reruns or replacement blocks.

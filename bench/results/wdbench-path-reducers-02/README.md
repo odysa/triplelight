@@ -51,9 +51,9 @@ builds with the flag absent also shows a change in total control time.
 On each API the request lost all four blocks after a costly target.
 Those were also its four latest positions. The [control analysis](controls/README.md)
 reconstructs earlier work and order from the public records. The
-[proposed crossover](controls/CROSSOVER.md) holds the position fixed and
-varies the preceding request. Only its design and synthetic scorer tests
-are complete.
+[registered crossover](controls/CROSSOVER.md) holds the position fixed and
+varies the preceding request. Its [results](../wdbench-path-reducers-03/README.md)
+show the first-probe costs and the full five-request session separately.
 
 ### Session cost and latency
 
@@ -77,7 +77,7 @@ despite the large tail reduction.
 
 Run `bash check.sh` from this directory with Python 3.12 available as
 `python3`, or set `PYTHON` to its executable. The check reconstructs both
-analyses, the unrun schedule and the published tables. It uses only the
+analyses, the frozen schedule and the published tables. It uses only the
 standard library and standard command-line utilities. The ledger contains
 recorded answer grades. Independent re-execution or regrading requires
 the original inputs and answer records. The public check cannot establish
@@ -90,7 +90,7 @@ Before publication we corrected 18 counts in the
 control’s ratio for all three together. The reader now compares sums
 by integer cross multiplication and checks the result independently
 from raw observation clocks. The recorded calls, primary estimates and
-proposed crossover are unchanged.
+frozen crossover design are unchanged.
 
 The [earlier study](../wdbench-path-reducers-01/README.md) preserves a
 blocked experiment and results on different revisions. Compare each

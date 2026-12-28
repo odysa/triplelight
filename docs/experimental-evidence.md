@@ -62,6 +62,18 @@ The ten settings ran as a bundle on a frozen build. The aggregate
 replay counts coverage and changes of outcome. It cannot isolate
 one setting, estimate latency or regrade the private answer bodies.
 
+[Adding path reducers to the bundle](../bench/results/wdbench-guard-coverage-02/README.md)
+on #766 also gave 11 gains and zero losses against stock on each
+interface. The aggregate tables leave the overlap with the earlier
+gains unknown. No reducer fired in the separate traced diagnostic,
+so these counts give no evidence that reducers caused the gains.
+
+[A separate response limit check](../bench/results/wdbench-guard-wide-01/README.md)
+allowed 2,000,000 rows and 512 MiB for two selected reference answers.
+With the ten guard settings, all four Rust and HTTP responses matched.
+Stock timed out on all four attempts. Every match exceeded both original
+limits. The full-sweep counts above keep their original limits.
+
 ### Three expensive paths and three controls
 
 [Six WDBench queries](../bench/results/wdbench-path-reducers-01/README.md)
@@ -80,6 +92,16 @@ on the three controls gave increases of about 4.3% and 5.1%. Within #766 the con
 a small gain while [one short query](../bench/results/wdbench-path-reducers-02/controls/README.md)
 still slowed down. Each experiment uses its own paired blocks. Neither
 estimates the gain on all 2,658 requests.
+
+[Holding the probe at position two](../bench/results/wdbench-path-reducers-03/README.md)
+showed how much the first request mattered on #766. After a costly path,
+enabling all reducers added 4.739 ms in Rust and 4.015 ms over HTTP to
+the next query on average. After a short path, the changes were
++0.366 ms and −1.210 ms. All 24 diagnostic calls and 360 timed calls
+matched. In the sessions with the costly first request, the five calls
+together still finished much sooner with reducers enabled. The experiment
+varies only the preceding request within each setting at this position.
+It leaves the mechanism open.
 
 ### Enabling saturated CRJ across the full corpus
 
