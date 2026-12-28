@@ -283,6 +283,20 @@ checks are separate from the earlier timings. Neither mode changes the default.
   time than single entries on both layouts in every ordinary block. Removing the citations
   product reversed the median comparison on both layouts.
 
+### Which vertices can connect two path steps?
+
+[Projection before a paired search](reachability-projection.md) filters
+each ordered traversal without changing the first useful hits. Across
+384 predicates the two projected readers used the same 32,436 events.
+On a wavelet matrix, scanning cost 1.774 times full CRJ and seeking
+cost 0.864. Every positive primary answer had a direct edge. On 28
+predicates with deliberately included intermediate vertices, projected
+forward search beat projected CRJ on all three layouts. The
+[receipt and tail tables](../bench/results/reachability-projection-01/README.md)
+include a 90% increase in the wavelet maximum. These are resident Rust
+operator measurements. They exclude the cost of constructing the rank
+sidecar and do not change the production planner.
+
 ## Skipping PSO blocks during merge joins
 
 With `TL_MERGE_SIP=fence`, an eligible merge join uses sorted subject IDs

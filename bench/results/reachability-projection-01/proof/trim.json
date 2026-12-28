@@ -1,0 +1,302 @@
+{
+  "controls": {
+    "withLoops": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      "END(0)",
+      [
+        1,
+        1
+      ],
+      "END(1)"
+    ],
+    "filtered": [
+      [
+        0,
+        1
+      ],
+      "END(0)",
+      "END(1)"
+    ],
+    "seq": {
+      "before": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "after": [
+        1,
+        0,
+        0,
+        1
+      ]
+    },
+    "order": {
+      "lateFirst": 2,
+      "earlyFirst": 4
+    },
+    "comparators": {
+      "direct": 14,
+      "mixed": 2,
+      "pairedDirect": 28,
+      "pairedMixed": 2
+    }
+  },
+  "sparse": {
+    "arcs": [
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        4
+      ],
+      [
+        0,
+        5
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        3,
+        6
+      ],
+      [
+        4,
+        7
+      ],
+      [
+        5,
+        3
+      ],
+      [
+        5,
+        8
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        1,
+        10
+      ],
+      [
+        10,
+        7
+      ],
+      [
+        1,
+        11
+      ],
+      [
+        11,
+        7
+      ],
+      [
+        1,
+        12
+      ],
+      [
+        12,
+        7
+      ],
+      [
+        1,
+        13
+      ],
+      [
+        13,
+        7
+      ],
+      [
+        9,
+        14
+      ],
+      [
+        14,
+        9
+      ]
+    ],
+    "D": [
+      [
+        0,
+        7
+      ],
+      [
+        0,
+        9
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        6
+      ]
+    ],
+    "before": {
+      "rows": [
+        0,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        14
+      ],
+      "paired": [
+        7,
+        7,
+        2,
+        6
+      ],
+      "opt": 23,
+      "mixed": 14
+    },
+    "after": {
+      "rows": [
+        0,
+        4,
+        5,
+        7,
+        3,
+        8,
+        6,
+        9,
+        14
+      ],
+      "paired": [
+        4,
+        8,
+        5,
+        6
+      ],
+      "opt": 23,
+      "mixed": 13
+    },
+    "removed": [
+      [
+        0,
+        3
+      ]
+    ],
+    "subsequence": false
+  },
+  "full": {
+    "result": {
+      "transitions": 147456,
+      "rebounds": 1708,
+      "graphs": 512,
+      "sets": 25088,
+      "corners": 186624,
+      "direct": 21504,
+      "mixed": 21504,
+      "strict": 7118,
+      "increases": 0
+    },
+    "negatives": {}
+  },
+  "boundaries": {
+    "order": {
+      "before": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "after": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "original": 2,
+      "same": 2,
+      "recomputed": 4
+    },
+    "price": {
+      "original": {
+        "events": 4,
+        "weighted": 4,
+        "F": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "R": [
+          0,
+          0,
+          1,
+          1
+        ]
+      },
+      "projected": {
+        "events": 4,
+        "weighted": 103,
+        "F": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "R": [
+          0,
+          0,
+          1,
+          1
+        ]
+      }
+    },
+    "diagonal": [
+      {
+        "yes": true,
+        "first": 1,
+        "direct": 1,
+        "mixed": 1
+      },
+      {
+        "yes": true,
+        "first": 3,
+        "direct": 3,
+        "mixed": 2
+      },
+      {
+        "yes": false,
+        "first": 0,
+        "direct": 1,
+        "mixed": 1
+      }
+    ]
+  },
+  "factorized": {
+    "graphs": 1024,
+    "rectangles": 2054,
+    "occurrences": 8371,
+    "repetitions": 2279,
+    "transitions": 16742,
+    "rebounds": 140
+  }
+}
