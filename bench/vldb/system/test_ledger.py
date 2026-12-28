@@ -193,3 +193,19 @@ class RecentLedger(unittest.TestCase):
         for bad in (calls[1:], calls + calls[:1], [dict(calls[0], n="23"), *calls[1:]]):
             with self.assertRaisesRegex(ValueError, "merge filter coverage"):
                 list(recent._merge_sip_rows(bad))
+
+    def test_crj_full_sweeps_keep_primary_coverage_and_sensitivity(self):
+        r = json.loads(recent._replay(ledger.RESULTS / "wd-linux-crj-01/replay.py"))
+        rows = list(recent._crj_sweeps(r))
+        self.assertEqual([x[1] for x in rows], [1236, 1232, 1236, 1232])
+        self.assertEqual([x[4] for x in rows], ["1.11786", "1.01332", "1.12961", "1.01457"])
+        self.assertEqual(rows[0][-2:], [74, 119])
+        self.assertEqual(rows[2][-2:], [42, 38])
+        grades = r["replay"]["sessions"]["full-S-http"]["grades"]
+        grades.update(match=1237, unverified=15)
+        with self.assertRaisesRegex(ValueError, "full sweep grades"):
+            list(recent._crj_sweeps(r))
+        grades.update(match=1236, unverified=16)
+        r["modes"]["ids"]["same_trial"]["panels"]["without_four"]["assigned"] += 1
+        with self.assertRaisesRegex(ValueError, "comparison coverage"):
+            list(recent._crj_sweeps(r))

@@ -2,6 +2,7 @@
 """Rebuild the paper's current evidence tables from checked campaign reports."""
 from collections import Counter
 from hashlib import sha256
+import gzip
 import json
 from pathlib import Path
 
@@ -419,7 +420,7 @@ def ledger():
     def read(filename):
         raw = (RESULTS / filename).read_bytes()
         sources[filename] = sha256(raw).hexdigest()
-        return json.loads(raw)
+        return json.loads(gzip.decompress(raw) if filename.endswith(".json.gz") else raw)
 
     yield "# TripleLight experiment ledger"
     yield ""
@@ -455,6 +456,7 @@ def ledger():
     yield from subgroup(read("crj-corpus/extensions/summary.json"))
     yield from recent.directions(RESULTS, table, read)
     yield from recent.saturation(RESULTS, table, read)
+    yield from recent.crj_sweeps(RESULTS, table, read)
     yield from recent.merge_sip(RESULTS, table, read)
     yield "## Source manifests"
     yield ""

@@ -135,6 +135,10 @@ operators and storage prototypes. Each report identifies its queries, comparison
 - [Seven WDBench policies](docs/experimental-evidence.md#seven-direction-policies) ran 2,658 queries
   each over Rust IDs and HTTP on a mapped 1.25-billion-triple graph. All matched the same 1,236
   primary references. Four path queries accounted for most of the time saved.
+- In [six later sweeps](docs/experimental-evidence.md#enabling-saturated-crj-across-the-full-corpus),
+  enabling CRJ with saturated meeting cut total time on 1,236 primary matches by 10.5% on
+  Rust IDs and 11.5% on HTTP. Four queries contributed 89% of each saving. Matched p95 rose
+  on both interfaces. Each sweep retained 1,406 incomplete attempts.
 - [Seven rotations on ten selected path queries](docs/experimental-evidence.md#ten-selected-path-queries)
   used larger output limits. Each of six opt-in policies matched all 280 attempts. The baseline
   matched 252 and timed out 28 times on one query. [Separate diagnostics](docs/experimental-evidence.md#checking-wdbench-answers-and-traces)
