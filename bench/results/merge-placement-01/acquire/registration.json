@@ -1,0 +1,114 @@
+{
+  "format": "pso-crossover-registration-1",
+  "title": "Two degree distributions and three placements with fixed answers",
+  "status": "prospective",
+  "frozen": {
+    "base": "ff111150f650718953599a82632e45ea6893259e",
+    "overlay": "cf8dd577888fffe0284a0dd404a5271bf7c9f4ab5032af60f9e8a129e30e062f",
+    "services": {
+      "fence/cli": "83565932a9cfca49da7a1d9a9948678c978550886b0172c6377cea9ee7f1f078",
+      "fence/ids": "4b41e19f57d759bf6bc39c7c549396415caf015112394fe9a7789eab80a63f4d",
+      "main/cli": "a5a151eb732d26a4f736735813008bd2d0d8e8440f380ad1ed45e5b2b6941a9e",
+      "main/ids": "da279ac93bd5de674400f2126ee65a53e0bd8131c8fc86563ad16d415ae05141"
+    },
+    "build_sha256": "48d6eccd0e5091e16a557b64d6dcff8759e2c6b227a8b6d57f6680f24eef6b17",
+    "repeat_build_sha256": "8e9e06bb5410f895eda2bf6a6519da108c003a6f952cd1ac4cc9bdb803d67900",
+    "driver_sha256": {
+      "reproduce/study.py": "123f13abb81c9897881f894840523d11a36a518ddec31aca51d7e6d15db31e1c",
+      "reproduce/pso_session.py": "5d2ee47936ef2756f9732331b479474fd2797daa38d77ba74b3c31cdceca8491",
+      "pso_merge.py": "64bdc386615e46fca4427bf9dd99aec707341c4ea95ea653ecfc0bbe66226b98"
+    }
+  },
+  "inputs": {
+    "ASSIGNMENT.md": "f993f1165b89d51ff52de92b25f66f8c45ca784c1cab04b87e341d5d2337bfb3",
+    "ArqCrossover.java": "211cbdc7f7e2ed5dcc723983cf12cbf06d86510b6f9232c12c9d594dacf26c8c",
+    "crossover_pso.py": "85e32669af35e917019ec27fabd39e685ae9846967d966386ec3a459180f30fe",
+    "expected-inputs.json": "545581825a1523c05813db46b18416f26f34e6171a3bd3ea6baf8c2513ddbb61",
+    "pso_merge.py": "f328a5a8f8fc89e6a6267a79e59115ad0b0344da9f5f43f9e7cbe0fbf6239e9d",
+    "pso_session.py": "19e066d8e456cf6e18a540b0201b4681076d7450ed617543586e1f27d5d2d6b9",
+    "schedule.cjs": "43d9abaf80e18d8fb0f136b178c1b23bd0dbbcf68ee8cd6b1b323831a2934dfb",
+    "schedule.json": "7f820b3a675947f6ee9f9a8bd8d944fe5a104b52f3d3591773310bc6a47ab7e7"
+  },
+  "controls": {
+    "main": {},
+    "off": {},
+    "fence": {
+      "TL_MERGE_SIP": "fence"
+    }
+  },
+  "binaries": {
+    "main": "main",
+    "off": "fence",
+    "fence": "fence"
+  },
+  "fixtures": {
+    "triples": 227328,
+    "p_rows": 153600,
+    "keys": 8192,
+    "answer_rows": 40960,
+    "phases": 4,
+    "references": 24,
+    "anchors": 10240
+  },
+  "design": {
+    "layouts": [
+      "uniform_alternate",
+      "uniform_partial",
+      "uniform_cluster",
+      "skew_alternate",
+      "skew_partial",
+      "skew_cluster"
+    ],
+    "modes": [
+      "ids",
+      "http"
+    ],
+    "blocks": 6,
+    "mirrors": [
+      [
+        0,
+        4
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "qualification_workers": 36,
+    "qualification_calls": 144,
+    "explain": 72,
+    "timed_workers": 216,
+    "timed_calls": 1728,
+    "passes": [
+      "first",
+      "repeat"
+    ],
+    "calls_per_pass": 4,
+    "repeats_per_worker": 2
+  },
+  "expected_markers": {
+    "alternate": "declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0",
+    "partial": "accepted accepted=1 declined=0 considered=601 skipped=348 loaded=253 fence_hits=160",
+    "cluster": "accepted accepted=1 declined=0 considered=601 skipped=398 loaded=203 fence_hits=160"
+  },
+  "worker": {
+    "timeout_s": 60,
+    "grace_s": 2,
+    "startup_s": 30,
+    "cache_mib": 256,
+    "memory_mib": 1024,
+    "max_bytes": 33554432,
+    "rayon_threads": 1
+  },
+  "policy": {
+    "experiment": "Six new snapshots built with the frozen control CLI. No use of previous timed outcomes.",
+    "eligibility": "A single merge with input 8192 and output 40960. Only fence emits a PSO request line. Require all 72 exact markers and all 144 qualification responses.",
+    "target": "Within degree, mode and pass compare cluster versus partial in paired candidate fence/off time ratios. Use the named API clock and equal-weight log-ratios over three mirrored block pairs.",
+    "sensitivities": "Retain separate per-pass wall clocks and whole-session costs. Report position splits, control comparisons and leave-one-mirror-pair-out estimates.",
+    "failure": "No retries or substitutions. Preserve defects. No complete-panel estimates on any failed assignment."
+  }
+}

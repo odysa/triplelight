@@ -1,0 +1,3026 @@
+[
+  {
+    "id": "b0-uniform_partial-ids-off",
+    "block": 0,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_partial-ids-fence",
+    "block": 0,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_partial-ids-main",
+    "block": 0,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_alternate-http-off",
+    "block": 0,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b0-uniform_alternate-http-main",
+    "block": 0,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b0-uniform_alternate-http-fence",
+    "block": 0,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b0-skew_cluster-ids-main",
+    "block": 0,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b0-skew_cluster-ids-off",
+    "block": 0,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b0-skew_cluster-ids-fence",
+    "block": 0,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b0-skew_partial-http-main",
+    "block": 0,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      1,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b0-skew_partial-http-off",
+    "block": 0,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      1,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b0-skew_partial-http-fence",
+    "block": 0,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      1,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_alternate-ids-fence",
+    "block": 0,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_alternate-ids-main",
+    "block": 0,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_alternate-ids-off",
+    "block": 0,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b0-uniform_cluster-http-off",
+    "block": 0,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b0-uniform_cluster-http-fence",
+    "block": 0,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b0-uniform_cluster-http-main",
+    "block": 0,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b0-skew_alternate-ids-off",
+    "block": 0,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b0-skew_alternate-ids-main",
+    "block": 0,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b0-skew_alternate-ids-fence",
+    "block": 0,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b0-uniform_partial-http-main",
+    "block": 0,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b0-uniform_partial-http-fence",
+    "block": 0,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b0-uniform_partial-http-off",
+    "block": 0,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b0-skew_partial-ids-fence",
+    "block": 0,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b0-skew_partial-ids-off",
+    "block": 0,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b0-skew_partial-ids-main",
+    "block": 0,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b0-skew_cluster-http-fence",
+    "block": 0,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      2,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b0-skew_cluster-http-off",
+    "block": 0,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      2,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b0-skew_cluster-http-main",
+    "block": 0,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      2,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b0-uniform_cluster-ids-main",
+    "block": 0,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b0-uniform_cluster-ids-fence",
+    "block": 0,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b0-uniform_cluster-ids-off",
+    "block": 0,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b0-skew_alternate-http-fence",
+    "block": 0,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b0-skew_alternate-http-main",
+    "block": 0,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b0-skew_alternate-http-off",
+    "block": 0,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-skew_cluster-ids-fence",
+    "block": 1,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b1-skew_cluster-ids-main",
+    "block": 1,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b1-skew_cluster-ids-off",
+    "block": 1,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b1-uniform_partial-http-fence",
+    "block": 1,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b1-uniform_partial-http-off",
+    "block": 1,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b1-uniform_partial-http-main",
+    "block": 1,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b1-uniform_alternate-ids-off",
+    "block": 1,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b1-uniform_alternate-ids-fence",
+    "block": 1,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b1-uniform_alternate-ids-main",
+    "block": 1,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b1-skew_alternate-http-off",
+    "block": 1,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b1-skew_alternate-http-fence",
+    "block": 1,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b1-skew_alternate-http-main",
+    "block": 1,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b1-uniform_partial-ids-main",
+    "block": 1,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-uniform_partial-ids-off",
+    "block": 1,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-uniform_partial-ids-fence",
+    "block": 1,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-skew_partial-http-fence",
+    "block": 1,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b1-skew_partial-http-main",
+    "block": 1,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b1-skew_partial-http-off",
+    "block": 1,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b1-uniform_cluster-ids-fence",
+    "block": 1,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b1-uniform_cluster-ids-off",
+    "block": 1,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b1-uniform_cluster-ids-main",
+    "block": 1,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b1-skew_cluster-http-off",
+    "block": 1,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b1-skew_cluster-http-main",
+    "block": 1,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b1-skew_cluster-http-fence",
+    "block": 1,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b1-skew_alternate-ids-main",
+    "block": 1,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b1-skew_alternate-ids-fence",
+    "block": 1,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b1-skew_alternate-ids-off",
+    "block": 1,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b1-uniform_alternate-http-main",
+    "block": 1,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-uniform_alternate-http-fence",
+    "block": 1,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-uniform_alternate-http-off",
+    "block": 1,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b1-skew_partial-ids-off",
+    "block": 1,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b1-skew_partial-ids-main",
+    "block": 1,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b1-skew_partial-ids-fence",
+    "block": 1,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b1-uniform_cluster-http-main",
+    "block": 1,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b1-uniform_cluster-http-off",
+    "block": 1,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b1-uniform_cluster-http-fence",
+    "block": 1,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-uniform_alternate-ids-main",
+    "block": 2,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b2-uniform_alternate-ids-off",
+    "block": 2,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b2-uniform_alternate-ids-fence",
+    "block": 2,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b2-skew_cluster-http-main",
+    "block": 2,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b2-skew_cluster-http-fence",
+    "block": 2,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b2-skew_cluster-http-off",
+    "block": 2,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b2-uniform_partial-ids-fence",
+    "block": 2,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b2-uniform_partial-ids-main",
+    "block": 2,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b2-uniform_partial-ids-off",
+    "block": 2,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b2-uniform_cluster-http-fence",
+    "block": 2,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b2-uniform_cluster-http-main",
+    "block": 2,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b2-uniform_cluster-http-off",
+    "block": 2,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b2-skew_cluster-ids-off",
+    "block": 2,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-skew_cluster-ids-fence",
+    "block": 2,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-skew_cluster-ids-main",
+    "block": 2,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-skew_alternate-http-main",
+    "block": 2,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b2-skew_alternate-http-off",
+    "block": 2,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b2-skew_alternate-http-fence",
+    "block": 2,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b2-skew_partial-ids-main",
+    "block": 2,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b2-skew_partial-ids-fence",
+    "block": 2,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b2-skew_partial-ids-off",
+    "block": 2,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b2-uniform_alternate-http-fence",
+    "block": 2,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      2,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-uniform_alternate-http-off",
+    "block": 2,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      2,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-uniform_alternate-http-main",
+    "block": 2,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      2,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b2-uniform_cluster-ids-off",
+    "block": 2,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b2-uniform_cluster-ids-main",
+    "block": 2,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b2-uniform_cluster-ids-fence",
+    "block": 2,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b2-uniform_partial-http-off",
+    "block": 2,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b2-uniform_partial-http-main",
+    "block": 2,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b2-uniform_partial-http-fence",
+    "block": 2,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b2-skew_alternate-ids-fence",
+    "block": 2,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b2-skew_alternate-ids-off",
+    "block": 2,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b2-skew_alternate-ids-main",
+    "block": 2,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b2-skew_partial-http-off",
+    "block": 2,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b2-skew_partial-http-fence",
+    "block": 2,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b2-skew_partial-http-main",
+    "block": 2,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_cluster-http-fence",
+    "block": 3,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b3-uniform_cluster-http-off",
+    "block": 3,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b3-uniform_cluster-http-main",
+    "block": 3,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b3-skew_partial-ids-fence",
+    "block": 3,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b3-skew_partial-ids-main",
+    "block": 3,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b3-skew_partial-ids-off",
+    "block": 3,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b3-uniform_alternate-http-off",
+    "block": 3,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      1,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b3-uniform_alternate-http-fence",
+    "block": 3,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      1,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b3-uniform_alternate-http-main",
+    "block": 3,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      1,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b3-skew_alternate-ids-off",
+    "block": 3,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b3-skew_alternate-ids-fence",
+    "block": 3,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b3-skew_alternate-ids-main",
+    "block": 3,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b3-skew_cluster-http-fence",
+    "block": 3,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b3-skew_cluster-http-main",
+    "block": 3,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b3-skew_cluster-http-off",
+    "block": 3,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b3-uniform_cluster-ids-main",
+    "block": 3,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b3-uniform_cluster-ids-off",
+    "block": 3,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b3-uniform_cluster-ids-fence",
+    "block": 3,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b3-skew_partial-http-off",
+    "block": 3,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b3-skew_partial-http-main",
+    "block": 3,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b3-skew_partial-http-fence",
+    "block": 3,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b3-uniform_partial-ids-fence",
+    "block": 3,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_partial-ids-off",
+    "block": 3,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_partial-ids-main",
+    "block": 3,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b3-skew_alternate-http-main",
+    "block": 3,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      2,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b3-skew_alternate-http-fence",
+    "block": 3,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      2,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b3-skew_alternate-http-off",
+    "block": 3,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      2,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_alternate-ids-main",
+    "block": 3,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_alternate-ids-fence",
+    "block": 3,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_alternate-ids-off",
+    "block": 3,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b3-uniform_partial-http-main",
+    "block": 3,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b3-uniform_partial-http-off",
+    "block": 3,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b3-uniform_partial-http-fence",
+    "block": 3,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b3-skew_cluster-ids-off",
+    "block": 3,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b3-skew_cluster-ids-main",
+    "block": 3,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b3-skew_cluster-ids-fence",
+    "block": 3,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-skew_alternate-http-off",
+    "block": 4,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b4-skew_alternate-http-main",
+    "block": 4,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b4-skew_alternate-http-fence",
+    "block": 4,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b4-uniform_cluster-ids-off",
+    "block": 4,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b4-uniform_cluster-ids-fence",
+    "block": 4,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b4-uniform_cluster-ids-main",
+    "block": 4,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b4-skew_cluster-http-main",
+    "block": 4,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b4-skew_cluster-http-off",
+    "block": 4,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b4-skew_cluster-http-fence",
+    "block": 4,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b4-skew_partial-ids-main",
+    "block": 4,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b4-skew_partial-ids-off",
+    "block": 4,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b4-skew_partial-ids-fence",
+    "block": 4,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b4-uniform_partial-http-off",
+    "block": 4,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b4-uniform_partial-http-fence",
+    "block": 4,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b4-uniform_partial-http-main",
+    "block": 4,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b4-skew_alternate-ids-fence",
+    "block": 4,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b4-skew_alternate-ids-main",
+    "block": 4,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b4-skew_alternate-ids-off",
+    "block": 4,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b4-uniform_cluster-http-main",
+    "block": 4,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_cluster-http-fence",
+    "block": 4,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_cluster-http-off",
+    "block": 4,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_alternate-ids-off",
+    "block": 4,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b4-uniform_alternate-ids-main",
+    "block": 4,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b4-uniform_alternate-ids-fence",
+    "block": 4,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b4-skew_partial-http-fence",
+    "block": 4,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b4-skew_partial-http-off",
+    "block": 4,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b4-skew_partial-http-main",
+    "block": 4,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "b4-skew_cluster-ids-fence",
+    "block": 4,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-skew_cluster-ids-off",
+    "block": 4,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-skew_cluster-ids-main",
+    "block": 4,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_alternate-http-fence",
+    "block": 4,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_alternate-http-main",
+    "block": 4,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_alternate-http-off",
+    "block": 4,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "id": "b4-uniform_partial-ids-main",
+    "block": 4,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b4-uniform_partial-ids-fence",
+    "block": 4,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b4-uniform_partial-ids-off",
+    "block": 4,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b5-skew_partial-http-main",
+    "block": 5,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      2,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b5-skew_partial-http-fence",
+    "block": 5,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      2,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b5-skew_partial-http-off",
+    "block": 5,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      2,
+      3,
+      1
+    ]
+  },
+  {
+    "id": "b5-skew_alternate-ids-main",
+    "block": 5,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b5-skew_alternate-ids-off",
+    "block": 5,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b5-skew_alternate-ids-fence",
+    "block": 5,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "id": "b5-uniform_partial-http-fence",
+    "block": 5,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b5-uniform_partial-http-main",
+    "block": 5,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b5-uniform_partial-http-off",
+    "block": 5,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "b5-uniform_cluster-ids-fence",
+    "block": 5,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b5-uniform_cluster-ids-main",
+    "block": 5,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b5-uniform_cluster-ids-off",
+    "block": 5,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "id": "b5-uniform_alternate-http-main",
+    "block": 5,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      1,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b5-uniform_alternate-http-off",
+    "block": 5,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      1,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b5-uniform_alternate-http-fence",
+    "block": 5,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      1,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "id": "b5-skew_partial-ids-off",
+    "block": 5,
+    "position": 0,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      0,
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b5-skew_partial-ids-fence",
+    "block": 5,
+    "position": 1,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      0,
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b5-skew_partial-ids-main",
+    "block": 5,
+    "position": 2,
+    "layout": "skew_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      0,
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b5-skew_alternate-http-fence",
+    "block": 5,
+    "position": 0,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b5-skew_alternate-http-off",
+    "block": 5,
+    "position": 1,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b5-skew_alternate-http-main",
+    "block": 5,
+    "position": 2,
+    "layout": "skew_alternate",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "b5-skew_cluster-ids-main",
+    "block": 5,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b5-skew_cluster-ids-fence",
+    "block": 5,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b5-skew_cluster-ids-off",
+    "block": 5,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      1,
+      3,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b5-uniform_cluster-http-off",
+    "block": 5,
+    "position": 0,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b5-uniform_cluster-http-main",
+    "block": 5,
+    "position": 1,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b5-uniform_cluster-http-fence",
+    "block": 5,
+    "position": 2,
+    "layout": "uniform_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      0,
+      1,
+      3,
+      2
+    ]
+  },
+  {
+    "id": "b5-uniform_partial-ids-off",
+    "block": 5,
+    "position": 0,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b5-uniform_partial-ids-main",
+    "block": 5,
+    "position": 1,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b5-uniform_partial-ids-fence",
+    "block": 5,
+    "position": 2,
+    "layout": "uniform_partial",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "id": "b5-skew_cluster-http-off",
+    "block": 5,
+    "position": 0,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "off",
+    "phases": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b5-skew_cluster-http-fence",
+    "block": 5,
+    "position": 1,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "fence",
+    "phases": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b5-skew_cluster-http-main",
+    "block": 5,
+    "position": 2,
+    "layout": "skew_cluster",
+    "mode": "http",
+    "arm": "main",
+    "phases": [
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "id": "b5-uniform_alternate-ids-fence",
+    "block": 5,
+    "position": 0,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "fence",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b5-uniform_alternate-ids-off",
+    "block": 5,
+    "position": 1,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "off",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "id": "b5-uniform_alternate-ids-main",
+    "block": 5,
+    "position": 2,
+    "layout": "uniform_alternate",
+    "mode": "ids",
+    "arm": "main",
+    "phases": [
+      3,
+      0,
+      2,
+      1
+    ]
+  }
+]
