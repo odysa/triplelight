@@ -1,0 +1,26 @@
+{
+  "assets": {
+    "gold": [
+      470,
+      "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a"
+    ],
+    "input": [
+      1256488391,
+      "f3459878d3f887ceb86927ad48e75ab3cdffd3525f9196cc1c9ff91872a822f9"
+    ],
+    "new": [
+      27743760,
+      "a257b36d4228456446c18f1e87ba02f1d5175ace3611e76e6c70f30ef2f71e70"
+    ],
+    "old": [
+      27795072,
+      "4d3f7444102e62b0fa0d87d259cd4ba89492f9a6ce1d5071f25288526f0fd899"
+    ]
+  },
+  "collector": "428c3191edf987f0b98674d3277eaf89c2a7f051b932d562376e9007aac1c33f",
+  "deadline_s": 180,
+  "input_seal": "8d4191c886f1c5c2473d841dbf87161fd5d9bb4676bb9a7c489bbf5c8577ff80",
+  "plan": "6d0e56c6ce7567963744b9cf7cd93de6856229848445c50f1add911f95648ac0",
+  "rows": 9207080,
+  "sampling_s": 0.025
+}
