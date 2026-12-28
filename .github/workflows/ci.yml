@@ -634,6 +634,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: physical
+      - name: Verify projected reachability work and replay all recorded Rust solves
+        run: bash bench/results/reachability-projection-01/check.sh
       - name: Replay paired Jena RDF term identity controls
         working-directory: bench/vldb/identity
         run: |

@@ -1,0 +1,7 @@
+9 cases, 5 eligible, 56 panels, 994/1120 positive, 2016 solves
+mode	work	opt	max_ratio
+4	664	424	2
+5	590	424	7/4
+6	648	416	2
+7	648	416	2
+Independent online work and exact prefix optima agree
