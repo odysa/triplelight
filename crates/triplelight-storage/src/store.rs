@@ -51,6 +51,8 @@ pub(crate) mod text_postings;
 pub use named::{GraphStateError, NamedGraph};
 #[cfg(test)]
 mod fault_tests;
+mod successor;
+use successor::merged_seek;
 
 /// Test-only fault injection at named points of the write path (`fault_tests.rs` drives it). A point armed in the calling
 /// thread either returns an I/O error there (as a full disk or a failed fsync would) or ends the process on the spot,
@@ -318,25 +320,6 @@ fn merged_count(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]],
     if adds.is_empty() && dels.is_empty() { return Ok(n) }
     Ok(n - range(dels, prefix).len() as u64 + range(adds, prefix).len() as u64)
 }
-fn merged_seek(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
-    let k = prefix.len();
-    if k >= 3 { return Ok(None) }
-    // A range the changes don't touch: the base's seek, without a count per candidate value.
-    if untouched(adds, dels, prefix) { return base.seek(perm, prefix, target) }
-    // Smallest base value >= target that still has a visible triple under prefix + [value].
-    let mut t = target;
-    let from_base = loop {
-        let Some(v) = base.seek(perm, prefix, t)? else { break None };
-        let mut p = prefix.to_vec(); p.push(v);
-        if base.count(perm, &p)? > range(dels, &p).len() as u64 { break Some(v) }
-        if v.0 == u64::MAX { break None }
-        t = TermId(v.0 + 1);
-    };
-    let adds = range(adds, prefix);
-    let from_adds = adds[adds.partition_point(|r| r[k] < target)..].first().map(|r| r[k]);
-    Ok(match (from_base, from_adds) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) })
-}
-
 /// Lazy merge of a base scan (minus deleted keys) with the delta's added keys, batch by batch: memory stays at about
 /// one base batch plus one output batch, whatever the size of the range. A base read error is passed through and
 /// ends the scan.

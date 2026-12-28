@@ -1,0 +1,1 @@
+SELECT (COUNT(DISTINCT ?y) AS ?n) WHERE { ?x <urn:bench:p:00000000> ?y }

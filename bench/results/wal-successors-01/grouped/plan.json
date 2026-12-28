@@ -1,0 +1,82 @@
+{
+  "arms": {
+    "A": "original successor",
+    "D": "bound by next addition and test deletions"
+  },
+  "cases": [
+    "upper-64",
+    "upper-128",
+    "upper-256",
+    "upper-257",
+    "upper-512",
+    "upper-1024",
+    "lower-64",
+    "lower-128",
+    "lower-256",
+    "lower-257",
+    "lower-512",
+    "lower-1024",
+    "zip-128",
+    "zip-257",
+    "zip-1024",
+    "tie-128",
+    "tie-257",
+    "tie-1024",
+    "pristine-128",
+    "pristine-257",
+    "pristine-1024",
+    "unrelated-128",
+    "unrelated-257",
+    "unrelated-1024",
+    "sparse-128",
+    "sparse-257",
+    "sparse-1024",
+    "skew-128",
+    "skew-257",
+    "skew-1024"
+  ],
+  "control": "full",
+  "measured": [
+    "AD",
+    "DA",
+    "DA",
+    "AD",
+    "DA",
+    "AD",
+    "AD",
+    "DA",
+    "AD",
+    "DA",
+    "DA",
+    "AD"
+  ],
+  "passes": [
+    "first",
+    "warm",
+    "warm"
+  ],
+  "primary": "upper-1024",
+  "qualification": [
+    "AD"
+  ],
+  "queries": [
+    "ordered",
+    "set",
+    "bag",
+    "full"
+  ],
+  "query_digests": {
+    "bag": "97447f927be06c643cc8a391d4be6ddaf3773b61e4f20aa9e7237ae7c6d0ed1e",
+    "full": "a70678da638a2c39d7177456e24c5c19c310bc075a8597d1b0761104b2102ddd",
+    "ordered": "c719dc98e84392da1e311277708679c7d6c3cb8390bb16d05ab7c81d51c410a2",
+    "set": "e9beacb6414103e90c2c5cf38b946fc629e925c81e2fcb7c491fa279f074166c"
+  },
+  "screening": {
+    "control_geomean_max": "21/20",
+    "other_cases_geomean_max": "21/20",
+    "primary_median_max": "1/2",
+    "primary_wins_min": 11
+  },
+  "timeout_seconds": 180,
+  "workers": 1
+}
