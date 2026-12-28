@@ -379,6 +379,13 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+- [Parallel file ingestion on macOS](../bench/results/positional-file-input-01/README.md)
+  reproduced the reference image in 24 of 24 builds with the positional reader and
+  16 of 24 with the original reader. The original rejected all eight builds reading
+  a redirected regular file with two or four workers. With two workers and a named
+  path the paired wall ratio was 0.9934. Omitting one of four blocks can change
+  the sign. The file was read before each build. The image took 13.353 bytes per
+  distinct triple.
 - [Successor search after durable updates](../bench/results/wal-successors-01/README.md)
   compares two histories with identical query answers. With `TL_WAL_SEEK=bounded`,
   median paired warm time relative to the same binary with the switch unset was

@@ -1,0 +1,2530 @@
+[
+  {
+    "allocated_B": 340238336,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "75ad4439364f54a9d96762da98a7269bc77917604bff939aec284148c6678b85",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "8f85576e5fae4379413ec10b44ad77c4dd9598acf74fd260785484a9b3ffe741",
+      "samples.tsv": "5101cb2c8991f0765055225e9d97c4cd57af23584782005d8ed48ec234eb0e0a",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339567162,
+    "process_seconds": [
+      "3.42",
+      "5.43",
+      "0.44"
+    ],
+    "rss_B": 428294144,
+    "samples": 104,
+    "sequence": 0,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3431661125,
+    "workers": 2,
+    "workspace_B": 339567162
+  },
+  {
+    "allocated_B": 328458240,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "6631346f8999f982cab7922609e333a753d5d84245b469df9797c94bd79cbf7d",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "f15275880a3bb25f8ea427341eca1332ab4fa2b5094da3ca4937fc14d42d9787",
+      "samples.tsv": "417f94b08c5a7928ac970243340bda257b02c339bd0d5a17299338025506a6ad",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 327789199,
+    "process_seconds": [
+      "3.54",
+      "5.42",
+      "0.46"
+    ],
+    "rss_B": 422854656,
+    "samples": 106,
+    "sequence": 1,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3553052833,
+    "workers": 2,
+    "workspace_B": 327789199
+  },
+  {
+    "allocated_B": 0,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "93715b9492a9074e1975e39b29c589a297709ff891411572488d729828dd1e13",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "8d13fff464b3d04d42b54fa030acd5e4f17fb72ef24e3edebf8bb622e108d6ea",
+      "samples.tsv": "1d7ff07840923fdd29f66d8738332b3ac7f4458e7be7c0c4fd4a1c305a7354d3"
+    },
+    "block": 0,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 0,
+    "process_seconds": [
+      "0.00",
+      "0.00",
+      "0.00"
+    ],
+    "rss_B": 20660224,
+    "samples": 1,
+    "sequence": 2,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 9991375,
+    "workers": 2,
+    "workspace_B": 0
+  },
+  {
+    "allocated_B": 340238336,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "9167ea3a19cf179006565e3b941a42894d63211fd05c91649772b06058a9291b",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "1d5907939e8afcb88798fd20dfef925d0e2b386ff2440b4630c91e036ae59362",
+      "samples.tsv": "4a8a7ca8dae9000e11f9881993def388174597823937f61c5ff09cffb2b7bb18",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339567162,
+    "process_seconds": [
+      "3.40",
+      "5.41",
+      "0.45"
+    ],
+    "rss_B": 423755776,
+    "samples": 104,
+    "sequence": 3,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3404721292,
+    "workers": 2,
+    "workspace_B": 339567162
+  },
+  {
+    "allocated_B": 348016640,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "d48dcfaf0148f1809571997a21aec898cc986ec3b434f5705038df08d48d10bb",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "86e99d808cb52769cc46069fd1b4cf1af1ec6a033db1efdfd26a2ba50cd36b68",
+      "samples.tsv": "81ec2052f2b54b0ccf1941ed0cb348f67c411cf6bd5b4d54ae56a5672e541215",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 340004509,
+    "process_seconds": [
+      "6.24",
+      "5.59",
+      "0.47"
+    ],
+    "rss_B": 287358976,
+    "samples": 189,
+    "sequence": 4,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6251853583,
+    "workers": 1,
+    "workspace_B": 340004509
+  },
+  {
+    "allocated_B": 338857984,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "8e093ee5a717d204cc05962e3765b7a46a49fa89c2d0526487303f3d3801ae2f",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "f6ae8f04d7ee894866e6fad949fd24aa93d82aba597f0f0669b68161f7f3a025",
+      "samples.tsv": "1f1b5e15f1047c042de31e9e7b2693119b7efe5a5013ed98dea785a2d1f39221",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 330847811,
+    "process_seconds": [
+      "6.16",
+      "5.59",
+      "0.44"
+    ],
+    "rss_B": 287244288,
+    "samples": 187,
+    "sequence": 5,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6172349334,
+    "workers": 1,
+    "workspace_B": 330847811
+  },
+  {
+    "allocated_B": 348016640,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "917ee07eff2c6ce0da802c37ad38f93f75e3bb8ebc408fecf5f90eaee03995de",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "f0f5b6019a480987452741255c172569ea018ee8cb1f4a2e7a9d8a731c73b28e",
+      "samples.tsv": "31d3b9af3c38cfeb8bb0a67a9d793f10170150ed9d55f5edc5a217f5a934dd02",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 340004509,
+    "process_seconds": [
+      "6.16",
+      "5.58",
+      "0.43"
+    ],
+    "rss_B": 287883264,
+    "samples": 189,
+    "sequence": 6,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6170499458,
+    "workers": 1,
+    "workspace_B": 340004509
+  },
+  {
+    "allocated_B": 345673728,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "b1a71f2555cad7181eea184cad6d98102378fc064f7450d2aa43d16316a169f4",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "59b2cff9409d4acd2ceb4118975a0dce74eea60589819b3dba2756fbfaed01a8",
+      "samples.tsv": "c775e06e560c42aef6a5825a34b9e59cd3a9b7bd5ebb6f5c7056ac26b99ee2f4",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 337663028,
+    "process_seconds": [
+      "6.19",
+      "5.57",
+      "0.45"
+    ],
+    "rss_B": 287916032,
+    "samples": 188,
+    "sequence": 7,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6203316292,
+    "workers": 1,
+    "workspace_B": 337663028
+  },
+  {
+    "allocated_B": 344924160,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "51eeb513617fdd481e6b5f824622c038337de9274290e67f23ec421d98a4ca78",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "10ae90213bc1a72f0ec4f93793fbcf7f4f3572bda17f9b2ec74b1d5a8feebeaf",
+      "samples.tsv": "f0119ce3762f3bbb45a691fdca23cac5f76e1d120030de24494178bac74b7014",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 344903421,
+    "process_seconds": [
+      "2.20",
+      "5.54",
+      "0.58"
+    ],
+    "rss_B": 664010752,
+    "samples": 68,
+    "sequence": 8,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2207403541,
+    "workers": 4,
+    "workspace_B": 344903421
+  },
+  {
+    "allocated_B": 343613440,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "054ce226f3fc3c817a2b40ea3f3db9b8a8fc92805cee5a34ec1c037e71fd18b7",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "d3067f07c283a30f77f4405fe25ef5e344495ce162d2c3af853f936e060bf7a3",
+      "samples.tsv": "5a2ccd5ca6c9081642cda7e525ae162dc8f7055da6d18f9d764e00f4c0c50b8e",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 343592786,
+    "process_seconds": [
+      "2.11",
+      "5.53",
+      "0.51"
+    ],
+    "rss_B": 660226048,
+    "samples": 65,
+    "sequence": 9,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2123753750,
+    "workers": 4,
+    "workspace_B": 343592786
+  },
+  {
+    "allocated_B": 28311552,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "8fd70967373cbe03650324889fcc1f73a8d4bc2ffeb510f5bc6cc23b73ae11d9",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "9ba3243d383a259f9819aa9223440cd0ef9be3347f6da5c575ab854cfe9bf919",
+      "samples.tsv": "118a333618bd0c662e70477a369e88aff4e033da223c78260070a1e0a1d1c1a8"
+    },
+    "block": 0,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 28311444,
+    "process_seconds": [
+      "0.72",
+      "0.66",
+      "0.05"
+    ],
+    "rss_B": 73678848,
+    "samples": 22,
+    "sequence": 10,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 726340459,
+    "workers": 4,
+    "workspace_B": 28311444
+  },
+  {
+    "allocated_B": 332865536,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "efc436d415ef745b8e1b772ff2eebd23d2a4469b437555c6d3256399050e2f42",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "47df7565e6308166388963729bbf7f20db3d52333f2bba5cd486b8c63d7645e8",
+      "samples.tsv": "af6a5a361e491bb5a39809ad8f1a562278b6cfe38a84158daba39a4105991715",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 0,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 332845726,
+    "process_seconds": [
+      "2.11",
+      "5.51",
+      "0.62"
+    ],
+    "rss_B": 662749184,
+    "samples": 64,
+    "sequence": 11,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2120157541,
+    "workers": 4,
+    "workspace_B": 332845726
+  },
+  {
+    "allocated_B": 345448448,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "eb377ee2af436601ec0c3083b09f4adce70e9c064d2522ce80bd79e7db77ccd0",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "c7052d45f4f9c7c28cc43665098349e46594e5db9660fdca7babb5eb13df8d45",
+      "samples.tsv": "567d50ef600389365ba434c2d0ce40c5d47f9823690ab8f6cc378ae4db7eaab2",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 345427657,
+    "process_seconds": [
+      "2.11",
+      "5.52",
+      "0.53"
+    ],
+    "rss_B": 659832832,
+    "samples": 65,
+    "sequence": 12,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2117882083,
+    "workers": 4,
+    "workspace_B": 345427657
+  },
+  {
+    "allocated_B": 326311936,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "5cd21992efbae948a273237c54771fd3ed0f51f4aadb112750981a13e9e2d074",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "c6412a44b53edc3b578fc35dc8bce542693867f6ceb0ffcea9c379fd695a598f",
+      "samples.tsv": "2cc1db73585909200a1ee6f9b72379c71476de18f5a302766a197cdd3200bf50",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 326292578,
+    "process_seconds": [
+      "2.10",
+      "5.53",
+      "0.53"
+    ],
+    "rss_B": 662994944,
+    "samples": 64,
+    "sequence": 13,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2111670875,
+    "workers": 4,
+    "workspace_B": 326292578
+  },
+  {
+    "allocated_B": 346234880,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "330473e80379bfca022a50035106778df83306d58495722cc3641ebacca1f3cc",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "62af4cf667873565ab6f7104ecc40ed2e0fc964e4f61fa669e6d42c2e0eb2d06",
+      "samples.tsv": "7a12718b8f35c735b833329079d433fbbb9ba50c2e1b7556a3c2513b2902200b",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 346214029,
+    "process_seconds": [
+      "2.13",
+      "5.49",
+      "0.54"
+    ],
+    "rss_B": 658882560,
+    "samples": 65,
+    "sequence": 14,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2143616375,
+    "workers": 4,
+    "workspace_B": 346214029
+  },
+  {
+    "allocated_B": 0,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "81b19b4a3eaf04b3e34e4c4908c13ac5a626b36781f6d6838cf162f9fb499acb",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "af7ab0cd93dac8717cf75716c138a9ff6eb340b3dec795a134f4710ba8ce05e2",
+      "samples.tsv": "32ec08e93d2c52825e9e3fa343896d289e966340c1fd6348dfc7c48a9e87b850"
+    },
+    "block": 1,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 0,
+    "process_seconds": [
+      "0.00",
+      "0.00",
+      "0.00"
+    ],
+    "rss_B": 38060032,
+    "samples": 1,
+    "sequence": 15,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 12528458,
+    "workers": 4,
+    "workspace_B": 0
+  },
+  {
+    "allocated_B": 325574656,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "57dfa46f3efb1bc4eccf9298054a745f3dc0d239c908880dbc809641551dc6eb",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "fd1fee456dce27b658da461b062f06f1d50f8d0596513deadb4d2c1c0947c729",
+      "samples.tsv": "fe9822e702d1079aabf64b55a19d9b197748bcc95017b5bf39904ca863a9e759",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 324905859,
+    "process_seconds": [
+      "3.37",
+      "5.43",
+      "0.44"
+    ],
+    "rss_B": 426967040,
+    "samples": 102,
+    "sequence": 16,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3380119167,
+    "workers": 2,
+    "workspace_B": 324905859
+  },
+  {
+    "allocated_B": 339730432,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "e591049e1a53c6a082e6a85a527b6766d12900fbaf9dec3d7d8627e070d44f08",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "037cefb971fca762cf91c2d51fcc2829d3887a7efde703efb61ae80c50a04fbe",
+      "samples.tsv": "b85ba68854b2705f4656129ef9fd5b4f561f53f868055dfc274963b1c80484e4",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339060524,
+    "process_seconds": [
+      "3.65",
+      "5.62",
+      "0.47"
+    ],
+    "rss_B": 423919616,
+    "samples": 113,
+    "sequence": 17,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3658926708,
+    "workers": 2,
+    "workspace_B": 339060524
+  },
+  {
+    "allocated_B": 340238336,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "57372cfe27454811648e3e33ebd33c3037128dd496f3cccc8daec963c836c002",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "570102f45af24dc816016fa747602f4deef54e2948ccde483c59e1921f1618fb",
+      "samples.tsv": "11e19288282d788fe454c1a1b9585478241c8ce6120bfa018091e0e658f99274",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339322661,
+    "process_seconds": [
+      "3.46",
+      "5.48",
+      "0.45"
+    ],
+    "rss_B": 424230912,
+    "samples": 105,
+    "sequence": 18,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3472170084,
+    "workers": 2,
+    "workspace_B": 339322661
+  },
+  {
+    "allocated_B": 0,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "37de61306eb78ce69e159a7a80f4f9803f7f55e4d39ddf21033304c300ebc951",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "21a3f7789215b96c507c48690bf9ac2c9dde3fcf4e5abc559638150a6538a162",
+      "samples.tsv": "65b95573f56493933c67a4514515d917cfe48213c4ecb199a6f00f9f74cbce30"
+    },
+    "block": 1,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 0,
+    "process_seconds": [
+      "0.00",
+      "0.00",
+      "0.00"
+    ],
+    "rss_B": 20676608,
+    "samples": 1,
+    "sequence": 19,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 10273583,
+    "workers": 2,
+    "workspace_B": 0
+  },
+  {
+    "allocated_B": 345935872,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "dc5a883699f51239344b3d281c6b2a639a2a5eb0cf32f6810c21e8584dc0a830",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "289b5d974f65659a6ce458cbb13436822db4e0ad6bc556bee7d82c72e9bbe314",
+      "samples.tsv": "f374c0dd2bc2ce5c7ecbc818b39db699cc37237f5709c4ad9746be83e192256b",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 337925164,
+    "process_seconds": [
+      "6.18",
+      "5.59",
+      "0.44"
+    ],
+    "rss_B": 287096832,
+    "samples": 187,
+    "sequence": 20,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6190666542,
+    "workers": 1,
+    "workspace_B": 337925164
+  },
+  {
+    "allocated_B": 348016640,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "7de1ee7f3c2186df74d6e8cf460f1ec9cb246d9d8985273af9e6fcda1448575e",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "4592bae8f291737e3ee5afc2b84cff20752f30b068eef3f507764910667c2bb2",
+      "samples.tsv": "e128de30fbb52dd62bcb8ecdc0c23fbd306e8164efd41d0f54deef955c567d67",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 340004509,
+    "process_seconds": [
+      "6.09",
+      "5.55",
+      "0.41"
+    ],
+    "rss_B": 286720000,
+    "samples": 185,
+    "sequence": 21,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6095402708,
+    "workers": 1,
+    "workspace_B": 340004509
+  },
+  {
+    "allocated_B": 342003712,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "0da5d33af75d3abe107597539c93ef1d3f09bc72ec1f27b81e7c367382f4786c",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "1c7b24abe46cc3bd23ea83d772cc6995f91f0370a6eec23e9ee97c8d6c976393",
+      "samples.tsv": "6a8b05566cb6e784e81c2038e22e8f5742cf64400ab7c7f906bba59b7e376f16",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 333993294,
+    "process_seconds": [
+      "6.28",
+      "5.59",
+      "0.47"
+    ],
+    "rss_B": 289964032,
+    "samples": 191,
+    "sequence": 22,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6292841375,
+    "workers": 1,
+    "workspace_B": 333993294
+  },
+  {
+    "allocated_B": 341217280,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "f6adbd88dc6bd5b786d38b7222373abe9343bfdf9adfc767f9c8d57db663c060",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "ad6bbe005dbd2c00d9db875ac139f6fd6b2971e6a9cfaf17a8de9627c1aa694a",
+      "samples.tsv": "bc69bdd02d15d039ce08aaaee835b5f45910f99c652c178512cd3d772e10f38c",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 1,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 333206914,
+    "process_seconds": [
+      "6.14",
+      "5.55",
+      "0.43"
+    ],
+    "rss_B": 287916032,
+    "samples": 189,
+    "sequence": 23,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6147910750,
+    "workers": 1,
+    "workspace_B": 333206914
+  },
+  {
+    "allocated_B": 336498688,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "0f6d733d69e3cb23ca2161905e1821b07bda670487495ef9290af39d183e7486",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "0eca742e2b29e18dacb8c9c49e18e853bea380f247eba1c22c0c01b45aefe83b",
+      "samples.tsv": "c0fa852952a2ccd9e74600c550be64aa0ce874e51805b567a929da003ea389e4",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 328488663,
+    "process_seconds": [
+      "6.25",
+      "5.58",
+      "0.47"
+    ],
+    "rss_B": 289964032,
+    "samples": 192,
+    "sequence": 24,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6258022292,
+    "workers": 1,
+    "workspace_B": 328488663
+  },
+  {
+    "allocated_B": 346722304,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "c99ece26534072a1e85f1ad7209e7e37822311be89d74e4034a40cf5b714b975",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "66e1b87ebd9300d715b89f4d1e975b7d8c5f0ac89b0b478fba7b846351a70ee9",
+      "samples.tsv": "111cb21de31ccff2fca181511664b0e1872d86032e071205949617924175d872",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 338711517,
+    "process_seconds": [
+      "6.23",
+      "5.56",
+      "0.46"
+    ],
+    "rss_B": 289996800,
+    "samples": 191,
+    "sequence": 25,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6234853709,
+    "workers": 1,
+    "workspace_B": 338711517
+  },
+  {
+    "allocated_B": 338595840,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "e32c5b7d13dbe3147141d0806ee308b1729ecf57b1141206c8a22286b2cdd101",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "110efc722571d6542a6d86f148e861af5f42d39442d4ed30d47e68bc78bdc320",
+      "samples.tsv": "c25e36a8d58fc049e246766b9881f9a13f9095b062dbc6f9d8c1cff8876ffbd2",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 330585690,
+    "process_seconds": [
+      "6.27",
+      "5.60",
+      "0.45"
+    ],
+    "rss_B": 288096256,
+    "samples": 192,
+    "sequence": 26,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6282627709,
+    "workers": 1,
+    "workspace_B": 330585690
+  },
+  {
+    "allocated_B": 342528000,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "3e72c06aef1b6bd2afa1fc4ed2feb8220b72c21274ea73a2730579606f7d5d05",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "417a96c64887462af8ca75cea0aec3085bb39a193bc693d241248c13a39a08cb",
+      "samples.tsv": "163c200cf41811891ec3a64619eb774625d6e528d4d4f3a0bee2d8a84c645b44",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 334517571,
+    "process_seconds": [
+      "6.11",
+      "5.57",
+      "0.41"
+    ],
+    "rss_B": 287096832,
+    "samples": 184,
+    "sequence": 27,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6121668209,
+    "workers": 1,
+    "workspace_B": 334517571
+  },
+  {
+    "allocated_B": 339681280,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "3e8827b0ce1f518196c7a6ac752cb6f2471699ede49771f2691bbe3cb3da1b80",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "31da7fc99a7a8931c63c1f03a792ec269583d704f627196ed6376d2c6759770f",
+      "samples.tsv": "1074ece463b27990b1f7caa296717ca4afb13937886599f2a35f8156a133c17b",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339660935,
+    "process_seconds": [
+      "2.19",
+      "5.51",
+      "0.53"
+    ],
+    "rss_B": 663584768,
+    "samples": 67,
+    "sequence": 28,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2200884959,
+    "workers": 4,
+    "workspace_B": 339660935
+  },
+  {
+    "allocated_B": 27262976,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "0f4db9086558a5626f4c24ac159c1306b8edf56be4adaaaace696d2d32d80d38",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "ed0ef015864b118c1e8da7c7683453a251e6c8f2b24070e31ca0bcb8b9283038",
+      "samples.tsv": "8c8f52768901b15497949a30965d8bb40ba9386448de4a1eea16039eeb9d84ec"
+    },
+    "block": 2,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 27262872,
+    "process_seconds": [
+      "0.71",
+      "0.66",
+      "0.05"
+    ],
+    "rss_B": 72925184,
+    "samples": 22,
+    "sequence": 29,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 721708000,
+    "workers": 4,
+    "workspace_B": 27262872
+  },
+  {
+    "allocated_B": 327884800,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "8b89033f57fd4aed3ee1bb2f342aae7e55fff3d5f23bd087e970f412aa4fd5cf",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "e9d64a50e38ad369b7b61fe2a5ba4c092b2fea0006387db373efa7c525976ae7",
+      "samples.tsv": "7a0009b62e90cc06f297a9f1d5a4184fab4d37da91104562f4e7441314da6e7c",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 327865330,
+    "process_seconds": [
+      "2.06",
+      "5.52",
+      "0.47"
+    ],
+    "rss_B": 663175168,
+    "samples": 62,
+    "sequence": 30,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2066685750,
+    "workers": 4,
+    "workspace_B": 327865330
+  },
+  {
+    "allocated_B": 346234880,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "e61d25bea7d250910292487cfbf763c1e8f3e67eec25e6918513cc6c8580c071",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "1c69a0c8d601d672c99197b3617df03f5d34e609a6edb1b9f435a18aadc51ab3",
+      "samples.tsv": "af64ebbf0d4bce7b098a7c7c2bb8bc7967f34094bde54ed9aeafc243631e0a7b",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 346214029,
+    "process_seconds": [
+      "2.04",
+      "5.48",
+      "0.46"
+    ],
+    "rss_B": 661716992,
+    "samples": 63,
+    "sequence": 31,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2044018541,
+    "workers": 4,
+    "workspace_B": 346214029
+  },
+  {
+    "allocated_B": 322166784,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "b68d136d58ab3b09d7d51391f2801523676daea65eefa7775b9362fb0a2b2121",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "d37316fc353792d7086146ae4beaeb2445e0fcd6ab4affc5c3d1a2040996ac22",
+      "samples.tsv": "9cc94f8da02c438818d9f3c3149d4d87afa2cd52a359e0dacc6ef362f7077fd3",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 321498198,
+    "process_seconds": [
+      "3.32",
+      "5.42",
+      "0.40"
+    ],
+    "rss_B": 424476672,
+    "samples": 102,
+    "sequence": 32,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3326591250,
+    "workers": 2,
+    "workspace_B": 321498198
+  },
+  {
+    "allocated_B": 0,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "1aad8f53ffa171b7eced555d3d50d106606e9708b53686ab3454208f88735a84",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "a4f5d9a21321af5c224c5d47859ce135cb1cf8246f0bb3e7a37e76fcd6492511",
+      "samples.tsv": "3e4d663db41d0c890d8632c09258ec9371e095544ce759d688f42be592e91d1b"
+    },
+    "block": 2,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 0,
+    "process_seconds": [
+      "0.00",
+      "0.00",
+      "0.00"
+    ],
+    "rss_B": 20774912,
+    "samples": 1,
+    "sequence": 33,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 12317333,
+    "workers": 2,
+    "workspace_B": 0
+  },
+  {
+    "allocated_B": 337108992,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "b5c8d98be6a00f3c0117b0a4cee4d5c31c13133f1232c8e2f2568b8c31b54b26",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "dad1d8f16688424213ed04e38056d47f2e05b21af9de1b82e8cc3fe791c9a984",
+      "samples.tsv": "16c877cf3af9d7d9dafc73689489d4679aaec1641fa1f416d1d880bc8b4d64a5",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 336439303,
+    "process_seconds": [
+      "3.30",
+      "5.39",
+      "0.40"
+    ],
+    "rss_B": 424935424,
+    "samples": 100,
+    "sequence": 34,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3305936959,
+    "workers": 2,
+    "workspace_B": 336439303
+  },
+  {
+    "allocated_B": 335536128,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "363288e737c12e35f0c9b15d5375851bc13986ccf7bb5b2944b4567ace79e347",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "ae8ed7b6e66ebd26e26bfe85768dc6201a7165e1544ef7ec196b2bde15445e31",
+      "samples.tsv": "ada7df69aa2d12204de7532ef48858f54890d1aca1370352e4e341dbdb6e47c7",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 2,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 334866596,
+    "process_seconds": [
+      "3.36",
+      "5.39",
+      "0.40"
+    ],
+    "rss_B": 427261952,
+    "samples": 102,
+    "sequence": 35,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3372505000,
+    "workers": 2,
+    "workspace_B": 334866596
+  },
+  {
+    "allocated_B": 0,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "26bb098cf05e12fdbc02966d0119523bd99bc150f374fdc2001ecf2fcace85a8",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "353a7551baf77fa3458ed3ed0744ffc100d920aa5573dbaab7b0309dac93100b",
+      "samples.tsv": "6e3059e6b47722d2031baaaee015b2d9adc8bcaf8758ff98afe13df2933f6091"
+    },
+    "block": 3,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 0,
+    "process_seconds": [
+      "0.00",
+      "0.00",
+      "0.00"
+    ],
+    "rss_B": 20791296,
+    "samples": 1,
+    "sequence": 36,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 13862250,
+    "workers": 2,
+    "workspace_B": 0
+  },
+  {
+    "allocated_B": 340238336,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "f98d437dfbbff5fe4f8a682d88d776c3c8eb405af6d198d391e127255ec79e6b",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "f695df07e45a21b9c3a2402554df68a7d35542e442c171d7750183b120c03dd5",
+      "samples.tsv": "7140bd1e3edfc0b9386bed473cc7ca51741144aa5538d3e885bc893d50a144d9",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339567162,
+    "process_seconds": [
+      "3.35",
+      "5.40",
+      "0.45"
+    ],
+    "rss_B": 423706624,
+    "samples": 101,
+    "sequence": 37,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3357458333,
+    "workers": 2,
+    "workspace_B": 339567162
+  },
+  {
+    "allocated_B": 335536128,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "096f54305bc6c865f49bfe78892967b62a7b8746c76415483f30999325d7bcde",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "63eb2ecc02158909a4c375fcb6d096642f470dd663f2052e594e23233fe97ae7",
+      "samples.tsv": "8988a633e4fe6b4a284092428c3c3bfc418a61270697eedc481b7829f9298e10",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 334866596,
+    "process_seconds": [
+      "3.44",
+      "5.48",
+      "0.47"
+    ],
+    "rss_B": 421789696,
+    "samples": 105,
+    "sequence": 38,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3445121208,
+    "workers": 2,
+    "workspace_B": 334866596
+  },
+  {
+    "allocated_B": 322691072,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "403562341ffab3873d156e1f5329fd4d54f16770f015fa9710600f9d40f4d77c",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "95de03c3e57d5383695b2954612b85d282aee19c364c685a5d5d8c7544bd7eee",
+      "samples.tsv": "e7e70943183016f499314dd29ed134aa944015e33bb7b8b93f7da47bad2fc448",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 322022434,
+    "process_seconds": [
+      "3.30",
+      "5.41",
+      "0.40"
+    ],
+    "rss_B": 425754624,
+    "samples": 101,
+    "sequence": 39,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 3309641292,
+    "workers": 2,
+    "workspace_B": 322022434
+  },
+  {
+    "allocated_B": 26214400,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "e0d6e012fe0acc366ea27ac854d0e2af0122e63b1ad2fcc2195c09cfee8e0830",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "record.json": "47b3fa10eee4bcc185a01c9932f0604bddaf4eb7e2bd09612987f66b1cc7a8ad",
+      "samples.tsv": "13be98e3eeb79056dd62795b9bdeaeed5b23ad7d5f9ff5ad315b7687186e5001"
+    },
+    "block": 3,
+    "exit": 1,
+    "files": {},
+    "non_image_B": 26214300,
+    "process_seconds": [
+      "0.73",
+      "0.67",
+      "0.05"
+    ],
+    "rss_B": 82657280,
+    "samples": 22,
+    "sequence": 40,
+    "source_match": false,
+    "status": "build_error",
+    "stops": [],
+    "verified": false,
+    "verify_exit": null,
+    "wall_ns": 735740083,
+    "workers": 4,
+    "workspace_B": 26214300
+  },
+  {
+    "allocated_B": 339681280,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "3ec0ea75c7db3e5e9706f1103c6a710422401ee951b609b265bee8c434ea3b11",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "60e4c8f98f14d38373ac10026063419ce50c1542f99eb0d8212dfe51a3648e69",
+      "samples.tsv": "622fbbbbbd5f20344b92a99bb6d17aaccec64f4efefa466c777e0ed2f79cc0fc",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339660935,
+    "process_seconds": [
+      "2.20",
+      "5.51",
+      "0.53"
+    ],
+    "rss_B": 663470080,
+    "samples": 66,
+    "sequence": 41,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2211151375,
+    "workers": 4,
+    "workspace_B": 339660935
+  },
+  {
+    "allocated_B": 332341248,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "867bdcc2ed252c14bb73d2facc6fce71f8891f1d32b4b38aefc61d63285d872e",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "d8ab3e60794b3ce3464cc9953dd6e68ac7a702d6890541a4f5e86b1001a78c0e",
+      "samples.tsv": "e9bf8a375681247e20a4e9175d1fca29cc2503b117b29d534d42d1c810b223c8",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 332321463,
+    "process_seconds": [
+      "2.06",
+      "5.51",
+      "0.50"
+    ],
+    "rss_B": 663109632,
+    "samples": 63,
+    "sequence": 42,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2072015667,
+    "workers": 4,
+    "workspace_B": 332321463
+  },
+  {
+    "allocated_B": 339156992,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "a9ce9a680ecd7b94eba4d5c208d9211b06b5a73ebabb70782e4a7f7c1de3179e",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "6af2cb684ccdbea22bcd19f452e08b0a75a670732869dc60d61c89925502c29e",
+      "samples.tsv": "6ee3b6c34ded60622a08e5379189b45f80aff068db58a1b8cb6c5e4b41b01ffd",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 339136699,
+    "process_seconds": [
+      "2.04",
+      "5.50",
+      "0.46"
+    ],
+    "rss_B": 659177472,
+    "samples": 61,
+    "sequence": 43,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 2052972708,
+    "workers": 4,
+    "workspace_B": 339136699
+  },
+  {
+    "allocated_B": 328896512,
+    "arm": "D",
+    "artifacts": {
+      "build.err": "47d81480b767d0c1a24bba71995b806d7aae76e8787542828c3c6060c157c2fa",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "b63578df5107bbb8f30f9e4d452cf1d7bf5c6cbb0cad706ce288d21cdfb3ec30",
+      "samples.tsv": "7b645601129d861f58b8994be9ca4670014b923f01a83b5aef29ca2437948821",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 320887058,
+    "process_seconds": [
+      "6.04",
+      "5.55",
+      "0.38"
+    ],
+    "rss_B": 287866880,
+    "samples": 183,
+    "sequence": 44,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6052131417,
+    "workers": 1,
+    "workspace_B": 320887058
+  },
+  {
+    "allocated_B": 348016640,
+    "arm": "A",
+    "artifacts": {
+      "build.err": "62096749da2089f9c31d0658ac95c6f0da3c8107267b63f916532f62fda5b18f",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "999b9f649297a29de1a4bc7642a0f2a9295cb4fe88648a6868cce9676a1b5856",
+      "samples.tsv": "3fec9217b1e36d0efddee4a240c2c4aadd4aedafc775887273b8e3b1f3d5ea8d",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 340004509,
+    "process_seconds": [
+      "6.05",
+      "5.55",
+      "0.39"
+    ],
+    "rss_B": 288735232,
+    "samples": 184,
+    "sequence": 45,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6060069083,
+    "workers": 1,
+    "workspace_B": 340004509
+  },
+  {
+    "allocated_B": 337285120,
+    "arm": "C",
+    "artifacts": {
+      "build.err": "a9453b2b4287745e6b449721f827f17c7b7dbed10f6e4057382302b737a5d06d",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "1bfc22187dd52a35943d18036f1f118773be6d31a8f184a065aca73875677ebf",
+      "samples.tsv": "55ca3be7e3cf399508e7061eaaebefb8a2e7a22cc6a66e56aaeef65dd4133835",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 329012899,
+    "process_seconds": [
+      "6.08",
+      "5.57",
+      "0.41"
+    ],
+    "rss_B": 291307520,
+    "samples": 184,
+    "sequence": 46,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6088812500,
+    "workers": 1,
+    "workspace_B": 329012899
+  },
+  {
+    "allocated_B": 334663680,
+    "arm": "B",
+    "artifacts": {
+      "build.err": "d83a5420eb489d06e46e84fded63da77245526013752dbc95b86e7ddcb81a8aa",
+      "build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hashes": "08318fc5195f6b73573dcc528294ac9937531137aa642cda453ccbc23500af1a",
+      "record.json": "5a717f9c4267b7768965dda9840bd75bf56ffdb9586c329f1846c5f98d64a4fa",
+      "samples.tsv": "0e3a5f3aabc362a4af2e45d898d546835f679ff389f9852842f5bf4dcca849b0",
+      "verification": "783b9bc295e7a20ab75c850f86b78516a39aa057085e8a93f73963cfa1b68b33"
+    },
+    "block": 3,
+    "exit": 0,
+    "files": {
+      "MANIFEST": [
+        170,
+        "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      ],
+      "dictionary.unified": [
+        13710569,
+        "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      ],
+      "osp": [
+        23783274,
+        "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      ],
+      "pos": [
+        23878376,
+        "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      ],
+      "pso": [
+        25209549,
+        "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      ],
+      "spo": [
+        36362483,
+        "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      ]
+    },
+    "non_image_B": 326653841,
+    "process_seconds": [
+      "6.08",
+      "5.57",
+      "0.40"
+    ],
+    "rss_B": 287932416,
+    "samples": 181,
+    "sequence": 47,
+    "source_match": true,
+    "status": "match",
+    "stops": [],
+    "verified": true,
+    "verify_exit": 0,
+    "wall_ns": 6093434292,
+    "workers": 1,
+    "workspace_B": 326653841
+  }
+]

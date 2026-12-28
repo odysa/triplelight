@@ -353,6 +353,12 @@ jobs:
         run: bash bench/results/wd-directions-01/check.sh
       - name: Replay seven rotations on the ten WDBench path queries
         run: bash bench/results/wd-rotations-01/check.sh
+      - name: Replay 48 parallel input builds including the eight rejections
+        run: |
+          cd bench/results/positional-file-input-01
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror test_replay.py
+          python3 -IBS -Werror replay.py | cmp - report.json
       - name: Replay WDBench guard coverage and refusal transitions
         run: |
           cd bench/results/wdbench-guard-coverage-01
