@@ -354,7 +354,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// ?product`) and the constant's range is no more than `PROBE_ROWS` times the input: each morsel of rows reads the
     /// permutation `(constant, key, free)` once, positioned at its first key (`Snapshot::scan_from`), and walks it
     /// alongside the rows. Per row, the values come in index order, as a probe's would, and rows keep their order, so
-    /// the output equals the probe join's.
+    /// the output equals the probe join's. An opt-in PSO scan can omit interior blocks whose fences exclude
+    /// every key in the morsel. The merge still checks every returned subject.
     fn extend_merge(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
         let w = self.w;
         if w == 0 { return None }
@@ -391,9 +392,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             total.saturating_add(n as u64).saturating_mul(w as u64) <= budget.available() / 8
         });
         let size = Expansion::new(self.budget, rows.len());
+        let source = scan::Merge::new(self.snap, perm, c);
         let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).panic_fuse().map(|chunk| {
             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
-            let mut scan = self.snap.scan_from(perm, &[c], lo);
+            self.check();
+            let mut scan = source.from(lo, chunk.chunks_exact(w).map(|r| r[kv]));
             let (mut batch, mut at) = (TripleBatch::default(), 0usize);
             // The scan's next row (key, free value), or None at its end or past `hi`.
             let mut next = || -> Option<(TermId, TermId)> {
@@ -426,6 +429,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 size.runs(chunk, w, kv, fv, || self.check(), |_| {}, visit)
             }
         }).collect();
+        source.report(parts.len());
         Some(parts.concat())
     }
 

@@ -119,14 +119,6 @@ pub struct Delta {
 impl Delta {
     pub fn len(&self) -> usize { self.adds[0].len() + self.dels[0].len() }
     pub fn is_empty(&self) -> bool { self.len() == 0 }
-    /// Every permutation describes the same updates. Only an empty delta
-    /// can serve a whole-order probe from the immutable base.
-    fn untouched(&self, perm: Perm, prefix: &[TermId]) -> bool {
-        if prefix.len() > 3 { return false }
-        if self.is_empty() { return true }
-        let i = slot(perm);
-        !prefix.is_empty() && untouched(&self.adds[i], &self.dels[i], prefix)
-    }
 }
 
 /// `adds` and `dels` (sorted rows of one order) have nothing starting with `prefix`.
@@ -159,10 +151,6 @@ impl Overlay {
     /// Identity of the base (stable across overlays sharing it).
     pub fn base_id(&self) -> usize { Arc::as_ptr(&self.base).cast::<()>() as usize }
 
-    /// Metadata and data must come from the same unchanged range (#111).
-    fn base_for_prefix(&self, perm: Perm, prefix: &[TermId]) -> Option<&dyn Snapshot> {
-        self.delta.untouched(perm, prefix).then_some(&*self.base)
-    }
     fn dict(&self) -> DictRef<'_> { DictRef { base: &*self.base, delta: &self.delta } }
 }
 
@@ -279,6 +267,12 @@ impl Snapshot for Overlay {
         triplelight_core::storage::scan_from_by_scan(self, perm, prefix, from)
     }
 
+    fn scan_subject_candidates(
+        &self, predicate: TermId, subjects: &mut dyn Iterator<Item = TermId>,
+    ) -> Option<triplelight_core::storage::SubjectScan<'_>> {
+        self.base_for_prefix(Perm::Pso, &[predicate])?.scan_subject_candidates(predicate, subjects)
+    }
+
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> {
         if self.delta.is_empty() { return self.base.first_keys(perm) }
         triplelight_core::storage::first_keys_by_scan(self, perm)
@@ -305,10 +299,10 @@ impl Snapshot for Overlay {
         self.base.intersect_tails(lists, check, emit)
     }
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
-        overlay_probe::open(self, &*self.base, &self.delta, perm, None)
+        self.open_probe(perm, None)
     }
     fn frame_probe(&self, perm: Perm, access: triplelight_core::storage::FrameAccess, reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn triplelight_core::storage::Probe + '_> {
-        overlay_probe::open(self, &*self.base, &self.delta, perm, Some((access, reserve)))
+        self.open_probe(perm, Some((access, reserve)))
     }
 }
 /// `base` with the sorted rows `adds` added and `dels` removed (one order; `adds` absent from `base`, `dels` present

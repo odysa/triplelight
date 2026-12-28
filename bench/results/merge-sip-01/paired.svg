@@ -1,0 +1,1930 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="7in" height="4.71333in" viewBox="0 0 900 606" role="img" aria-label="Paired latency losses in matched PSO joins">
+<title>Paired latency losses in matched PSO joins</title>
+<desc>Ratios of summed candidate to reference latency and slower calls out of 24 pairs. Rust times stop at ID return. HTTP times stop at complete response bytes. Squares show losses and circles show gains. Plus signs show ties. Whiskers show leave-one-block-out sensitivity.</desc>
+<metadata>{&quot;expected&quot;: &quot;9b31cc2f74b3052665016f8122af8eb31c675c3b17e2980844a3ebddad1371c7&quot;, &quot;observed&quot;: &quot;2d00c4d50ecfddd19d13f081dc798ad00cc0450737982ad6c74cb111ef5157e3&quot;, &quot;plan&quot;: &quot;ddc75235b7d67b0a2580f46894146c7cbf6484c65ae383fc28aa4286ffa1f882&quot;}</metadata>
+<g font-family="Helvetica,Arial,sans-serif" fill="#132638">
+<rect x="0" y="0" width="900" height="606" fill="#ffffff"/>
+<text x="16" y="24" font-size="20" font-weight="700" fill="#132638" text-anchor="start">Matched PSO joins</text>
+<text x="884" y="23" font-size="15" font-weight="700" fill="#42576a" text-anchor="end">108/108 clean workers   ·   864/864 verified calls</text>
+<text x="16" y="44" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">24 pairs per cell   ·   6 blocks × 4 phases   ·   Candidate time ÷ reference time   ·   Above 1 is slower</text>
+<path d="M16 52L884 52" fill="none" stroke="#132638" stroke-width="1.25"/>
+<text x="16" y="90" font-size="13" font-weight="700" fill="#42576a" text-anchor="start">Layout</text>
+<text x="90" y="90" font-size="13" font-weight="700" fill="#42576a" text-anchor="start">Pass</text>
+<text x="274" y="71" font-size="16" font-weight="700" fill="#132638" text-anchor="middle">Trial off / main</text>
+<text x="172" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">0.5</text>
+<text x="210" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">1</text>
+<text x="248" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">2</text>
+<text x="282" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">Ratio</text>
+<text x="324" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">Lost</text>
+<text x="366" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">B0–5</text>
+<path d="M152 57L152 96" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="518" y="71" font-size="16" font-weight="700" fill="#132638" text-anchor="middle">Fence / trial off</text>
+<text x="416" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">0.5</text>
+<text x="454" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">1</text>
+<text x="492" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">2</text>
+<text x="526" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">Ratio</text>
+<text x="568" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">Lost</text>
+<text x="610" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">B0–5</text>
+<path d="M396 57L396 96" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="762" y="71" font-size="16" font-weight="700" fill="#132638" text-anchor="middle">Fence / main</text>
+<text x="660" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">0.5</text>
+<text x="698" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">1</text>
+<text x="736" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">2</text>
+<text x="770" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">Ratio</text>
+<text x="812" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">Lost</text>
+<text x="854" y="90" font-size="12.5" font-weight="700" fill="#42576a" text-anchor="middle">B0–5</text>
+<path d="M640 57L640 96" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<rect x="16" y="98" width="868" height="24" fill="#e8f0f5"/>
+<text x="24" y="115" font-size="14" font-weight="700" fill="#132638" text-anchor="start">EMBEDDED RUST     ·     ID return</text>
+<path d="M152 122L152 302" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M396 122L396 302" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M640 122L640 302" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="16" y="157" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Dense</text>
+<path d="M83 152L884 152" fill="none" stroke="#e0e7ec" stroke-width="0.8"/>
+<path d="M16 182L884 182" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="90" y="142" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">First</text>
+<g><title>ids dense first. Candidate off, reference main.</title>
+<g><title>Candidate 36738336 ns / reference 37588628 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9814147, 0.959951, 0.9759708, 0.9900186, 0.9797039, 0.9776986</title>
+<path d="M172 137L248 137" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 122L210 152" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M207.759 137L209.45 137" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M207.759 133.3L207.759 140.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M209.45 133.3L209.45 140.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M208.746 132l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="142" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.977</text>
+<text x="324" y="142" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms main, off, fence. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="343.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="134.3" r="2" fill="#075e85"/>
+<circle cx="346" cy="139.7" r="2" fill="#075e85"/>
+<rect x="343.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="351.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M351 149.8L357 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="362" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="362" cy="134.3" r="2" fill="#075e85"/>
+<rect x="359.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 3. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="370" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="370" cy="134.3" r="2" fill="#075e85"/>
+<rect x="367.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="145.1" r="2" fill="#075e85"/>
+<path d="M367 149.8L373 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="375.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="134.3" r="2" fill="#075e85"/>
+<rect x="375.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="145.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="386" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="386" cy="134.3" r="2" fill="#075e85"/>
+<rect x="383.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M383 149.8L389 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>ids dense first. Candidate fence, reference off.</title>
+<g><title>Candidate 36767624 ns / reference 36738336 ns. Losses 15 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.014239, 1.008408, 0.9801097, 1.000749, 1.005627, 0.9963593</title>
+<path d="M416 137L492 137" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 122L454 152" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M452.899 137L454.775 137" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M452.899 133.3L452.899 140.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M454.775 133.3L454.775 140.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M454.044 132l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="526" y="142" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.001</text>
+<text x="568" y="142" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">15</text>
+<g><title>Block 0. Arms main, off, fence. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="590" cy="128.9" r="2" fill="#075e85"/>
+<rect x="587.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="145.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="598" cy="128.9" r="2" fill="#075e85"/>
+<rect x="595.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="598" cy="139.7" r="2" fill="#075e85"/>
+<rect x="595.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 2. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="603.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="603.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="139.7" r="2" fill="#075e85"/>
+<rect x="603.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M603 149.8L609 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="614" cy="128.9" r="2" fill="#075e85"/>
+<rect x="611.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="614" cy="139.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="145.1" r="2" fill="#075e85"/>
+<path d="M611 149.8L617 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="622" cy="128.9" r="2" fill="#075e85"/>
+<rect x="619.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M619 149.8L625 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="627.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<g><title>ids dense first. Candidate fence, reference main.</title>
+<g><title>Candidate 36767624 ns / reference 37588628 ns. Losses 11 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9953891, 0.9680221, 0.9565585, 0.9907597, 0.9852164, 0.9741391</title>
+<path d="M660 137L736 137" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 122L698 152" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M695.565 137L697.747 137" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M695.565 133.3L695.565 140.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M697.747 133.3L697.747 140.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M696.789 132l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="142" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.978</text>
+<text x="812" y="142" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">11</text>
+<g><title>Block 0. Arms main, off, fence. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="834" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="834" cy="134.3" r="2" fill="#075e85"/>
+<rect x="831.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="831.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="839.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="132.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="139.7" r="2" fill="#075e85"/>
+<rect x="839.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M839 149.8L845 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="847.75" y="126.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="134.3" r="2" fill="#075e85"/>
+<circle cx="850" cy="139.7" r="2" fill="#075e85"/>
+<rect x="847.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M847 149.8L853 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="858" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="134.3" r="2" fill="#075e85"/>
+<rect x="855.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="858" cy="145.1" r="2" fill="#075e85"/>
+<path d="M855 149.8L861 149.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="866" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="866" cy="134.3" r="2" fill="#075e85"/>
+<rect x="863.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="866" cy="145.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="874" cy="128.9" r="2" fill="#075e85"/>
+<circle cx="874" cy="134.3" r="2" fill="#075e85"/>
+<rect x="871.75" y="137.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="142.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<text x="90" y="172" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">Repeat</text>
+<g><title>ids dense repeat. Candidate off, reference main.</title>
+<g><title>Candidate 24099249 ns / reference 23914081 ns. Losses 12 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.013625, 1.00824, 1.014078, 0.9946005, 1.010157, 1.006008</title>
+<path d="M172 167L248 167" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 152L210 182" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M209.703 167L210.766 167" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M209.703 163.3L209.703 170.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.766 163.3L210.766 170.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.423 162l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="282" y="172" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.008</text>
+<text x="324" y="172" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">12</text>
+<g><title>Block 0. Arms main, off, fence. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="343.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="164.3" r="2" fill="#075e85"/>
+<circle cx="346" cy="169.7" r="2" fill="#075e85"/>
+<circle cx="346" cy="175.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="354" cy="158.9" r="2" fill="#075e85"/>
+<circle cx="354" cy="164.3" r="2" fill="#075e85"/>
+<rect x="351.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M351 179.8L357 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="362" cy="158.9" r="2" fill="#075e85"/>
+<circle cx="362" cy="164.3" r="2" fill="#075e85"/>
+<rect x="359.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="175.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="367.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M367 179.8L373 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="378" cy="158.9" r="2" fill="#075e85"/>
+<circle cx="378" cy="164.3" r="2" fill="#075e85"/>
+<rect x="375.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="386" cy="158.9" r="2" fill="#075e85"/>
+<circle cx="386" cy="164.3" r="2" fill="#075e85"/>
+<rect x="383.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M383 179.8L389 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>ids dense repeat. Candidate fence, reference off.</title>
+<g><title>Candidate 24851753 ns / reference 24099249 ns. Losses 17 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.033532, 1.015578, 1.048987, 1.028066, 1.033569, 1.02761</title>
+<path d="M416 167L492 167" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 152L454 182" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M454.847 167L456.622 167" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M454.847 163.3L454.847 170.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M456.622 163.3L456.622 170.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M455.686 162l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="526" y="172" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.031</text>
+<text x="568" y="172" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">17</text>
+<g><title>Block 0. Arms main, off, fence. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="590" cy="158.9" r="2" fill="#075e85"/>
+<rect x="587.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="595.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 2. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="603.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="164.3" r="2" fill="#075e85"/>
+<circle cx="606" cy="169.7" r="2" fill="#075e85"/>
+<rect x="603.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M603 179.8L609 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="611.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="614" cy="169.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="175.1" r="2" fill="#075e85"/>
+<path d="M611 179.8L617 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="619.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="622" cy="169.7" r="2" fill="#075e85"/>
+<rect x="619.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M619 179.8L625 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="627.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="169.7" r="2" fill="#075e85"/>
+<rect x="627.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<g><title>ids dense repeat. Candidate fence, reference main.</title>
+<g><title>Candidate 24851753 ns / reference 23914081 ns. Losses 15 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.047614, 1.023946, 1.063755, 1.022515, 1.044068, 1.033784</title>
+<path d="M660 167L736 167" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 152L698 182" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M699.221 167L701.388 167" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M699.221 163.3L699.221 170.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M701.388 163.3L701.388 170.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M700.109 162l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="770" y="172" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.039</text>
+<text x="812" y="172" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">15</text>
+<g><title>Block 0. Arms main, off, fence. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="831.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="831.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="169.7" r="2" fill="#075e85"/>
+<circle cx="834" cy="175.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="842" cy="158.9" r="2" fill="#075e85"/>
+<rect x="839.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M839 179.8L845 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="850" cy="158.9" r="2" fill="#075e85"/>
+<circle cx="850" cy="164.3" r="2" fill="#075e85"/>
+<rect x="847.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="175.1" r="2" fill="#075e85"/>
+<path d="M847 179.8L853 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="855.75" y="156.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M855 179.8L861 179.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="866" cy="158.9" r="2" fill="#075e85"/>
+<circle cx="866" cy="164.3" r="2" fill="#075e85"/>
+<rect x="863.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="874" cy="158.9" r="2" fill="#075e85"/>
+<rect x="871.75" y="162.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="167.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="172.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<text x="16" y="217" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Skew</text>
+<path d="M83 212L884 212" fill="none" stroke="#e0e7ec" stroke-width="0.8"/>
+<path d="M16 242L884 242" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="90" y="202" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">First</text>
+<g><title>ids skew first. Candidate off, reference main.</title>
+<g><title>Candidate 35680419 ns / reference 35535207 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.016518, 0.9909023, 0.9996805, 0.9986306, 1.019581, 0.9994023</title>
+<path d="M172 197L248 197" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 182L210 212" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M209.499 197L211.063 197" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M209.499 193.3L209.499 200.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M211.063 193.3L211.063 200.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.224 192l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="282" y="202" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.004</text>
+<text x="324" y="202" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="343.75" y="186.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="194.3" r="2" fill="#075e85"/>
+<rect x="343.75" y="197.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="205.1" r="2" fill="#075e85"/>
+<path d="M343 209.8L349 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="351.75" y="186.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="192.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="354" cy="205.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="362" cy="188.9" r="2" fill="#075e85"/>
+<rect x="359.75" y="192.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="199.7" r="2" fill="#075e85"/>
+<rect x="359.75" y="202.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M359 209.8L365 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="367.75" y="186.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="192.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="197.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="202.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="378" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="378" cy="194.3" r="2" fill="#075e85"/>
+<rect x="375.75" y="197.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="205.1" r="2" fill="#075e85"/>
+<path d="M375 209.8L381 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="386" cy="188.9" r="2" fill="#075e85"/>
+<rect x="383.75" y="192.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="199.7" r="2" fill="#075e85"/>
+<rect x="383.75" y="202.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<g><title>ids skew first. Candidate fence, reference off.</title>
+<g><title>Candidate 25637290 ns / reference 35680419 ns. Losses 2 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.7142258, 0.7144768, 0.7175808, 0.7333718, 0.7117716, 0.7199147</title>
+<path d="M416 197L492 197" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 182L454 212" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M435.36 197L436.999 197" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M435.36 193.3L435.36 200.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M436.999 193.3L436.999 200.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M435.878 192l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="526" y="202" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.719</text>
+<text x="568" y="202" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">2</text>
+<g><title>Block 0. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="590" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="590" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="590" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="590" cy="205.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="598" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="598" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="598" cy="199.7" r="2" fill="#075e85"/>
+<rect x="595.75" y="202.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M595 209.8L601 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="606" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="606" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="606" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="606" cy="205.1" r="2" fill="#075e85"/>
+<path d="M603 209.8L609 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="614" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="614" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="614" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="205.1" r="2" fill="#075e85"/>
+<path d="M611 209.8L617 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="619.75" y="186.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="622" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="622" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="622" cy="205.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="630" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="630" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="630" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="630" cy="205.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>ids skew first. Candidate fence, reference main.</title>
+<g><title>Candidate 25637290 ns / reference 35535207 ns. Losses 2 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.7260237, 0.7079767, 0.7173516, 0.7323674, 0.7257091, 0.7194844</title>
+<path d="M660 197L736 197" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 182L698 212" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M679.067 197L680.924 197" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M679.067 193.3L679.067 200.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M680.924 193.3L680.924 200.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M680.102 192l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="202" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.721</text>
+<text x="812" y="202" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">2</text>
+<g><title>Block 0. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="831.75" y="186.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="834" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="834" cy="205.1" r="2" fill="#075e85"/>
+<path d="M831 209.8L837 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="842" cy="188.9" r="2" fill="#075e85"/>
+<rect x="839.75" y="192.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="842" cy="205.1" r="2" fill="#075e85"/>
+<path d="M839 209.8L845 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="850" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="850" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="850" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="850" cy="205.1" r="2" fill="#075e85"/>
+<path d="M847 209.8L853 209.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="858" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="858" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="858" cy="205.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="866" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="866" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="866" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="866" cy="205.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="874" cy="188.9" r="2" fill="#075e85"/>
+<circle cx="874" cy="194.3" r="2" fill="#075e85"/>
+<circle cx="874" cy="199.7" r="2" fill="#075e85"/>
+<circle cx="874" cy="205.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<text x="90" y="232" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">Repeat</text>
+<g><title>ids skew repeat. Candidate off, reference main.</title>
+<g><title>Candidate 23505581 ns / reference 23778288 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9807321, 1.007299, 0.9835862, 1.001133, 0.9880211, 0.9709388</title>
+<path d="M172 227L248 227" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 212L210 242" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M208.383 227L210.399 227" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M208.383 223.3L208.383 230.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.399 223.3L210.399 230.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M209.368 222l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="232" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.989</text>
+<text x="324" y="232" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="346" cy="218.9" r="2" fill="#075e85"/>
+<rect x="343.75" y="222.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="227.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="235.1" r="2" fill="#075e85"/>
+<path d="M343 239.8L349 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="354" cy="218.9" r="2" fill="#075e85"/>
+<rect x="351.75" y="222.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="354" cy="235.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="362" cy="218.9" r="2" fill="#075e85"/>
+<rect x="359.75" y="222.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="227.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="232.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M359 239.8L365 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="370" cy="218.9" r="2" fill="#075e85"/>
+<rect x="367.75" y="222.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="370" cy="235.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="375.75" y="216.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="222.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="229.7" r="2" fill="#075e85"/>
+<rect x="375.75" y="232.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M375 239.8L381 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="383.75" y="216.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="222.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="227.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="235.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>ids skew repeat. Candidate fence, reference off.</title>
+<g><title>Candidate 15332918 ns / reference 23505581 ns. Losses 0 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.6458449, 0.6491079, 0.6532293, 0.6473245, 0.6507593, 0.6677077</title>
+<path d="M416 227L492 227" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 212L454 242" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M430.032 227L431.857 227" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M430.032 223.3L430.032 230.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M431.857 223.3L431.857 230.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M430.578 222l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="526" y="232" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.652</text>
+<text x="568" y="232" font-size="14" font-weight="700" fill="#42576a" text-anchor="middle">0</text>
+<g><title>Block 0. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="590" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="590" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="590" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="590" cy="235.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="598" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="598" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="598" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="598" cy="235.1" r="2" fill="#075e85"/>
+<path d="M595 239.8L601 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="606" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="606" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="606" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="606" cy="235.1" r="2" fill="#075e85"/>
+<path d="M603 239.8L609 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="614" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="614" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="614" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="235.1" r="2" fill="#075e85"/>
+<path d="M611 239.8L617 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="622" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="622" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="622" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="622" cy="235.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="630" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="630" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="630" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="630" cy="235.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>ids skew repeat. Candidate fence, reference main.</title>
+<g><title>Candidate 15332918 ns / reference 23778288 ns. Losses 0 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.6334008, 0.6538457, 0.6425073, 0.648058, 0.6429639, 0.6483033</title>
+<path d="M660 227L736 227" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 212L698 242" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M672.965 227L674.707 227" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M672.965 223.3L672.965 230.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M674.707 223.3L674.707 230.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M673.946 222l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="232" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.645</text>
+<text x="812" y="232" font-size="14" font-weight="700" fill="#42576a" text-anchor="middle">0</text>
+<g><title>Block 0. Arms off, fence, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="834" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="834" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="834" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="834" cy="235.1" r="2" fill="#075e85"/>
+<path d="M831 239.8L837 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="842" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="842" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="842" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="842" cy="235.1" r="2" fill="#075e85"/>
+<path d="M839 239.8L845 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="850" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="850" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="850" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="850" cy="235.1" r="2" fill="#075e85"/>
+<path d="M847 239.8L853 239.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="858" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="858" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="858" cy="235.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="866" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="866" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="866" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="866" cy="235.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="874" cy="218.9" r="2" fill="#075e85"/>
+<circle cx="874" cy="224.3" r="2" fill="#075e85"/>
+<circle cx="874" cy="229.7" r="2" fill="#075e85"/>
+<circle cx="874" cy="235.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<text x="16" y="277" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Mixture</text>
+<path d="M83 272L884 272" fill="none" stroke="#e0e7ec" stroke-width="0.8"/>
+<path d="M16 302L884 302" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="90" y="262" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">First</text>
+<g><title>ids mixture first. Candidate off, reference main.</title>
+<g><title>Candidate 36812415 ns / reference 35583541 ns. Losses 10 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.045075, 1.023585, 1.029219, 1.009026, 1.053505, 1.04698</title>
+<path d="M172 257L248 257" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 242L210 272" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M210.493 257L212.857 257" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M210.493 253.3L210.493 260.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M212.857 253.3L212.857 260.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M211.861 252l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="282" y="262" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.035</text>
+<text x="324" y="262" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">10</text>
+<g><title>Block 0. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="346" cy="248.9" r="2" fill="#075e85"/>
+<rect x="343.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="259.7" r="2" fill="#075e85"/>
+<rect x="343.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="351.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="351.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="265.1" r="2" fill="#075e85"/>
+<path d="M351 269.8L357 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="362" cy="248.9" r="2" fill="#075e85"/>
+<circle cx="362" cy="254.3" r="2" fill="#075e85"/>
+<rect x="359.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 3. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="367.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="254.3" r="2" fill="#075e85"/>
+<circle cx="370" cy="259.7" r="2" fill="#075e85"/>
+<circle cx="370" cy="265.1" r="2" fill="#075e85"/>
+<path d="M367 269.8L373 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="378" cy="248.9" r="2" fill="#075e85"/>
+<rect x="375.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="259.7" r="2" fill="#075e85"/>
+<rect x="375.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="386" cy="248.9" r="2" fill="#075e85"/>
+<circle cx="386" cy="254.3" r="2" fill="#075e85"/>
+<circle cx="386" cy="259.7" r="2" fill="#075e85"/>
+<circle cx="386" cy="265.1" r="2" fill="#075e85"/>
+<path d="M383 269.8L389 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>ids mixture first. Candidate fence, reference off.</title>
+<g><title>Candidate 35661750 ns / reference 36812415 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9574279, 0.978269, 0.9591698, 1.003305, 0.9578314, 0.9578251</title>
+<path d="M416 257L492 257" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 242L454 272" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M451.615 257L454.181 257" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M451.615 253.3L451.615 260.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M454.181 253.3L454.181 260.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M452.259 252l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="526" y="262" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.969</text>
+<text x="568" y="262" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="590" cy="248.9" r="2" fill="#075e85"/>
+<rect x="587.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="265.1" r="2" fill="#075e85"/>
+<path d="M587 269.8L593 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="598" cy="248.9" r="2" fill="#075e85"/>
+<circle cx="598" cy="254.3" r="2" fill="#075e85"/>
+<circle cx="598" cy="259.7" r="2" fill="#075e85"/>
+<rect x="595.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M595 269.8L601 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="603.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="603.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="259.7" r="2" fill="#075e85"/>
+<circle cx="606" cy="265.1" r="2" fill="#075e85"/>
+<path d="M603 269.8L609 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="614" cy="248.9" r="2" fill="#075e85"/>
+<rect x="611.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="619.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="622" cy="254.3" r="2" fill="#075e85"/>
+<rect x="619.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="627.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="254.3" r="2" fill="#075e85"/>
+<rect x="627.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="265.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>ids mixture first. Candidate fence, reference main.</title>
+<g><title>Candidate 35661750 ns / reference 35583541 ns. Losses 14 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.000584, 1.001342, 0.9871954, 1.01236, 1.00908, 1.002824</title>
+<path d="M660 257L736 257" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 242L698 272" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M697.293 257L698.673 257" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M697.293 253.3L697.293 260.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M698.673 253.3L698.673 260.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M698.12 252l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="770" y="262" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.002</text>
+<text x="812" y="262" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">14</text>
+<g><title>Block 0. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="834" cy="248.9" r="2" fill="#075e85"/>
+<rect x="831.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="259.7" r="2" fill="#075e85"/>
+<rect x="831.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M831 269.8L837 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="839.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="265.1" r="2" fill="#075e85"/>
+<path d="M839 269.8L845 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="847.75" y="246.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="847.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="847.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="847.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 3. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="858" cy="248.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="254.3" r="2" fill="#075e85"/>
+<circle cx="858" cy="259.7" r="2" fill="#075e85"/>
+<rect x="855.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="866" cy="248.9" r="2" fill="#075e85"/>
+<rect x="863.75" y="252.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="262.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="874" cy="248.9" r="2" fill="#075e85"/>
+<circle cx="874" cy="254.3" r="2" fill="#075e85"/>
+<rect x="871.75" y="257.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="265.1" r="2" fill="#075e85"/>
+<path d="M871 269.8L877 269.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<text x="90" y="292" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">Repeat</text>
+<g><title>ids mixture repeat. Candidate off, reference main.</title>
+<g><title>Candidate 23930086 ns / reference 23094083 ns. Losses 15 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.035696, 1.041907, 1.038108, 1.028623, 1.0309, 1.041987</title>
+<path d="M172 287L248 287" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 272L210 302" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M211.547 287L212.255 287" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M211.547 283.3L211.547 290.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M212.255 283.3L212.255 290.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M211.949 282l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="282" y="292" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.036</text>
+<text x="324" y="292" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">15</text>
+<g><title>Block 0. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="343.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="351.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="284.3" r="2" fill="#075e85"/>
+<circle cx="354" cy="289.7" r="2" fill="#075e85"/>
+<circle cx="354" cy="295.1" r="2" fill="#075e85"/>
+<path d="M351 299.8L357 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="359.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="289.7" r="2" fill="#075e85"/>
+<circle cx="362" cy="295.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="367.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M367 299.8L373 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="375.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="289.7" r="2" fill="#075e85"/>
+<circle cx="378" cy="295.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="386" cy="278.9" r="2" fill="#075e85"/>
+<rect x="383.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="289.7" r="2" fill="#075e85"/>
+<rect x="383.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M383 299.8L389 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>ids mixture repeat. Candidate fence, reference off.</title>
+<g><title>Candidate 24997210 ns / reference 23930086 ns. Losses 15 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.052386, 1.043156, 1.052482, 1.063945, 1.019525, 1.035957</title>
+<path d="M416 287L492 287" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 272L454 302" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M455.06 287L457.398 287" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M455.06 283.3L455.06 290.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M457.398 283.3L457.398 290.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M456.392 282l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="526" y="292" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.045</text>
+<text x="568" y="292" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">15</text>
+<g><title>Block 0. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="587.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="289.7" r="2" fill="#075e85"/>
+<rect x="587.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M587 299.8L593 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="598" cy="278.9" r="2" fill="#075e85"/>
+<rect x="595.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M595 299.8L601 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="603.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="284.3" r="2" fill="#075e85"/>
+<circle cx="606" cy="289.7" r="2" fill="#075e85"/>
+<rect x="603.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M603 299.8L609 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="614" cy="278.9" r="2" fill="#075e85"/>
+<circle cx="614" cy="284.3" r="2" fill="#075e85"/>
+<circle cx="614" cy="289.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="295.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="622" cy="278.9" r="2" fill="#075e85"/>
+<rect x="619.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="627.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<g><title>ids mixture repeat. Candidate fence, reference main.</title>
+<g><title>Candidate 24997210 ns / reference 23094083 ns. Losses 21 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.089951, 1.086871, 1.09259, 1.094398, 1.051028, 1.079454</title>
+<path d="M660 287L736 287" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 272L698 302" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M700.728 287L702.945 287" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M700.728 283.3L700.728 290.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M702.945 283.3L702.945 290.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M702.341 282l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="770" y="292" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.082</text>
+<text x="812" y="292" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">21</text>
+<g><title>Block 0. Arms fence, main, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="831.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="831.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="831.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="831.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M831 299.8L837 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="839.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="284.3" r="2" fill="#075e85"/>
+<rect x="839.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M839 299.8L845 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="847.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="847.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="289.7" r="2" fill="#075e85"/>
+<rect x="847.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 3. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="855.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="863.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="866" cy="295.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="871.75" y="276.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="282.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="287.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="292.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M871 299.8L877 299.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<rect x="16" y="302" width="868" height="24" fill="#e8f0f5"/>
+<text x="24" y="319" font-size="14" font-weight="700" fill="#132638" text-anchor="start">HTTP     ·     Complete response bytes</text>
+<path d="M152 326L152 506" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M396 326L396 506" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M640 326L640 506" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="16" y="361" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Dense</text>
+<path d="M83 356L884 356" fill="none" stroke="#e0e7ec" stroke-width="0.8"/>
+<path d="M16 386L884 386" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="90" y="346" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">First</text>
+<g><title>http dense first. Candidate off, reference main.</title>
+<g><title>Candidate 161008833 ns / reference 169141333 ns. Losses 10 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9613788, 0.9520453, 0.9582918, 0.9475179, 0.9307552, 0.961908</title>
+<path d="M172 341L248 341" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 326L210 356" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M206.066 341L207.871 341" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M206.066 337.3L206.066 344.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M207.871 337.3L207.871 344.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M207.299 336l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="346" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.952</text>
+<text x="324" y="346" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">10</text>
+<g><title>Block 0. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="346" cy="332.9" r="2" fill="#075e85"/>
+<circle cx="346" cy="338.3" r="2" fill="#075e85"/>
+<rect x="343.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="349.1" r="2" fill="#075e85"/>
+<path d="M343 353.8L349 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="354" cy="332.9" r="2" fill="#075e85"/>
+<rect x="351.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="343.7" r="2" fill="#075e85"/>
+<rect x="351.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 2. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="362" cy="332.9" r="2" fill="#075e85"/>
+<circle cx="362" cy="338.3" r="2" fill="#075e85"/>
+<rect x="359.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="349.1" r="2" fill="#075e85"/>
+<path d="M359 353.8L365 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="367.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="338.3" r="2" fill="#075e85"/>
+<rect x="367.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="349.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="378" cy="332.9" r="2" fill="#075e85"/>
+<rect x="375.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M375 353.8L381 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="386" cy="332.9" r="2" fill="#075e85"/>
+<circle cx="386" cy="338.3" r="2" fill="#075e85"/>
+<rect x="383.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="349.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>http dense first. Candidate fence, reference off.</title>
+<g><title>Candidate 166853706 ns / reference 161008833 ns. Losses 17 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.028413, 1.044657, 1.037606, 1.033907, 1.045765, 1.02761</title>
+<path d="M416 341L492 341" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 326L454 356" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M455.493 341L456.453 341" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M455.493 337.3L455.493 344.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M456.453 337.3L456.453 344.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M455.955 336l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="526" y="346" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.036</text>
+<text x="568" y="346" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">17</text>
+<g><title>Block 0. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="587.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="343.7" r="2" fill="#075e85"/>
+<rect x="587.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M587 353.8L593 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="598" cy="332.9" r="2" fill="#075e85"/>
+<circle cx="598" cy="338.3" r="2" fill="#075e85"/>
+<circle cx="598" cy="343.7" r="2" fill="#075e85"/>
+<rect x="595.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M595 353.8L601 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="603.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="603.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="603.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="603.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 3. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="614" cy="332.9" r="2" fill="#075e85"/>
+<rect x="611.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="619.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="622" cy="338.3" r="2" fill="#075e85"/>
+<circle cx="622" cy="343.7" r="2" fill="#075e85"/>
+<rect x="619.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="627.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M627 353.8L633 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http dense first. Candidate fence, reference main.</title>
+<g><title>Candidate 166853706 ns / reference 169141333 ns. Losses 14 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.988694, 0.9945611, 0.9943297, 0.9796453, 0.9733516, 0.9884665</title>
+<path d="M660 341L736 341" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 326L698 356" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M696.519 341L697.701 341" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M696.519 337.3L696.519 344.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M697.701 337.3L697.701 344.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M697.253 336l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="346" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.986</text>
+<text x="812" y="346" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">14</text>
+<g><title>Block 0. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="834" cy="332.9" r="2" fill="#075e85"/>
+<rect x="831.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="343.7" r="2" fill="#075e85"/>
+<circle cx="834" cy="349.1" r="2" fill="#075e85"/>
+<path d="M831 353.8L837 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="842" cy="332.9" r="2" fill="#075e85"/>
+<circle cx="842" cy="338.3" r="2" fill="#075e85"/>
+<circle cx="842" cy="343.7" r="2" fill="#075e85"/>
+<rect x="839.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 2. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="850" cy="332.9" r="2" fill="#075e85"/>
+<rect x="847.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="847.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="349.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="855.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="858" cy="338.3" r="2" fill="#075e85"/>
+<rect x="855.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, loss, loss, loss.</title>
+<rect x="863.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="346.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M863 353.8L869 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="871.75" y="330.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="336.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="341.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="349.1" r="2" fill="#075e85"/>
+<path d="M871 353.8L877 353.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<text x="90" y="376" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">Repeat</text>
+<g><title>http dense repeat. Candidate off, reference main.</title>
+<g><title>Candidate 104654248 ns / reference 105049084 ns. Losses 12 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.002627, 0.9957736, 0.9858451, 1.000832, 1.005288, 0.9872251</title>
+<path d="M172 371L248 371" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 356L210 386" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M209.218 371L210.289 371" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M209.218 367.3L209.218 374.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.289 367.3L210.289 374.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M209.794 366l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="376" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.996</text>
+<text x="324" y="376" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">12</text>
+<g><title>Block 0. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="346" cy="362.9" r="2" fill="#075e85"/>
+<rect x="343.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="379.1" r="2" fill="#075e85"/>
+<path d="M343 383.8L349 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="351.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="368.3" r="2" fill="#075e85"/>
+<rect x="351.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="379.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="359.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="373.7" r="2" fill="#075e85"/>
+<rect x="359.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M359 383.8L365 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="367.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="368.3" r="2" fill="#075e85"/>
+<circle cx="370" cy="373.7" r="2" fill="#075e85"/>
+<circle cx="370" cy="379.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="378" cy="362.9" r="2" fill="#075e85"/>
+<rect x="375.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="373.7" r="2" fill="#075e85"/>
+<rect x="375.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M375 383.8L381 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="383.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="373.7" r="2" fill="#075e85"/>
+<circle cx="386" cy="379.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>http dense repeat. Candidate fence, reference off.</title>
+<g><title>Candidate 107385454 ns / reference 104654248 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.014885, 1.030794, 1.036862, 1.026292, 1.036065, 1.011569</title>
+<path d="M416 371L492 371" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 356L454 386" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M454.631 371L455.984 371" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M454.631 367.3L454.631 374.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M455.984 367.3L455.984 374.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M455.412 366l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="526" y="376" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.026</text>
+<text x="568" y="376" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="587.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="368.3" r="2" fill="#075e85"/>
+<rect x="587.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M587 383.8L593 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="595.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="598" cy="373.7" r="2" fill="#075e85"/>
+<rect x="595.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M595 383.8L601 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="606" cy="362.9" r="2" fill="#075e85"/>
+<rect x="603.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="603.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="379.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="614" cy="362.9" r="2" fill="#075e85"/>
+<rect x="611.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="622" cy="362.9" r="2" fill="#075e85"/>
+<circle cx="622" cy="368.3" r="2" fill="#075e85"/>
+<circle cx="622" cy="373.7" r="2" fill="#075e85"/>
+<circle cx="622" cy="379.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="627.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="368.3" r="2" fill="#075e85"/>
+<circle cx="630" cy="373.7" r="2" fill="#075e85"/>
+<rect x="627.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M627 383.8L633 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http dense repeat. Candidate fence, reference main.</title>
+<g><title>Candidate 107385454 ns / reference 105049084 ns. Losses 10 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.01755, 1.026438, 1.022185, 1.027146, 1.041544, 0.9986463</title>
+<path d="M660 371L736 371" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 356L698 386" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M697.926 371L700.232 371" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M697.926 367.3L697.926 374.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M700.232 367.3L700.232 374.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M699.206 366l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="770" y="376" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.022</text>
+<text x="812" y="376" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">10</text>
+<g><title>Block 0. Arms fence, off, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="831.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="368.3" r="2" fill="#075e85"/>
+<rect x="831.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="379.1" r="2" fill="#075e85"/>
+<path d="M831 383.8L837 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, loss, gain.</title>
+<rect x="839.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="368.3" r="2" fill="#075e85"/>
+<rect x="839.75" y="371.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="379.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="847.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="847.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="373.7" r="2" fill="#075e85"/>
+<circle cx="850" cy="379.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="858" cy="362.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="368.3" r="2" fill="#075e85"/>
+<circle cx="858" cy="373.7" r="2" fill="#075e85"/>
+<rect x="855.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="866" cy="362.9" r="2" fill="#075e85"/>
+<circle cx="866" cy="368.3" r="2" fill="#075e85"/>
+<circle cx="866" cy="373.7" r="2" fill="#075e85"/>
+<circle cx="866" cy="379.1" r="2" fill="#075e85"/>
+<path d="M863 383.8L869 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="871.75" y="360.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="366.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="373.7" r="2" fill="#075e85"/>
+<rect x="871.75" y="376.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M871 383.8L877 383.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<text x="16" y="421" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Skew</text>
+<path d="M83 416L884 416" fill="none" stroke="#e0e7ec" stroke-width="0.8"/>
+<path d="M16 446L884 446" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="90" y="406" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">First</text>
+<g><title>http skew first. Candidate off, reference main.</title>
+<g><title>Candidate 163819373 ns / reference 163870166 ns. Losses 7 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9561487, 1.018025, 1.018057, 1.003289, 1.006572, 0.996364</title>
+<path d="M172 401L248 401" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 386L210 416" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M207.542 401L210.981 401" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M207.542 397.3L207.542 404.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.981 397.3L210.981 404.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M209.983 396l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="406" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">&lt;1</text>
+<text x="324" y="406" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">7</text>
+<g><title>Block 0. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="346" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="346" cy="398.3" r="2" fill="#075e85"/>
+<rect x="343.75" y="401.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="351.75" y="390.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="354" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="354" cy="409.1" r="2" fill="#075e85"/>
+<path d="M351 413.8L357 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="362" cy="392.9" r="2" fill="#075e85"/>
+<rect x="359.75" y="396.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="362" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="367.75" y="390.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="370" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="370" cy="409.1" r="2" fill="#075e85"/>
+<path d="M367 413.8L373 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="375.75" y="390.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="378" cy="403.7" r="2" fill="#075e85"/>
+<rect x="375.75" y="406.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 5. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="383.75" y="390.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="386" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="386" cy="409.1" r="2" fill="#075e85"/>
+<path d="M383 413.8L389 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http skew first. Candidate fence, reference off.</title>
+<g><title>Candidate 147418042 ns / reference 163819373 ns. Losses 6 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9319374, 0.8930722, 0.8912159, 0.9012402, 0.8869687, 0.8965768</title>
+<path d="M416 401L492 401" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 386L454 416" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M447.424 401L450.136 401" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M447.424 397.3L447.424 404.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M450.136 397.3L450.136 404.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M448.217 396l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="526" y="406" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.900</text>
+<text x="568" y="406" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">6</text>
+<g><title>Block 0. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="590" cy="392.9" r="2" fill="#075e85"/>
+<rect x="587.75" y="396.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="403.7" r="2" fill="#075e85"/>
+<rect x="587.75" y="406.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M587 413.8L593 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="598" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="598" cy="398.3" r="2" fill="#075e85"/>
+<rect x="595.75" y="401.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="598" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="603.75" y="390.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="606" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="606" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="614" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="614" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="614" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="622" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="622" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="622" cy="403.7" r="2" fill="#075e85"/>
+<rect x="619.75" y="406.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M619 413.8L625 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="630" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="630" cy="398.3" r="2" fill="#075e85"/>
+<rect x="627.75" y="401.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="409.1" r="2" fill="#075e85"/>
+<path d="M627 413.8L633 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http skew first. Candidate fence, reference main.</title>
+<g><title>Candidate 147418042 ns / reference 163870166 ns. Losses 4 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.8910708, 0.9091698, 0.9073083, 0.904204, 0.8927974, 0.8933168</title>
+<path d="M660 401L736 401" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 386L698 416" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M691.677 401L692.78 401" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M691.677 397.3L691.677 404.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M692.78 397.3L692.78 404.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M692.2 396l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="406" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.900</text>
+<text x="812" y="406" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">4</text>
+<g><title>Block 0. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="834" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="834" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="834" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="834" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="839.75" y="390.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="842" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="842" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="850" cy="392.9" r="2" fill="#075e85"/>
+<rect x="847.75" y="396.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="850" cy="409.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="858" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="858" cy="403.7" r="2" fill="#075e85"/>
+<circle cx="858" cy="409.1" r="2" fill="#075e85"/>
+<path d="M855 413.8L861 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="866" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="866" cy="398.3" r="2" fill="#075e85"/>
+<circle cx="866" cy="403.7" r="2" fill="#075e85"/>
+<rect x="863.75" y="406.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M863 413.8L869 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="874" cy="392.9" r="2" fill="#075e85"/>
+<circle cx="874" cy="398.3" r="2" fill="#075e85"/>
+<rect x="871.75" y="401.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="409.1" r="2" fill="#075e85"/>
+<path d="M871 413.8L877 413.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<text x="90" y="436" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">Repeat</text>
+<g><title>http skew repeat. Candidate off, reference main.</title>
+<g><title>Candidate 99464163 ns / reference 104266417 ns. Losses 6 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9663263, 0.9574092, 0.9543606, 0.9416576, 0.9465365, 0.9575735</title>
+<path d="M172 431L248 431" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 416L210 446" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M206.704 431L208.122 431" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M206.704 427.3L206.704 434.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M208.122 427.3L208.122 434.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M207.415 426l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="436" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.954</text>
+<text x="324" y="436" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">6</text>
+<g><title>Block 0. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="346" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="346" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="346" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="346" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="354" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="354" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="354" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="354" cy="439.1" r="2" fill="#075e85"/>
+<path d="M351 443.8L357 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 2. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="359.75" y="420.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="362" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="362" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="370" cy="422.9" r="2" fill="#075e85"/>
+<rect x="367.75" y="426.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="367.75" y="436.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M367 443.8L373 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="378" cy="422.9" r="2" fill="#075e85"/>
+<rect x="375.75" y="426.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 5. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="386" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="386" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="386" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="386" cy="439.1" r="2" fill="#075e85"/>
+<path d="M383 443.8L389 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http skew repeat. Candidate fence, reference off.</title>
+<g><title>Candidate 98874374 ns / reference 99464163 ns. Losses 7 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9625663, 1.002308, 1.004356, 0.9912946, 0.9971651, 1.007275</title>
+<path d="M416 431L492 431" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 416L454 446" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M451.908 431L454.397 431" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M451.908 427.3L451.908 434.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M454.397 427.3L454.397 434.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M453.674 426l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="526" y="436" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.994</text>
+<text x="568" y="436" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">7</text>
+<g><title>Block 0. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="590" cy="422.9" r="2" fill="#075e85"/>
+<rect x="587.75" y="426.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="587.75" y="436.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M587 443.8L593 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="598" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="598" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="598" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="598" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="606" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="606" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="606" cy="433.7" r="2" fill="#075e85"/>
+<rect x="603.75" y="436.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 3. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="614" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="614" cy="428.3" r="2" fill="#075e85"/>
+<rect x="611.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="614" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="622" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="622" cy="428.3" r="2" fill="#075e85"/>
+<rect x="619.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="622" cy="439.1" r="2" fill="#075e85"/>
+<path d="M619 443.8L625 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="630" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="630" cy="428.3" r="2" fill="#075e85"/>
+<rect x="627.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="439.1" r="2" fill="#075e85"/>
+<path d="M627 443.8L633 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http skew repeat. Candidate fence, reference main.</title>
+<g><title>Candidate 98874374 ns / reference 104266417 ns. Losses 6 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9301531, 0.9596187, 0.9585173, 0.9334601, 0.9438531, 0.9645399</title>
+<path d="M660 431L736 431" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 416L698 446" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M694.031 431L696.021 431" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M694.031 427.3L694.031 434.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M696.021 427.3L696.021 434.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M695.089 426l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="436" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.948</text>
+<text x="812" y="436" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">6</text>
+<g><title>Block 0. Arms main, fence, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="834" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="834" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="834" cy="433.7" r="2" fill="#075e85"/>
+<rect x="831.75" y="436.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="842" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="842" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="842" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="842" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="850" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="850" cy="428.3" r="2" fill="#075e85"/>
+<circle cx="850" cy="433.7" r="2" fill="#075e85"/>
+<circle cx="850" cy="439.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="858" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="428.3" r="2" fill="#075e85"/>
+<rect x="855.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="855.75" y="436.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M855 443.8L861 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="866" cy="422.9" r="2" fill="#075e85"/>
+<rect x="863.75" y="426.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="866" cy="439.1" r="2" fill="#075e85"/>
+<path d="M863 443.8L869 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="874" cy="422.9" r="2" fill="#075e85"/>
+<circle cx="874" cy="428.3" r="2" fill="#075e85"/>
+<rect x="871.75" y="431.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="439.1" r="2" fill="#075e85"/>
+<path d="M871 443.8L877 443.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<text x="16" y="481" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Mixture</text>
+<path d="M83 476L884 476" fill="none" stroke="#e0e7ec" stroke-width="0.8"/>
+<path d="M16 506L884 506" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<text x="90" y="466" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">First</text>
+<g><title>http mixture first. Candidate off, reference main.</title>
+<g><title>Candidate 158398460 ns / reference 161809125 ns. Losses 8 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9775046, 0.9947165, 0.9787952, 0.971338, 0.9814791, 0.9699039</title>
+<path d="M172 461L248 461" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 446L210 476" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M208.325 461L209.71 461" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M208.325 457.3L208.325 464.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M209.71 457.3L209.71 464.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M208.832 456l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="466" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.979</text>
+<text x="324" y="466" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">8</text>
+<g><title>Block 0. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="343.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="343.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="469.1" r="2" fill="#075e85"/>
+<path d="M343 473.8L349 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="354" cy="452.9" r="2" fill="#075e85"/>
+<circle cx="354" cy="458.3" r="2" fill="#075e85"/>
+<circle cx="354" cy="463.7" r="2" fill="#075e85"/>
+<circle cx="354" cy="469.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="362" cy="452.9" r="2" fill="#075e85"/>
+<circle cx="362" cy="458.3" r="2" fill="#075e85"/>
+<rect x="359.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="469.1" r="2" fill="#075e85"/>
+<path d="M359 473.8L365 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="370" cy="452.9" r="2" fill="#075e85"/>
+<circle cx="370" cy="458.3" r="2" fill="#075e85"/>
+<circle cx="370" cy="463.7" r="2" fill="#075e85"/>
+<rect x="367.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 4. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="378" cy="452.9" r="2" fill="#075e85"/>
+<circle cx="378" cy="458.3" r="2" fill="#075e85"/>
+<circle cx="378" cy="463.7" r="2" fill="#075e85"/>
+<rect x="375.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M375 473.8L381 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, fence, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="383.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="458.3" r="2" fill="#075e85"/>
+<circle cx="386" cy="463.7" r="2" fill="#075e85"/>
+<rect x="383.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<g><title>http mixture first. Candidate fence, reference off.</title>
+<g><title>Candidate 162110747 ns / reference 158398460 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.024477, 1.013533, 1.026324, 1.030309, 1.017565, 1.028583</title>
+<path d="M416 461L492 461" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 446L454 476" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M454.737 461L455.637 461" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M454.737 457.3L454.737 464.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M455.637 457.3L455.637 464.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M455.27 456l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="526" y="466" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.023</text>
+<text x="568" y="466" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="590" cy="452.9" r="2" fill="#075e85"/>
+<rect x="587.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="463.7" r="2" fill="#075e85"/>
+<rect x="587.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="595.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="598" cy="463.7" r="2" fill="#075e85"/>
+<circle cx="598" cy="469.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="606" cy="452.9" r="2" fill="#075e85"/>
+<circle cx="606" cy="458.3" r="2" fill="#075e85"/>
+<rect x="603.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="469.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="611.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="611.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="614" cy="463.7" r="2" fill="#075e85"/>
+<circle cx="614" cy="469.1" r="2" fill="#075e85"/>
+<path d="M611 473.8L617 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="619.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="622" cy="458.3" r="2" fill="#075e85"/>
+<rect x="619.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M619 473.8L625 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, fence, off. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="630" cy="452.9" r="2" fill="#075e85"/>
+<rect x="627.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="627.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M627 473.8L633 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http mixture first. Candidate fence, reference main.</title>
+<g><title>Candidate 162110747 ns / reference 161809125 ns. Losses 12 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.001431, 1.008178, 1.004561, 1.000778, 0.9987187, 0.9976263</title>
+<path d="M660 461L736 461" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 446L698 476" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M697.87 461L698.446 461" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M697.87 457.3L697.87 464.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M698.446 457.3L698.446 464.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M698.102 456l5 5-5 5-5-5Z" fill="#a53f11"/>
+<text x="770" y="466" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">1.002</text>
+<text x="812" y="466" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">12</text>
+<g><title>Block 0. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="834" cy="452.9" r="2" fill="#075e85"/>
+<rect x="831.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="463.7" r="2" fill="#075e85"/>
+<rect x="831.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, gain.</title>
+<rect x="839.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="458.3" r="2" fill="#075e85"/>
+<circle cx="842" cy="463.7" r="2" fill="#075e85"/>
+<circle cx="842" cy="469.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="850" cy="452.9" r="2" fill="#075e85"/>
+<circle cx="850" cy="458.3" r="2" fill="#075e85"/>
+<rect x="847.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="850" cy="469.1" r="2" fill="#075e85"/>
+<path d="M847 473.8L853 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="858" cy="452.9" r="2" fill="#075e85"/>
+<rect x="855.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="858" cy="463.7" r="2" fill="#075e85"/>
+<rect x="855.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M855 473.8L861 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="863.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="866" cy="458.3" r="2" fill="#075e85"/>
+<rect x="863.75" y="461.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M863 473.8L869 473.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, fence, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, loss.</title>
+<rect x="871.75" y="450.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="456.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="463.7" r="2" fill="#075e85"/>
+<rect x="871.75" y="466.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+</g>
+</g>
+<text x="90" y="496" font-size="14" font-weight="400" fill="#42576a" text-anchor="start">Repeat</text>
+<g><title>http mixture repeat. Candidate off, reference main.</title>
+<g><title>Candidate 105167706 ns / reference 105176456 ns. Losses 13 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 1.012222, 1.004559, 0.9867684, 1.013831, 0.9839927, 0.9984469</title>
+<path d="M172 491L248 491" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M210 476L210 506" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M209.115 491L210.753 491" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M209.115 487.3L209.115 494.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M210.753 487.3L210.753 494.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M209.995 486l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="282" y="496" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">&lt;1</text>
+<text x="324" y="496" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">13</text>
+<g><title>Block 0. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="346" cy="482.9" r="2" fill="#075e85"/>
+<circle cx="346" cy="488.3" r="2" fill="#075e85"/>
+<rect x="343.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="346" cy="499.1" r="2" fill="#075e85"/>
+<path d="M343 503.8L349 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 1. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, gain, loss.</title>
+<circle cx="354" cy="482.9" r="2" fill="#075e85"/>
+<rect x="351.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="354" cy="493.7" r="2" fill="#075e85"/>
+<rect x="351.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 2. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 loss, gain, loss, loss.</title>
+<rect x="359.75" y="480.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="362" cy="488.3" r="2" fill="#075e85"/>
+<rect x="359.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="359.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M359 503.8L365 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="370" cy="482.9" r="2" fill="#075e85"/>
+<rect x="367.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="370" cy="493.7" r="2" fill="#075e85"/>
+<circle cx="370" cy="499.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 4. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="375.75" y="480.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="375.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="378" cy="499.1" r="2" fill="#075e85"/>
+<path d="M375 503.8L381 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, fence, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, loss, gain.</title>
+<rect x="383.75" y="480.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="383.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="386" cy="499.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<g><title>http mixture repeat. Candidate fence, reference off.</title>
+<g><title>Candidate 104001959 ns / reference 105167706 ns. Losses 10 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9822787, 0.9826268, 1.002992, 0.9751086, 0.9989616, 0.9918816</title>
+<path d="M416 491L492 491" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M454 476L454 506" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M452.618 491L454.164 491" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M452.618 487.3L452.618 494.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M454.164 487.3L454.164 494.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M453.389 486l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="526" y="496" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.989</text>
+<text x="568" y="496" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">10</text>
+<g><title>Block 0. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="587.75" y="480.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="590" cy="488.3" r="2" fill="#075e85"/>
+<circle cx="590" cy="493.7" r="2" fill="#075e85"/>
+<rect x="587.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+</g>
+<g><title>Block 1. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="598" cy="482.9" r="2" fill="#075e85"/>
+<rect x="595.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="595.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="598" cy="499.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, loss, gain, gain.</title>
+<circle cx="606" cy="482.9" r="2" fill="#075e85"/>
+<rect x="603.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="606" cy="493.7" r="2" fill="#075e85"/>
+<circle cx="606" cy="499.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 3. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="614" cy="482.9" r="2" fill="#075e85"/>
+<circle cx="614" cy="488.3" r="2" fill="#075e85"/>
+<circle cx="614" cy="493.7" r="2" fill="#075e85"/>
+<rect x="611.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M611 503.8L617 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, loss.</title>
+<circle cx="622" cy="482.9" r="2" fill="#075e85"/>
+<circle cx="622" cy="488.3" r="2" fill="#075e85"/>
+<rect x="619.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="619.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M619 503.8L625 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, fence, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, gain, gain, loss.</title>
+<rect x="627.75" y="480.65" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="630" cy="488.3" r="2" fill="#075e85"/>
+<circle cx="630" cy="493.7" r="2" fill="#075e85"/>
+<rect x="627.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M627 503.8L633 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+</g>
+</g>
+<g><title>http mixture repeat. Candidate fence, reference main.</title>
+<g><title>Candidate 104001959 ns / reference 105176456 ns. Losses 9 of 24. Ties 0. Omit one block from 0 to 5 in sequence. 0.9942837, 0.9871065, 0.9897208, 0.9885951, 0.9829709, 0.9903411</title>
+<path d="M660 491L736 491" fill="none" stroke="#c2cfd8" stroke-width="1"/>
+<path d="M698 476L698 506" fill="none" stroke="#899aa8" stroke-width="1.2"/>
+<path d="M697.058 491L697.686 491" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M697.058 487.3L697.058 494.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M697.686 487.3L697.686 494.7" fill="none" stroke="#132638" stroke-width="1.4"/>
+<path d="M697.384 486l5 5-5 5-5-5Z" fill="#075e85"/>
+<text x="770" y="496" font-size="14" font-weight="700" fill="#075e85" text-anchor="middle">0.989</text>
+<text x="812" y="496" font-size="14" font-weight="700" fill="#a53f11" text-anchor="middle">9</text>
+<g><title>Block 0. Arms off, main, fence. Execution order 1, 2, 3, 0. Phases 0–3 gain, gain, loss, gain.</title>
+<circle cx="834" cy="482.9" r="2" fill="#075e85"/>
+<circle cx="834" cy="488.3" r="2" fill="#075e85"/>
+<rect x="831.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="834" cy="499.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 1. Arms main, off, fence. Execution order 2, 3, 0, 1. Phases 0–3 gain, loss, loss, gain.</title>
+<circle cx="842" cy="482.9" r="2" fill="#075e85"/>
+<rect x="839.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="839.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="842" cy="499.1" r="2" fill="#075e85"/>
+</g>
+<g><title>Block 2. Arms off, fence, main. Execution order 3, 0, 1, 2. Phases 0–3 gain, gain, gain, gain.</title>
+<circle cx="850" cy="482.9" r="2" fill="#075e85"/>
+<circle cx="850" cy="488.3" r="2" fill="#075e85"/>
+<circle cx="850" cy="493.7" r="2" fill="#075e85"/>
+<circle cx="850" cy="499.1" r="2" fill="#075e85"/>
+<path d="M847 503.8L853 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 3. Arms fence, main, off. Execution order 0, 1, 2, 3. Phases 0–3 gain, gain, gain, loss.</title>
+<circle cx="858" cy="482.9" r="2" fill="#075e85"/>
+<circle cx="858" cy="488.3" r="2" fill="#075e85"/>
+<circle cx="858" cy="493.7" r="2" fill="#075e85"/>
+<rect x="855.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M855 503.8L861 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 4. Arms fence, off, main. Execution order 1, 2, 3, 0. Phases 0–3 gain, loss, loss, loss.</title>
+<circle cx="866" cy="482.9" r="2" fill="#075e85"/>
+<rect x="863.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="491.45" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="863.75" y="496.85" width="4.5" height="4.5" fill="#a53f11"/>
+<path d="M863 503.8L869 503.8" fill="none" stroke="#132638" stroke-width="1.5"/>
+</g>
+<g><title>Block 5. Arms main, fence, off. Execution order 2, 3, 0, 1. Phases 0–3 loss, loss, gain, gain.</title>
+<rect x="871.75" y="480.65" width="4.5" height="4.5" fill="#a53f11"/>
+<rect x="871.75" y="486.05" width="4.5" height="4.5" fill="#a53f11"/>
+<circle cx="874" cy="493.7" r="2" fill="#075e85"/>
+<circle cx="874" cy="499.1" r="2" fill="#075e85"/>
+</g>
+</g>
+</g>
+<path d="M16 506L884 506" fill="none" stroke="#132638" stroke-width="1.25"/>
+<path d="M18 524L42 524" fill="none" stroke="#132638" stroke-width="2"/>
+<path d="M30 519l5 5-5 5-5-5Z" fill="#132638"/>
+<text x="50" y="529" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Ratio of sums, log axis</text>
+<rect x="232.75" y="521.75" width="4.5" height="4.5" fill="#a53f11"/>
+<text x="246" y="529" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Slower (lost)</text>
+<circle cx="380" cy="524" r="2" fill="#075e85"/>
+<text x="391" y="529" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Faster</text>
+<path d="M482.9 524L487.1 524" fill="none" stroke="#132638" stroke-width="1"/>
+<path d="M485 521.9L485 526.1" fill="none" stroke="#132638" stroke-width="1"/>
+<text x="496" y="529" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Tie</text>
+<path d="M566 527L578 527" fill="none" stroke="#132638" stroke-width="1.7"/>
+<text x="587" y="529" font-size="14" font-weight="700" fill="#132638" text-anchor="start">Candidate ran before the reference</text>
+<text x="16" y="550" font-size="14" font-weight="400" fill="#132638" text-anchor="start">Whiskers span the six ratios obtained by dropping one block at a time. They show sensitivity. No confidence intervals.</text>
+<text x="16" y="571" font-size="14" font-weight="400" fill="#132638" text-anchor="start">Lost counts slower calls out of 24. Blocks 0–5 run left to right, phases 0–3 top to bottom. All six arm orders occur once.</text>
+<text x="16" y="592" font-size="14" font-weight="400" fill="#132638" text-anchor="start">First and repeat use the same four-query rotation in a fresh worker. OS caches stay in place. Contrasts reuse calls.</text>
+</g>
+</svg>

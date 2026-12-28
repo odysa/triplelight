@@ -233,6 +233,16 @@ impl PrefixProfile {
     pub fn sampled(self) -> bool { self.sampled }
 }
 
+/// A PSO scan that may omit blocks with no requested subject. Counts are
+/// logical blocks in the candidate span, independent of cache residency.
+/// `fence_hits` counts blocks whose last (predicate, subject) is requested.
+pub struct SubjectScan<'a> {
+    pub considered: u64,
+    pub selected: u64,
+    pub fence_hits: u64,
+    pub batches: Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>,
+}
+
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
@@ -265,6 +275,14 @@ pub trait Snapshot: Dictionary + Send + Sync {
     ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         scan_from_by_scan(self, perm, prefix, from)
     }
+    /// Candidate stream for a PSO merge with nondecreasing, bound subject IDs.
+    /// Return only this predicate in the closed subject span, in PSO order,
+    /// including every matching triple exactly once. Other subjects in the
+    /// span may occur, so the caller must still perform the exact merge.
+    /// A refusal may consume keys but precedes output. Never retry an error.
+    fn scan_subject_candidates(
+        &self, _predicate: TermId, _subjects: &mut dyn Iterator<Item = TermId>,
+    ) -> Option<SubjectScan<'_>> { None }
     /// Optional, bounded-cost planning metadata for this exact view. Return
     /// `None` for an unknown layout or when answering would require reading
     /// data blocks. Metadata must never substitute for checked execution.

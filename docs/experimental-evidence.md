@@ -266,6 +266,30 @@ checks are separate from the earlier timings. Neither mode changes the default.
   time than single entries on both layouts in every ordinary block. Removing the citations
   product reversed the median comparison on both layouts.
 
+## Skipping PSO blocks during merge joins
+
+With `TL_MERGE_SIP=fence`, an eligible merge join uses sorted subject IDs
+to skip compressed predicate–subject–object blocks. It tests the existing
+directory before reading payloads. The exact join still checks the decoded
+subjects. An equality at the last key can continue in the next block.
+
+[Two matched synthetic experiments](../bench/results/merge-sip-01/README.md)
+held the driving size, answer count and response bytes fixed across three
+degree distributions. Each verified 864 full response bags. For the skewed
+predicate, repeated Rust ID totals fell 34.77% and 36.88% relative to the same
+binary with the switch off. Corresponding HTTP totals fell 0.59% and 6.62%.
+HTTP repeat p99 rose in both. Dense repeat time increased on both interfaces.
+At 24 calls per comparison, each p99 is the largest observed time.
+
+![Separate rerun of the PSO comparison with both clocks and all slower pairs](../bench/results/merge-sip-01/repeat-paired.svg)
+
+EXPLAIN on separate processes reported 384 skipped logical blocks per skewed
+query. Dense and mixture declined. Measurements include the cost of trying a
+filter that declines. No timed call records a physical read count. The studies
+share binaries and used no page eviction. See the [original analysis](../bench/results/merge-sip-01/RESULTS.md)
+and [rerun](../bench/results/merge-sip-01/REPEAT.md) for tails, throughput,
+memory and order effects. The filter stays off by default.
+
 ## Storage and construction
 
 - [Balanced builds](../bench/results/value-builds-local-01/README.md) cover one synthetic

@@ -1,7 +1,7 @@
-//! Project one index scan incrementally, preserving its order and bag
-//! multiplicities even when the projection omits a key column.
+//! Ordered index streams for BGP projections and merge inputs.
 use crate::{Ctx, GraphPattern, IdSolutions, Perm, Slot, Snapshot, TermId, Variable, model::TripleBatch};
 use std::io;
+use std::sync::{OnceLock, atomic::{AtomicU64, Ordering}};
 
 pub(crate) struct Projection {
     perm: Perm,
@@ -88,5 +88,74 @@ impl Cursor<'_> {
             out.rows += n;
         }
         Ok((out.rows != 0).then_some(out))
+    }
+}
+
+/// One ordered merge. Each morsel can fall back to the positioned
+/// stream only before it consumes its first candidate batch.
+pub(super) struct Merge<'a, S: Snapshot + ?Sized> {
+    snap: &'a S,
+    order: Perm,
+    constant: TermId,
+    prune: bool,
+    trace: Option<Coverage>,
+}
+
+#[derive(Default)]
+struct Coverage {
+    accepted: AtomicU64,
+    considered: AtomicU64,
+    loaded: AtomicU64,
+    fence_hits: AtomicU64,
+}
+
+impl<'a, S: Snapshot + ?Sized> Merge<'a, S> {
+    pub(super) fn new(snap: &'a S, order: Perm, constant: TermId) -> Self {
+        static FENCE: OnceLock<bool> = OnceLock::new();
+        let prune = order == Perm::Pso
+            && *FENCE.get_or_init(|| matches!(std::env::var("TL_MERGE_SIP").as_deref(), Ok("fence")));
+        // Capture is thread-local. Decide on the parent before starting workers.
+        let trace = (prune && crate::plan_trace::enabled()).then(Coverage::default);
+        Self { snap, order, constant, prune, trace }
+    }
+
+    pub(super) fn from(
+        &self, lo: TermId, mut keys: impl Iterator<Item = TermId>,
+    ) -> Box<dyn Iterator<Item = io::Result<TripleBatch>> + 'a> {
+        if self.prune
+            && let Some(scan) = self.snap.scan_subject_candidates(self.constant, &mut keys)
+        {
+            if let Some(t) = &self.trace {
+                t.accepted.fetch_add(1, Ordering::Relaxed);
+                t.considered.fetch_add(scan.considered, Ordering::Relaxed);
+                t.loaded.fetch_add(scan.selected, Ordering::Relaxed);
+                t.fence_hits.fetch_add(scan.fence_hits, Ordering::Relaxed);
+            }
+            return scan.batches;
+        }
+        self.snap.scan_from(self.order, &[self.constant], lo)
+    }
+
+    /// Emit on the thread owning EXPLAIN after all successful readers have
+    /// drained. Counts describe logical block visits on accepted morsels.
+    pub(super) fn report(self, morsels: usize) {
+        let Some(t) = self.trace else { return };
+        crate::plan_trace::physical(|| {
+            let accepted = t.accepted.into_inner();
+            let declined = morsels as u64 - accepted;
+            let outcome = match (accepted, declined) {
+                (0, _) => "declined",
+                (_, 0) => "accepted",
+                _ => "mixed",
+            };
+            let considered = t.considered.into_inner();
+            let loaded = t.loaded.into_inner();
+            let skipped = considered.saturating_sub(loaded);
+            let fence_hits = t.fence_hits.into_inner();
+            format!(
+                "physical merge-sip request=fence outcome={outcome} accepted={accepted} declined={declined} \
+                 considered={considered} skipped={skipped} loaded={loaded} fence_hits={fence_hits}"
+            )
+        });
     }
 }

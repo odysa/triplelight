@@ -221,3 +221,48 @@ def saturation(results, table, read):
            "A [separate Jena pass](../../bench/results/wd-saturation-01/answers/README.md) "
            "confirmed all ten reference bags. The policies remain experimental.")
     yield ""
+
+
+def _merge_sip_rows(rows):
+    index = {(r["panel"], r["layout"], r["api"], r["pass"], r["arm"]): int(r["total_ns"])
+             for r in rows}
+    panels = ("original", "repeat")
+    layouts = ("skew", "dense", "mixture")
+    variants = [("ids", "first"), ("ids", "repeat"), ("http", "first"), ("http", "repeat")]
+    expected = {(p, layout, api, phase, arm)
+                for p in panels for layout in layouts for api, phase in variants
+                for arm in ("main", "off", "fence")}
+    if (set(index) != expected or len(index) != len(rows)
+            or min(index.values()) <= 0 or any(r["n"] != "24" for r in rows)):
+        raise ValueError("merge filter coverage")
+    for panel, title in zip(panels, ("Original", "Rerun"), strict=True):
+        for layout in layouts:
+            results = [title, layout]
+            for api, phase in variants:
+                off = index[panel, layout, api, phase, "off"]
+                fence = index[panel, layout, api, phase, "fence"]
+                results.append(f"{off / fence:.4f}")
+            yield results
+
+
+def merge_sip(results, table, read):
+    root = results / "merge-sip-01"
+    for prefix in ("", "repeat-"):
+        read(f"merge-sip-01/{prefix}ledger.json")
+    _replay(root / "compare.py", "--check")
+    yield "## Skipping PSO blocks during a merge join"
+    yield ""
+    yield ("[Two synthetic acquisitions](../../bench/results/merge-sip-01/README.md) "
+           "each verified 864 calls. Each ratio divides the sum of 24 off times "
+           "by the sum with fence filtering requested in the same binary. "
+           "Above one favors filtering. First follows worker startup without eviction. "
+           "Repeat uses the same worker and rotation.")
+    yield ""
+    yield from table("Acquisition/Layout/Rust ID first/Rust ID repeat/HTTP first/HTTP repeat",
+                     _merge_sip_rows(_rows(root / "calls.tsv")))
+    yield ("The skewed layout improved in both acquisitions. Its repeat HTTP maximum "
+           "rose both times. Repeat time on dense data increased on both interfaces. "
+           "Separate EXPLAIN calls reported skipped blocks only on skew. "
+           "The [request tails](../../bench/results/merge-sip-01/calls.tsv) and "
+           "[worker costs](../../bench/results/merge-sip-01/workers.tsv) use different clocks.")
+    yield ""
