@@ -139,6 +139,10 @@ operators and storage prototypes. Each report identifies its queries, comparison
   enabling CRJ with saturated meeting cut total time on 1,236 primary matches by 10.5% on
   Rust IDs and 11.5% on HTTP. Four queries contributed 89% of each saving. Matched p95 rose
   on both interfaces. Each sweep retained 1,406 incomplete attempts.
+- [Two WDBench follow-ups](docs/experimental-evidence.md#how-long-should-a-speculative-join-run)
+  measured the cost of abandoning a join and the effect of earlier reads on the next query.
+  A shorter attempt kept all 33 reference matches in the selected panel. Warming 45 pages helped
+  one path query, but the HTTP session took longer.
 - [Seven rotations on ten selected path queries](docs/experimental-evidence.md#ten-selected-path-queries)
   used larger output limits. Each of six opt-in policies matched all 280 attempts. The baseline
   matched 252 and timed out 28 times on one query. [Separate diagnostics](docs/experimental-evidence.md#checking-wdbench-answers-and-traces)

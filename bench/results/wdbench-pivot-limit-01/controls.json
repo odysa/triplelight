@@ -1,0 +1,41 @@
+{
+  "C": {
+    "TL_CRJ": "meeting",
+    "TL_CRJ_ANCHOR": "frontier",
+    "TL_CRJ_BRIDGE": "bits",
+    "TL_CRJ_CLOSED": "components",
+    "TL_CRJ_DISJOINT": "star-loop-guards",
+    "TL_CRJ_SELECT": "bound",
+    "TL_CRJ_SUPPORT": "bits",
+    "TL_FACTOR_PATH": "both",
+    "TL_MEMORY_CHAIN": "paid-pivots-short",
+    "TL_PATH_REDUCE": "all",
+    "TL_PHYSICAL": "chain=paid-pivots-short,product=anchors,sip=auto"
+  },
+  "G": {
+    "TL_CRJ": "meeting",
+    "TL_CRJ_ANCHOR": "frontier",
+    "TL_CRJ_BRIDGE": "bits",
+    "TL_CRJ_CLOSED": "components",
+    "TL_CRJ_DISJOINT": "star-loop-guards",
+    "TL_CRJ_SELECT": "bound",
+    "TL_CRJ_SUPPORT": "bits",
+    "TL_FACTOR_PATH": "both",
+    "TL_MEMORY_CHAIN": "paid-pivots",
+    "TL_PATH_REDUCE": "all",
+    "TL_PHYSICAL": "chain=paid-pivots,product=anchors,sip=auto"
+  },
+  "H": {
+    "TL_CRJ": "meeting",
+    "TL_CRJ_ANCHOR": "frontier",
+    "TL_CRJ_BRIDGE": "bits",
+    "TL_CRJ_CLOSED": "components",
+    "TL_CRJ_DISJOINT": "star-loop-guards",
+    "TL_CRJ_SELECT": "bound",
+    "TL_CRJ_SUPPORT": "bits",
+    "TL_FACTOR_PATH": "both",
+    "TL_PATH_REDUCE": "all",
+    "TL_PHYSICAL": "product=anchors,sip=auto"
+  },
+  "N": {}
+}

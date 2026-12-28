@@ -1,0 +1,9 @@
+api	arm	gate_assigned	trace_assigned	screen_match	screen_unverified	screen_memory	screen_output	repeat_match	repeat_memory
+ids	N	30	83	22	14	19	28	88	44
+ids	G	30	83	33	14	6	30	132	0
+ids	H	30	83	31	14	8	30	124	8
+ids	C	30	83	33	14	6	30	132	0
+http	N	30	83	22	14	19	28	88	44
+http	G	30	83	33	14	6	30	132	0
+http	H	30	83	31	14	8	30	124	8
+http	C	30	83	33	14	6	30	132	0

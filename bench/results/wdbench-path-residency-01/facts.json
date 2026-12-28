@@ -1,0 +1,252 @@
+{
+  "all_spo_pages": 60,
+  "balanced_ordinal_design": true,
+  "calibrated_both": true,
+  "common_pre_spo": true,
+  "common_spo_union": true,
+  "double_runs": 14,
+  "helper_bytes_reconciled": true,
+  "interfaces": {
+    "http": {
+      "cohorts": {
+        "active": {
+          "mean_10us": {
+            "bgp": 2522,
+            "child": 698,
+            "delay": 58,
+            "helper": 2206,
+            "helper_cpu": 517,
+            "host_cpu": 5137,
+            "host_io": 100667,
+            "host_memory": 0,
+            "path_cpu": 565,
+            "path_wall": 1261,
+            "repeat": 123,
+            "tail": 292,
+            "worker_cpu": 252081
+          },
+          "mean_ms": {
+            "elapsed": 7666,
+            "envelope": 13105,
+            "outer": 8839,
+            "startup": 2225
+          },
+          "mean_peak_helper_kib": 1063,
+          "mean_peak_worker_mib": 2509,
+          "n": 8,
+          "total_pages": {
+            "bgp_reads": 3505,
+            "dictionary": 504,
+            "primer_reads": 455966,
+            "reads": 624,
+            "repeat_reads": 0,
+            "spo": 120
+          }
+        },
+        "placebo": {
+          "mean_10us": {
+            "bgp": 2512,
+            "child": 667,
+            "delay": 59,
+            "helper": 2256,
+            "helper_cpu": 525,
+            "host_cpu": 5059,
+            "host_io": 95518,
+            "host_memory": 0,
+            "path_cpu": 647,
+            "path_wall": 1649,
+            "repeat": 102,
+            "tail": 336,
+            "worker_cpu": 250480
+          },
+          "mean_ms": {
+            "elapsed": 7630,
+            "envelope": 13132,
+            "outer": 8800,
+            "startup": 2218
+          },
+          "mean_peak_helper_kib": 1062,
+          "mean_peak_worker_mib": 2509,
+          "n": 8,
+          "total_pages": {
+            "bgp_reads": 3389,
+            "dictionary": 420,
+            "primer_reads": 455609,
+            "reads": 900,
+            "repeat_reads": 0,
+            "spo": 480
+          }
+        }
+      },
+      "coverage": {
+        "calibrate": {
+          "jena": 12,
+          "ok": 15,
+          "supplement": 3
+        },
+        "test": {
+          "jena": 64,
+          "ok": 80,
+          "supplement": 16
+        }
+      },
+      "labels": {
+        "B": {
+          "n": 4,
+          "path": 1240,
+          "primer": 197003
+        },
+        "N": {
+          "n": 4,
+          "path": 1611,
+          "primer": 198079
+        },
+        "O": {
+          "n": 4,
+          "path": 1639,
+          "primer": 196761
+        },
+        "S": {
+          "n": 4,
+          "path": 1230,
+          "primer": 202600
+        }
+      },
+      "observations": {
+        "all_active_faster": true,
+        "both_orders_positive": true,
+        "four_probes_positive": true,
+        "geo_b_over_n_permille": 765,
+        "omissions_positive": true,
+        "path_minus_repeat_positive": true,
+        "path_over_primer_positive": true,
+        "pooled_blocks_positive": true,
+        "primer_uniform_direction": false
+      }
+    },
+    "rust": {
+      "cohorts": {
+        "active": {
+          "mean_10us": {
+            "bgp": 749,
+            "child": 733,
+            "delay": 55,
+            "helper": 2346,
+            "helper_cpu": 549,
+            "host_cpu": 6215,
+            "host_io": 115366,
+            "host_memory": 0,
+            "path_cpu": 549,
+            "path_wall": 1144,
+            "repeat": 30,
+            "tail": 202,
+            "worker_cpu": 249678
+          },
+          "mean_ms": {
+            "elapsed": 7601,
+            "envelope": 13053,
+            "outer": 8763,
+            "startup": 2188
+          },
+          "mean_peak_helper_kib": 1052,
+          "mean_peak_worker_mib": 2491,
+          "n": 8,
+          "total_pages": {
+            "bgp_reads": 3444,
+            "dictionary": 488,
+            "primer_reads": 455457,
+            "reads": 608,
+            "repeat_reads": 0,
+            "spo": 120
+          }
+        },
+        "placebo": {
+          "mean_10us": {
+            "bgp": 727,
+            "child": 683,
+            "delay": 61,
+            "helper": 2226,
+            "helper_cpu": 541,
+            "host_cpu": 5831,
+            "host_io": 103313,
+            "host_memory": 0,
+            "path_cpu": 628,
+            "path_wall": 1604,
+            "repeat": 32,
+            "tail": 229,
+            "worker_cpu": 253649
+          },
+          "mean_ms": {
+            "elapsed": 7676,
+            "envelope": 13246,
+            "outer": 8850,
+            "startup": 2191
+          },
+          "mean_peak_helper_kib": 1055,
+          "mean_peak_worker_mib": 2489,
+          "n": 8,
+          "total_pages": {
+            "bgp_reads": 3406,
+            "dictionary": 463,
+            "primer_reads": 455237,
+            "reads": 943,
+            "repeat_reads": 0,
+            "spo": 480
+          }
+        }
+      },
+      "coverage": {
+        "calibrate": {
+          "jena": 12,
+          "ok": 15,
+          "supplement": 3
+        },
+        "test": {
+          "jena": 64,
+          "ok": 80,
+          "supplement": 16
+        }
+      },
+      "labels": {
+        "B": {
+          "n": 4,
+          "path": 394,
+          "primer": 167390
+        },
+        "N": {
+          "n": 4,
+          "path": 881,
+          "primer": 170260
+        },
+        "O": {
+          "n": 4,
+          "path": 849,
+          "primer": 170945
+        },
+        "S": {
+          "n": 4,
+          "path": 437,
+          "primer": 167361
+        }
+      },
+      "observations": {
+        "all_active_faster": true,
+        "both_orders_positive": true,
+        "four_probes_positive": true,
+        "geo_b_over_n_permille": 447,
+        "omissions_positive": true,
+        "path_minus_repeat_positive": true,
+        "path_over_primer_positive": true,
+        "pooled_blocks_positive": true,
+        "primer_uniform_direction": true
+      }
+    }
+  },
+  "layout": "external-warmth-v1",
+  "other_active_pages": 0,
+  "page_bytes": 4096,
+  "pages": 45,
+  "placebo_not_newly_observed": true,
+  "single_runs": 17,
+  "worker_bytes_reconciled": true
+}
