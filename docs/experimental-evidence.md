@@ -309,6 +309,12 @@ memory and order effects. The filter stays off by default.
 
 ## Storage and construction
 
+- [Successor search after durable updates](../bench/results/wal-successors-01/README.md)
+  compares two histories with identical query answers. With `TL_WAL_SEEK=bounded`,
+  median paired warm time relative to the same binary with the switch unset was
+  0.003669 on upper-1024 and 0.958931 on lower-1024. All 12,960 measured native calls
+  matched the references. The enabled reader lost 409 of 2,880 warm pairs and
+  increased time on pristine stores by 1.05% (geometric mean). The switch stays off.
 - [Balanced builds](../bench/results/value-builds-local-01/README.md) cover one synthetic
   graph of 9,207,080 distinct triples. Holding the value layout and lag codec fixed, switching
   from `lag-source` to `lag-shared` saved 9.71% of store bytes and increased paired median

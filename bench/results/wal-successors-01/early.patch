@@ -1,0 +1,36 @@
+diff --git a/crates/triplelight-storage/src/store.rs b/crates/triplelight-storage/src/store.rs
+index aa187474d..9d04ae058 100644
+--- a/crates/triplelight-storage/src/store.rs
++++ b/crates/triplelight-storage/src/store.rs
+@@ -326,9 +326,3 @@ fn merged_seek(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]],
+-    // Smallest base value >= target that still has a visible triple under prefix + [value].
+-    let mut t = target;
+-    let from_base = loop {
+-        let Some(v) = base.seek(perm, prefix, t)? else { break None };
+-        let mut p = prefix.to_vec(); p.push(v);
+-        if base.count(perm, &p)? > range(dels, &p).len() as u64 { break Some(v) }
+-        if v.0 == u64::MAX { break None }
+-        t = TermId(v.0 + 1);
+-    };
++    // An addition is visible even if all the base rows with this
++    // component were deleted. Bound the base search before counting:
++    // repeated low additions must not recheck the same deleted suffix.
+@@ -336,2 +330,16 @@ fn merged_seek(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]],
+-    let from_adds = adds[adds.partition_point(|r| r[k] < target)..].first().map(|r| r[k]);
+-    Ok(match (from_base, from_adds) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) })
++    let added = adds.get(adds.partition_point(|r| r[k] < target)).map(|r| r[k]);
++    let mut key = [TermId(0); 3];
++    key[..k].copy_from_slice(prefix);
++    let mut t = target;
++    while let Some(v) = base.seek(perm, prefix, t)? {
++        if added.is_some_and(|a| a <= v) { break }
++        key[k] = v;
++        let group = &key[..=k];
++        // The base seek witnessed a row. A full key is unique, so a
++        // deletion at depth two removes its sole row.
++        let deleted = range(dels, group).len() as u64;
++        if deleted == 0 || (k < 2 && base.count(perm, group)? > deleted) { return Ok(Some(v)) }
++        let Some(next) = v.0.checked_add(1) else { break };
++        t = TermId(next);
++    }
++    Ok(added)

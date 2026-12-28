@@ -1,0 +1,1 @@
+SELECT ?y (COUNT(DISTINCT ?x) AS ?n) WHERE { ?x <urn:bench:p:00000000> ?y } GROUP BY ?y ORDER BY STR(?y)

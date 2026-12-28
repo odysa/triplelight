@@ -1,0 +1,1 @@
+SELECT ?x (COUNT(*) AS ?n) WHERE { ?x <urn:bench:p:00000000> ?y } GROUP BY ?x ORDER BY STR(?x)

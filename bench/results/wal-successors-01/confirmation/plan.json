@@ -1,0 +1,62 @@
+{
+  "arms": {
+    "A": "original",
+    "B": "candidate TL_WAL_SEEK=bounded",
+    "O": "candidate unset"
+  },
+  "control": "full",
+  "measured": [
+    "ABO",
+    "OBA",
+    "BOA",
+    "AOB",
+    "BAO",
+    "OAB",
+    "AOB",
+    "BOA",
+    "OAB",
+    "BAO",
+    "OBA",
+    "ABO"
+  ],
+  "passes": [
+    "first",
+    "warm",
+    "warm"
+  ],
+  "primary": "upper-1024",
+  "qualification": [
+    "AOB"
+  ],
+  "queries": [
+    "ordered",
+    "set",
+    "bag",
+    "full"
+  ],
+  "screening": {
+    "additional_shape_ratio": "O/A",
+    "control_geomean_max": "21/20",
+    "enabled_ratios": [
+      "B/O",
+      "B/A"
+    ],
+    "other_cases_geomean_max": "21/20",
+    "primary_median_max": "1/2",
+    "primary_wins_min": 11,
+    "pristine_geomean_max": "21/20",
+    "unrelated_geomean_max": "21/20"
+  },
+  "shared_digests": {
+    "bag.rq": "97447f927be06c643cc8a391d4be6ddaf3773b61e4f20aa9e7237ae7c6d0ed1e",
+    "evidence.py": "62604b0b7afff23682de9aa9662626dfdf016de4e240fad1fe9b2c5f5c2ee266",
+    "full.rq": "a70678da638a2c39d7177456e24c5c19c310bc075a8597d1b0761104b2102ddd",
+    "jena.json.gz": "20dbb7a57ff264c2c6641027fc9e1d7dedfe5a55e148753b2c39c17ba7495303",
+    "ordered.rq": "c719dc98e84392da1e311277708679c7d6c3cb8390bb16d05ab7c81d51c410a2",
+    "references.tsv": "f54e595025b3c5bdba295e164a866912bbed089606af1770f35ef46423ec7ae9",
+    "replay.py": "c0555be5509a69081417dc3e90d31a5c7cc4479307b7b42d9ba2d50511e2cc8f",
+    "set.rq": "e9beacb6414103e90c2c5cf38b946fc629e925c81e2fcb7c491fa279f074166c"
+  },
+  "timeout_seconds": 180,
+  "workers": 1
+}
