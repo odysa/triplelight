@@ -1,0 +1,73 @@
+{
+  "controls_passed": true,
+  "graph_triples": 1253567798,
+  "integrity": true,
+  "profile": "augmented",
+  "qualified": [
+    "c2rpqs/117"
+  ],
+  "records": [
+    {
+      "case": "c2rpqs/234",
+      "counters": [
+        92950,
+        1,
+        0,
+        139690
+      ],
+      "status": "match",
+      "structure": {
+        "distinct": 9,
+        "literal_occurrences": 0,
+        "maximum": 1
+      },
+      "typed": [
+        9,
+        "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+      ]
+    },
+    {
+      "case": "multiple_bgps/677",
+      "counters": [
+        54,
+        1,
+        24594,
+        24656
+      ],
+      "status": "match",
+      "structure": {
+        "distinct": 62,
+        "literal_occurrences": 62,
+        "maximum": 1
+      },
+      "typed": [
+        62,
+        "73ab465c707e64b56be0ba4c51c582f90edde9ed020dba8ae77960df740fe223"
+      ]
+    },
+    {
+      "case": "c2rpqs/117",
+      "counters": [
+        61709909,
+        1,
+        11,
+        71216771
+      ],
+      "status": "match",
+      "structure": {
+        "distinct": 174,
+        "literal_occurrences": 0,
+        "maximum": 1
+      },
+      "typed": [
+        174,
+        "2416dc472d936f093a73e04a58d2f6f05220ab8610ed2aa8286d9f90aba0d0e5"
+      ]
+    },
+    {
+      "case": "c2rpqs/222",
+      "status": "timeout"
+    }
+  ],
+  "timeout_s": 10800
+}

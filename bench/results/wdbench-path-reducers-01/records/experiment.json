@@ -1,0 +1,44 @@
+{
+  "format": "path-six-arm-v1",
+  "limits": {
+    "cache_mb": 6144,
+    "cgroup_memory_mb": 12288,
+    "grace": 2,
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mb": 1024,
+    "startup_timeout": 300,
+    "timeout": 60
+  },
+  "logical_cpus_visible": 8,
+  "rayon_threads": 4,
+  "references": {
+    "missing": 1409,
+    "panel": 6,
+    "prior_sweeps": 22,
+    "queries": 2658,
+    "v3_cases": 1249
+  },
+  "revisions": {
+    "main": {
+      "commit": "d94f7a5afe4982f8903a14f231c12c4370e32341",
+      "tree": "a074dfc73dbd3efb72fd1f4e666fcdc6e7fa5259"
+    },
+    "trial": {
+      "commit": "6b474b5218b08c1a2e08d0c723745edd545eda6b",
+      "tree": "57da17ce7b6f45d97787eca0765a8d13c164d42f"
+    }
+  },
+  "same_boot": true,
+  "schedule_sha256": "7ffb7c6cbfd283f21c3938d2a5ec7e872efe7d82c9341b21c1431c7fea2011f8",
+  "store": {
+    "bytes": 26451598094,
+    "files": 6,
+    "triples": 1253567798
+  },
+  "worker_controls": {
+    "memory.max": 12884901888,
+    "memory.oom.group": 1,
+    "memory.swap.max": 0
+  }
+}
