@@ -1,0 +1,468 @@
+{
+  "ablation": {
+    "discounts": {
+      "altered_rent": 4,
+      "funded": 3
+    },
+    "matching": {
+      "cover": 2,
+      "greedy": 1
+    }
+  },
+  "cyclic": [
+    {
+      "b": 4,
+      "factor": 3,
+      "k": 1,
+      "online": 128,
+      "opt": 48,
+      "phases": 12,
+      "ratio": 2.666667,
+      "rounds": 92
+    },
+    {
+      "b": 32,
+      "factor": 3,
+      "k": 1,
+      "online": 18208,
+      "opt": 6144,
+      "phases": 192,
+      "ratio": 2.963542,
+      "rounds": 12256
+    },
+    {
+      "b": 4,
+      "factor": 5,
+      "k": 2,
+      "online": 104,
+      "opt": 28,
+      "phases": 12,
+      "ratio": 3.714286,
+      "rounds": 68
+    },
+    {
+      "b": 32,
+      "factor": 5,
+      "k": 2,
+      "online": 15136,
+      "opt": 3104,
+      "phases": 192,
+      "ratio": 4.876289,
+      "rounds": 9184
+    },
+    {
+      "b": 4,
+      "factor": 7,
+      "k": 3,
+      "online": 96,
+      "opt": 24,
+      "phases": 12,
+      "ratio": 4.0,
+      "rounds": 60
+    },
+    {
+      "b": 32,
+      "factor": 7,
+      "k": 3,
+      "online": 14112,
+      "opt": 2112,
+      "phases": 192,
+      "ratio": 6.681818,
+      "rounds": 8160
+    }
+  ],
+  "streams": {
+    "1": [
+      {
+        "independent": 498,
+        "offline": 351,
+        "online": {
+          "builds": 32,
+          "hits": 18,
+          "maintain": 27,
+          "rent": 274,
+          "total": 424
+        },
+        "recompute": 361
+      },
+      {
+        "independent": 575,
+        "offline": 392,
+        "online": {
+          "builds": 28,
+          "hits": 9,
+          "maintain": 21,
+          "rent": 339,
+          "total": 481
+        },
+        "recompute": 408
+      },
+      {
+        "independent": 533,
+        "offline": 368,
+        "online": {
+          "builds": 26,
+          "hits": 23,
+          "maintain": 31,
+          "rent": 278,
+          "total": 433
+        },
+        "recompute": 385
+      },
+      {
+        "independent": 571,
+        "offline": 410,
+        "online": {
+          "builds": 29,
+          "hits": 24,
+          "maintain": 31,
+          "rent": 328,
+          "total": 501
+        },
+        "recompute": 420
+      },
+      {
+        "independent": 522,
+        "offline": 361,
+        "online": {
+          "builds": 35,
+          "hits": 27,
+          "maintain": 36,
+          "rent": 265,
+          "total": 441
+        },
+        "recompute": 384
+      },
+      {
+        "independent": 528,
+        "offline": 365,
+        "online": {
+          "builds": 30,
+          "hits": 21,
+          "maintain": 25,
+          "rent": 291,
+          "total": 439
+        },
+        "recompute": 381
+      },
+      {
+        "independent": 532,
+        "offline": 353,
+        "online": {
+          "builds": 35,
+          "hits": 22,
+          "maintain": 16,
+          "rent": 308,
+          "total": 460
+        },
+        "recompute": 388
+      },
+      {
+        "independent": 507,
+        "offline": 362,
+        "online": {
+          "builds": 28,
+          "hits": 16,
+          "maintain": 23,
+          "rent": 289,
+          "total": 419
+        },
+        "recompute": 378
+      }
+    ],
+    "2": [
+      {
+        "independent": 498,
+        "offline": 351,
+        "online": {
+          "builds": 9,
+          "hits": 7,
+          "maintain": 11,
+          "rent": 334,
+          "total": 387
+        },
+        "recompute": 361
+      },
+      {
+        "independent": 575,
+        "offline": 392,
+        "online": {
+          "builds": 2,
+          "hits": 2,
+          "maintain": 3,
+          "rent": 398,
+          "total": 410
+        },
+        "recompute": 408
+      },
+      {
+        "independent": 533,
+        "offline": 368,
+        "online": {
+          "builds": 6,
+          "hits": 6,
+          "maintain": 14,
+          "rent": 366,
+          "total": 413
+        },
+        "recompute": 385
+      },
+      {
+        "independent": 571,
+        "offline": 410,
+        "online": {
+          "builds": 5,
+          "hits": 6,
+          "maintain": 11,
+          "rent": 405,
+          "total": 441
+        },
+        "recompute": 420
+      },
+      {
+        "independent": 522,
+        "offline": 361,
+        "online": {
+          "builds": 7,
+          "hits": 5,
+          "maintain": 16,
+          "rent": 368,
+          "total": 416
+        },
+        "recompute": 384
+      },
+      {
+        "independent": 528,
+        "offline": 365,
+        "online": {
+          "builds": 4,
+          "hits": 11,
+          "maintain": 11,
+          "rent": 358,
+          "total": 393
+        },
+        "recompute": 381
+      },
+      {
+        "independent": 532,
+        "offline": 353,
+        "online": {
+          "builds": 5,
+          "hits": 5,
+          "maintain": 5,
+          "rent": 372,
+          "total": 393
+        },
+        "recompute": 388
+      },
+      {
+        "independent": 507,
+        "offline": 362,
+        "online": {
+          "builds": 7,
+          "hits": 4,
+          "maintain": 12,
+          "rent": 359,
+          "total": 406
+        },
+        "recompute": 378
+      }
+    ],
+    "4": [
+      {
+        "independent": 498,
+        "offline": 351,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 361,
+          "total": 361
+        },
+        "recompute": 361
+      },
+      {
+        "independent": 575,
+        "offline": 392,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 408,
+          "total": 408
+        },
+        "recompute": 408
+      },
+      {
+        "independent": 533,
+        "offline": 368,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 385,
+          "total": 385
+        },
+        "recompute": 385
+      },
+      {
+        "independent": 571,
+        "offline": 410,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 420,
+          "total": 420
+        },
+        "recompute": 420
+      },
+      {
+        "independent": 522,
+        "offline": 361,
+        "online": {
+          "builds": 1,
+          "hits": 1,
+          "maintain": 1,
+          "rent": 377,
+          "total": 385
+        },
+        "recompute": 384
+      },
+      {
+        "independent": 528,
+        "offline": 365,
+        "online": {
+          "builds": 1,
+          "hits": 3,
+          "maintain": 3,
+          "rent": 379,
+          "total": 389
+        },
+        "recompute": 381
+      },
+      {
+        "independent": 532,
+        "offline": 353,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 388,
+          "total": 388
+        },
+        "recompute": 388
+      },
+      {
+        "independent": 507,
+        "offline": 362,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 378,
+          "total": 378
+        },
+        "recompute": 378
+      }
+    ],
+    "8": [
+      {
+        "independent": 498,
+        "offline": 351,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 361,
+          "total": 361
+        },
+        "recompute": 361
+      },
+      {
+        "independent": 575,
+        "offline": 392,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 408,
+          "total": 408
+        },
+        "recompute": 408
+      },
+      {
+        "independent": 533,
+        "offline": 368,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 385,
+          "total": 385
+        },
+        "recompute": 385
+      },
+      {
+        "independent": 571,
+        "offline": 410,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 420,
+          "total": 420
+        },
+        "recompute": 420
+      },
+      {
+        "independent": 522,
+        "offline": 361,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 384,
+          "total": 384
+        },
+        "recompute": 384
+      },
+      {
+        "independent": 528,
+        "offline": 365,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 381,
+          "total": 381
+        },
+        "recompute": 381
+      },
+      {
+        "independent": 532,
+        "offline": 353,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 388,
+          "total": 388
+        },
+        "recompute": 388
+      },
+      {
+        "independent": 507,
+        "offline": 362,
+        "online": {
+          "builds": 0,
+          "hits": 0,
+          "maintain": 0,
+          "rent": 378,
+          "total": 378
+        },
+        "recompute": 378
+      }
+    ]
+  }
+}

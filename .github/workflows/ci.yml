@@ -359,6 +359,11 @@ jobs:
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror test_replay.py
           python3 -IBS -Werror replay.py | cmp - report.json
+      - name: Verify shared scan rentals, price errors and exact offline costs
+        run: |
+          cd bench/results/shared-scan-rentals-01
+          sha256sum -c SHA256SUMS
+          bash replay.sh
       - name: Replay WDBench guard coverage and refusal transitions
         run: |
           cd bench/results/wdbench-guard-coverage-01

@@ -1,0 +1,29 @@
+{
+  "1": {
+    "batches": 1600,
+    "comparisons": 25600,
+    "dual_overflow": 418,
+    "negative_adjustment": 77,
+    "positive_tight": 1386,
+    "uncorrected_violations": 2956,
+    "underfunded": 565
+  },
+  "2": {
+    "batches": 3600,
+    "comparisons": 57600,
+    "dual_overflow": 772,
+    "negative_adjustment": 132,
+    "positive_tight": 2391,
+    "uncorrected_violations": 4233,
+    "underfunded": 1357
+  },
+  "4": {
+    "batches": 7600,
+    "comparisons": 121600,
+    "dual_overflow": 1600,
+    "negative_adjustment": 238,
+    "positive_tight": 4556,
+    "uncorrected_violations": 7236,
+    "underfunded": 2927
+  }
+}

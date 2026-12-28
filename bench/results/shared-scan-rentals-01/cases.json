@@ -1,0 +1,79 @@
+{
+  "conflicts": {
+    "caches": 11,
+    "drains": 5505,
+    "served_and_evicted": 204,
+    "services": 13536,
+    "shared_savings": 792,
+    "states": 47,
+    "transitions": 1793238,
+    "updates": 4512,
+    "width_plus_one": 3
+  },
+  "parallel": {
+    "caches": 5,
+    "drains": 2339,
+    "served_and_evicted": 66,
+    "services": 3168,
+    "shared_savings": 423,
+    "states": 11,
+    "transitions": 88352,
+    "updates": 1056,
+    "width_plus_one": 2
+  },
+  "scale2": {
+    "caches": 7,
+    "drains": 911,
+    "served_and_evicted": 10,
+    "services": 4160,
+    "shared_savings": 92,
+    "states": 65,
+    "transitions": 237185,
+    "updates": 1755,
+    "width_plus_one": 3
+  },
+  "scale3": {
+    "caches": 7,
+    "drains": 2347,
+    "served_and_evicted": 0,
+    "services": 10048,
+    "shared_savings": 275,
+    "states": 157,
+    "transitions": 572893,
+    "updates": 4239,
+    "width_plus_one": 3
+  },
+  "scale8": {
+    "caches": 7,
+    "drains": 19517,
+    "served_and_evicted": 0,
+    "services": 77888,
+    "shared_savings": 2600,
+    "states": 1217,
+    "transitions": 4440833,
+    "updates": 32859,
+    "width_plus_one": 3
+  },
+  "slots": {
+    "caches": 11,
+    "drains": 9066,
+    "served_and_evicted": 404,
+    "services": 19296,
+    "shared_savings": 1365,
+    "states": 67,
+    "transitions": 2533672,
+    "updates": 6432,
+    "width_plus_one": 3
+  },
+  "weighted": {
+    "caches": 8,
+    "drains": 5552,
+    "served_and_evicted": 293,
+    "services": 10368,
+    "shared_savings": 703,
+    "states": 36,
+    "transitions": 731952,
+    "updates": 3456,
+    "width_plus_one": 3
+  }
+}

@@ -310,6 +310,11 @@ checks are separate from the earlier timings. Neither mode changes the default.
   on [15 selected stress queries](../bench/results/crj-interfaces-1/README.md). A combined
   opt-in policy raised completion from 40/60 to 56/60 on each of Rust IDs, owned terms and HTTP.
   All 288 completed responses matched typed references. The other 72 hit memory limits.
+- [When to keep a reachability answer](../bench/results/shared-scan-rentals-01/README.md)
+  gives a proof and independent replay for a cache with paid forward and reverse scans.
+  The model allows missed price predictions. The lowest-threshold admission policy cost 3,598
+  units across eight synthetic traces versus 3,105 for fresh joint service.
+  The experiment measures logical work and leaves the engine unchanged.
 - [Operator traces](../bench/results/crj-visible-01/README.md) describe ten registered requests.
   A separate [pending-bit experiment](../bench/results/crj-packed-01/README.md) saved eight
   charged bytes on 180 of 432 requests. The maximum remained 2,184 bytes. These are internal
