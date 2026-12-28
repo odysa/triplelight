@@ -160,6 +160,13 @@ The [whole worker ratios](../bench/results/bsbm-peer-01/README.md#query-time-and
 were 1.728 and 1.615. [Worker peaks](../bench/results/bsbm-peer-01/owned/lifecycle.csv)
 were 153.9–154.1 MiB for TripleLight and 66.4 MiB for Oxigraph.
 
+The [separate six-block Rust study](../bench/results/bsbm-peer-02/README.md)
+compared Oxigraph with fresh and persisted TripleLight statistics. With saved
+statistics the median ratio of Oxigraph to TripleLight worker time was 4.542
+for all 20 Explore labels. The two labels q010 and q013 accounted for 92.1%
+of Oxigraph’s native time. A selected rerun without them gave 0.994 and three
+wins per engine. Peak RSS remained lower for Oxigraph.
+
 The **[loopback HTTP clock](../bench/results/bsbm-peer-01/http/README.md#measurement-boundaries)**
 runs from POST through receipt and close of the JSON response. TripleLight took
 less time over all six calls in

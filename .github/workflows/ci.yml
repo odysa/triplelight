@@ -724,6 +724,11 @@ jobs:
           python3 -B "$b/report.py" bench/results/value-ids-local-01 --eight value --eight source-check --eight source --eight repaired --eight final
       - name: Reconcile paired BSBM HTTP and owned Rust answers, charts and startup
         run: bash bench/results/bsbm-peer-01/check.sh
+      - name: Verify persisted opening costs and the 18-label Explore rerun
+        working-directory: bench/results/bsbm-peer-02
+        run: |
+          python3 -IBS -Werror replay.py --oracle ../../vldb/value_study/oracle.tsv --pin f7b86f56c29aaf03f7e6ce25cfd32b31607605cf42bf857e25f70a5377ad6f1f
+          python3 -IBS -Werror test_replay.py
       - name: Verify exact process, query and order totals from first through sixth call
         working-directory: bench/results/bsbm-peer-01
         run: |
