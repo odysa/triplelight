@@ -1,0 +1,70 @@
+{
+  "control_matches": 18,
+  "files": {
+    "vldb-wave75/derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "vldb-wave75/original.json": "b5ead0fdf9846d425542df1499404e9be9583204dee5423e32ffeabb4b12ecb9",
+    "wd-arq-01/coverage.tsv": "f111cfae142f75e46a9f5334ccf4a716bb591add97986ca1263ddc569c525965",
+    "wd-cardinality-paths/registration.json": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+    "wd-cardinality-paths/verified.json": "dd099e91b9b647947ac55dd96d113f38a38dcd79adce7de9d4b9134602c0084f",
+    "wd-hdt-witness/supplement.json": "3547590e7d94c93dd274103ca338862088d4b0080e127b1c058ea7cffef54332",
+    "wd-saturation-01/answers/indexed.tsv": "93d9f76f02ed89e5734e2f10cc0eba9b69e18aad75250f3867dd6f5ff0f4f352",
+    "wdbench-hdt-tail/answers.json": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d",
+    "wdbench-hdt-tail/decode.json": "af6a05dd3d8d2016b08780001707c3575a74bd82ba583d2cf876bd29ad2da630",
+    "wdbench-hdt-tail/development.jsonl": "c6bf7932cc12b0d8c200b1e0e118e05c3c191e56476a006810f6b2bac6fa80cd",
+    "wdbench-hdt-tail/projection.json": "aea52fb6f1a8002157f6243b082566b0666be5d6bfca4f4ced185c143079eb77",
+    "wdbench-hdt-tail/registration.json": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+    "wdbench-hdt-tail/verified.json": "d3cffd127279760ff34a503fb30364fce5859d7b588d39ea86209155caa858c3"
+  },
+  "other_arq_overlap": [],
+  "references": {
+    "c2rpqs/117": {
+      "both_jena": "timeout",
+      "source": "supplement",
+      "typed": [
+        174,
+        "2416dc472d936f093a73e04a58d2f6f05220ab8610ed2aa8286d9f90aba0d0e5"
+      ]
+    },
+    "c2rpqs/222": {
+      "both_jena": "timeout",
+      "source": "supplement",
+      "typed": [
+        10782,
+        "57a3fadcbefa20de540c86bd02e11f2fbd02b3547ee70be2ee86199b11848ebe"
+      ]
+    },
+    "multiple_bgps/677": {
+      "both_jena": "complete",
+      "source": "jena",
+      "typed": [
+        62,
+        "73ab465c707e64b56be0ba4c51c582f90edde9ed020dba8ae77960df740fe223"
+      ]
+    },
+    "paths/10": {
+      "both_jena": "complete",
+      "source": "jena",
+      "typed": [
+        82,
+        "a1135be814fdbeef090b56c5bbe874f3462e9629319e8b0b7c4bff986730363b"
+      ]
+    },
+    "paths/213": {
+      "both_jena": "complete",
+      "source": "jena",
+      "typed": [
+        9786,
+        "0369f910388d12a1461d7875c9c0ef68998293ee320f166fd2547e1de7ccbc4a"
+      ]
+    },
+    "paths/216": {
+      "both_jena": "complete",
+      "source": "jena",
+      "typed": [
+        149,
+        "45a95925240243b24a67698780d64f49e7ab3efbd734c4d30972e0b21de5264b"
+      ]
+    }
+  },
+  "rows": 21035
+}

@@ -36,6 +36,16 @@ Each full pass attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB
 1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
 and 32 MiB. The primary V3 reference covers 1,249 queries.
 
+### Three expensive paths and three controls
+
+[Six WDBench queries](../bench/results/wdbench-path-reducers-01/README.md)
+isolate three opt-in operators on the same billion-triple Linux store.
+The first-pass sums on the three selected expensive requests fell by
+97.5% in Rust IDs and 97.0% over HTTP. Sums on the three controls rose
+by 6.5% and 4.6%. Each ratio combines six paired blocks. The experiment
+predates the final cancellation and trace checks. The archive preserves
+the earlier blocked run and reconstructs the exact measured tree.
+
 ### Enabling saturated CRJ across the full corpus
 
 [Six later sweeps](../bench/results/wd-linux-crj-01/README.md) compared earlier stock (M),

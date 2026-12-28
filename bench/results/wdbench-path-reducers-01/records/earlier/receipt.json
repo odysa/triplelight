@@ -1,0 +1,165 @@
+{
+  "format": "path-admission-v1",
+  "stages": {
+    "phase": "diagnostic",
+    "capture": "closed",
+    "receiver": "flagged",
+    "review": "withheld",
+    "ticket": false,
+    "comparison": "blocked"
+  },
+  "revisions": {
+    "main": "e303355a0203db2a1419ce7a60eec8fc7fe759c4",
+    "trial": "bb4423ad6516efd6fff76880d98c275ae1b648de"
+  },
+  "totals": {
+    "sessions": 12,
+    "healthy": 8,
+    "assigned": 72,
+    "issued": 72,
+    "ok": 72,
+    "matched": 72,
+    "prior_agreement": 72,
+    "required": 12,
+    "admitted": 8,
+    "declined": 4,
+    "off_target": 60,
+    "off_target_events": 0
+  },
+  "targets": {
+    "chain": {
+      "ids": {
+        "required": 2,
+        "admitted": 2,
+        "declined": 0
+      },
+      "http": {
+        "required": 2,
+        "admitted": 2,
+        "declined": 0
+      }
+    },
+    "group": {
+      "ids": {
+        "required": 2,
+        "admitted": 0,
+        "declined": 2
+      },
+      "http": {
+        "required": 2,
+        "admitted": 0,
+        "declined": 2
+      }
+    },
+    "power": {
+      "ids": {
+        "required": 2,
+        "admitted": 2,
+        "declined": 0
+      },
+      "http": {
+        "required": 2,
+        "admitted": 2,
+        "declined": 0
+      }
+    }
+  },
+  "sessions": [
+    {"slot": 1, "interface": "ids", "arm": "main", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 2, "interface": "ids", "arm": "unset", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 3, "interface": "ids", "arm": "chain", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "chain", "decision": "admit", "work": {}}},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 4, "interface": "ids", "arm": "group", "mark": "flagged", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "group", "decision": "decline", "work": {"groups": 347035, "prefixes": 7694991, "tests": 346582}}},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 5, "interface": "ids", "arm": "power", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": {"operator": "power", "decision": "admit", "work": {"closure_keys": 1974, "power_centers": 48992, "power_states": 4, "power_steps": 67708, "power_witnesses": 52241, "spoke_steps": 254720}}},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 6, "interface": "ids", "arm": "all", "mark": "flagged", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "chain", "decision": "admit", "work": {}}},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": {"operator": "power", "decision": "admit", "work": {"closure_keys": 1974, "power_centers": 48992, "power_states": 4, "power_steps": 67708, "power_witnesses": 52241, "spoke_steps": 254720}}},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "group", "decision": "decline", "work": {"groups": 347035, "prefixes": 7694991, "tests": 346582}}},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 7, "interface": "http", "arm": "main", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 8, "interface": "http", "arm": "unset", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 9, "interface": "http", "arm": "chain", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "chain", "decision": "admit", "work": {}}},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 10, "interface": "http", "arm": "group", "mark": "flagged", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "group", "decision": "decline", "work": {"groups": 347035, "prefixes": 7694991, "tests": 346582}}},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 11, "interface": "http", "arm": "power", "mark": "complete", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": {"operator": "power", "decision": "admit", "work": {"closure_keys": 1974, "power_centers": 48992, "power_states": 4, "power_steps": 67708, "power_witnesses": 52241, "spoke_steps": 254720}}},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]},
+    {"slot": 12, "interface": "http", "arm": "all", "mark": "flagged", "calls": [
+      {"case": "paths/216", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "chain", "decision": "admit", "work": {}}},
+      {"case": "c2rpqs/222", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": {"operator": "power", "decision": "admit", "work": {"closure_keys": 1974, "power_centers": 48992, "power_states": 4, "power_steps": 67708, "power_witnesses": 52241, "spoke_steps": 254720}}},
+      {"case": "paths/213", "status": "ok", "v3": "match", "prior": "agree", "plans": 2, "event": {"operator": "group", "decision": "decline", "work": {"groups": 347035, "prefixes": 7694991, "tests": 346582}}},
+      {"case": "multiple_bgps/677", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "paths/10", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null},
+      {"case": "c2rpqs/117", "status": "ok", "v3": "match", "prior": "agree", "plans": 1, "event": null}
+    ]}
+  ]
+}

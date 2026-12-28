@@ -353,6 +353,18 @@ jobs:
         run: bash bench/results/wd-directions-01/check.sh
       - name: Replay seven rotations on the ten WDBench path queries
         run: bash bench/results/wd-rotations-01/check.sh
+      - name: Check six path settings and the blocked attempt on WDBench
+        working-directory: bench/results/wdbench-path-reducers-01
+        run: |
+          sha256sum -c SHA256SUMS
+          (cd answers && sha256sum -c SHA256SUMS)
+          python3 -IBS -Werror answers/test.py
+          python3 -IBS -Werror answers/verify.py
+          python3 -IBS -Werror answers/memo/test.py
+          python3 -IBS -Werror answers/memo/replay.py
+          cd records
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror replay.py --self-test
       - name: Verify all six WDBench sweeps, refusals and interval comparisons
         run: bash bench/results/wd-linux-crj-01/check.sh
       - name: Replay 5760 Rust and HTTP pricing calls including failures
