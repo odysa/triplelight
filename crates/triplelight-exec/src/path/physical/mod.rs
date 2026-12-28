@@ -52,8 +52,20 @@ impl<T> PathBuffer<'_, T> {
     }
 
     pub(super) fn stage(&mut self, make: impl FnOnce() -> T) -> Option<()> {
-        if self.values.len() == self.values.capacity() {
-            self.stage_capacity(self.values.len().checked_mul(2)?.max(4))?;
+        self.stage_bounded(usize::MAX, make)
+    }
+
+    /// Bound the retained capacity as well as the number of rows.
+    /// The query budget charges both buffers while resizing.
+    pub(super) fn stage_bounded(&mut self, max: usize, make: impl FnOnce() -> T) -> Option<()> {
+        if self.len() >= max {
+            return None;
+        }
+        if self.len() == self.values.capacity() {
+            self.stage_capacity(self.len().checked_mul(2)?.max(4).min(max))?;
+        }
+        if self.values.capacity() > max {
+            return None;
         }
         self.values.push(make());
         Some(())

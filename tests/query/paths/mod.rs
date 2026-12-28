@@ -5,6 +5,7 @@ mod closed;
 mod closed_count;
 mod correlated;
 mod open;
+mod order;
 mod outside;
 mod reachability;
 mod weighted;

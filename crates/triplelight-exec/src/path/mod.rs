@@ -158,17 +158,25 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
     fn membership_test<'a>(
         &'a self, subject: &TermPattern, path: &Ppe, object: &TermPattern,
     ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a)> {
+        self.membership_with_budget(subject, path, object, self.budget, |_| {})
+    }
+
+    fn membership_with_budget<'a>(
+        &'a self, subject: &TermPattern, path: &Ppe, object: &TermPattern,
+        proof_budget: Option<&'a crate::MemoryBudget>, debit: impl FnMut(usize) + 'a,
+    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a)> {
         #[cfg(feature = "rdf-12")]
         if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
-        self.bound_predicate(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?, 0)
+        self.bound_predicate(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?, 0, proof_budget, debit)
     }
 
     /// Compile one operator-local unary test. Reversing the link handles
     /// a fixed subject and an incoming object. Identity-only requests do
     /// not allocate proof state or reserve their input a second time.
-    fn bound_predicate<'a>(
+    fn bound_predicate<'a, F: FnMut(usize) + 'a>(
         &'a self, s: Endpoint, p: &P, o: Endpoint, input_bytes: u64,
-    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a + use<'a, 'ctx, S>)> {
+        proof_budget: Option<&'a crate::MemoryBudget>, mut debit: F,
+    ) -> Option<(usize, impl FnMut(TermId) -> bool + 'a + use<'a, 'ctx, S, F>)> {
         let (key, target, mut reverse) = match (s, o) {
             (Endpoint::Column(k), Endpoint::Term(x)) => (k, x, false),
             (Endpoint::Term(x), Endpoint::Column(k)) => (k, x, true),
@@ -192,17 +200,19 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
             if empty { return false }
             let (search, _) = state.get_or_insert_with(|| {
                 let input = if input_bytes == 0 { None } else { self.reserve(input_bytes) };
-                let memory = self.reserve(4 * Membership::NODE_BYTES);
+                let memory = proof_budget.map(|b| {
+                    b.try_charge(4 * Membership::NODE_BYTES).unwrap_or_else(|e| over_budget(e))
+                });
                 (on_data!(self, |g| Membership::new(g, links, target, zero, memory)), input)
             });
-            search.reaches(x, || self.check())
+            search.reaches_metered(x, || self.check(), &mut debit)
         }))
     }
 
     fn filter_reachable(&self, s: Endpoint, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
         let spare = (rows.capacity() - rows.len()) as u64 * size_of::<Row>() as u64;
         let bytes = (rows.len() as u64).saturating_mul(self.row_bytes()).saturating_add(spare);
-        let Some((key, mut test)) = self.bound_predicate(s, p, o, bytes) else { return false };
+        let Some((key, mut test)) = self.bound_predicate(s, p, o, bytes, self.budget, |_| {}) else { return false };
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
             if row[key] == UNBOUND { return false }
@@ -1206,7 +1216,27 @@ impl<'a> Membership<'a> {
         hit
     }
 
+    /// A guarded first edge is a subset of these links. A negative
+    /// verdict for their union also excludes the guarded language.
+    fn excludes(&self, source: TermId) -> bool {
+        match self.verdicts.get(&source) {
+            Some(Verdict::No) => true,
+            None => self.queue.is_empty(),
+            _ => false,
+        }
+    }
+
+    #[cfg(test)]
     fn reaches(&mut self, source: TermId, check: impl Fn()) -> bool {
+        self.reaches_metered(source, check, &mut |_| {})
+    }
+
+    // Each links call probes at most once per arm. Count both expansion
+    // directions and the extra prefix seek when skipping a run of sinks.
+    // A cached verdict consumes no posting work.
+    fn reaches_metered(
+        &mut self, source: TermId, check: impl Fn(), debit: &mut impl FnMut(usize),
+    ) -> bool {
         if let Some(v) = self.verdicts.get(&source) {
             return matches!(v, Verdict::Yes | Verdict::Reverse);
         }
@@ -1220,6 +1250,7 @@ impl<'a> Membership<'a> {
         loop {
             steps += 1;
             if steps & check_mask == 0 { check() }
+            debit(self.links.arms().len());
             if let Some(index) = self.reverse_step() { proven = proven.max(index + 1); }
             if self.queue.is_empty() {
                 // Unmarked vertices have no route to the target. Keep
@@ -1245,6 +1276,7 @@ impl<'a> Membership<'a> {
             {
                 frame.skip_through(hi, self.target);
             }
+            debit(self.links.arms().len());
             let Some(y) = self.links.next(&mut *self.forward, &mut *self.backward, x, &mut frame.last) else {
                 let closed = self.path.pop().unwrap();
                 if closed.last == UNBOUND && let Some(parent) = self.path.last_mut()
@@ -1252,6 +1284,7 @@ impl<'a> Membership<'a> {
                 {
                     // Only skip sinks proven across every oriented arm.
                     // The target itself needs no further edge.
+                    debit(self.links.arms().len());
                     let source = self.links.seek(&mut *self.forward, &mut *self.backward, None, TermId(next));
                     parent.skip_through(source.map_or(u64::MAX, |id| id.0 - 1), self.target);
                 }
