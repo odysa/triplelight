@@ -1,0 +1,6736 @@
+{
+  "actions": [
+    {
+      "action": 0,
+      "blind": {
+        "best": 50,
+        "cover": 50,
+        "pressure": 50,
+        "prior": 50
+      },
+      "confirmed": {
+        "best": 2,
+        "cover": 2,
+        "pressure": 2,
+        "prior": 2
+      },
+      "controls": {
+        "4": {
+          "cost": 626,
+          "hits": 98,
+          "prep": 688,
+          "reads": 42,
+          "rent": 532,
+          "writes": 52
+        },
+        "8": {
+          "cost": 594,
+          "hits": 114,
+          "prep": 688,
+          "reads": 42,
+          "rent": 500,
+          "writes": 52
+        },
+        "None": {
+          "cost": 756,
+          "hits": 112,
+          "prep": 0,
+          "reads": 0,
+          "rent": 504,
+          "writes": 252
+        },
+        "all": {
+          "cost": 576,
+          "hits": 122,
+          "prep": 688,
+          "reads": 42,
+          "rent": 484,
+          "writes": 50
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 1,
+          "count_all": 623,
+          "count_dirty": 622,
+          "descriptor": 0,
+          "links": 25,
+          "net": 598,
+          "raw": 532,
+          "remap": 598,
+          "unchanged_credit": 50
+        },
+        "fixed_opposite": {
+          "checks": 1,
+          "count_all": 623,
+          "count_dirty": 622,
+          "descriptor": 0,
+          "links": 25,
+          "net": 598,
+          "raw": 532,
+          "remap": 598,
+          "unchanged_credit": 50
+        },
+        "fixed_pin": {
+          "checks": 1,
+          "count_all": 623,
+          "count_dirty": 622,
+          "descriptor": 0,
+          "links": 25,
+          "net": 598,
+          "raw": 532,
+          "remap": 598,
+          "unchanged_credit": 50
+        },
+        "rotate_main": {
+          "checks": 1,
+          "count_all": 627,
+          "count_dirty": 626,
+          "descriptor": 4,
+          "links": 25,
+          "net": 602,
+          "raw": 532,
+          "remap": 602,
+          "unchanged_credit": 50
+        },
+        "rotate_opposite": {
+          "checks": 1,
+          "count_all": 627,
+          "count_dirty": 626,
+          "descriptor": 4,
+          "links": 25,
+          "net": 602,
+          "raw": 532,
+          "remap": 602,
+          "unchanged_credit": 50
+        }
+      },
+      "oracle": {
+        "cost": 532,
+        "depth": 0,
+        "fees": 1,
+        "hits": 123,
+        "leaves": 1,
+        "lower_eighths": 4256,
+        "peak": 11,
+        "rent": 482,
+        "writes": 49
+      },
+      "plan": "3aa03a3f2b6185688b2801544e6719297104e6186940f968ede7bdd0024ce487",
+      "project": "uv",
+      "single": {
+        "cost": 267,
+        "depth": 0,
+        "fees": 0,
+        "hits": 61,
+        "leaves": 1,
+        "lower_eighths": 2136,
+        "peak": 10,
+        "rent": 242,
+        "writes": 25
+      },
+      "summary": {
+        "bits": 576,
+        "carried": 1,
+        "changed": 119,
+        "direct": 600,
+        "eight": 594,
+        "four": 626,
+        "fresh": 728,
+        "gap": 2,
+        "horizon": 576,
+        "immediate": 756,
+        "optimal": 532,
+        "reset": 534,
+        "setup": 688,
+        "uses": 182
+      },
+      "truth": [
+        {
+          "positive": 5210,
+          "truth": "5460f7447db1ee2413007a3bda180a7e88d99830b2923957fd36363f479924ef"
+        },
+        {
+          "positive": 2861,
+          "truth": "17890ffe1cbc2c80ccccfcfa7035976d506271c4a8233eb9568ac23337cd07cb"
+        }
+      ]
+    },
+    {
+      "action": 1,
+      "blind": {
+        "best": 58,
+        "cover": 58,
+        "pressure": 58,
+        "prior": 58
+      },
+      "confirmed": {
+        "best": 2,
+        "cover": 2,
+        "pressure": 2,
+        "prior": 2
+      },
+      "controls": {
+        "4": {
+          "cost": 652,
+          "hits": 114,
+          "prep": 731,
+          "reads": 44,
+          "rent": 552,
+          "writes": 56
+        },
+        "8": {
+          "cost": 616,
+          "hits": 134,
+          "prep": 731,
+          "reads": 44,
+          "rent": 512,
+          "writes": 60
+        },
+        "None": {
+          "cost": 774,
+          "hits": 132,
+          "prep": 0,
+          "reads": 0,
+          "rent": 516,
+          "writes": 258
+        },
+        "all": {
+          "cost": 598,
+          "hits": 142,
+          "prep": 731,
+          "reads": 44,
+          "rent": 496,
+          "writes": 58
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 1,
+          "count_all": 647,
+          "count_dirty": 646,
+          "descriptor": 0,
+          "links": 29,
+          "net": 618,
+          "raw": 552,
+          "remap": 618,
+          "unchanged_credit": 58
+        },
+        "fixed_opposite": {
+          "checks": 1,
+          "count_all": 647,
+          "count_dirty": 646,
+          "descriptor": 0,
+          "links": 29,
+          "net": 618,
+          "raw": 552,
+          "remap": 618,
+          "unchanged_credit": 58
+        },
+        "fixed_pin": {
+          "checks": 1,
+          "count_all": 647,
+          "count_dirty": 646,
+          "descriptor": 0,
+          "links": 29,
+          "net": 618,
+          "raw": 552,
+          "remap": 618,
+          "unchanged_credit": 58
+        },
+        "rotate_main": {
+          "checks": 1,
+          "count_all": 651,
+          "count_dirty": 650,
+          "descriptor": 4,
+          "links": 29,
+          "net": 622,
+          "raw": 552,
+          "remap": 622,
+          "unchanged_credit": 58
+        },
+        "rotate_opposite": {
+          "checks": 1,
+          "count_all": 651,
+          "count_dirty": 650,
+          "descriptor": 4,
+          "links": 29,
+          "net": 622,
+          "raw": 552,
+          "remap": 622,
+          "unchanged_credit": 58
+        }
+      },
+      "oracle": {
+        "cost": 552,
+        "depth": 0,
+        "fees": 1,
+        "hits": 143,
+        "leaves": 1,
+        "lower_eighths": 4416,
+        "peak": 15,
+        "rent": 494,
+        "writes": 57
+      },
+      "plan": "900a3a9f0d4ab9a61f69c4e92d31a66d927ee3e96d0124bde74307bb843008e3",
+      "project": "uv",
+      "single": {
+        "cost": 277,
+        "depth": 0,
+        "fees": 0,
+        "hits": 71,
+        "leaves": 1,
+        "lower_eighths": 2216,
+        "peak": 14,
+        "rent": 248,
+        "writes": 29
+      },
+      "summary": {
+        "bits": 598,
+        "carried": 1,
+        "changed": 122,
+        "direct": 620,
+        "eight": 616,
+        "four": 652,
+        "fresh": 780,
+        "gap": 2,
+        "horizon": 598,
+        "immediate": 774,
+        "optimal": 552,
+        "reset": 554,
+        "setup": 731,
+        "uses": 195
+      },
+      "truth": [
+        {
+          "positive": 3101,
+          "truth": "bb92b5ed75bf7c6d6240f8f55a2f890a3c99ff46e34d30096a91048a5b4ba313"
+        },
+        {
+          "positive": 5539,
+          "truth": "0294a65ba6c95843c7d94b46edd57b1b16261abd807fee25a0dcd7eb647c9d49"
+        }
+      ]
+    },
+    {
+      "action": 2,
+      "blind": {
+        "best": 24,
+        "cover": 24,
+        "pressure": 24,
+        "prior": 24
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 426,
+          "hits": 24,
+          "prep": 427,
+          "reads": 22,
+          "rent": 380,
+          "writes": 24
+        },
+        "8": {
+          "cost": 426,
+          "hits": 24,
+          "prep": 427,
+          "reads": 22,
+          "rent": 380,
+          "writes": 24
+        },
+        "None": {
+          "cost": 570,
+          "hits": 24,
+          "prep": 0,
+          "reads": 0,
+          "rent": 380,
+          "writes": 190
+        },
+        "all": {
+          "cost": 426,
+          "hits": 24,
+          "prep": 427,
+          "reads": 22,
+          "rent": 380,
+          "writes": 24
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 458,
+          "count_dirty": 458,
+          "descriptor": 0,
+          "links": 12,
+          "net": 446,
+          "raw": 404,
+          "remap": 446,
+          "unchanged_credit": 24
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 458,
+          "count_dirty": 458,
+          "descriptor": 0,
+          "links": 12,
+          "net": 446,
+          "raw": 404,
+          "remap": 446,
+          "unchanged_credit": 24
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 458,
+          "count_dirty": 458,
+          "descriptor": 0,
+          "links": 12,
+          "net": 446,
+          "raw": 404,
+          "remap": 446,
+          "unchanged_credit": 24
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 461,
+          "count_dirty": 461,
+          "descriptor": 3,
+          "links": 12,
+          "net": 449,
+          "raw": 404,
+          "remap": 449,
+          "unchanged_credit": 24
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 461,
+          "count_dirty": 461,
+          "descriptor": 3,
+          "links": 12,
+          "net": 449,
+          "raw": 404,
+          "remap": 449,
+          "unchanged_credit": 24
+        }
+      },
+      "oracle": {
+        "cost": 404,
+        "depth": 0,
+        "fees": 0,
+        "hits": 24,
+        "leaves": 1,
+        "lower_eighths": 3232,
+        "peak": 3,
+        "rent": 380,
+        "writes": 24
+      },
+      "plan": "9e66198e09e23c292321fc5b9893c79e647d8d35bf7ecc19a4b1fb75f80a1f2f",
+      "project": "uv",
+      "single": {
+        "cost": 202,
+        "depth": 0,
+        "fees": 0,
+        "hits": 12,
+        "leaves": 1,
+        "lower_eighths": 1616,
+        "peak": 3,
+        "rent": 190,
+        "writes": 12
+      },
+      "summary": {
+        "bits": 426,
+        "carried": 0,
+        "changed": 95,
+        "direct": 446,
+        "eight": 426,
+        "four": 426,
+        "fresh": 428,
+        "gap": 0,
+        "horizon": 426,
+        "immediate": 570,
+        "optimal": 404,
+        "reset": 404,
+        "setup": 427,
+        "uses": 107
+      },
+      "truth": [
+        {
+          "positive": 2135,
+          "truth": "66bc3c6c7c4e78b4c67a41b0296fb242559d4036d85bbb7dbd6dbaef0265d70d"
+        },
+        {
+          "positive": 1893,
+          "truth": "f8f4d0978f557843a02665915bf6ec3ced9b8fab3b255b680b3c4ba495e970f5"
+        }
+      ]
+    },
+    {
+      "action": 3,
+      "blind": {
+        "best": 22,
+        "cover": 22,
+        "pressure": 22,
+        "prior": 22
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 424,
+          "hits": 22,
+          "prep": 424,
+          "reads": 22,
+          "rent": 380,
+          "writes": 22
+        },
+        "8": {
+          "cost": 424,
+          "hits": 22,
+          "prep": 424,
+          "reads": 22,
+          "rent": 380,
+          "writes": 22
+        },
+        "None": {
+          "cost": 570,
+          "hits": 22,
+          "prep": 0,
+          "reads": 0,
+          "rent": 380,
+          "writes": 190
+        },
+        "all": {
+          "cost": 424,
+          "hits": 22,
+          "prep": 424,
+          "reads": 22,
+          "rent": 380,
+          "writes": 22
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 455,
+          "count_dirty": 455,
+          "descriptor": 0,
+          "links": 11,
+          "net": 444,
+          "raw": 402,
+          "remap": 444,
+          "unchanged_credit": 22
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 455,
+          "count_dirty": 455,
+          "descriptor": 0,
+          "links": 11,
+          "net": 444,
+          "raw": 402,
+          "remap": 444,
+          "unchanged_credit": 22
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 455,
+          "count_dirty": 455,
+          "descriptor": 0,
+          "links": 11,
+          "net": 444,
+          "raw": 402,
+          "remap": 444,
+          "unchanged_credit": 22
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 458,
+          "count_dirty": 458,
+          "descriptor": 3,
+          "links": 11,
+          "net": 447,
+          "raw": 402,
+          "remap": 447,
+          "unchanged_credit": 22
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 458,
+          "count_dirty": 458,
+          "descriptor": 3,
+          "links": 11,
+          "net": 447,
+          "raw": 402,
+          "remap": 447,
+          "unchanged_credit": 22
+        }
+      },
+      "oracle": {
+        "cost": 402,
+        "depth": 0,
+        "fees": 0,
+        "hits": 22,
+        "leaves": 1,
+        "lower_eighths": 3216,
+        "peak": 2,
+        "rent": 380,
+        "writes": 22
+      },
+      "plan": "e80816985b276fb6b4307803090b72e2afb8e753aec0bccc980905a685351469",
+      "project": "uv",
+      "single": {
+        "cost": 201,
+        "depth": 0,
+        "fees": 0,
+        "hits": 11,
+        "leaves": 1,
+        "lower_eighths": 1608,
+        "peak": 2,
+        "rent": 190,
+        "writes": 11
+      },
+      "summary": {
+        "bits": 424,
+        "carried": 0,
+        "changed": 95,
+        "direct": 444,
+        "eight": 424,
+        "four": 424,
+        "fresh": 424,
+        "gap": 0,
+        "horizon": 424,
+        "immediate": 570,
+        "optimal": 402,
+        "reset": 402,
+        "setup": 424,
+        "uses": 106
+      },
+      "truth": [
+        {
+          "positive": 1865,
+          "truth": "5bddcb26208ccf9bbb8e75b55f805876616d773bee694e166801abe090c30108"
+        },
+        {
+          "positive": 2106,
+          "truth": "d866c0ed4df116775bf32fb98f457d67e63887f651e6fb4b3b75943c81b49cd5"
+        }
+      ]
+    },
+    {
+      "action": 4,
+      "blind": {
+        "best": 58,
+        "cover": 58,
+        "pressure": 58,
+        "prior": 58
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 702,
+          "hits": 172,
+          "prep": 858,
+          "reads": 60,
+          "rent": 588,
+          "writes": 54
+        },
+        "8": {
+          "cost": 654,
+          "hits": 196,
+          "prep": 858,
+          "reads": 60,
+          "rent": 540,
+          "writes": 54
+        },
+        "None": {
+          "cost": 804,
+          "hits": 198,
+          "prep": 0,
+          "reads": 0,
+          "rent": 536,
+          "writes": 268
+        },
+        "all": {
+          "cost": 634,
+          "hits": 208,
+          "prep": 858,
+          "reads": 60,
+          "rent": 516,
+          "writes": 58
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 689,
+          "count_dirty": 689,
+          "descriptor": 0,
+          "links": 29,
+          "net": 660,
+          "raw": 574,
+          "remap": 660,
+          "unchanged_credit": 58
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 689,
+          "count_dirty": 689,
+          "descriptor": 0,
+          "links": 29,
+          "net": 660,
+          "raw": 574,
+          "remap": 660,
+          "unchanged_credit": 58
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 689,
+          "count_dirty": 689,
+          "descriptor": 0,
+          "links": 29,
+          "net": 660,
+          "raw": 574,
+          "remap": 660,
+          "unchanged_credit": 58
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 693,
+          "count_dirty": 693,
+          "descriptor": 4,
+          "links": 29,
+          "net": 664,
+          "raw": 574,
+          "remap": 664,
+          "unchanged_credit": 58
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 693,
+          "count_dirty": 693,
+          "descriptor": 4,
+          "links": 29,
+          "net": 664,
+          "raw": 574,
+          "remap": 664,
+          "unchanged_credit": 58
+        }
+      },
+      "oracle": {
+        "cost": 574,
+        "depth": 0,
+        "fees": 0,
+        "hits": 208,
+        "leaves": 1,
+        "lower_eighths": 4592,
+        "peak": 14,
+        "rent": 516,
+        "writes": 58
+      },
+      "plan": "988bb458494570d137f70b0e3e4966d8fe12ad00e36b35ca1ce35b80bd7ce65a",
+      "project": "uv",
+      "single": {
+        "cost": 287,
+        "depth": 0,
+        "fees": 0,
+        "hits": 104,
+        "leaves": 1,
+        "lower_eighths": 2296,
+        "peak": 14,
+        "rent": 258,
+        "writes": 29
+      },
+      "summary": {
+        "bits": 634,
+        "carried": 0,
+        "changed": 129,
+        "direct": 660,
+        "eight": 654,
+        "four": 702,
+        "fresh": 932,
+        "gap": 0,
+        "horizon": 634,
+        "immediate": 804,
+        "optimal": 574,
+        "reset": 574,
+        "setup": 858,
+        "uses": 233
+      },
+      "truth": [
+        {
+          "positive": 8680,
+          "truth": "5410e72bc73b846da6c1bc8bef56fec625d069909706fb0d62df5e2f13559e2d"
+        },
+        {
+          "positive": 3030,
+          "truth": "e6a72f398fed2054cac0e2a745b00a3ce6bbdd4958225af39a843ed1c0f444e0"
+        }
+      ]
+    },
+    {
+      "action": 5,
+      "blind": {
+        "best": 60,
+        "cover": 60,
+        "pressure": 60,
+        "prior": 60
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 696,
+          "hits": 176,
+          "prep": 857,
+          "reads": 60,
+          "rent": 580,
+          "writes": 56
+        },
+        "8": {
+          "cost": 654,
+          "hits": 198,
+          "prep": 857,
+          "reads": 60,
+          "rent": 536,
+          "writes": 58
+        },
+        "None": {
+          "cost": 792,
+          "hits": 202,
+          "prep": 0,
+          "reads": 0,
+          "rent": 528,
+          "writes": 264
+        },
+        "all": {
+          "cost": 632,
+          "hits": 210,
+          "prep": 857,
+          "reads": 60,
+          "rent": 512,
+          "writes": 60
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 692,
+          "count_dirty": 692,
+          "descriptor": 0,
+          "links": 30,
+          "net": 662,
+          "raw": 572,
+          "remap": 662,
+          "unchanged_credit": 60
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 692,
+          "count_dirty": 692,
+          "descriptor": 0,
+          "links": 30,
+          "net": 662,
+          "raw": 572,
+          "remap": 662,
+          "unchanged_credit": 60
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 692,
+          "count_dirty": 692,
+          "descriptor": 0,
+          "links": 30,
+          "net": 662,
+          "raw": 572,
+          "remap": 662,
+          "unchanged_credit": 60
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 696,
+          "count_dirty": 696,
+          "descriptor": 4,
+          "links": 30,
+          "net": 666,
+          "raw": 572,
+          "remap": 666,
+          "unchanged_credit": 60
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 696,
+          "count_dirty": 696,
+          "descriptor": 4,
+          "links": 30,
+          "net": 666,
+          "raw": 572,
+          "remap": 666,
+          "unchanged_credit": 60
+        }
+      },
+      "oracle": {
+        "cost": 572,
+        "depth": 0,
+        "fees": 0,
+        "hits": 210,
+        "leaves": 1,
+        "lower_eighths": 4576,
+        "peak": 13,
+        "rent": 512,
+        "writes": 60
+      },
+      "plan": "69073b94c1e3d60e987b07082b646342f9f2534d73440daf2f3772b8d7f2901c",
+      "project": "uv",
+      "single": {
+        "cost": 286,
+        "depth": 0,
+        "fees": 0,
+        "hits": 105,
+        "leaves": 1,
+        "lower_eighths": 2288,
+        "peak": 13,
+        "rent": 256,
+        "writes": 30
+      },
+      "summary": {
+        "bits": 632,
+        "carried": 0,
+        "changed": 128,
+        "direct": 662,
+        "eight": 654,
+        "four": 696,
+        "fresh": 932,
+        "gap": 0,
+        "horizon": 632,
+        "immediate": 792,
+        "optimal": 572,
+        "reset": 572,
+        "setup": 857,
+        "uses": 233
+      },
+      "truth": [
+        {
+          "positive": 2943,
+          "truth": "dae8d2ea484f5a444e21bce86e2c05ad899ee87cfca30fb69bf1a63752e25565"
+        },
+        {
+          "positive": 8574,
+          "truth": "512c262c9916d12e0849536830839550a04d9953059a5819b8da92ff873109bd"
+        }
+      ]
+    },
+    {
+      "action": 6,
+      "blind": {
+        "best": 106,
+        "cover": 106,
+        "pressure": 106,
+        "prior": 106
+      },
+      "confirmed": {
+        "best": 2,
+        "cover": 2,
+        "pressure": 2,
+        "prior": 2
+      },
+      "controls": {
+        "4": {
+          "cost": 1012,
+          "hits": 172,
+          "prep": 1113,
+          "reads": 66,
+          "rent": 864,
+          "writes": 82
+        },
+        "8": {
+          "cost": 968,
+          "hits": 202,
+          "prep": 1113,
+          "reads": 66,
+          "rent": 804,
+          "writes": 98
+        },
+        "None": {
+          "cost": 1200,
+          "hits": 204,
+          "prep": 0,
+          "reads": 0,
+          "rent": 800,
+          "writes": 400
+        },
+        "all": {
+          "cost": 868,
+          "hits": 256,
+          "prep": 1113,
+          "reads": 66,
+          "rent": 696,
+          "writes": 106
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 1,
+          "count_all": 969,
+          "count_dirty": 968,
+          "descriptor": 0,
+          "links": 53,
+          "net": 916,
+          "raw": 800,
+          "remap": 916,
+          "unchanged_credit": 106
+        },
+        "fixed_opposite": {
+          "checks": 1,
+          "count_all": 969,
+          "count_dirty": 968,
+          "descriptor": 0,
+          "links": 53,
+          "net": 916,
+          "raw": 800,
+          "remap": 916,
+          "unchanged_credit": 106
+        },
+        "fixed_pin": {
+          "checks": 1,
+          "count_all": 969,
+          "count_dirty": 968,
+          "descriptor": 0,
+          "links": 53,
+          "net": 916,
+          "raw": 800,
+          "remap": 916,
+          "unchanged_credit": 106
+        },
+        "rotate_main": {
+          "checks": 1,
+          "count_all": 975,
+          "count_dirty": 974,
+          "descriptor": 6,
+          "links": 53,
+          "net": 922,
+          "raw": 800,
+          "remap": 922,
+          "unchanged_credit": 106
+        },
+        "rotate_opposite": {
+          "checks": 1,
+          "count_all": 975,
+          "count_dirty": 974,
+          "descriptor": 6,
+          "links": 53,
+          "net": 922,
+          "raw": 800,
+          "remap": 922,
+          "unchanged_credit": 106
+        }
+      },
+      "oracle": {
+        "cost": 800,
+        "depth": 0,
+        "fees": 1,
+        "hits": 257,
+        "leaves": 1,
+        "lower_eighths": 6400,
+        "peak": 29,
+        "rent": 694,
+        "writes": 105
+      },
+      "plan": "d04bfa927bb31f2e45aa7a8606c30d3a3c6a5a4cf9e690dcf967c28b587c95d8",
+      "project": "uv",
+      "single": {
+        "cost": 401,
+        "depth": 0,
+        "fees": 0,
+        "hits": 128,
+        "leaves": 1,
+        "lower_eighths": 3208,
+        "peak": 28,
+        "rent": 348,
+        "writes": 53
+      },
+      "summary": {
+        "bits": 868,
+        "carried": 1,
+        "changed": 172,
+        "direct": 918,
+        "eight": 968,
+        "four": 1012,
+        "fresh": 1208,
+        "gap": 2,
+        "horizon": 868,
+        "immediate": 1200,
+        "optimal": 800,
+        "reset": 802,
+        "setup": 1113,
+        "uses": 302
+      },
+      "truth": [
+        {
+          "positive": 8426,
+          "truth": "8b712ea8760ce89cf2f598fb049d0df6adda3e57df396b3f935493defe30c3a9"
+        },
+        {
+          "positive": 4277,
+          "truth": "c6480c4da14ebfbbc261cf79e85bf4ffbe4ab47d93aa682368063e102474e7d2"
+        }
+      ]
+    },
+    {
+      "action": 7,
+      "blind": {
+        "best": 102,
+        "cover": 102,
+        "pressure": 102,
+        "prior": 102
+      },
+      "confirmed": {
+        "best": 2,
+        "cover": 2,
+        "pressure": 2,
+        "prior": 2
+      },
+      "controls": {
+        "4": {
+          "cost": 964,
+          "hits": 186,
+          "prep": 1086,
+          "reads": 64,
+          "rent": 812,
+          "writes": 88
+        },
+        "8": {
+          "cost": 916,
+          "hits": 214,
+          "prep": 1086,
+          "reads": 64,
+          "rent": 756,
+          "writes": 96
+        },
+        "None": {
+          "cost": 1134,
+          "hits": 214,
+          "prep": 0,
+          "reads": 0,
+          "rent": 756,
+          "writes": 378
+        },
+        "all": {
+          "cost": 830,
+          "hits": 260,
+          "prep": 1086,
+          "reads": 64,
+          "rent": 664,
+          "writes": 102
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 1,
+          "count_all": 929,
+          "count_dirty": 928,
+          "descriptor": 0,
+          "links": 51,
+          "net": 878,
+          "raw": 764,
+          "remap": 878,
+          "unchanged_credit": 102
+        },
+        "fixed_opposite": {
+          "checks": 1,
+          "count_all": 929,
+          "count_dirty": 928,
+          "descriptor": 0,
+          "links": 51,
+          "net": 878,
+          "raw": 764,
+          "remap": 878,
+          "unchanged_credit": 102
+        },
+        "fixed_pin": {
+          "checks": 1,
+          "count_all": 929,
+          "count_dirty": 928,
+          "descriptor": 0,
+          "links": 51,
+          "net": 878,
+          "raw": 764,
+          "remap": 878,
+          "unchanged_credit": 102
+        },
+        "rotate_main": {
+          "checks": 1,
+          "count_all": 935,
+          "count_dirty": 934,
+          "descriptor": 6,
+          "links": 51,
+          "net": 884,
+          "raw": 764,
+          "remap": 884,
+          "unchanged_credit": 102
+        },
+        "rotate_opposite": {
+          "checks": 1,
+          "count_all": 935,
+          "count_dirty": 934,
+          "descriptor": 6,
+          "links": 51,
+          "net": 884,
+          "raw": 764,
+          "remap": 884,
+          "unchanged_credit": 102
+        }
+      },
+      "oracle": {
+        "cost": 764,
+        "depth": 0,
+        "fees": 1,
+        "hits": 261,
+        "leaves": 1,
+        "lower_eighths": 6112,
+        "peak": 27,
+        "rent": 662,
+        "writes": 101
+      },
+      "plan": "1c65a2e439d86b4d9595c0340f8507976cfeec134973f61d2776e2846549c0c1",
+      "project": "uv",
+      "single": {
+        "cost": 383,
+        "depth": 0,
+        "fees": 0,
+        "hits": 130,
+        "leaves": 1,
+        "lower_eighths": 3064,
+        "peak": 26,
+        "rent": 332,
+        "writes": 51
+      },
+      "summary": {
+        "bits": 830,
+        "carried": 1,
+        "changed": 164,
+        "direct": 880,
+        "eight": 916,
+        "four": 964,
+        "fresh": 1184,
+        "gap": 2,
+        "horizon": 830,
+        "immediate": 1134,
+        "optimal": 764,
+        "reset": 766,
+        "setup": 1086,
+        "uses": 296
+      },
+      "truth": [
+        {
+          "positive": 4369,
+          "truth": "cfc1628808c5de579dffb6241f4a0fd336aea6064f92f21f455f167f7dddeab0"
+        },
+        {
+          "positive": 8370,
+          "truth": "7e5ed568ce6b5735237e79a45840afb1e6dc69eeb7f04baca3e1d3884164cc61"
+        }
+      ]
+    },
+    {
+      "action": 8,
+      "blind": {
+        "best": 22,
+        "cover": 22,
+        "pressure": 22,
+        "prior": 22
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 420,
+          "hits": 22,
+          "prep": 420,
+          "reads": 22,
+          "rent": 376,
+          "writes": 22
+        },
+        "8": {
+          "cost": 420,
+          "hits": 22,
+          "prep": 420,
+          "reads": 22,
+          "rent": 376,
+          "writes": 22
+        },
+        "None": {
+          "cost": 564,
+          "hits": 22,
+          "prep": 0,
+          "reads": 0,
+          "rent": 376,
+          "writes": 188
+        },
+        "all": {
+          "cost": 420,
+          "hits": 22,
+          "prep": 420,
+          "reads": 22,
+          "rent": 376,
+          "writes": 22
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 451,
+          "count_dirty": 451,
+          "descriptor": 0,
+          "links": 11,
+          "net": 440,
+          "raw": 398,
+          "remap": 440,
+          "unchanged_credit": 22
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 451,
+          "count_dirty": 451,
+          "descriptor": 0,
+          "links": 11,
+          "net": 440,
+          "raw": 398,
+          "remap": 440,
+          "unchanged_credit": 22
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 451,
+          "count_dirty": 451,
+          "descriptor": 0,
+          "links": 11,
+          "net": 440,
+          "raw": 398,
+          "remap": 440,
+          "unchanged_credit": 22
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 454,
+          "count_dirty": 454,
+          "descriptor": 3,
+          "links": 11,
+          "net": 443,
+          "raw": 398,
+          "remap": 443,
+          "unchanged_credit": 22
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 454,
+          "count_dirty": 454,
+          "descriptor": 3,
+          "links": 11,
+          "net": 443,
+          "raw": 398,
+          "remap": 443,
+          "unchanged_credit": 22
+        }
+      },
+      "oracle": {
+        "cost": 398,
+        "depth": 0,
+        "fees": 0,
+        "hits": 22,
+        "leaves": 1,
+        "lower_eighths": 3184,
+        "peak": 2,
+        "rent": 376,
+        "writes": 22
+      },
+      "plan": "303911400c63c3d59d1c1d0d603cbe7d951894ccbd8c2766e9130bd5cc027387",
+      "project": "uv",
+      "single": {
+        "cost": 199,
+        "depth": 0,
+        "fees": 0,
+        "hits": 11,
+        "leaves": 1,
+        "lower_eighths": 1592,
+        "peak": 2,
+        "rent": 188,
+        "writes": 11
+      },
+      "summary": {
+        "bits": 420,
+        "carried": 0,
+        "changed": 94,
+        "direct": 440,
+        "eight": 420,
+        "four": 420,
+        "fresh": 420,
+        "gap": 0,
+        "horizon": 420,
+        "immediate": 564,
+        "optimal": 398,
+        "reset": 398,
+        "setup": 420,
+        "uses": 105
+      },
+      "truth": [
+        {
+          "positive": 2104,
+          "truth": "b57c69e50f3ba9dbc06fded921536f9bbe6c90b3f05f33fffbf5104f9dd08114"
+        },
+        {
+          "positive": 1864,
+          "truth": "dd2c88f2ab6cfde7f1c8562bf7e72d6f8497ef88d87604f1dd61884ba6500d7e"
+        }
+      ]
+    },
+    {
+      "action": 9,
+      "blind": {
+        "best": 26,
+        "cover": 26,
+        "pressure": 26,
+        "prior": 26
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 428,
+          "hits": 22,
+          "prep": 426,
+          "reads": 22,
+          "rent": 384,
+          "writes": 22
+        },
+        "8": {
+          "cost": 426,
+          "hits": 24,
+          "prep": 426,
+          "reads": 22,
+          "rent": 380,
+          "writes": 24
+        },
+        "None": {
+          "cost": 570,
+          "hits": 24,
+          "prep": 0,
+          "reads": 0,
+          "rent": 380,
+          "writes": 190
+        },
+        "all": {
+          "cost": 424,
+          "hits": 26,
+          "prep": 426,
+          "reads": 22,
+          "rent": 376,
+          "writes": 26
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 457,
+          "count_dirty": 457,
+          "descriptor": 0,
+          "links": 13,
+          "net": 444,
+          "raw": 402,
+          "remap": 444,
+          "unchanged_credit": 26
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 457,
+          "count_dirty": 457,
+          "descriptor": 0,
+          "links": 13,
+          "net": 444,
+          "raw": 402,
+          "remap": 444,
+          "unchanged_credit": 26
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 457,
+          "count_dirty": 457,
+          "descriptor": 0,
+          "links": 13,
+          "net": 444,
+          "raw": 402,
+          "remap": 444,
+          "unchanged_credit": 26
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 460,
+          "count_dirty": 460,
+          "descriptor": 3,
+          "links": 13,
+          "net": 447,
+          "raw": 402,
+          "remap": 447,
+          "unchanged_credit": 26
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 460,
+          "count_dirty": 460,
+          "descriptor": 3,
+          "links": 13,
+          "net": 447,
+          "raw": 402,
+          "remap": 447,
+          "unchanged_credit": 26
+        }
+      },
+      "oracle": {
+        "cost": 402,
+        "depth": 0,
+        "fees": 0,
+        "hits": 26,
+        "leaves": 1,
+        "lower_eighths": 3216,
+        "peak": 4,
+        "rent": 376,
+        "writes": 26
+      },
+      "plan": "bd5f15693d2067740bdd689dbe72cdb7389af1b0ce8749907bc9eeb900048486",
+      "project": "uv",
+      "single": {
+        "cost": 201,
+        "depth": 0,
+        "fees": 0,
+        "hits": 13,
+        "leaves": 1,
+        "lower_eighths": 1608,
+        "peak": 4,
+        "rent": 188,
+        "writes": 13
+      },
+      "summary": {
+        "bits": 424,
+        "carried": 0,
+        "changed": 94,
+        "direct": 444,
+        "eight": 426,
+        "four": 428,
+        "fresh": 428,
+        "gap": 0,
+        "horizon": 424,
+        "immediate": 570,
+        "optimal": 402,
+        "reset": 402,
+        "setup": 426,
+        "uses": 107
+      },
+      "truth": [
+        {
+          "positive": 1897,
+          "truth": "2592ce8214118dd352924ff6629498be48133b119d153cbb3fc91680bb114702"
+        },
+        {
+          "positive": 2213,
+          "truth": "0642f8cc9b679cb82a0a494f503bfc6c2d3f753356d9513881b2f5ab61038e5e"
+        }
+      ]
+    },
+    {
+      "action": 10,
+      "blind": {
+        "best": 125,
+        "cover": 288,
+        "pressure": 125,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 2772,
+          "hits": 546,
+          "prep": 2994,
+          "reads": 132,
+          "rent": 2424,
+          "writes": 216
+        },
+        "8": {
+          "cost": 2312,
+          "hits": 792,
+          "prep": 2994,
+          "reads": 132,
+          "rent": 1932,
+          "writes": 248
+        },
+        "None": {
+          "cost": 3192,
+          "hits": 694,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2128,
+          "writes": 1064
+        },
+        "all": {
+          "cost": 2096,
+          "hits": 976,
+          "prep": 2994,
+          "reads": 132,
+          "rent": 1564,
+          "writes": 400
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 1883,
+          "count_dirty": 1883,
+          "descriptor": 0,
+          "links": 27,
+          "net": 1856,
+          "raw": 1592,
+          "remap": 1856,
+          "unchanged_credit": 54
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 1883,
+          "count_dirty": 1883,
+          "descriptor": 0,
+          "links": 27,
+          "net": 1856,
+          "raw": 1592,
+          "remap": 1856,
+          "unchanged_credit": 54
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 1898,
+          "count_dirty": 1898,
+          "descriptor": 0,
+          "links": 42,
+          "net": 1856,
+          "raw": 1592,
+          "remap": 1856,
+          "unchanged_credit": 84
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 1907,
+          "count_dirty": 1907,
+          "descriptor": 6,
+          "links": 45,
+          "net": 1862,
+          "raw": 1592,
+          "remap": 1880,
+          "unchanged_credit": 90
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 1907,
+          "count_dirty": 1907,
+          "descriptor": 6,
+          "links": 45,
+          "net": 1862,
+          "raw": 1592,
+          "remap": 1880,
+          "unchanged_credit": 90
+        }
+      },
+      "oracle": {
+        "cost": 1592,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1077,
+        "leaves": 1,
+        "lower_eighths": 12736,
+        "peak": 64,
+        "rent": 1362,
+        "writes": 230
+      },
+      "plan": "5f44a9630e4a137d8886c334f6f3e7ad86ed55bd895af5034a528ab5506ded25",
+      "project": "deno",
+      "single": {
+        "cost": 796,
+        "depth": 0,
+        "fees": 0,
+        "hits": 539,
+        "leaves": 1,
+        "lower_eighths": 6368,
+        "peak": 64,
+        "rent": 680,
+        "writes": 116
+      },
+      "summary": {
+        "bits": 1724,
+        "carried": 0,
+        "changed": 291,
+        "direct": 1856,
+        "eight": 2312,
+        "four": 2772,
+        "fresh": 3516,
+        "gap": 0,
+        "horizon": 2096,
+        "immediate": 3192,
+        "optimal": 1592,
+        "reset": 1592,
+        "setup": 2994,
+        "uses": 879
+      },
+      "truth": [
+        {
+          "positive": 18271,
+          "truth": "13df941b4505659541dfd984757c5e524642d468c24d9a35cc13fbeea4a6844d"
+        },
+        {
+          "positive": 1799,
+          "truth": "db782a9f14f1bfb5d9a205788d91669c91086b8caf60c91df3e80a7e70557e96"
+        }
+      ]
+    },
+    {
+      "action": 11,
+      "blind": {
+        "best": 125,
+        "cover": 288,
+        "pressure": 125,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 2772,
+          "hits": 546,
+          "prep": 2994,
+          "reads": 132,
+          "rent": 2424,
+          "writes": 216
+        },
+        "8": {
+          "cost": 2312,
+          "hits": 792,
+          "prep": 2994,
+          "reads": 132,
+          "rent": 1932,
+          "writes": 248
+        },
+        "None": {
+          "cost": 3192,
+          "hits": 694,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2128,
+          "writes": 1064
+        },
+        "all": {
+          "cost": 2096,
+          "hits": 976,
+          "prep": 2994,
+          "reads": 132,
+          "rent": 1564,
+          "writes": 400
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 1883,
+          "count_dirty": 1883,
+          "descriptor": 0,
+          "links": 27,
+          "net": 1856,
+          "raw": 1592,
+          "remap": 1856,
+          "unchanged_credit": 54
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 1883,
+          "count_dirty": 1883,
+          "descriptor": 0,
+          "links": 27,
+          "net": 1856,
+          "raw": 1592,
+          "remap": 1856,
+          "unchanged_credit": 54
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 1898,
+          "count_dirty": 1898,
+          "descriptor": 0,
+          "links": 42,
+          "net": 1856,
+          "raw": 1592,
+          "remap": 1856,
+          "unchanged_credit": 84
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 1907,
+          "count_dirty": 1907,
+          "descriptor": 6,
+          "links": 45,
+          "net": 1862,
+          "raw": 1592,
+          "remap": 1880,
+          "unchanged_credit": 90
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 1907,
+          "count_dirty": 1907,
+          "descriptor": 6,
+          "links": 45,
+          "net": 1862,
+          "raw": 1592,
+          "remap": 1880,
+          "unchanged_credit": 90
+        }
+      },
+      "oracle": {
+        "cost": 1592,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1077,
+        "leaves": 1,
+        "lower_eighths": 12736,
+        "peak": 64,
+        "rent": 1362,
+        "writes": 230
+      },
+      "plan": "5f44a9630e4a137d8886c334f6f3e7ad86ed55bd895af5034a528ab5506ded25",
+      "project": "deno",
+      "single": {
+        "cost": 796,
+        "depth": 0,
+        "fees": 0,
+        "hits": 539,
+        "leaves": 1,
+        "lower_eighths": 6368,
+        "peak": 64,
+        "rent": 680,
+        "writes": 116
+      },
+      "summary": {
+        "bits": 1724,
+        "carried": 0,
+        "changed": 291,
+        "direct": 1856,
+        "eight": 2312,
+        "four": 2772,
+        "fresh": 3516,
+        "gap": 0,
+        "horizon": 2096,
+        "immediate": 3192,
+        "optimal": 1592,
+        "reset": 1592,
+        "setup": 2994,
+        "uses": 879
+      },
+      "truth": [
+        {
+          "positive": 1799,
+          "truth": "db782a9f14f1bfb5d9a205788d91669c91086b8caf60c91df3e80a7e70557e96"
+        },
+        {
+          "positive": 18271,
+          "truth": "13df941b4505659541dfd984757c5e524642d468c24d9a35cc13fbeea4a6844d"
+        }
+      ]
+    },
+    {
+      "action": 12,
+      "blind": {
+        "best": 128,
+        "cover": 322,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 3260,
+          "hits": 652,
+          "prep": 3515,
+          "reads": 154,
+          "rent": 2824,
+          "writes": 282
+        },
+        "8": {
+          "cost": 2712,
+          "hits": 926,
+          "prep": 3515,
+          "reads": 154,
+          "rent": 2276,
+          "writes": 282
+        },
+        "None": {
+          "cost": 3798,
+          "hits": 798,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2532,
+          "writes": 1266
+        },
+        "all": {
+          "cost": 2450,
+          "hits": 1144,
+          "prep": 3515,
+          "reads": 154,
+          "rent": 1840,
+          "writes": 456
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2199,
+          "count_dirty": 2199,
+          "descriptor": 0,
+          "links": 43,
+          "net": 2156,
+          "raw": 1848,
+          "remap": 2156,
+          "unchanged_credit": 86
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2199,
+          "count_dirty": 2199,
+          "descriptor": 0,
+          "links": 43,
+          "net": 2156,
+          "raw": 1848,
+          "remap": 2156,
+          "unchanged_credit": 86
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2198,
+          "count_dirty": 2198,
+          "descriptor": 0,
+          "links": 42,
+          "net": 2156,
+          "raw": 1848,
+          "remap": 2156,
+          "unchanged_credit": 84
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2205,
+          "count_dirty": 2205,
+          "descriptor": 6,
+          "links": 43,
+          "net": 2162,
+          "raw": 1848,
+          "remap": 2162,
+          "unchanged_credit": 86
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2205,
+          "count_dirty": 2205,
+          "descriptor": 6,
+          "links": 43,
+          "net": 2162,
+          "raw": 1848,
+          "remap": 2162,
+          "unchanged_credit": 86
+        }
+      },
+      "oracle": {
+        "cost": 1848,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1264,
+        "leaves": 1,
+        "lower_eighths": 14784,
+        "peak": 64,
+        "rent": 1600,
+        "writes": 248
+      },
+      "plan": "cc51762a00acad185dced22f0f9c1c40f60c7b5d5b6d341728781ec9626c9076",
+      "project": "deno",
+      "single": {
+        "cost": 924,
+        "depth": 0,
+        "fees": 0,
+        "hits": 632,
+        "leaves": 1,
+        "lower_eighths": 7392,
+        "peak": 64,
+        "rent": 800,
+        "writes": 124
+      },
+      "summary": {
+        "bits": 2002,
+        "carried": 0,
+        "changed": 342,
+        "direct": 2156,
+        "eight": 2712,
+        "four": 3260,
+        "fresh": 4128,
+        "gap": 0,
+        "horizon": 2450,
+        "immediate": 3798,
+        "optimal": 1848,
+        "reset": 1848,
+        "setup": 3515,
+        "uses": 1032
+      },
+      "truth": [
+        {
+          "positive": 21456,
+          "truth": "d4fea9d7fa2f3952c7507ccee01d9063ad9a1a004ad5af62f509231ac052af55"
+        },
+        {
+          "positive": 2078,
+          "truth": "c33c8a8ed49501137c50b5f187b5665254c4fa32422734aea70f54bf810264a1"
+        }
+      ]
+    },
+    {
+      "action": 13,
+      "blind": {
+        "best": 128,
+        "cover": 300,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 3082,
+          "hits": 658,
+          "prep": 3394,
+          "reads": 148,
+          "rent": 2660,
+          "writes": 274
+        },
+        "8": {
+          "cost": 2586,
+          "hits": 906,
+          "prep": 3394,
+          "reads": 148,
+          "rent": 2164,
+          "writes": 274
+        },
+        "None": {
+          "cost": 3558,
+          "hits": 802,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2372,
+          "writes": 1186
+        },
+        "all": {
+          "cost": 2284,
+          "hits": 1126,
+          "prep": 3394,
+          "reads": 148,
+          "rent": 1724,
+          "writes": 412
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2115,
+          "count_dirty": 2115,
+          "descriptor": 0,
+          "links": 35,
+          "net": 2080,
+          "raw": 1784,
+          "remap": 2080,
+          "unchanged_credit": 70
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2115,
+          "count_dirty": 2115,
+          "descriptor": 0,
+          "links": 35,
+          "net": 2080,
+          "raw": 1784,
+          "remap": 2080,
+          "unchanged_credit": 70
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2126,
+          "count_dirty": 2126,
+          "descriptor": 0,
+          "links": 46,
+          "net": 2080,
+          "raw": 1784,
+          "remap": 2080,
+          "unchanged_credit": 92
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2133,
+          "count_dirty": 2133,
+          "descriptor": 6,
+          "links": 47,
+          "net": 2086,
+          "raw": 1784,
+          "remap": 2091,
+          "unchanged_credit": 94
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2133,
+          "count_dirty": 2133,
+          "descriptor": 6,
+          "links": 47,
+          "net": 2086,
+          "raw": 1784,
+          "remap": 2091,
+          "unchanged_credit": 94
+        }
+      },
+      "oracle": {
+        "cost": 1784,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1216,
+        "leaves": 1,
+        "lower_eighths": 14272,
+        "peak": 64,
+        "rent": 1544,
+        "writes": 240
+      },
+      "plan": "ceb85f39ba8afaafc5fe41b2a5195933bdfbe0c868ddbbd1725763d728f229f9",
+      "project": "deno",
+      "single": {
+        "cost": 892,
+        "depth": 0,
+        "fees": 0,
+        "hits": 607,
+        "leaves": 1,
+        "lower_eighths": 7136,
+        "peak": 64,
+        "rent": 774,
+        "writes": 118
+      },
+      "summary": {
+        "bits": 1932,
+        "carried": 0,
+        "changed": 338,
+        "direct": 2080,
+        "eight": 2586,
+        "four": 3082,
+        "fresh": 3976,
+        "gap": 0,
+        "horizon": 2284,
+        "immediate": 3558,
+        "optimal": 1784,
+        "reset": 1784,
+        "setup": 3394,
+        "uses": 994
+      },
+      "truth": [
+        {
+          "positive": 1989,
+          "truth": "f18bc105dcaefc333ab28949b5a96585df88fb1f2cbbe219e2ba37395632d6f8"
+        },
+        {
+          "positive": 20569,
+          "truth": "780d7817545e82ff09c44c46132bf1caa6b181cca3137588017f3a9264c66d5d"
+        }
+      ]
+    },
+    {
+      "action": 14,
+      "blind": {
+        "best": 128,
+        "cover": 390,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 3828,
+          "hits": 944,
+          "prep": 4372,
+          "reads": 196,
+          "rent": 3292,
+          "writes": 340
+        },
+        "8": {
+          "cost": 3148,
+          "hits": 1292,
+          "prep": 4372,
+          "reads": 196,
+          "rent": 2596,
+          "writes": 356
+        },
+        "None": {
+          "cost": 4230,
+          "hits": 1180,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2820,
+          "writes": 1410
+        },
+        "all": {
+          "cost": 2982,
+          "hits": 1494,
+          "prep": 4372,
+          "reads": 196,
+          "rent": 2192,
+          "writes": 594
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2663,
+          "count_dirty": 2663,
+          "descriptor": 0,
+          "links": 41,
+          "net": 2622,
+          "raw": 2232,
+          "remap": 2622,
+          "unchanged_credit": 82
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2663,
+          "count_dirty": 2663,
+          "descriptor": 0,
+          "links": 41,
+          "net": 2622,
+          "raw": 2232,
+          "remap": 2622,
+          "unchanged_credit": 82
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2661,
+          "count_dirty": 2661,
+          "descriptor": 0,
+          "links": 39,
+          "net": 2622,
+          "raw": 2232,
+          "remap": 2622,
+          "unchanged_credit": 78
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2668,
+          "count_dirty": 2668,
+          "descriptor": 5,
+          "links": 41,
+          "net": 2627,
+          "raw": 2232,
+          "remap": 2652,
+          "unchanged_credit": 82
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2668,
+          "count_dirty": 2668,
+          "descriptor": 5,
+          "links": 41,
+          "net": 2627,
+          "raw": 2232,
+          "remap": 2653,
+          "unchanged_credit": 82
+        }
+      },
+      "oracle": {
+        "cost": 2232,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1628,
+        "leaves": 1,
+        "lower_eighths": 17856,
+        "peak": 64,
+        "rent": 1924,
+        "writes": 308
+      },
+      "plan": "07108d9a415b3f179ad1ebe71d5d2b014959c39ab9a55c1bc2c17587f39a9b46",
+      "project": "deno",
+      "single": {
+        "cost": 1116,
+        "depth": 0,
+        "fees": 0,
+        "hits": 814,
+        "leaves": 1,
+        "lower_eighths": 8928,
+        "peak": 64,
+        "rent": 962,
+        "writes": 154
+      },
+      "summary": {
+        "bits": 2428,
+        "carried": 0,
+        "changed": 389,
+        "direct": 2622,
+        "eight": 3148,
+        "four": 3828,
+        "fresh": 5180,
+        "gap": 0,
+        "horizon": 2982,
+        "immediate": 4230,
+        "optimal": 2232,
+        "reset": 2232,
+        "setup": 4372,
+        "uses": 1295
+      },
+      "truth": [
+        {
+          "positive": 27771,
+          "truth": "bb372aab91f8e2609e051002f146ed04b40e7eeed869719ffbaee823bb0ff9e1"
+        },
+        {
+          "positive": 2447,
+          "truth": "a87999e77ac039251f5bcf920758274e24ea44553f92d62571de97d20c7017b4"
+        }
+      ]
+    },
+    {
+      "action": 15,
+      "blind": {
+        "best": 128,
+        "cover": 398,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 3918,
+          "hits": 980,
+          "prep": 4494,
+          "reads": 202,
+          "rent": 3372,
+          "writes": 344
+        },
+        "8": {
+          "cost": 3216,
+          "hits": 1344,
+          "prep": 4494,
+          "reads": 202,
+          "rent": 2644,
+          "writes": 370
+        },
+        "None": {
+          "cost": 4290,
+          "hits": 1236,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2860,
+          "writes": 1430
+        },
+        "all": {
+          "cost": 3038,
+          "hits": 1550,
+          "prep": 4494,
+          "reads": 202,
+          "rent": 2232,
+          "writes": 604
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2705,
+          "count_dirty": 2705,
+          "descriptor": 0,
+          "links": 41,
+          "net": 2664,
+          "raw": 2262,
+          "remap": 2664,
+          "unchanged_credit": 82
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2705,
+          "count_dirty": 2705,
+          "descriptor": 0,
+          "links": 41,
+          "net": 2664,
+          "raw": 2262,
+          "remap": 2664,
+          "unchanged_credit": 82
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2702,
+          "count_dirty": 2702,
+          "descriptor": 0,
+          "links": 38,
+          "net": 2664,
+          "raw": 2262,
+          "remap": 2664,
+          "unchanged_credit": 76
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2710,
+          "count_dirty": 2710,
+          "descriptor": 5,
+          "links": 41,
+          "net": 2669,
+          "raw": 2262,
+          "remap": 2696,
+          "unchanged_credit": 82
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2710,
+          "count_dirty": 2710,
+          "descriptor": 5,
+          "links": 41,
+          "net": 2669,
+          "raw": 2262,
+          "remap": 2696,
+          "unchanged_credit": 82
+        }
+      },
+      "oracle": {
+        "cost": 2262,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1692,
+        "leaves": 1,
+        "lower_eighths": 18096,
+        "peak": 64,
+        "rent": 1948,
+        "writes": 314
+      },
+      "plan": "4860dbb6533f18b880d95eec4a790be5070bc430c8b55548623487451b92fc6a",
+      "project": "deno",
+      "single": {
+        "cost": 1131,
+        "depth": 0,
+        "fees": 0,
+        "hits": 846,
+        "leaves": 1,
+        "lower_eighths": 9048,
+        "peak": 64,
+        "rent": 974,
+        "writes": 157
+      },
+      "summary": {
+        "bits": 2464,
+        "carried": 0,
+        "changed": 394,
+        "direct": 2664,
+        "eight": 3216,
+        "four": 3918,
+        "fresh": 5332,
+        "gap": 0,
+        "horizon": 3038,
+        "immediate": 4290,
+        "optimal": 2262,
+        "reset": 2262,
+        "setup": 4494,
+        "uses": 1333
+      },
+      "truth": [
+        {
+          "positive": 2447,
+          "truth": "62fe1dece71f1ccdd23053dd74b3ef27579cbbb8f151e4f412bbe87eb35c0db2"
+        },
+        {
+          "positive": 28140,
+          "truth": "381210b488d3ce90998349e517db72f213b6fb37f9e03a309d5dcaa9f636abde"
+        }
+      ]
+    },
+    {
+      "action": 16,
+      "blind": {
+        "best": 128,
+        "cover": 274,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 2848,
+          "hits": 618,
+          "prep": 3156,
+          "reads": 138,
+          "rent": 2456,
+          "writes": 254
+        },
+        "8": {
+          "cost": 2390,
+          "hits": 852,
+          "prep": 3156,
+          "reads": 138,
+          "rent": 1988,
+          "writes": 264
+        },
+        "None": {
+          "cost": 3270,
+          "hits": 756,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2180,
+          "writes": 1090
+        },
+        "all": {
+          "cost": 2044,
+          "hits": 1066,
+          "prep": 3156,
+          "reads": 138,
+          "rent": 1560,
+          "writes": 346
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 1982,
+          "count_dirty": 1982,
+          "descriptor": 0,
+          "links": 46,
+          "net": 1936,
+          "raw": 1660,
+          "remap": 1936,
+          "unchanged_credit": 92
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 1982,
+          "count_dirty": 1982,
+          "descriptor": 0,
+          "links": 46,
+          "net": 1936,
+          "raw": 1660,
+          "remap": 1936,
+          "unchanged_credit": 92
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 1982,
+          "count_dirty": 1982,
+          "descriptor": 0,
+          "links": 46,
+          "net": 1936,
+          "raw": 1660,
+          "remap": 1936,
+          "unchanged_credit": 92
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 1988,
+          "count_dirty": 1988,
+          "descriptor": 6,
+          "links": 46,
+          "net": 1942,
+          "raw": 1660,
+          "remap": 1942,
+          "unchanged_credit": 92
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 1988,
+          "count_dirty": 1988,
+          "descriptor": 6,
+          "links": 46,
+          "net": 1942,
+          "raw": 1660,
+          "remap": 1942,
+          "unchanged_credit": 92
+        }
+      },
+      "oracle": {
+        "cost": 1660,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1127,
+        "leaves": 1,
+        "lower_eighths": 13280,
+        "peak": 64,
+        "rent": 1438,
+        "writes": 222
+      },
+      "plan": "a39bea75c647701fc5e339046f01061a39ffd49e4d5f55e39afe0d256f5c9135",
+      "project": "deno",
+      "single": {
+        "cost": 830,
+        "depth": 0,
+        "fees": 0,
+        "hits": 563,
+        "leaves": 1,
+        "lower_eighths": 6640,
+        "peak": 64,
+        "rent": 720,
+        "writes": 110
+      },
+      "summary": {
+        "bits": 1798,
+        "carried": 0,
+        "changed": 318,
+        "direct": 1936,
+        "eight": 2390,
+        "four": 2848,
+        "fresh": 3692,
+        "gap": 0,
+        "horizon": 2044,
+        "immediate": 3270,
+        "optimal": 1660,
+        "reset": 1660,
+        "setup": 3156,
+        "uses": 923
+      },
+      "truth": [
+        {
+          "positive": 19227,
+          "truth": "8e4884a94632ce8c4febfcb004d2366a6cc70e2e3fc218085ab1099034636c8d"
+        },
+        {
+          "positive": 1686,
+          "truth": "d9f903bba459dd38a4ba3e46fb0eb674c681df660dfa40c9b640546d1d187ee3"
+        }
+      ]
+    },
+    {
+      "action": 17,
+      "blind": {
+        "best": 128,
+        "cover": 276,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 2904,
+          "hits": 622,
+          "prep": 3206,
+          "reads": 142,
+          "rent": 2508,
+          "writes": 254
+        },
+        "8": {
+          "cost": 2436,
+          "hits": 862,
+          "prep": 3206,
+          "reads": 142,
+          "rent": 2028,
+          "writes": 266
+        },
+        "None": {
+          "cost": 3330,
+          "hits": 766,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2220,
+          "writes": 1110
+        },
+        "all": {
+          "cost": 2094,
+          "hits": 1080,
+          "prep": 3206,
+          "reads": 142,
+          "rent": 1592,
+          "writes": 360
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2010,
+          "count_dirty": 2010,
+          "descriptor": 0,
+          "links": 48,
+          "net": 1962,
+          "raw": 1678,
+          "remap": 1962,
+          "unchanged_credit": 96
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2010,
+          "count_dirty": 2010,
+          "descriptor": 0,
+          "links": 48,
+          "net": 1962,
+          "raw": 1678,
+          "remap": 1962,
+          "unchanged_credit": 96
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2010,
+          "count_dirty": 2010,
+          "descriptor": 0,
+          "links": 48,
+          "net": 1962,
+          "raw": 1678,
+          "remap": 1962,
+          "unchanged_credit": 96
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2016,
+          "count_dirty": 2016,
+          "descriptor": 6,
+          "links": 48,
+          "net": 1968,
+          "raw": 1678,
+          "remap": 1968,
+          "unchanged_credit": 96
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2016,
+          "count_dirty": 2016,
+          "descriptor": 6,
+          "links": 48,
+          "net": 1968,
+          "raw": 1678,
+          "remap": 1968,
+          "unchanged_credit": 96
+        }
+      },
+      "oracle": {
+        "cost": 1678,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1148,
+        "leaves": 1,
+        "lower_eighths": 13424,
+        "peak": 64,
+        "rent": 1456,
+        "writes": 222
+      },
+      "plan": "c4f89a8746f419b511364892ca509f6c0b2638830243cb716bae132494c8f879",
+      "project": "deno",
+      "single": {
+        "cost": 839,
+        "depth": 0,
+        "fees": 0,
+        "hits": 574,
+        "leaves": 1,
+        "lower_eighths": 6712,
+        "peak": 64,
+        "rent": 728,
+        "writes": 111
+      },
+      "summary": {
+        "bits": 1820,
+        "carried": 0,
+        "changed": 321,
+        "direct": 1962,
+        "eight": 2436,
+        "four": 2904,
+        "fresh": 3752,
+        "gap": 0,
+        "horizon": 2094,
+        "immediate": 3330,
+        "optimal": 1678,
+        "reset": 1678,
+        "setup": 3206,
+        "uses": 938
+      },
+      "truth": [
+        {
+          "positive": 1732,
+          "truth": "1de9a1ed415351b40077e455570968c31682c20d15d2ab5df99ab83e954f3de6"
+        },
+        {
+          "positive": 19663,
+          "truth": "a5becbc5b07bc95a0bd2f427edd0d6b46dd251602809c980d73374e86f790523"
+        }
+      ]
+    },
+    {
+      "action": 18,
+      "blind": {
+        "best": 128,
+        "cover": 314,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 3166,
+          "hits": 708,
+          "prep": 3517,
+          "reads": 154,
+          "rent": 2704,
+          "writes": 308
+        },
+        "8": {
+          "cost": 2684,
+          "hits": 950,
+          "prep": 3517,
+          "reads": 154,
+          "rent": 2220,
+          "writes": 310
+        },
+        "None": {
+          "cost": 3552,
+          "hits": 876,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2368,
+          "writes": 1184
+        },
+        "all": {
+          "cost": 2406,
+          "hits": 1154,
+          "prep": 3517,
+          "reads": 154,
+          "rent": 1812,
+          "writes": 440
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2225,
+          "count_dirty": 2225,
+          "descriptor": 0,
+          "links": 45,
+          "net": 2180,
+          "raw": 1872,
+          "remap": 2180,
+          "unchanged_credit": 90
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2225,
+          "count_dirty": 2225,
+          "descriptor": 0,
+          "links": 45,
+          "net": 2180,
+          "raw": 1872,
+          "remap": 2180,
+          "unchanged_credit": 90
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2224,
+          "count_dirty": 2224,
+          "descriptor": 0,
+          "links": 44,
+          "net": 2180,
+          "raw": 1872,
+          "remap": 2180,
+          "unchanged_credit": 88
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2231,
+          "count_dirty": 2231,
+          "descriptor": 6,
+          "links": 45,
+          "net": 2186,
+          "raw": 1872,
+          "remap": 2189,
+          "unchanged_credit": 90
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2231,
+          "count_dirty": 2231,
+          "descriptor": 6,
+          "links": 45,
+          "net": 2186,
+          "raw": 1872,
+          "remap": 2189,
+          "unchanged_credit": 90
+        }
+      },
+      "oracle": {
+        "cost": 1872,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1246,
+        "leaves": 1,
+        "lower_eighths": 14976,
+        "peak": 64,
+        "rent": 1628,
+        "writes": 244
+      },
+      "plan": "2e80b51e5bc6c58d19d46636003246019c9df4bbcba8a4002856b474f444d7ec",
+      "project": "deno",
+      "single": {
+        "cost": 936,
+        "depth": 0,
+        "fees": 0,
+        "hits": 622,
+        "leaves": 1,
+        "lower_eighths": 7488,
+        "peak": 64,
+        "rent": 816,
+        "writes": 120
+      },
+      "summary": {
+        "bits": 2026,
+        "carried": 0,
+        "changed": 350,
+        "direct": 2180,
+        "eight": 2684,
+        "four": 3166,
+        "fresh": 4120,
+        "gap": 0,
+        "horizon": 2406,
+        "immediate": 3552,
+        "optimal": 1872,
+        "reset": 1872,
+        "setup": 3517,
+        "uses": 1030
+      },
+      "truth": [
+        {
+          "positive": 22880,
+          "truth": "41018e49a0791ab0f00cd7be54905fb750b39142da0e4d0210089394b6d29e14"
+        },
+        {
+          "positive": 2118,
+          "truth": "21169727ea550d3c208b9dd68eb9890342a71c0114bbb744771dafa824a99777"
+        }
+      ]
+    },
+    {
+      "action": 19,
+      "blind": {
+        "best": 128,
+        "cover": 300,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 3166,
+          "hits": 710,
+          "prep": 3524,
+          "reads": 156,
+          "rent": 2712,
+          "writes": 298
+        },
+        "8": {
+          "cost": 2672,
+          "hits": 962,
+          "prep": 3524,
+          "reads": 156,
+          "rent": 2208,
+          "writes": 308
+        },
+        "None": {
+          "cost": 3528,
+          "hits": 890,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2352,
+          "writes": 1176
+        },
+        "all": {
+          "cost": 2374,
+          "hits": 1170,
+          "prep": 3524,
+          "reads": 156,
+          "rent": 1792,
+          "writes": 426
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 2172,
+          "count_dirty": 2172,
+          "descriptor": 0,
+          "links": 16,
+          "net": 2156,
+          "raw": 1844,
+          "remap": 2156,
+          "unchanged_credit": 32
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 2172,
+          "count_dirty": 2172,
+          "descriptor": 0,
+          "links": 16,
+          "net": 2156,
+          "raw": 1844,
+          "remap": 2156,
+          "unchanged_credit": 32
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 2202,
+          "count_dirty": 2202,
+          "descriptor": 0,
+          "links": 46,
+          "net": 2156,
+          "raw": 1844,
+          "remap": 2156,
+          "unchanged_credit": 92
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 2209,
+          "count_dirty": 2209,
+          "descriptor": 6,
+          "links": 47,
+          "net": 2162,
+          "raw": 1844,
+          "remap": 2174,
+          "unchanged_credit": 94
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 2209,
+          "count_dirty": 2209,
+          "descriptor": 6,
+          "links": 47,
+          "net": 2162,
+          "raw": 1844,
+          "remap": 2174,
+          "unchanged_credit": 94
+        }
+      },
+      "oracle": {
+        "cost": 1844,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1259,
+        "leaves": 1,
+        "lower_eighths": 14752,
+        "peak": 64,
+        "rent": 1614,
+        "writes": 230
+      },
+      "plan": "3b33dcb8cbc5f5a8e0df6e8552fa30b3d1df46871ed347d034b59b72e846c440",
+      "project": "deno",
+      "single": {
+        "cost": 922,
+        "depth": 0,
+        "fees": 0,
+        "hits": 630,
+        "leaves": 1,
+        "lower_eighths": 7376,
+        "peak": 64,
+        "rent": 806,
+        "writes": 116
+      },
+      "summary": {
+        "bits": 2000,
+        "carried": 0,
+        "changed": 347,
+        "direct": 2156,
+        "eight": 2672,
+        "four": 3166,
+        "fresh": 4132,
+        "gap": 0,
+        "horizon": 2374,
+        "immediate": 3528,
+        "optimal": 1844,
+        "reset": 1844,
+        "setup": 3524,
+        "uses": 1033
+      },
+      "truth": [
+        {
+          "positive": 2190,
+          "truth": "b967ece4c2b868b47b60e3264d15d336723d520515af3861d3112b5ca12ba0c0"
+        },
+        {
+          "positive": 23555,
+          "truth": "9192604d35ea4b48c2d6b9bc70b281712a4fdd1ed5f87dd3ece1674e54a8b93c"
+        }
+      ]
+    },
+    {
+      "action": 20,
+      "blind": {
+        "best": 125,
+        "cover": 316,
+        "pressure": 125,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 12,
+        "cover": 95,
+        "pressure": 12,
+        "prior": 95
+      },
+      "controls": {
+        "4": {
+          "cost": 3594,
+          "hits": 1140,
+          "prep": 4892,
+          "reads": 324,
+          "rent": 2706,
+          "writes": 564
+        },
+        "8": {
+          "cost": 2992,
+          "hits": 1460,
+          "prep": 4892,
+          "reads": 324,
+          "rent": 2202,
+          "writes": 466
+        },
+        "None": {
+          "cost": 3320,
+          "hits": 1576,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2020,
+          "writes": 1300
+        },
+        "all": {
+          "cost": 2360,
+          "hits": 1892,
+          "prep": 4892,
+          "reads": 324,
+          "rent": 1536,
+          "writes": 500
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 3,
+          "count_all": 2371,
+          "count_dirty": 2368,
+          "descriptor": 0,
+          "links": 38,
+          "net": 2333,
+          "raw": 1765,
+          "remap": 2333,
+          "unchanged_credit": 58
+        },
+        "fixed_opposite": {
+          "checks": 3,
+          "count_all": 2371,
+          "count_dirty": 2368,
+          "descriptor": 0,
+          "links": 38,
+          "net": 2333,
+          "raw": 1765,
+          "remap": 2333,
+          "unchanged_credit": 58
+        },
+        "fixed_pin": {
+          "checks": 3,
+          "count_all": 2370,
+          "count_dirty": 2367,
+          "descriptor": 0,
+          "links": 37,
+          "net": 2333,
+          "raw": 1765,
+          "remap": 2333,
+          "unchanged_credit": 57
+        },
+        "rotate_main": {
+          "checks": 3,
+          "count_all": 2376,
+          "count_dirty": 2373,
+          "descriptor": 5,
+          "links": 38,
+          "net": 2338,
+          "raw": 1765,
+          "remap": 2347,
+          "unchanged_credit": 58
+        },
+        "rotate_opposite": {
+          "checks": 3,
+          "count_all": 2376,
+          "count_dirty": 2373,
+          "descriptor": 5,
+          "links": 38,
+          "net": 2338,
+          "raw": 1765,
+          "remap": 2347,
+          "unchanged_credit": 58
+        }
+      },
+      "oracle": {
+        "cost": 1764,
+        "depth": 0,
+        "fees": 4,
+        "hits": 1919,
+        "leaves": 1,
+        "lower_eighths": 14108,
+        "peak": 64,
+        "rent": 1471,
+        "writes": 289
+      },
+      "plan": "8c913966c3d81b17bcae9b72cb7d38e3cbb79ab13651f179793285faa99fc116",
+      "project": "rust",
+      "single": {
+        "cost": 884,
+        "depth": 0,
+        "fees": 0,
+        "hits": 966,
+        "leaves": 1,
+        "lower_eighths": 7068,
+        "peak": 64,
+        "rent": 729,
+        "writes": 155
+      },
+      "summary": {
+        "bits": 2092,
+        "carried": 4,
+        "changed": 266,
+        "direct": 2336,
+        "eight": 2992,
+        "four": 3594,
+        "fresh": 4446,
+        "gap": 4,
+        "horizon": 2360,
+        "immediate": 3320,
+        "optimal": 1764,
+        "reset": 1768,
+        "setup": 4892,
+        "uses": 1438
+      },
+      "truth": [
+        {
+          "positive": 40153,
+          "truth": "bc937d6b99484a3594c3201c66d70fa0654feddf937f8314cb318fa4b0b3001c"
+        },
+        {
+          "positive": 6048,
+          "truth": "413f501f8603734a2ab72940374a259bc255cb0b914d87d20e9732e1bc781b48"
+        }
+      ]
+    },
+    {
+      "action": 21,
+      "blind": {
+        "best": 128,
+        "cover": 387,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 22,
+        "cover": 122,
+        "pressure": 22,
+        "prior": 122
+      },
+      "controls": {
+        "4": {
+          "cost": 3916,
+          "hits": 1256,
+          "prep": 5335,
+          "reads": 352,
+          "rent": 2940,
+          "writes": 624
+        },
+        "8": {
+          "cost": 3394,
+          "hits": 1562,
+          "prep": 5335,
+          "reads": 352,
+          "rent": 2460,
+          "writes": 582
+        },
+        "None": {
+          "cost": 3644,
+          "hits": 1716,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2222,
+          "writes": 1422
+        },
+        "all": {
+          "cost": 2682,
+          "hits": 2032,
+          "prep": 5335,
+          "reads": 352,
+          "rent": 1724,
+          "writes": 606
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 3,
+          "count_all": 2688,
+          "count_dirty": 2685,
+          "descriptor": 0,
+          "links": 35,
+          "net": 2653,
+          "raw": 2027,
+          "remap": 2653,
+          "unchanged_credit": 53
+        },
+        "fixed_opposite": {
+          "checks": 3,
+          "count_all": 2688,
+          "count_dirty": 2685,
+          "descriptor": 0,
+          "links": 35,
+          "net": 2653,
+          "raw": 2027,
+          "remap": 2653,
+          "unchanged_credit": 53
+        },
+        "fixed_pin": {
+          "checks": 3,
+          "count_all": 2686,
+          "count_dirty": 2683,
+          "descriptor": 0,
+          "links": 33,
+          "net": 2653,
+          "raw": 2027,
+          "remap": 2653,
+          "unchanged_credit": 50
+        },
+        "rotate_main": {
+          "checks": 3,
+          "count_all": 2693,
+          "count_dirty": 2690,
+          "descriptor": 5,
+          "links": 35,
+          "net": 2658,
+          "raw": 2027,
+          "remap": 2662,
+          "unchanged_credit": 53
+        },
+        "rotate_opposite": {
+          "checks": 3,
+          "count_all": 2693,
+          "count_dirty": 2690,
+          "descriptor": 5,
+          "links": 35,
+          "net": 2658,
+          "raw": 2027,
+          "remap": 2662,
+          "unchanged_credit": 53
+        }
+      },
+      "oracle": {
+        "cost": 2026,
+        "depth": 3,
+        "fees": 4,
+        "hits": 2050,
+        "leaves": 4,
+        "lower_eighths": 16200,
+        "peak": 64,
+        "rent": 1679,
+        "writes": 343
+      },
+      "plan": "f0db8e8fd2cfedebcff9ad76f9aa99c731ab91992a249d4847f49376fdd51062",
+      "project": "rust",
+      "single": {
+        "cost": 1015,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1023,
+        "leaves": 1,
+        "lower_eighths": 8116,
+        "peak": 64,
+        "rent": 841,
+        "writes": 174
+      },
+      "summary": {
+        "bits": 2382,
+        "carried": 4,
+        "changed": 291,
+        "direct": 2656,
+        "eight": 3394,
+        "four": 3916,
+        "fresh": 4860,
+        "gap": 4,
+        "horizon": 2682,
+        "immediate": 3644,
+        "optimal": 2026,
+        "reset": 2030,
+        "setup": 5335,
+        "uses": 1569
+      },
+      "truth": [
+        {
+          "positive": 7683,
+          "truth": "97e1e05be0f208ec82ac5d55ea0a88aba38cd35e4d8fb14926f8620ccdf0ca58"
+        },
+        {
+          "positive": 42969,
+          "truth": "c87dd88b0ed79d7baa0981cc0faca3f06ab51efb19e728694b767cf095fe63ad"
+        }
+      ]
+    },
+    {
+      "action": 22,
+      "blind": {
+        "best": 128,
+        "cover": 198,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 82,
+        "cover": 82,
+        "pressure": 84,
+        "prior": 82
+      },
+      "controls": {
+        "4": {
+          "cost": 1908,
+          "hits": 732,
+          "prep": 2830,
+          "reads": 194,
+          "rent": 1414,
+          "writes": 300
+        },
+        "8": {
+          "cost": 1668,
+          "hits": 874,
+          "prep": 2830,
+          "reads": 194,
+          "rent": 1192,
+          "writes": 282
+        },
+        "None": {
+          "cost": 1794,
+          "hits": 938,
+          "prep": 0,
+          "reads": 0,
+          "rent": 1094,
+          "writes": 700
+        },
+        "all": {
+          "cost": 1304,
+          "hits": 1086,
+          "prep": 2830,
+          "reads": 194,
+          "rent": 864,
+          "writes": 246
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 8,
+          "count_all": 1478,
+          "count_dirty": 1470,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1428,
+          "raw": 1102,
+          "remap": 1428,
+          "unchanged_credit": 75
+        },
+        "fixed_opposite": {
+          "checks": 9,
+          "count_all": 1477,
+          "count_dirty": 1468,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1427,
+          "raw": 1101,
+          "remap": 1427,
+          "unchanged_credit": 75
+        },
+        "fixed_pin": {
+          "checks": 8,
+          "count_all": 1478,
+          "count_dirty": 1470,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1428,
+          "raw": 1102,
+          "remap": 1428,
+          "unchanged_credit": 75
+        },
+        "rotate_main": {
+          "checks": 8,
+          "count_all": 1484,
+          "count_dirty": 1476,
+          "descriptor": 6,
+          "links": 50,
+          "net": 1434,
+          "raw": 1102,
+          "remap": 1434,
+          "unchanged_credit": 75
+        },
+        "rotate_opposite": {
+          "checks": 9,
+          "count_all": 1483,
+          "count_dirty": 1474,
+          "descriptor": 6,
+          "links": 50,
+          "net": 1433,
+          "raw": 1101,
+          "remap": 1433,
+          "unchanged_credit": 75
+        }
+      },
+      "oracle": {
+        "cost": 1067,
+        "depth": 0,
+        "fees": 37,
+        "hits": 1113,
+        "leaves": 1,
+        "lower_eighths": 8536,
+        "peak": 64,
+        "rent": 831,
+        "writes": 199
+      },
+      "plan": "0c594f2d583f236f6efd71805ee9e191b2a7ad8aac2f856534e5ecb6662b37c1",
+      "project": "rust",
+      "single": {
+        "cost": 555,
+        "depth": 0,
+        "fees": 0,
+        "hits": 531,
+        "leaves": 1,
+        "lower_eighths": 4440,
+        "peak": 50,
+        "rent": 444,
+        "writes": 111
+      },
+      "summary": {
+        "bits": 1304,
+        "carried": 37,
+        "changed": 163,
+        "direct": 1436,
+        "eight": 1668,
+        "four": 1908,
+        "fresh": 2532,
+        "gap": 43,
+        "horizon": 1304,
+        "immediate": 1794,
+        "optimal": 1067,
+        "reset": 1110,
+        "setup": 2830,
+        "uses": 819
+      },
+      "truth": [
+        {
+          "positive": 23852,
+          "truth": "de58e2636815ff866df7ff3bc5bf6664bbdc198639bd086c066d23c660efa21d"
+        },
+        {
+          "positive": 6458,
+          "truth": "3d3390dae40beee4c2ed9b90c684f0f26979d4cebbe9c187a6ec9f2a75093706"
+        }
+      ]
+    },
+    {
+      "action": 23,
+      "blind": {
+        "best": 128,
+        "cover": 228,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 82,
+        "cover": 82,
+        "pressure": 84,
+        "prior": 82
+      },
+      "controls": {
+        "4": {
+          "cost": 2342,
+          "hits": 786,
+          "prep": 3342,
+          "reads": 226,
+          "rent": 1774,
+          "writes": 342
+        },
+        "8": {
+          "cost": 2130,
+          "hits": 924,
+          "prep": 3342,
+          "reads": 226,
+          "rent": 1566,
+          "writes": 338
+        },
+        "None": {
+          "cost": 2298,
+          "hits": 1028,
+          "prep": 0,
+          "reads": 0,
+          "rent": 1404,
+          "writes": 894
+        },
+        "all": {
+          "cost": 1590,
+          "hits": 1230,
+          "prep": 3342,
+          "reads": 226,
+          "rent": 1086,
+          "writes": 278
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 9,
+          "count_all": 1780,
+          "count_dirty": 1771,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1730,
+          "raw": 1354,
+          "remap": 1730,
+          "unchanged_credit": 77
+        },
+        "fixed_opposite": {
+          "checks": 10,
+          "count_all": 1779,
+          "count_dirty": 1769,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1729,
+          "raw": 1353,
+          "remap": 1729,
+          "unchanged_credit": 77
+        },
+        "fixed_pin": {
+          "checks": 9,
+          "count_all": 1780,
+          "count_dirty": 1771,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1730,
+          "raw": 1354,
+          "remap": 1730,
+          "unchanged_credit": 77
+        },
+        "rotate_main": {
+          "checks": 9,
+          "count_all": 1786,
+          "count_dirty": 1777,
+          "descriptor": 6,
+          "links": 50,
+          "net": 1736,
+          "raw": 1354,
+          "remap": 1736,
+          "unchanged_credit": 77
+        },
+        "rotate_opposite": {
+          "checks": 10,
+          "count_all": 1785,
+          "count_dirty": 1775,
+          "descriptor": 6,
+          "links": 50,
+          "net": 1735,
+          "raw": 1353,
+          "remap": 1735,
+          "unchanged_credit": 77
+        }
+      },
+      "oracle": {
+        "cost": 1330,
+        "depth": 0,
+        "fees": 34,
+        "hits": 1220,
+        "leaves": 1,
+        "lower_eighths": 10636,
+        "peak": 64,
+        "rent": 1096,
+        "writes": 200
+      },
+      "plan": "22e6a2a08e1455711991dbde4f8dcbc6423dd0073edbf50be1b858f5a12be286",
+      "project": "rust",
+      "single": {
+        "cost": 682,
+        "depth": 0,
+        "fees": 0,
+        "hits": 596,
+        "leaves": 1,
+        "lower_eighths": 5456,
+        "peak": 59,
+        "rent": 562,
+        "writes": 120
+      },
+      "summary": {
+        "bits": 1590,
+        "carried": 34,
+        "changed": 207,
+        "direct": 1740,
+        "eight": 2130,
+        "four": 2342,
+        "fresh": 2974,
+        "gap": 34,
+        "horizon": 1590,
+        "immediate": 2298,
+        "optimal": 1330,
+        "reset": 1364,
+        "setup": 3342,
+        "uses": 961
+      },
+      "truth": [
+        {
+          "positive": 8006,
+          "truth": "beb34d98d2f2c5b01d02e7a85f4dec3bc259f9aaad3518623630b3f38ca97ce0"
+        },
+        {
+          "positive": 26340,
+          "truth": "7c2a2f0b3382c4fdd1b1ba2d31c626d6c33b3f03d08a01f0234f0469bb8681e1"
+        }
+      ]
+    },
+    {
+      "action": 24,
+      "blind": {
+        "best": 128,
+        "cover": 196,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 89,
+        "cover": 89,
+        "pressure": 90,
+        "prior": 89
+      },
+      "controls": {
+        "4": {
+          "cost": 1460,
+          "hits": 356,
+          "prep": 1935,
+          "reads": 118,
+          "rent": 1126,
+          "writes": 216
+        },
+        "8": {
+          "cost": 1336,
+          "hits": 436,
+          "prep": 1935,
+          "reads": 118,
+          "rent": 994,
+          "writes": 224
+        },
+        "None": {
+          "cost": 1620,
+          "hits": 440,
+          "prep": 0,
+          "reads": 0,
+          "rent": 988,
+          "writes": 632
+        },
+        "all": {
+          "cost": 1196,
+          "hits": 536,
+          "prep": 1935,
+          "reads": 118,
+          "rent": 836,
+          "writes": 242
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 19,
+          "count_all": 1326,
+          "count_dirty": 1307,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1276,
+          "raw": 1058,
+          "remap": 1276,
+          "unchanged_credit": 76
+        },
+        "fixed_opposite": {
+          "checks": 19,
+          "count_all": 1326,
+          "count_dirty": 1307,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1276,
+          "raw": 1058,
+          "remap": 1276,
+          "unchanged_credit": 76
+        },
+        "fixed_pin": {
+          "checks": 19,
+          "count_all": 1326,
+          "count_dirty": 1307,
+          "descriptor": 0,
+          "links": 50,
+          "net": 1276,
+          "raw": 1058,
+          "remap": 1276,
+          "unchanged_credit": 76
+        },
+        "rotate_main": {
+          "checks": 19,
+          "count_all": 1332,
+          "count_dirty": 1313,
+          "descriptor": 6,
+          "links": 50,
+          "net": 1282,
+          "raw": 1058,
+          "remap": 1282,
+          "unchanged_credit": 76
+        },
+        "rotate_opposite": {
+          "checks": 19,
+          "count_all": 1332,
+          "count_dirty": 1313,
+          "descriptor": 6,
+          "links": 50,
+          "net": 1282,
+          "raw": 1058,
+          "remap": 1282,
+          "unchanged_credit": 76
+        }
+      },
+      "oracle": {
+        "cost": 1034,
+        "depth": 0,
+        "fees": 44,
+        "hits": 561,
+        "leaves": 1,
+        "lower_eighths": 8272,
+        "peak": 64,
+        "rent": 807,
+        "writes": 183
+      },
+      "plan": "0497c7db4155d542992d3eac937e4dea42ae8817df35cd0afbe80d4f86c965dc",
+      "project": "rust",
+      "single": {
+        "cost": 539,
+        "depth": 0,
+        "fees": 0,
+        "hits": 258,
+        "leaves": 1,
+        "lower_eighths": 4312,
+        "peak": 44,
+        "rent": 428,
+        "writes": 111
+      },
+      "summary": {
+        "bits": 1196,
+        "carried": 44,
+        "changed": 160,
+        "direct": 1296,
+        "eight": 1336,
+        "four": 1460,
+        "fresh": 1660,
+        "gap": 44,
+        "horizon": 1196,
+        "immediate": 1620,
+        "optimal": 1034,
+        "reset": 1078,
+        "setup": 1935,
+        "uses": 536
+      },
+      "truth": [
+        {
+          "positive": 9574,
+          "truth": "06f0a7c98c32b146cda15ab6574c66a8913862d28b1429b52606be70e89874ee"
+        },
+        {
+          "positive": 7649,
+          "truth": "0b0489747ebf83c34a4e169f9efad95b9ae78dc16b5c43548928a8b6698de91b"
+        }
+      ]
+    },
+    {
+      "action": 25,
+      "blind": {
+        "best": 128,
+        "cover": 132,
+        "pressure": 128,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 55,
+        "cover": 55,
+        "pressure": 56,
+        "prior": 55
+      },
+      "controls": {
+        "4": {
+          "cost": 1012,
+          "hits": 234,
+          "prep": 1364,
+          "reads": 86,
+          "rent": 808,
+          "writes": 118
+        },
+        "8": {
+          "cost": 946,
+          "hits": 290,
+          "prep": 1364,
+          "reads": 86,
+          "rent": 724,
+          "writes": 136
+        },
+        "None": {
+          "cost": 1144,
+          "hits": 306,
+          "prep": 0,
+          "reads": 0,
+          "rent": 700,
+          "writes": 444
+        },
+        "all": {
+          "cost": 862,
+          "hits": 358,
+          "prep": 1364,
+          "reads": 86,
+          "rent": 620,
+          "writes": 156
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 21,
+          "count_all": 968,
+          "count_dirty": 947,
+          "descriptor": 0,
+          "links": 63,
+          "net": 905,
+          "raw": 751,
+          "remap": 905,
+          "unchanged_credit": 97
+        },
+        "fixed_opposite": {
+          "checks": 21,
+          "count_all": 969,
+          "count_dirty": 948,
+          "descriptor": 0,
+          "links": 63,
+          "net": 906,
+          "raw": 752,
+          "remap": 906,
+          "unchanged_credit": 96
+        },
+        "fixed_pin": {
+          "checks": 21,
+          "count_all": 968,
+          "count_dirty": 947,
+          "descriptor": 0,
+          "links": 63,
+          "net": 905,
+          "raw": 751,
+          "remap": 905,
+          "unchanged_credit": 97
+        },
+        "rotate_main": {
+          "checks": 21,
+          "count_all": 975,
+          "count_dirty": 954,
+          "descriptor": 7,
+          "links": 63,
+          "net": 912,
+          "raw": 751,
+          "remap": 912,
+          "unchanged_credit": 97
+        },
+        "rotate_opposite": {
+          "checks": 21,
+          "count_all": 976,
+          "count_dirty": 955,
+          "descriptor": 7,
+          "links": 63,
+          "net": 913,
+          "raw": 752,
+          "remap": 913,
+          "unchanged_credit": 96
+        }
+      },
+      "oracle": {
+        "cost": 741,
+        "depth": 0,
+        "fees": 28,
+        "hits": 374,
+        "leaves": 1,
+        "lower_eighths": 5928,
+        "peak": 52,
+        "rent": 597,
+        "writes": 116
+      },
+      "plan": "6b2b0080d46b2f79713573c4ec921de20e0b26fb3c0ba2383e4c1af5c59b0c25",
+      "project": "rust",
+      "single": {
+        "cost": 388,
+        "depth": 0,
+        "fees": 0,
+        "hits": 169,
+        "leaves": 1,
+        "lower_eighths": 3104,
+        "peak": 39,
+        "rent": 320,
+        "writes": 68
+      },
+      "summary": {
+        "bits": 862,
+        "carried": 28,
+        "changed": 115,
+        "direct": 930,
+        "eight": 946,
+        "four": 1012,
+        "fresh": 1162,
+        "gap": 35,
+        "horizon": 862,
+        "immediate": 1144,
+        "optimal": 741,
+        "reset": 776,
+        "setup": 1364,
+        "uses": 375
+      },
+      "truth": [
+        {
+          "positive": 4631,
+          "truth": "0904f20f7befe24e3a8618db294a4eb195a2832dd5612f91612f62a822b8e0bc"
+        },
+        {
+          "positive": 7403,
+          "truth": "26746d64480e421cf1c61c529f42eaeeb88a99901da3515d0f975a7baf25b40b"
+        }
+      ]
+    },
+    {
+      "action": 26,
+      "blind": {
+        "best": 116,
+        "cover": 402,
+        "pressure": 116,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 9,
+        "cover": 95,
+        "pressure": 9,
+        "prior": 95
+      },
+      "controls": {
+        "4": {
+          "cost": 4474,
+          "hits": 1430,
+          "prep": 6148,
+          "reads": 408,
+          "rent": 3404,
+          "writes": 662
+        },
+        "8": {
+          "cost": 4020,
+          "hits": 1696,
+          "prep": 6148,
+          "reads": 408,
+          "rent": 2988,
+          "writes": 624
+        },
+        "None": {
+          "cost": 4446,
+          "hits": 1872,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2714,
+          "writes": 1732
+        },
+        "all": {
+          "cost": 3008,
+          "hits": 2342,
+          "prep": 6148,
+          "reads": 408,
+          "rent": 1988,
+          "writes": 612
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 3061,
+          "count_dirty": 3061,
+          "descriptor": 0,
+          "links": 27,
+          "net": 3034,
+          "raw": 2300,
+          "remap": 3034,
+          "unchanged_credit": 41
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 3061,
+          "count_dirty": 3061,
+          "descriptor": 0,
+          "links": 27,
+          "net": 3034,
+          "raw": 2300,
+          "remap": 3034,
+          "unchanged_credit": 41
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 3060,
+          "count_dirty": 3060,
+          "descriptor": 0,
+          "links": 26,
+          "net": 3034,
+          "raw": 2300,
+          "remap": 3034,
+          "unchanged_credit": 39
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 3066,
+          "count_dirty": 3066,
+          "descriptor": 4,
+          "links": 28,
+          "net": 3038,
+          "raw": 2300,
+          "remap": 3046,
+          "unchanged_credit": 43
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 3066,
+          "count_dirty": 3066,
+          "descriptor": 4,
+          "links": 28,
+          "net": 3038,
+          "raw": 2300,
+          "remap": 3046,
+          "unchanged_credit": 43
+        }
+      },
+      "oracle": {
+        "cost": 2300,
+        "depth": 7,
+        "fees": 2,
+        "hits": 2363,
+        "leaves": 36,
+        "lower_eighths": 18392,
+        "peak": 64,
+        "rent": 1924,
+        "writes": 374
+      },
+      "plan": "94b9365471a4116ff9d58dc824e3a52ecaa1e9fd612a3dee0bea14f3d9a0d805",
+      "project": "rust",
+      "single": {
+        "cost": 1150,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1196,
+        "leaves": 1,
+        "lower_eighths": 9200,
+        "peak": 64,
+        "rent": 947,
+        "writes": 203
+      },
+      "summary": {
+        "bits": 2708,
+        "carried": 2,
+        "changed": 375,
+        "direct": 3034,
+        "eight": 4020,
+        "four": 4474,
+        "fresh": 5580,
+        "gap": 0,
+        "horizon": 3008,
+        "immediate": 4446,
+        "optimal": 2300,
+        "reset": 2300,
+        "setup": 6148,
+        "uses": 1802
+      },
+      "truth": [
+        {
+          "positive": 47205,
+          "truth": "25bb2a5b8841ead04508fc1242c00ea79d8932e935c07ccee39234537cb9da96"
+        },
+        {
+          "positive": 6105,
+          "truth": "bf1ceaf0c37b43330c155bc8ad524c0c5ab7b2d9c285df98b5ccecd67e8ac220"
+        }
+      ]
+    },
+    {
+      "action": 27,
+      "blind": {
+        "best": 119,
+        "cover": 381,
+        "pressure": 119,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 15,
+        "cover": 91,
+        "pressure": 15,
+        "prior": 91
+      },
+      "controls": {
+        "4": {
+          "cost": 4310,
+          "hits": 1466,
+          "prep": 6054,
+          "reads": 406,
+          "rent": 3264,
+          "writes": 640
+        },
+        "8": {
+          "cost": 3850,
+          "hits": 1744,
+          "prep": 6054,
+          "reads": 406,
+          "rent": 2820,
+          "writes": 624
+        },
+        "None": {
+          "cost": 4196,
+          "hits": 1914,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2552,
+          "writes": 1644
+        },
+        "all": {
+          "cost": 2818,
+          "hits": 2366,
+          "prep": 6054,
+          "reads": 406,
+          "rent": 1848,
+          "writes": 564
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 1,
+          "count_all": 2926,
+          "count_dirty": 2925,
+          "descriptor": 0,
+          "links": 35,
+          "net": 2891,
+          "raw": 2175,
+          "remap": 2891,
+          "unchanged_credit": 53
+        },
+        "fixed_opposite": {
+          "checks": 1,
+          "count_all": 2926,
+          "count_dirty": 2925,
+          "descriptor": 0,
+          "links": 35,
+          "net": 2891,
+          "raw": 2175,
+          "remap": 2891,
+          "unchanged_credit": 53
+        },
+        "fixed_pin": {
+          "checks": 1,
+          "count_all": 2924,
+          "count_dirty": 2923,
+          "descriptor": 0,
+          "links": 33,
+          "net": 2891,
+          "raw": 2175,
+          "remap": 2891,
+          "unchanged_credit": 50
+        },
+        "rotate_main": {
+          "checks": 1,
+          "count_all": 2931,
+          "count_dirty": 2930,
+          "descriptor": 5,
+          "links": 35,
+          "net": 2896,
+          "raw": 2175,
+          "remap": 2902,
+          "unchanged_credit": 53
+        },
+        "rotate_opposite": {
+          "checks": 1,
+          "count_all": 2931,
+          "count_dirty": 2930,
+          "descriptor": 5,
+          "links": 35,
+          "net": 2896,
+          "raw": 2175,
+          "remap": 2902,
+          "unchanged_credit": 53
+        }
+      },
+      "oracle": {
+        "cost": 2174,
+        "depth": 9,
+        "fees": 4,
+        "hits": 2394,
+        "leaves": 29,
+        "lower_eighths": 17384,
+        "peak": 64,
+        "rent": 1788,
+        "writes": 382
+      },
+      "plan": "abedbfa1105b795be5cc6fab9e12886cc220a45752920d585c5321b72c673158",
+      "project": "rust",
+      "single": {
+        "cost": 1088,
+        "depth": 0,
+        "fees": 0,
+        "hits": 1197,
+        "leaves": 1,
+        "lower_eighths": 8700,
+        "peak": 64,
+        "rent": 895,
+        "writes": 193
+      },
+      "summary": {
+        "bits": 2582,
+        "carried": 4,
+        "changed": 352,
+        "direct": 2892,
+        "eight": 3850,
+        "four": 4310,
+        "fresh": 5508,
+        "gap": 2,
+        "horizon": 2818,
+        "immediate": 4196,
+        "optimal": 2174,
+        "reset": 2176,
+        "setup": 6054,
+        "uses": 1779
+      },
+      "truth": [
+        {
+          "positive": 5103,
+          "truth": "c9e072eeb7fd400520566ffbe678f2a03f00738d3c20fcd988467948c188cd62"
+        },
+        {
+          "positive": 47059,
+          "truth": "767a9b7a282b7b7d38e49dbe0d9a3546c5dc4a4f81fe036543727c1fd5cf2b19"
+        }
+      ]
+    },
+    {
+      "action": 28,
+      "blind": {
+        "best": 128,
+        "cover": 314,
+        "pressure": 129,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 59,
+        "cover": 103,
+        "pressure": 59,
+        "prior": 103
+      },
+      "controls": {
+        "4": {
+          "cost": 3136,
+          "hits": 992,
+          "prep": 4380,
+          "reads": 292,
+          "rent": 2390,
+          "writes": 454
+        },
+        "8": {
+          "cost": 2914,
+          "hits": 1128,
+          "prep": 4380,
+          "reads": 292,
+          "rent": 2180,
+          "writes": 442
+        },
+        "None": {
+          "cost": 3208,
+          "hits": 1272,
+          "prep": 0,
+          "reads": 0,
+          "rent": 1956,
+          "writes": 1252
+        },
+        "all": {
+          "cost": 2290,
+          "hits": 1532,
+          "prep": 4380,
+          "reads": 292,
+          "rent": 1554,
+          "writes": 444
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 7,
+          "count_all": 2386,
+          "count_dirty": 2379,
+          "descriptor": 0,
+          "links": 38,
+          "net": 2348,
+          "raw": 1834,
+          "remap": 2348,
+          "unchanged_credit": 59
+        },
+        "fixed_opposite": {
+          "checks": 8,
+          "count_all": 2384,
+          "count_dirty": 2376,
+          "descriptor": 0,
+          "links": 38,
+          "net": 2346,
+          "raw": 1832,
+          "remap": 2346,
+          "unchanged_credit": 59
+        },
+        "fixed_pin": {
+          "checks": 7,
+          "count_all": 2386,
+          "count_dirty": 2379,
+          "descriptor": 0,
+          "links": 38,
+          "net": 2348,
+          "raw": 1834,
+          "remap": 2348,
+          "unchanged_credit": 59
+        },
+        "rotate_main": {
+          "checks": 7,
+          "count_all": 2391,
+          "count_dirty": 2384,
+          "descriptor": 5,
+          "links": 38,
+          "net": 2353,
+          "raw": 1834,
+          "remap": 2353,
+          "unchanged_credit": 59
+        },
+        "rotate_opposite": {
+          "checks": 8,
+          "count_all": 2389,
+          "count_dirty": 2381,
+          "descriptor": 5,
+          "links": 38,
+          "net": 2351,
+          "raw": 1832,
+          "remap": 2351,
+          "unchanged_credit": 59
+        }
+      },
+      "oracle": {
+        "cost": 1827,
+        "depth": 0,
+        "fees": 15,
+        "hits": 1545,
+        "leaves": 1,
+        "lower_eighths": 14610,
+        "peak": 64,
+        "rent": 1514,
+        "writes": 298
+      },
+      "plan": "70809ebd79afb891794a7d362ac19e9b8e80c012189d70aca124c151a38c92c6",
+      "project": "rust",
+      "single": {
+        "cost": 921,
+        "depth": 0,
+        "fees": 0,
+        "hits": 768,
+        "leaves": 1,
+        "lower_eighths": 7364,
+        "peak": 64,
+        "rent": 761,
+        "writes": 160
+      },
+      "summary": {
+        "bits": 2134,
+        "carried": 15,
+        "changed": 286,
+        "direct": 2356,
+        "eight": 2914,
+        "four": 3136,
+        "fresh": 3912,
+        "gap": 15,
+        "horizon": 2290,
+        "immediate": 3208,
+        "optimal": 1827,
+        "reset": 1842,
+        "setup": 4380,
+        "uses": 1262
+      },
+      "truth": [
+        {
+          "positive": 31881,
+          "truth": "160cfa76ec9f6bd76ccd9ded76d947d70ae7623018f25f6e8870b72c6a121fa0"
+        },
+        {
+          "positive": 8291,
+          "truth": "be758b8d541e664607c030c347e47c722eaaf106c593cd9903891234a4ca08b2"
+        }
+      ]
+    },
+    {
+      "action": 29,
+      "blind": {
+        "best": 126,
+        "cover": 345,
+        "pressure": 126,
+        "prior": 128
+      },
+      "confirmed": {
+        "best": 30,
+        "cover": 117,
+        "pressure": 30,
+        "prior": 117
+      },
+      "controls": {
+        "4": {
+          "cost": 3428,
+          "hits": 1082,
+          "prep": 4738,
+          "reads": 320,
+          "rent": 2596,
+          "writes": 512
+        },
+        "8": {
+          "cost": 3120,
+          "hits": 1270,
+          "prep": 4738,
+          "reads": 320,
+          "rent": 2310,
+          "writes": 490
+        },
+        "None": {
+          "cost": 3404,
+          "hits": 1420,
+          "prep": 0,
+          "reads": 0,
+          "rent": 2076,
+          "writes": 1328
+        },
+        "all": {
+          "cost": 2516,
+          "hits": 1680,
+          "prep": 4738,
+          "reads": 320,
+          "rent": 1664,
+          "writes": 532
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 4,
+          "count_all": 2538,
+          "count_dirty": 2534,
+          "descriptor": 0,
+          "links": 36,
+          "net": 2502,
+          "raw": 1950,
+          "remap": 2502,
+          "unchanged_credit": 55
+        },
+        "fixed_opposite": {
+          "checks": 4,
+          "count_all": 2538,
+          "count_dirty": 2534,
+          "descriptor": 0,
+          "links": 36,
+          "net": 2502,
+          "raw": 1950,
+          "remap": 2502,
+          "unchanged_credit": 55
+        },
+        "fixed_pin": {
+          "checks": 3,
+          "count_all": 2537,
+          "count_dirty": 2534,
+          "descriptor": 0,
+          "links": 34,
+          "net": 2503,
+          "raw": 1951,
+          "remap": 2503,
+          "unchanged_credit": 52
+        },
+        "rotate_main": {
+          "checks": 4,
+          "count_all": 2543,
+          "count_dirty": 2539,
+          "descriptor": 5,
+          "links": 36,
+          "net": 2507,
+          "raw": 1950,
+          "remap": 2515,
+          "unchanged_credit": 55
+        },
+        "rotate_opposite": {
+          "checks": 4,
+          "count_all": 2543,
+          "count_dirty": 2539,
+          "descriptor": 5,
+          "links": 36,
+          "net": 2507,
+          "raw": 1950,
+          "remap": 2515,
+          "unchanged_credit": 55
+        }
+      },
+      "oracle": {
+        "cost": 1950,
+        "depth": 2,
+        "fees": 9,
+        "hits": 1707,
+        "leaves": 3,
+        "lower_eighths": 15592,
+        "peak": 64,
+        "rent": 1603,
+        "writes": 338
+      },
+      "plan": "605d172c19659e2a418ee32b5cbaeb39466339dcee139fe866c49f100c6db253",
+      "project": "rust",
+      "single": {
+        "cost": 977,
+        "depth": 0,
+        "fees": 0,
+        "hits": 853,
+        "leaves": 1,
+        "lower_eighths": 7812,
+        "peak": 64,
+        "rent": 802,
+        "writes": 175
+      },
+      "summary": {
+        "bits": 2274,
+        "carried": 9,
+        "changed": 304,
+        "direct": 2506,
+        "eight": 3120,
+        "four": 3428,
+        "fresh": 4258,
+        "gap": 4,
+        "horizon": 2516,
+        "immediate": 3404,
+        "optimal": 1950,
+        "reset": 1954,
+        "setup": 4738,
+        "uses": 1374
+      },
+      "truth": [
+        {
+          "positive": 9643,
+          "truth": "ed4cf398797316bd30dbc154e63d1cc62aac8899fca3f029274e42359bc241b5"
+        },
+        {
+          "positive": 34506,
+          "truth": "bcf2b3a177f68dd471b7fb2b140f96f8506caac9aa16e9bcaa580df2948e34f8"
+        }
+      ]
+    },
+    {
+      "action": 30,
+      "blind": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 42,
+          "hits": 0,
+          "prep": 77,
+          "reads": 2,
+          "rent": 40,
+          "writes": 0
+        },
+        "8": {
+          "cost": 42,
+          "hits": 0,
+          "prep": 77,
+          "reads": 2,
+          "rent": 40,
+          "writes": 0
+        },
+        "None": {
+          "cost": 78,
+          "hits": 0,
+          "prep": 0,
+          "reads": 0,
+          "rent": 40,
+          "writes": 38
+        },
+        "all": {
+          "cost": 42,
+          "hits": 0,
+          "prep": 77,
+          "reads": 2,
+          "rent": 40,
+          "writes": 0
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 40,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 320,
+        "peak": 0,
+        "rent": 40,
+        "writes": 0
+      },
+      "plan": "59f97968de532ff80ec188d1661b63a865baee883eefb9f669726210078587d3",
+      "project": "rg",
+      "single": {
+        "cost": 20,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 160,
+        "peak": 0,
+        "rent": 20,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 42,
+        "carried": 0,
+        "changed": 19,
+        "direct": 46,
+        "eight": 42,
+        "four": 42,
+        "fresh": 40,
+        "gap": 0,
+        "horizon": 42,
+        "immediate": 78,
+        "optimal": 40,
+        "reset": 40,
+        "setup": 77,
+        "uses": 19
+      },
+      "truth": [
+        {
+          "positive": 126,
+          "truth": "cb665c88e1dfe8dceb83b6af1a0cd8ef71ddbda5d2dda04dc9dadfed06d6b383"
+        },
+        {
+          "positive": 56,
+          "truth": "d4c8e854460accc06da20c2dd7079a99eb8b4fc2677dc4bd618c06388a9f9182"
+        }
+      ]
+    },
+    {
+      "action": 31,
+      "blind": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 42,
+          "hits": 0,
+          "prep": 77,
+          "reads": 2,
+          "rent": 40,
+          "writes": 0
+        },
+        "8": {
+          "cost": 42,
+          "hits": 0,
+          "prep": 77,
+          "reads": 2,
+          "rent": 40,
+          "writes": 0
+        },
+        "None": {
+          "cost": 78,
+          "hits": 0,
+          "prep": 0,
+          "reads": 0,
+          "rent": 40,
+          "writes": 38
+        },
+        "all": {
+          "cost": 42,
+          "hits": 0,
+          "prep": 77,
+          "reads": 2,
+          "rent": 40,
+          "writes": 0
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 46,
+          "count_dirty": 46,
+          "descriptor": 0,
+          "links": 0,
+          "net": 46,
+          "raw": 40,
+          "remap": 46,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 40,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 320,
+        "peak": 0,
+        "rent": 40,
+        "writes": 0
+      },
+      "plan": "59f97968de532ff80ec188d1661b63a865baee883eefb9f669726210078587d3",
+      "project": "rg",
+      "single": {
+        "cost": 20,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 160,
+        "peak": 0,
+        "rent": 20,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 42,
+        "carried": 0,
+        "changed": 19,
+        "direct": 46,
+        "eight": 42,
+        "four": 42,
+        "fresh": 40,
+        "gap": 0,
+        "horizon": 42,
+        "immediate": 78,
+        "optimal": 40,
+        "reset": 40,
+        "setup": 77,
+        "uses": 19
+      },
+      "truth": [
+        {
+          "positive": 56,
+          "truth": "d4c8e854460accc06da20c2dd7079a99eb8b4fc2677dc4bd618c06388a9f9182"
+        },
+        {
+          "positive": 126,
+          "truth": "cb665c88e1dfe8dceb83b6af1a0cd8ef71ddbda5d2dda04dc9dadfed06d6b383"
+        }
+      ]
+    },
+    {
+      "action": 32,
+      "blind": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 52,
+          "hits": 0,
+          "prep": 97,
+          "reads": 2,
+          "rent": 50,
+          "writes": 0
+        },
+        "8": {
+          "cost": 52,
+          "hits": 0,
+          "prep": 97,
+          "reads": 2,
+          "rent": 50,
+          "writes": 0
+        },
+        "None": {
+          "cost": 98,
+          "hits": 0,
+          "prep": 0,
+          "reads": 0,
+          "rent": 50,
+          "writes": 48
+        },
+        "all": {
+          "cost": 52,
+          "hits": 0,
+          "prep": 97,
+          "reads": 2,
+          "rent": 50,
+          "writes": 0
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 50,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 400,
+        "peak": 0,
+        "rent": 50,
+        "writes": 0
+      },
+      "plan": "12cf7270797fffa0d2c1e2361854b94304d4e3165db882818d3a8ed88d021a0b",
+      "project": "rg",
+      "single": {
+        "cost": 25,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 200,
+        "peak": 0,
+        "rent": 25,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 52,
+        "carried": 0,
+        "changed": 24,
+        "direct": 56,
+        "eight": 52,
+        "four": 52,
+        "fresh": 50,
+        "gap": 0,
+        "horizon": 52,
+        "immediate": 98,
+        "optimal": 50,
+        "reset": 50,
+        "setup": 97,
+        "uses": 24
+      },
+      "truth": [
+        {
+          "positive": 182,
+          "truth": "af861dd0d8ff5001732afbad3712653dbab2574b2aa96c217c890e779a9f8967"
+        },
+        {
+          "positive": 65,
+          "truth": "68cf1ec3724bc8fb38af3cc342633acaebc7b763b85f121336b4e1068bb1e6e9"
+        }
+      ]
+    },
+    {
+      "action": 33,
+      "blind": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 52,
+          "hits": 0,
+          "prep": 97,
+          "reads": 2,
+          "rent": 50,
+          "writes": 0
+        },
+        "8": {
+          "cost": 52,
+          "hits": 0,
+          "prep": 97,
+          "reads": 2,
+          "rent": 50,
+          "writes": 0
+        },
+        "None": {
+          "cost": 98,
+          "hits": 0,
+          "prep": 0,
+          "reads": 0,
+          "rent": 50,
+          "writes": 48
+        },
+        "all": {
+          "cost": 52,
+          "hits": 0,
+          "prep": 97,
+          "reads": 2,
+          "rent": 50,
+          "writes": 0
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 56,
+          "count_dirty": 56,
+          "descriptor": 0,
+          "links": 0,
+          "net": 56,
+          "raw": 50,
+          "remap": 56,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 50,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 400,
+        "peak": 0,
+        "rent": 50,
+        "writes": 0
+      },
+      "plan": "12cf7270797fffa0d2c1e2361854b94304d4e3165db882818d3a8ed88d021a0b",
+      "project": "rg",
+      "single": {
+        "cost": 25,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 200,
+        "peak": 0,
+        "rent": 25,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 52,
+        "carried": 0,
+        "changed": 24,
+        "direct": 56,
+        "eight": 52,
+        "four": 52,
+        "fresh": 50,
+        "gap": 0,
+        "horizon": 52,
+        "immediate": 98,
+        "optimal": 50,
+        "reset": 50,
+        "setup": 97,
+        "uses": 24
+      },
+      "truth": [
+        {
+          "positive": 65,
+          "truth": "68cf1ec3724bc8fb38af3cc342633acaebc7b763b85f121336b4e1068bb1e6e9"
+        },
+        {
+          "positive": 182,
+          "truth": "af861dd0d8ff5001732afbad3712653dbab2574b2aa96c217c890e779a9f8967"
+        }
+      ]
+    },
+    {
+      "action": 34,
+      "blind": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 30,
+          "hits": 0,
+          "prep": 53,
+          "reads": 2,
+          "rent": 28,
+          "writes": 0
+        },
+        "8": {
+          "cost": 30,
+          "hits": 0,
+          "prep": 53,
+          "reads": 2,
+          "rent": 28,
+          "writes": 0
+        },
+        "None": {
+          "cost": 54,
+          "hits": 0,
+          "prep": 0,
+          "reads": 0,
+          "rent": 28,
+          "writes": 26
+        },
+        "all": {
+          "cost": 30,
+          "hits": 0,
+          "prep": 53,
+          "reads": 2,
+          "rent": 28,
+          "writes": 0
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 28,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 224,
+        "peak": 0,
+        "rent": 28,
+        "writes": 0
+      },
+      "plan": "9270de3a51b56b56493f22444f27c615890f20cc8f5c3c4bbb9bc265b0408bc4",
+      "project": "rg",
+      "single": {
+        "cost": 14,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 112,
+        "peak": 0,
+        "rent": 14,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 30,
+        "carried": 0,
+        "changed": 13,
+        "direct": 32,
+        "eight": 30,
+        "four": 30,
+        "fresh": 28,
+        "gap": 0,
+        "horizon": 30,
+        "immediate": 54,
+        "optimal": 28,
+        "reset": 28,
+        "setup": 53,
+        "uses": 13
+      },
+      "truth": [
+        {
+          "positive": 52,
+          "truth": "da1510d0e872a79992c0d642d3472ddab4fd838ec5b90b1b8e01852a6b9f4048"
+        },
+        {
+          "positive": 39,
+          "truth": "9a2ff08d83aac9dea89d9cd201ca1ccc7ac70d2653cd6c40bc49b2a2e5a80293"
+        }
+      ]
+    },
+    {
+      "action": 35,
+      "blind": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 30,
+          "hits": 0,
+          "prep": 53,
+          "reads": 2,
+          "rent": 28,
+          "writes": 0
+        },
+        "8": {
+          "cost": 30,
+          "hits": 0,
+          "prep": 53,
+          "reads": 2,
+          "rent": 28,
+          "writes": 0
+        },
+        "None": {
+          "cost": 54,
+          "hits": 0,
+          "prep": 0,
+          "reads": 0,
+          "rent": 28,
+          "writes": 26
+        },
+        "all": {
+          "cost": 30,
+          "hits": 0,
+          "prep": 53,
+          "reads": 2,
+          "rent": 28,
+          "writes": 0
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 32,
+          "count_dirty": 32,
+          "descriptor": 0,
+          "links": 0,
+          "net": 32,
+          "raw": 28,
+          "remap": 32,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 28,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 224,
+        "peak": 0,
+        "rent": 28,
+        "writes": 0
+      },
+      "plan": "9270de3a51b56b56493f22444f27c615890f20cc8f5c3c4bbb9bc265b0408bc4",
+      "project": "rg",
+      "single": {
+        "cost": 14,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 112,
+        "peak": 0,
+        "rent": 14,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 30,
+        "carried": 0,
+        "changed": 13,
+        "direct": 32,
+        "eight": 30,
+        "four": 30,
+        "fresh": 28,
+        "gap": 0,
+        "horizon": 30,
+        "immediate": 54,
+        "optimal": 28,
+        "reset": 28,
+        "setup": 53,
+        "uses": 13
+      },
+      "truth": [
+        {
+          "positive": 39,
+          "truth": "9a2ff08d83aac9dea89d9cd201ca1ccc7ac70d2653cd6c40bc49b2a2e5a80293"
+        },
+        {
+          "positive": 52,
+          "truth": "da1510d0e872a79992c0d642d3472ddab4fd838ec5b90b1b8e01852a6b9f4048"
+        }
+      ]
+    },
+    {
+      "action": 36,
+      "blind": {
+        "best": 10,
+        "cover": 16,
+        "pressure": 10,
+        "prior": 16
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 168,
+          "hits": 16,
+          "prep": 174,
+          "reads": 4,
+          "rent": 148,
+          "writes": 16
+        },
+        "8": {
+          "cost": 168,
+          "hits": 16,
+          "prep": 174,
+          "reads": 4,
+          "rent": 148,
+          "writes": 16
+        },
+        "None": {
+          "cost": 222,
+          "hits": 16,
+          "prep": 0,
+          "reads": 0,
+          "rent": 148,
+          "writes": 74
+        },
+        "all": {
+          "cost": 168,
+          "hits": 16,
+          "prep": 174,
+          "reads": 4,
+          "rent": 148,
+          "writes": 16
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 166,
+          "count_dirty": 166,
+          "descriptor": 0,
+          "links": 0,
+          "net": 166,
+          "raw": 152,
+          "remap": 166,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 166,
+          "count_dirty": 166,
+          "descriptor": 0,
+          "links": 0,
+          "net": 166,
+          "raw": 152,
+          "remap": 166,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 166,
+          "count_dirty": 166,
+          "descriptor": 0,
+          "links": 0,
+          "net": 166,
+          "raw": 152,
+          "remap": 166,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 166,
+          "count_dirty": 166,
+          "descriptor": 0,
+          "links": 0,
+          "net": 166,
+          "raw": 152,
+          "remap": 166,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 166,
+          "count_dirty": 166,
+          "descriptor": 0,
+          "links": 0,
+          "net": 166,
+          "raw": 152,
+          "remap": 166,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 152,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 1216,
+        "peak": 0,
+        "rent": 152,
+        "writes": 0
+      },
+      "plan": "d7027de518d1499869b0bfd9d56b4d0842e4037d6dd1f63b54b30300412759c4",
+      "project": "rg",
+      "single": {
+        "cost": 76,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 608,
+        "peak": 0,
+        "rent": 76,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 156,
+        "carried": 0,
+        "changed": 37,
+        "direct": 166,
+        "eight": 168,
+        "four": 168,
+        "fresh": 152,
+        "gap": 0,
+        "horizon": 168,
+        "immediate": 222,
+        "optimal": 152,
+        "reset": 152,
+        "setup": 174,
+        "uses": 45
+      },
+      "truth": [
+        {
+          "positive": 449,
+          "truth": "a0bb88f9ad04ca2e97ce07df71c852d0f30c3cfc140c7ff4b15d22950c53718d"
+        },
+        {
+          "positive": 73,
+          "truth": "da7d8f45b0e4c273a4e46fdec400e83f947ab73bedc7a6bedc34b326e70388c2"
+        }
+      ]
+    },
+    {
+      "action": 37,
+      "blind": {
+        "best": 10,
+        "cover": 16,
+        "pressure": 10,
+        "prior": 16
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 160,
+          "hits": 16,
+          "prep": 166,
+          "reads": 4,
+          "rent": 140,
+          "writes": 16
+        },
+        "8": {
+          "cost": 160,
+          "hits": 16,
+          "prep": 166,
+          "reads": 4,
+          "rent": 140,
+          "writes": 16
+        },
+        "None": {
+          "cost": 210,
+          "hits": 16,
+          "prep": 0,
+          "reads": 0,
+          "rent": 140,
+          "writes": 70
+        },
+        "all": {
+          "cost": 160,
+          "hits": 16,
+          "prep": 166,
+          "reads": 4,
+          "rent": 140,
+          "writes": 16
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 158,
+          "count_dirty": 158,
+          "descriptor": 0,
+          "links": 0,
+          "net": 158,
+          "raw": 144,
+          "remap": 158,
+          "unchanged_credit": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 158,
+          "count_dirty": 158,
+          "descriptor": 0,
+          "links": 0,
+          "net": 158,
+          "raw": 144,
+          "remap": 158,
+          "unchanged_credit": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 158,
+          "count_dirty": 158,
+          "descriptor": 0,
+          "links": 0,
+          "net": 158,
+          "raw": 144,
+          "remap": 158,
+          "unchanged_credit": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 158,
+          "count_dirty": 158,
+          "descriptor": 0,
+          "links": 0,
+          "net": 158,
+          "raw": 144,
+          "remap": 158,
+          "unchanged_credit": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 158,
+          "count_dirty": 158,
+          "descriptor": 0,
+          "links": 0,
+          "net": 158,
+          "raw": 144,
+          "remap": 158,
+          "unchanged_credit": 0
+        }
+      },
+      "oracle": {
+        "cost": 144,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 1152,
+        "peak": 0,
+        "rent": 144,
+        "writes": 0
+      },
+      "plan": "2a3e93ced6e4ad5b8f6d32e456f086f7d14fc747d427ee532e3be615f147ee5d",
+      "project": "rg",
+      "single": {
+        "cost": 72,
+        "depth": 0,
+        "fees": 0,
+        "hits": 0,
+        "leaves": 1,
+        "lower_eighths": 576,
+        "peak": 0,
+        "rent": 72,
+        "writes": 0
+      },
+      "summary": {
+        "bits": 148,
+        "carried": 0,
+        "changed": 35,
+        "direct": 158,
+        "eight": 160,
+        "four": 160,
+        "fresh": 144,
+        "gap": 0,
+        "horizon": 160,
+        "immediate": 210,
+        "optimal": 144,
+        "reset": 144,
+        "setup": 166,
+        "uses": 43
+      },
+      "truth": [
+        {
+          "positive": 70,
+          "truth": "09b47bcb9fb55fde61127d2ec1449d265be8b278fa446bc2254b0065da6393f4"
+        },
+        {
+          "positive": 440,
+          "truth": "f04b5b7c89df44bb69099ba09ba04f9b9bbc6942b93d1942e07b462076dc9df3"
+        }
+      ]
+    },
+    {
+      "action": 38,
+      "blind": {
+        "best": 44,
+        "cover": 44,
+        "pressure": 44,
+        "prior": 44
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 270,
+          "hits": 66,
+          "prep": 322,
+          "reads": 6,
+          "rent": 220,
+          "writes": 44
+        },
+        "8": {
+          "cost": 270,
+          "hits": 66,
+          "prep": 322,
+          "reads": 6,
+          "rent": 220,
+          "writes": 44
+        },
+        "None": {
+          "cost": 330,
+          "hits": 66,
+          "prep": 0,
+          "reads": 0,
+          "rent": 220,
+          "writes": 110
+        },
+        "all": {
+          "cost": 270,
+          "hits": 66,
+          "prep": 322,
+          "reads": 6,
+          "rent": 220,
+          "writes": 44
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 310,
+          "count_dirty": 310,
+          "descriptor": 0,
+          "links": 22,
+          "net": 288,
+          "raw": 264,
+          "remap": 288,
+          "unchanged_credit": 44
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 310,
+          "count_dirty": 310,
+          "descriptor": 0,
+          "links": 22,
+          "net": 288,
+          "raw": 264,
+          "remap": 288,
+          "unchanged_credit": 44
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 310,
+          "count_dirty": 310,
+          "descriptor": 0,
+          "links": 22,
+          "net": 288,
+          "raw": 264,
+          "remap": 288,
+          "unchanged_credit": 44
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 314,
+          "count_dirty": 314,
+          "descriptor": 4,
+          "links": 22,
+          "net": 292,
+          "raw": 264,
+          "remap": 292,
+          "unchanged_credit": 44
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 314,
+          "count_dirty": 314,
+          "descriptor": 4,
+          "links": 22,
+          "net": 292,
+          "raw": 264,
+          "remap": 292,
+          "unchanged_credit": 44
+        }
+      },
+      "oracle": {
+        "cost": 264,
+        "depth": 0,
+        "fees": 0,
+        "hits": 66,
+        "leaves": 1,
+        "lower_eighths": 2112,
+        "peak": 20,
+        "rent": 220,
+        "writes": 44
+      },
+      "plan": "a24f20e812ee11e5c4b271fda92ed7efbec0c0afbd41236ef3939401d9cb2b56",
+      "project": "rg",
+      "single": {
+        "cost": 132,
+        "depth": 0,
+        "fees": 0,
+        "hits": 33,
+        "leaves": 1,
+        "lower_eighths": 1056,
+        "peak": 20,
+        "rent": 110,
+        "writes": 22
+      },
+      "summary": {
+        "bits": 270,
+        "carried": 0,
+        "changed": 55,
+        "direct": 288,
+        "eight": 270,
+        "four": 270,
+        "fresh": 336,
+        "gap": 0,
+        "horizon": 270,
+        "immediate": 330,
+        "optimal": 264,
+        "reset": 264,
+        "setup": 322,
+        "uses": 88
+      },
+      "truth": [
+        {
+          "positive": 781,
+          "truth": "f4edc598030fe9cd2616d9fbc480817dc32e7f65923af578b45f1286a85017ae"
+        },
+        {
+          "positive": 0,
+          "truth": "773a70ec7176c778a5ed6b6636fbf2be9e66a4ddfecf7156cd751ab64f2d7415"
+        }
+      ]
+    },
+    {
+      "action": 39,
+      "blind": {
+        "best": 42,
+        "cover": 42,
+        "pressure": 42,
+        "prior": 42
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "controls": {
+        "4": {
+          "cost": 284,
+          "hits": 64,
+          "prep": 335,
+          "reads": 6,
+          "rent": 236,
+          "writes": 42
+        },
+        "8": {
+          "cost": 284,
+          "hits": 64,
+          "prep": 335,
+          "reads": 6,
+          "rent": 236,
+          "writes": 42
+        },
+        "None": {
+          "cost": 354,
+          "hits": 64,
+          "prep": 0,
+          "reads": 0,
+          "rent": 236,
+          "writes": 118
+        },
+        "all": {
+          "cost": 284,
+          "hits": 64,
+          "prep": 335,
+          "reads": 6,
+          "rent": 236,
+          "writes": 42
+        }
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 325,
+          "count_dirty": 325,
+          "descriptor": 0,
+          "links": 21,
+          "net": 304,
+          "raw": 278,
+          "remap": 304,
+          "unchanged_credit": 42
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 325,
+          "count_dirty": 325,
+          "descriptor": 0,
+          "links": 21,
+          "net": 304,
+          "raw": 278,
+          "remap": 304,
+          "unchanged_credit": 42
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 325,
+          "count_dirty": 325,
+          "descriptor": 0,
+          "links": 21,
+          "net": 304,
+          "raw": 278,
+          "remap": 304,
+          "unchanged_credit": 42
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 328,
+          "count_dirty": 328,
+          "descriptor": 3,
+          "links": 21,
+          "net": 307,
+          "raw": 278,
+          "remap": 307,
+          "unchanged_credit": 42
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 328,
+          "count_dirty": 328,
+          "descriptor": 3,
+          "links": 21,
+          "net": 307,
+          "raw": 278,
+          "remap": 307,
+          "unchanged_credit": 42
+        }
+      },
+      "oracle": {
+        "cost": 278,
+        "depth": 0,
+        "fees": 0,
+        "hits": 64,
+        "leaves": 1,
+        "lower_eighths": 2224,
+        "peak": 18,
+        "rent": 236,
+        "writes": 42
+      },
+      "plan": "1b0a2d093d42834cc35717ea534e3ab8c28a28e097ce5a7f2c62a34dd0922c0f",
+      "project": "rg",
+      "single": {
+        "cost": 139,
+        "depth": 0,
+        "fees": 0,
+        "hits": 32,
+        "leaves": 1,
+        "lower_eighths": 1112,
+        "peak": 18,
+        "rent": 118,
+        "writes": 21
+      },
+      "summary": {
+        "bits": 284,
+        "carried": 0,
+        "changed": 59,
+        "direct": 304,
+        "eight": 284,
+        "four": 284,
+        "fresh": 344,
+        "gap": 0,
+        "horizon": 284,
+        "immediate": 354,
+        "optimal": 278,
+        "reset": 278,
+        "setup": 335,
+        "uses": 91
+      },
+      "truth": [
+        {
+          "positive": 0,
+          "truth": "2555bb5583cd7eecea012833776c74683ce3479d1c1553733366905bc820ea83"
+        },
+        {
+          "positive": 781,
+          "truth": "b652beec61f959bbbb6c7aba7561c15bb631cfbe76d93e001259ca3c4a22a761"
+        }
+      ]
+    }
+  ],
+  "all": {
+    "blind": {
+      "best": 3162,
+      "cover": 6695,
+      "pressure": 3163,
+      "prior": 3206
+    },
+    "confirmed": {
+      "best": 463,
+      "cover": 939,
+      "pressure": 469,
+      "prior": 939
+    },
+    "options": {
+      "fixed_main": {
+        "checks": 79,
+        "count_all": 50956,
+        "count_dirty": 50877,
+        "descriptor": 0,
+        "links": 1098,
+        "losses": 0,
+        "net": 49858,
+        "raw": 41154,
+        "remap": 49858,
+        "unchanged_credit": 1996,
+        "wins": 13
+      },
+      "fixed_opposite": {
+        "checks": 82,
+        "count_all": 50953,
+        "count_dirty": 50871,
+        "descriptor": 0,
+        "links": 1098,
+        "losses": 0,
+        "net": 49855,
+        "raw": 41151,
+        "remap": 49855,
+        "unchanged_credit": 1995,
+        "wins": 13
+      },
+      "fixed_pin": {
+        "checks": 78,
+        "count_all": 51013,
+        "count_dirty": 50935,
+        "descriptor": 0,
+        "links": 1154,
+        "losses": 0,
+        "net": 49859,
+        "raw": 41155,
+        "remap": 49859,
+        "unchanged_credit": 2112,
+        "wins": 13
+      },
+      "rotate_main": {
+        "checks": 79,
+        "count_all": 51195,
+        "count_dirty": 51116,
+        "descriptor": 159,
+        "links": 1178,
+        "losses": 27,
+        "net": 50017,
+        "raw": 41154,
+        "remap": 50160,
+        "unchanged_credit": 2156,
+        "wins": 5
+      },
+      "rotate_opposite": {
+        "checks": 82,
+        "count_all": 51192,
+        "count_dirty": 51110,
+        "descriptor": 159,
+        "links": 1178,
+        "losses": 27,
+        "net": 50014,
+        "raw": 41151,
+        "remap": 50158,
+        "unchanged_credit": 2155,
+        "wins": 5
+      }
+    },
+    "work": {
+      "bits": 45980,
+      "carried": 185,
+      "changed": 7410,
+      "direct": 49948,
+      "eight": 60066,
+      "four": 68776,
+      "fresh": 86912,
+      "gap": 193,
+      "horizon": 51452,
+      "immediate": 74324,
+      "optimal": 41051,
+      "pass": true,
+      "reset": 41244,
+      "setup": 84665,
+      "uses": 24496
+    }
+  },
+  "projects": {
+    "deno": {
+      "blind": {
+        "best": 1274,
+        "cover": 3150,
+        "pressure": 1274,
+        "prior": 1280
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 21837,
+          "count_dirty": 21837,
+          "descriptor": 0,
+          "links": 369,
+          "losses": 0,
+          "net": 21468,
+          "raw": 18364,
+          "remap": 21468,
+          "unchanged_credit": 738,
+          "wins": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 21837,
+          "count_dirty": 21837,
+          "descriptor": 0,
+          "links": 369,
+          "losses": 0,
+          "net": 21468,
+          "raw": 18364,
+          "remap": 21468,
+          "unchanged_credit": 738,
+          "wins": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 21901,
+          "count_dirty": 21901,
+          "descriptor": 0,
+          "links": 433,
+          "losses": 0,
+          "net": 21468,
+          "raw": 18364,
+          "remap": 21468,
+          "unchanged_credit": 866,
+          "wins": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 21974,
+          "count_dirty": 21974,
+          "descriptor": 58,
+          "links": 448,
+          "losses": 10,
+          "net": 21526,
+          "raw": 18364,
+          "remap": 21634,
+          "unchanged_credit": 896,
+          "wins": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 21974,
+          "count_dirty": 21974,
+          "descriptor": 58,
+          "links": 448,
+          "losses": 10,
+          "net": 21526,
+          "raw": 18364,
+          "remap": 21635,
+          "unchanged_credit": 896,
+          "wins": 0
+        }
+      },
+      "work": {
+        "bits": 19918,
+        "carried": 0,
+        "changed": 3381,
+        "direct": 21468,
+        "eight": 26468,
+        "four": 31716,
+        "fresh": 41344,
+        "gap": 0,
+        "horizon": 23864,
+        "immediate": 35940,
+        "optimal": 18364,
+        "pass": true,
+        "reset": 18364,
+        "setup": 35166,
+        "uses": 10336
+      }
+    },
+    "rg": {
+      "blind": {
+        "best": 106,
+        "cover": 118,
+        "pressure": 106,
+        "prior": 118
+      },
+      "confirmed": {
+        "best": 0,
+        "cover": 0,
+        "pressure": 0,
+        "prior": 0
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 0,
+          "count_all": 1227,
+          "count_dirty": 1227,
+          "descriptor": 0,
+          "links": 43,
+          "losses": 0,
+          "net": 1184,
+          "raw": 1074,
+          "remap": 1184,
+          "unchanged_credit": 86,
+          "wins": 0
+        },
+        "fixed_opposite": {
+          "checks": 0,
+          "count_all": 1227,
+          "count_dirty": 1227,
+          "descriptor": 0,
+          "links": 43,
+          "losses": 0,
+          "net": 1184,
+          "raw": 1074,
+          "remap": 1184,
+          "unchanged_credit": 86,
+          "wins": 0
+        },
+        "fixed_pin": {
+          "checks": 0,
+          "count_all": 1227,
+          "count_dirty": 1227,
+          "descriptor": 0,
+          "links": 43,
+          "losses": 0,
+          "net": 1184,
+          "raw": 1074,
+          "remap": 1184,
+          "unchanged_credit": 86,
+          "wins": 0
+        },
+        "rotate_main": {
+          "checks": 0,
+          "count_all": 1234,
+          "count_dirty": 1234,
+          "descriptor": 7,
+          "links": 43,
+          "losses": 2,
+          "net": 1191,
+          "raw": 1074,
+          "remap": 1191,
+          "unchanged_credit": 86,
+          "wins": 0
+        },
+        "rotate_opposite": {
+          "checks": 0,
+          "count_all": 1234,
+          "count_dirty": 1234,
+          "descriptor": 7,
+          "links": 43,
+          "losses": 2,
+          "net": 1191,
+          "raw": 1074,
+          "remap": 1191,
+          "unchanged_credit": 86,
+          "wins": 0
+        }
+      },
+      "work": {
+        "bits": 1106,
+        "carried": 0,
+        "changed": 298,
+        "direct": 1184,
+        "eight": 1130,
+        "four": 1130,
+        "fresh": 1212,
+        "gap": 0,
+        "horizon": 1130,
+        "immediate": 1576,
+        "optimal": 1074,
+        "pass": true,
+        "reset": 1074,
+        "setup": 1451,
+        "uses": 379
+      }
+    },
+    "rust": {
+      "blind": {
+        "best": 1254,
+        "cover": 2899,
+        "pressure": 1255,
+        "prior": 1280
+      },
+      "confirmed": {
+        "best": 455,
+        "cover": 931,
+        "pressure": 461,
+        "prior": 931
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 75,
+          "count_all": 21522,
+          "count_dirty": 21447,
+          "descriptor": 0,
+          "links": 422,
+          "losses": 0,
+          "net": 21100,
+          "raw": 16316,
+          "remap": 21100,
+          "unchanged_credit": 644,
+          "wins": 9
+        },
+        "fixed_opposite": {
+          "checks": 78,
+          "count_all": 21519,
+          "count_dirty": 21441,
+          "descriptor": 0,
+          "links": 422,
+          "losses": 0,
+          "net": 21097,
+          "raw": 16313,
+          "remap": 21097,
+          "unchanged_credit": 643,
+          "wins": 9
+        },
+        "fixed_pin": {
+          "checks": 74,
+          "count_all": 21515,
+          "count_dirty": 21441,
+          "descriptor": 0,
+          "links": 414,
+          "losses": 0,
+          "net": 21101,
+          "raw": 16317,
+          "remap": 21101,
+          "unchanged_credit": 632,
+          "wins": 9
+        },
+        "rotate_main": {
+          "checks": 75,
+          "count_all": 21577,
+          "count_dirty": 21502,
+          "descriptor": 54,
+          "links": 423,
+          "losses": 5,
+          "net": 21154,
+          "raw": 16316,
+          "remap": 21189,
+          "unchanged_credit": 646,
+          "wins": 5
+        },
+        "rotate_opposite": {
+          "checks": 78,
+          "count_all": 21574,
+          "count_dirty": 21496,
+          "descriptor": 54,
+          "links": 423,
+          "losses": 5,
+          "net": 21151,
+          "raw": 16313,
+          "remap": 21186,
+          "unchanged_credit": 645,
+          "wins": 5
+        }
+      },
+      "work": {
+        "bits": 19124,
+        "carried": 181,
+        "changed": 2519,
+        "direct": 21182,
+        "eight": 26370,
+        "four": 29580,
+        "fresh": 36892,
+        "gap": 185,
+        "horizon": 20626,
+        "immediate": 29074,
+        "optimal": 16213,
+        "pass": true,
+        "reset": 16398,
+        "setup": 41018,
+        "uses": 11915
+      }
+    },
+    "uv": {
+      "blind": {
+        "best": 528,
+        "cover": 528,
+        "pressure": 528,
+        "prior": 528
+      },
+      "confirmed": {
+        "best": 8,
+        "cover": 8,
+        "pressure": 8,
+        "prior": 8
+      },
+      "options": {
+        "fixed_main": {
+          "checks": 4,
+          "count_all": 6370,
+          "count_dirty": 6366,
+          "descriptor": 0,
+          "links": 264,
+          "losses": 0,
+          "net": 6106,
+          "raw": 5400,
+          "remap": 6106,
+          "unchanged_credit": 528,
+          "wins": 4
+        },
+        "fixed_opposite": {
+          "checks": 4,
+          "count_all": 6370,
+          "count_dirty": 6366,
+          "descriptor": 0,
+          "links": 264,
+          "losses": 0,
+          "net": 6106,
+          "raw": 5400,
+          "remap": 6106,
+          "unchanged_credit": 528,
+          "wins": 4
+        },
+        "fixed_pin": {
+          "checks": 4,
+          "count_all": 6370,
+          "count_dirty": 6366,
+          "descriptor": 0,
+          "links": 264,
+          "losses": 0,
+          "net": 6106,
+          "raw": 5400,
+          "remap": 6106,
+          "unchanged_credit": 528,
+          "wins": 4
+        },
+        "rotate_main": {
+          "checks": 4,
+          "count_all": 6410,
+          "count_dirty": 6406,
+          "descriptor": 40,
+          "links": 264,
+          "losses": 10,
+          "net": 6146,
+          "raw": 5400,
+          "remap": 6146,
+          "unchanged_credit": 528,
+          "wins": 0
+        },
+        "rotate_opposite": {
+          "checks": 4,
+          "count_all": 6410,
+          "count_dirty": 6406,
+          "descriptor": 40,
+          "links": 264,
+          "losses": 10,
+          "net": 6146,
+          "raw": 5400,
+          "remap": 6146,
+          "unchanged_credit": 528,
+          "wins": 0
+        }
+      },
+      "work": {
+        "bits": 5832,
+        "carried": 4,
+        "changed": 1212,
+        "direct": 6114,
+        "eight": 6098,
+        "four": 6350,
+        "fresh": 7464,
+        "gap": 8,
+        "horizon": 5832,
+        "immediate": 7734,
+        "optimal": 5400,
+        "pass": true,
+        "reset": 5408,
+        "setup": 7030,
+        "uses": 1866
+      }
+    }
+  }
+}

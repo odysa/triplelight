@@ -315,6 +315,11 @@ checks are separate from the earlier timings. Neither mode changes the default.
   The model allows missed price predictions. The lowest-threshold admission policy cost 3,598
   units across eight synthetic traces versus 3,105 for fresh joint service.
   The experiment measures logical work and leaves the engine unchanged.
+- [Repeating a subscription after an update](../bench/results/repeated-subscriptions-01/README.md)
+  compares compiling one schedule against knowing exactly which answers change.
+  Clearing all 64 slots between editions costs 193 extra units across 40 emulated
+  rosters. Reading the direct schedule costs another 8,704. The study includes
+  integer certificates, changed answers and counterexamples under different updates.
 - [Operator traces](../bench/results/crj-visible-01/README.md) describe ten registered requests.
   A separate [pending-bit experiment](../bench/results/crj-packed-01/README.md) saved eight
   charged bytes on 180 of 432 requests. The maximum remained 2,184 bytes. These are internal
