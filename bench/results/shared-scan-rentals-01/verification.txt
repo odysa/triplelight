@@ -1,0 +1,22 @@
+Exact funding, optional direct service: X=1 R=3 D1=0 R-X=2.
+Each correction term is necessary on a separate one-request example.
+Independent action graph and subset-DP checks passed.
+correction_needed_prefixes 36
+deficits 3360
+nonempty_overrides 417
+offline_endpoints 21120
+overrides 480
+prefixes 1920
+traces 120
+slots build phases requests online optimum ratio
+1 4 12 92 128 48 2.666667
+1 32 192 12256 18208 6144 2.963542
+2 4 12 68 104 28 3.714286
+2 32 192 9184 15136 3104 4.876289
+3 4 12 60 96 24 4.000000
+3 32 192 8160 14112 2112 6.681818
+Verified all 32 deterministic stream summaries.
+1 {'batches': 1600, 'comparisons': 25600, 'dual_overflow': 418, 'negative_adjustment': 77, 'positive_tight': 1386, 'uncorrected_violations': 2956, 'underfunded': 565}
+2 {'batches': 3600, 'comparisons': 57600, 'dual_overflow': 772, 'negative_adjustment': 132, 'positive_tight': 2391, 'uncorrected_violations': 4233, 'underfunded': 1357}
+4 {'batches': 7600, 'comparisons': 121600, 'dual_overflow': 1600, 'negative_adjustment': 238, 'positive_tight': 4556, 'uncorrected_violations': 7236, 'underfunded': 2927}
+Total {'batches': 12800, 'comparisons': 204800, 'dual_overflow': 2790, 'negative_adjustment': 447, 'positive_tight': 8333, 'uncorrected_violations': 14425, 'underfunded': 4849}
