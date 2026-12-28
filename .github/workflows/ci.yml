@@ -359,6 +359,9 @@ jobs:
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror test_replay.py
           python3 -IBS -Werror replay.py
+      - name: Replay the merged path reducers and short-control regressions
+        working-directory: bench/results/wdbench-path-reducers-02
+        run: bash check.sh
       - name: Check six path settings and the blocked attempt on WDBench
         working-directory: bench/results/wdbench-path-reducers-01
         run: |
