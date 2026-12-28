@@ -1,0 +1,411 @@
+{
+  "assignments": 11080,
+  "diagnostic_per_api": {
+    "chain_events": 37,
+    "chain_markers_without_meter": 1,
+    "dispatch_batches": 16,
+    "dispatch_requests": 13,
+    "final_grades_after_chain_stop": {
+      "incomplete": 18,
+      "match": 3,
+      "unverified": 3
+    },
+    "outcomes": {
+      "Complete": 13,
+      "RowLimit": 10,
+      "WorkLimit": 14
+    }
+  },
+  "full_evidence": {
+    "bag_seen": 1263,
+    "count_seen": 1915,
+    "repeated_bags": 1263,
+    "repeated_counts": 1911
+  },
+  "panels": {
+    "diagnostic": {
+      "above_row_cap": 1,
+      "assignments": 328,
+      "eligible": 48,
+      "http": {
+        "N": {
+          "grades": {
+            "incomplete": 38,
+            "match": 37,
+            "mismatch": 0,
+            "unverified": 7
+          },
+          "matched_rows": 211752,
+          "statuses": {
+            "memory_limit": 16,
+            "ok": 44,
+            "oversized_bytes": 13,
+            "oversized_rows": 8,
+            "timeout": 1
+          }
+        },
+        "V": {
+          "grades": {
+            "incomplete": 27,
+            "match": 48,
+            "mismatch": 0,
+            "unverified": 7
+          },
+          "matched_rows": 230856,
+          "statuses": {
+            "memory_limit": 3,
+            "ok": 55,
+            "oversized_bytes": 16,
+            "oversized_rows": 8
+          }
+        },
+        "changed_without_match": 3,
+        "common": 37,
+        "gains": 11,
+        "losses": 0,
+        "missing_eligible": {
+          "N": 11,
+          "V": 0
+        },
+        "only_this_api_gained": 0,
+        "only_this_api_lost": 0,
+        "transitions": {
+          "match -> match": 37,
+          "memory_limit -> match": 11,
+          "memory_limit -> memory_limit": 3,
+          "memory_limit -> oversized_bytes": 2,
+          "oversized_bytes -> oversized_bytes": 13,
+          "oversized_rows -> oversized_rows": 8,
+          "timeout -> oversized_bytes": 1,
+          "unverified -> unverified": 7
+        }
+      },
+      "ids": {
+        "N": {
+          "grades": {
+            "incomplete": 38,
+            "match": 37,
+            "mismatch": 0,
+            "unverified": 7
+          },
+          "matched_rows": 211752,
+          "statuses": {
+            "memory_limit": 16,
+            "ok": 44,
+            "oversized_rows": 21,
+            "timeout": 1
+          }
+        },
+        "V": {
+          "grades": {
+            "incomplete": 27,
+            "match": 48,
+            "mismatch": 0,
+            "unverified": 7
+          },
+          "matched_rows": 230856,
+          "statuses": {
+            "memory_limit": 3,
+            "ok": 55,
+            "oversized_rows": 24
+          }
+        },
+        "changed_without_match": 3,
+        "common": 37,
+        "gains": 11,
+        "losses": 0,
+        "missing_eligible": {
+          "N": 11,
+          "V": 0
+        },
+        "only_this_api_gained": 0,
+        "only_this_api_lost": 0,
+        "transitions": {
+          "match -> match": 37,
+          "memory_limit -> match": 11,
+          "memory_limit -> memory_limit": 3,
+          "memory_limit -> oversized_rows": 2,
+          "oversized_rows -> oversized_rows": 21,
+          "timeout -> oversized_rows": 1,
+          "unverified -> unverified": 7
+        }
+      },
+      "paired": {
+        "N_both": 37,
+        "N_different_status": 13,
+        "V_both": 48,
+        "V_different_status": 16,
+        "all_unverified": 7,
+        "gains": 11,
+        "losses": 0
+      },
+      "positions": 82,
+      "references": 49,
+      "without_reference": 33
+    },
+    "full": {
+      "above_row_cap": 2,
+      "assignments": 10632,
+      "eligible": 1247,
+      "http": {
+        "N": {
+          "grades": {
+            "incomplete": 1406,
+            "match": 1236,
+            "mismatch": 0,
+            "unverified": 16
+          },
+          "matched_rows": 9338171,
+          "statuses": {
+            "memory_limit": 753,
+            "ok": 1252,
+            "oversized_bytes": 530,
+            "oversized_rows": 116,
+            "timeout": 4,
+            "unsupported_bnode": 3
+          }
+        },
+        "V": {
+          "grades": {
+            "incomplete": 1395,
+            "match": 1247,
+            "mismatch": 0,
+            "unverified": 16
+          },
+          "matched_rows": 9357275,
+          "statuses": {
+            "memory_limit": 739,
+            "ok": 1263,
+            "oversized_bytes": 533,
+            "oversized_rows": 116,
+            "timeout": 4,
+            "unsupported_bnode": 3
+          }
+        },
+        "changed_without_match": 4,
+        "common": 1236,
+        "gains": 11,
+        "losses": 0,
+        "missing_eligible": {
+          "N": 11,
+          "V": 0
+        },
+        "only_this_api_gained": 0,
+        "only_this_api_lost": 0,
+        "transitions": {
+          "match -> match": 1236,
+          "memory_limit -> match": 11,
+          "memory_limit -> memory_limit": 739,
+          "memory_limit -> oversized_bytes": 2,
+          "memory_limit -> timeout": 1,
+          "oversized_bytes -> oversized_bytes": 530,
+          "oversized_rows -> oversized_rows": 116,
+          "timeout -> oversized_bytes": 1,
+          "timeout -> timeout": 3,
+          "unsupported_bnode -> unsupported_bnode": 3,
+          "unverified -> unverified": 16
+        }
+      },
+      "ids": {
+        "N": {
+          "grades": {
+            "incomplete": 1406,
+            "match": 1236,
+            "mismatch": 0,
+            "unverified": 16
+          },
+          "matched_rows": 9338171,
+          "statuses": {
+            "memory_limit": 752,
+            "ok": 1252,
+            "oversized_bytes": 1,
+            "oversized_rows": 644,
+            "timeout": 6,
+            "unsupported_bnode": 3
+          }
+        },
+        "V": {
+          "grades": {
+            "incomplete": 1395,
+            "match": 1247,
+            "mismatch": 0,
+            "unverified": 16
+          },
+          "matched_rows": 9357275,
+          "statuses": {
+            "memory_limit": 740,
+            "ok": 1263,
+            "oversized_bytes": 1,
+            "oversized_rows": 648,
+            "timeout": 3,
+            "unsupported_bnode": 3
+          }
+        },
+        "changed_without_match": 5,
+        "common": 1236,
+        "gains": 11,
+        "losses": 0,
+        "missing_eligible": {
+          "N": 11,
+          "V": 0
+        },
+        "only_this_api_gained": 0,
+        "only_this_api_lost": 0,
+        "transitions": {
+          "match -> match": 1236,
+          "memory_limit -> match": 11,
+          "memory_limit -> memory_limit": 739,
+          "memory_limit -> oversized_rows": 2,
+          "oversized_bytes -> oversized_bytes": 1,
+          "oversized_rows -> oversized_rows": 644,
+          "timeout -> memory_limit": 1,
+          "timeout -> oversized_rows": 2,
+          "timeout -> timeout": 3,
+          "unsupported_bnode -> unsupported_bnode": 3,
+          "unverified -> unverified": 16
+        }
+      },
+      "paired": {
+        "N_both": 1236,
+        "N_different_status": 530,
+        "V_both": 1247,
+        "V_different_status": 533,
+        "all_unverified": 16,
+        "gains": 11,
+        "losses": 0
+      },
+      "positions": 2658,
+      "references": 1249,
+      "selected": {
+        "http": {
+          "memory_limit -> match": 11
+        },
+        "ids": {
+          "memory_limit -> match": 11
+        },
+        "paired_gains": 11,
+        "paired_losses": 0,
+        "positions": 11
+      },
+      "without_reference": 1409
+    },
+    "gate": {
+      "above_row_cap": 0,
+      "assignments": 120,
+      "eligible": 14,
+      "http": {
+        "N": {
+          "grades": {
+            "incomplete": 17,
+            "match": 13,
+            "mismatch": 0,
+            "unverified": 0
+          },
+          "matched_rows": 65701,
+          "statuses": {
+            "memory_limit": 8,
+            "ok": 13,
+            "oversized_bytes": 7,
+            "oversized_rows": 2
+          }
+        },
+        "V": {
+          "grades": {
+            "incomplete": 16,
+            "match": 14,
+            "mismatch": 0,
+            "unverified": 0
+          },
+          "matched_rows": 65701,
+          "statuses": {
+            "memory_limit": 7,
+            "ok": 14,
+            "oversized_bytes": 7,
+            "oversized_rows": 2
+          }
+        },
+        "changed_without_match": 0,
+        "common": 13,
+        "gains": 1,
+        "losses": 0,
+        "missing_eligible": {
+          "N": 1,
+          "V": 0
+        },
+        "only_this_api_gained": 0,
+        "only_this_api_lost": 0,
+        "transitions": {
+          "match -> match": 13,
+          "memory_limit -> match": 1,
+          "memory_limit -> memory_limit": 7,
+          "oversized_bytes -> oversized_bytes": 7,
+          "oversized_rows -> oversized_rows": 2
+        }
+      },
+      "ids": {
+        "N": {
+          "grades": {
+            "incomplete": 17,
+            "match": 13,
+            "mismatch": 0,
+            "unverified": 0
+          },
+          "matched_rows": 65701,
+          "statuses": {
+            "memory_limit": 8,
+            "ok": 13,
+            "oversized_rows": 9
+          }
+        },
+        "V": {
+          "grades": {
+            "incomplete": 16,
+            "match": 14,
+            "mismatch": 0,
+            "unverified": 0
+          },
+          "matched_rows": 65701,
+          "statuses": {
+            "memory_limit": 7,
+            "ok": 14,
+            "oversized_rows": 9
+          }
+        },
+        "changed_without_match": 0,
+        "common": 13,
+        "gains": 1,
+        "losses": 0,
+        "missing_eligible": {
+          "N": 1,
+          "V": 0
+        },
+        "only_this_api_gained": 0,
+        "only_this_api_lost": 0,
+        "transitions": {
+          "match -> match": 13,
+          "memory_limit -> match": 1,
+          "memory_limit -> memory_limit": 7,
+          "oversized_rows -> oversized_rows": 9
+        }
+      },
+      "paired": {
+        "N_both": 13,
+        "N_different_status": 7,
+        "V_both": 14,
+        "V_different_status": 7,
+        "all_unverified": 0,
+        "gains": 1,
+        "losses": 0
+      },
+      "positions": 30,
+      "references": 14,
+      "without_reference": 16
+    }
+  },
+  "workers": {
+    "byte_stops": 1106,
+    "oom": 0,
+    "oom_kill": 0,
+    "segments": 1118
+  }
+}

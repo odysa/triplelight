@@ -3,8 +3,9 @@
 Apache Jena ARQ 4.3.2 matched **four of nine targets on the full mapped graph**.
 The other five reached the 900-second query limit. In a separate check, ARQ
 matched **nine of nine targets on query-specific graph projections**. Both
-checks passed the same control. The five direct timeouts remain unresolved
-on the full graph.
+checks passed the same control. A [later full-graph check](../wd-saturation-01/answers/README.md)
+matched all ten results, including the five that timed out here. The tables below
+retain the original outcomes.
 
 | Graph view | Control /234 | Targets | Match | Timeout | Disagreement |
 |---|---|---:|---:|---:|---:|
@@ -91,11 +92,10 @@ create another assignment. This reasoning depends on the restricted
 query forms and correct implementation of the mapping and reduction.
 
 The reducer can settle part of a reachability question before ARQ runs,
-especially for a fixed endpoint. A fresh evaluation on the full mapped
-graph with a separately recorded budget would test the five unresolved
-direct cases without that assistance. An independently built graph and
-term mapping would additionally test the shared input assumptions.
-Either study would need its own results and limits.
+especially for a fixed endpoint. The later full-graph check indexed seven
+predicates and raised the query limit to 1,800 seconds. Their individual
+effects on runtime are unknown. An independently built graph and term
+mapping would additionally test the shared input assumptions.
 
 ## Reproduce the public accounting
 

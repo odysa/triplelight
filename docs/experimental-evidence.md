@@ -49,6 +49,19 @@ Each full pass attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB
 1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
 and 32 MiB. The primary V3 reference covers 1,249 queries.
 
+### Which memory refusals became answers?
+
+The [guarded WDBench comparison](../bench/results/wdbench-guard-coverage-01/README.md)
+accounts for all 2,658 requests per setting and interface. Verified
+answers rose from 1,236 to 1,247 in both embedded Rust and HTTP. The
+same eleven memory refusals became verified answers. No verified
+answer was lost. Sixteen complete answers outside the frozen reference
+set and 1,395 incomplete requests still received no credit.
+
+The ten settings ran as a bundle on a frozen build. The aggregate
+replay counts coverage and changes of outcome. It cannot isolate
+one setting, estimate latency or regrade the private answer bodies.
+
 ### Three expensive paths and three controls
 
 [Six WDBench queries](../bench/results/wdbench-path-reducers-01/README.md)

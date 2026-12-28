@@ -207,6 +207,11 @@ The query clock excludes that wait.
 
 ![Owned Rust results on BSBM Explore. TripleLight led on all 40 warm medians. Oxigraph led on 24 first calls and 18 six-call sums and had lower peak worker memory.](bench/results/bsbm-peer-01/figures/explore-owned.svg)
 
+In a [sparse COUNT pilot](docs/competitors.md#sparse-count-with-oxigraph) on 53,375 triples,
+the [Rust workers](bench/results/sparse-peer-01/rust-method.md) timed each query through
+serialization of the complete JSON response. TripleLight and Oxigraph matched the
+reference on [all 120 calls per engine](bench/results/sparse-peer-01/rust-results.md).
+
 ### HTTP servers
 
 On [seven small training graphs](bench/results/system-peers-01/README.md), just eight of

@@ -121,9 +121,11 @@ the changed projections only. The Rust measurements in this study use TripleLigh
 
 A [different Oxigraph run](../bench/results/wd-linux-oxigraph-01/README.md) failed its
 WDBench graph check before issuing a workload request. The [seven WDBench policies](experimental-evidence.md#seven-direction-policies)
-all use TripleLight. The [Jena path checks](../bench/results/wd-arq-01/README.md)
-report full-graph and projection grades separately. Five 900-second timeouts on the
-full graph remain unresolved.
+all use TripleLight. In the [first Jena check](../bench/results/wd-arq-01/README.md),
+five of ten queries reached the 900-second limit on the full graph. All ten
+matched on projections. A [later full-graph check](../bench/results/wd-saturation-01/answers/README.md)
+matched all ten answers after indexing seven predicates and raising the limit
+to 1,800 seconds. The two changes prevent isolating an indexing speedup.
 
 ## BSBM Explore with Oxigraph
 
@@ -203,8 +205,10 @@ took less time on `q-residue` and `q-rare` in two first-sweep HTTP pairs.
 The first Rust sweep ranged from 17.55× to 38.24× across blocks.
 On repeat the range was 27.70× to 80.46×.
 
-The recorded counts matched the Jena ARQ 5.4.0 reference on all 720 measured
-SELECTs. Jena supplied answers only. All 24 completed graph COUNT checks
+The [original Python and HTTP runs](../bench/results/sparse-peer-01/README.md)
+account for 480 measured SELECTs. The [Rust extension](../bench/results/sparse-peer-01/rust-method.md)
+added 240 calls timed through JSON serialization. All 720 counts matched the
+Jena ARQ 5.4.0 reference. Jena supplied answers only. All 24 completed graph COUNT checks
 passed. The first HTTP launch failed listener verification before any query,
 leaving 240 SELECTs and eight graph checks ungraded. HTTP times come from
 the full rerun.
@@ -243,7 +247,9 @@ four on WatDiv. Oxigraph ran in Rust and HTTP. Jena Fuseki and QLever ran over H
 QLever’s first two BSBM attempts stopped at startup and during response decoding.
 In the [last attempt](../bench/results/vldb-wave50/bsbm-pc28500-qlever-http-meta/summary.json),
 13 of 20 labels failed on both passes in all six blocks, giving 156/240 mismatches.
-The chart withholds the BSBM ratio for QLever. The
+The [request log](../bench/results/vldb-wave50/bsbm-pc28500-qlever-http-meta/starts.jsonl)
+records 120 QLever warmups and 120 timed calls. “No timing” in the chart means
+that the BSBM comparison failed the answer checks. The
 [17 attempt directories](../bench/results/vldb-wave50/) include those three attempts,
 the 11 eligible pairs and three TripleLight-only ID runs.
 
@@ -251,7 +257,7 @@ the 11 eligible pairs and three TripleLight-only ID runs.
 
 ![Evidence by system for embedded and HTTP execution. The table below supplies the complete text.](site/assets/comparison-coverage.svg)
 
-**Chart** means at least one configuration appears in a timing chart above.
+**Chart** marks the embedded controls, HTTP controls or six-block study.
 **Timed** means a separate study reports workload timings.
 **Checked** includes both passing and failing answer tests without comparable timings.
 **Stopped** marks a blocked run and **Excluded** a license screen. A dash means this

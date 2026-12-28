@@ -1,0 +1,187 @@
+{
+  "checks": {
+    "attempts": 11080,
+    "cold_starts": 12,
+    "cross_phase_bags": 68,
+    "cross_phase_counts": 101,
+    "cross_phase_disputes": 0,
+    "flagged": 0,
+    "full_count_seen": 1915,
+    "full_disputes": 0,
+    "full_repeated_bags": 1263,
+    "full_repeated_counts": 1911,
+    "source_files": 41,
+    "workers_sigterm": 1118
+  },
+  "diagnostic": {
+    "N": {
+      "chains": {},
+      "compiled_grades": {
+        "incomplete": 20,
+        "match": 10,
+        "unverified": 7
+      },
+      "empty_proofs": {},
+      "exact_positive_controls": 0,
+      "handoffs": 0,
+      "meeting_batches": {},
+      "meeting_fallbacks": 0,
+      "plan_occurrences": {
+        "greedy": 64,
+        "other": 2,
+        "path-star": 6
+      },
+      "requests_with_batch": 0,
+      "requests_with_plan": {
+        "greedy": 62,
+        "other": 2,
+        "path-star": 6
+      }
+    },
+    "V": {
+      "chains": {
+        "Complete": {
+          "incomplete": 0,
+          "match": 9,
+          "out": 237984,
+          "staged_rows": 237984,
+          "unverified": 4,
+          "work": 102214705
+        },
+        "RowLimit": {
+          "incomplete": 10,
+          "match": 0,
+          "out": 0,
+          "staged_rows": 1000000,
+          "unverified": 0,
+          "work": 195708735
+        },
+        "WorkLimit": {
+          "incomplete": 8,
+          "match": 3,
+          "out": 0,
+          "staged_rows": 2197,
+          "unverified": 3,
+          "work": 939524096
+        }
+      },
+      "compiled_grades": {
+        "incomplete": 18,
+        "match": 12,
+        "unverified": 7
+      },
+      "empty_proofs": {
+        "Exhausted": 1,
+        "empty_star": 1
+      },
+      "exact_positive_controls": 2,
+      "handoffs": 0,
+      "meeting_batches": {
+        "eligible": 9,
+        "fixed": 4,
+        "unbound": 3
+      },
+      "meeting_fallbacks": 0,
+      "plan_occurrences": {
+        "anchored-chain": 38,
+        "closed-components": 1,
+        "disjoint-loop-guards": 1,
+        "disjoint-star": 1,
+        "greedy": 64,
+        "other": 1,
+        "path-factor": 44,
+        "path-factor-decline": 3
+      },
+      "requests_with_batch": 13,
+      "requests_with_plan": {
+        "anchored-chain": 38,
+        "closed-components": 1,
+        "disjoint-loop-guards": 1,
+        "disjoint-star": 1,
+        "greedy": 60,
+        "other": 1,
+        "path-factor": 44,
+        "path-factor-decline": 3
+      }
+    },
+    "additions": 10,
+    "compiled": 37,
+    "controls": 2,
+    "equal_api_traces": {
+      "N": 82,
+      "V": 82
+    },
+    "screen": 72
+  },
+  "format": "guard-coverage-v1",
+  "panels": {
+    "diagnostic": {
+      "eligible": 48,
+      "positions": 82,
+      "references": 49
+    },
+    "full": {
+      "eligible": 1247,
+      "positions": 2658,
+      "references": 1249
+    },
+    "gate": {
+      "eligible": 14,
+      "positions": 30,
+      "references": 14
+    }
+  },
+  "profile": {
+    "N": {},
+    "V": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_ANCHOR": "frontier",
+      "TL_CRJ_BRIDGE": "bits",
+      "TL_CRJ_CLOSED": "components",
+      "TL_CRJ_DISJOINT": "star-loop-guards",
+      "TL_CRJ_SELECT": "bound",
+      "TL_CRJ_SUPPORT": "bits",
+      "TL_FACTOR_PATH": "both",
+      "TL_MEMORY_CHAIN": "paid-pivots",
+      "TL_PHYSICAL": "chain=paid-pivots,product=anchors,sip=auto"
+    },
+    "architecture": "x86_64",
+    "blank_policy": "isolated-v1",
+    "clients": 1,
+    "cpu_set_size": 8,
+    "graph": "derived-55-v1",
+    "limits": {
+      "cache_mb": 6144,
+      "cgroup_memory_mb": 12288,
+      "grace": 2,
+      "max_bytes": 33554432,
+      "max_rows": 100000,
+      "memory_mb": 1024,
+      "startup_timeout": 300,
+      "timeout": 60
+    },
+    "oom_group": true,
+    "order": [
+      "N-ids",
+      "V-ids",
+      "V-http",
+      "N-http"
+    ],
+    "planner_statistics": false,
+    "rayon_threads": 4,
+    "revision": 762,
+    "rust": "1.100.0",
+    "service_mib": 13312,
+    "shared_boot": true,
+    "swap_bytes": 0,
+    "system": "Linux",
+    "temporary_dispatch_log": [
+      "diagnostic-V"
+    ],
+    "trace_plan": [
+      "diagnostic"
+    ],
+    "triples": 1253567798
+  },
+  "selected": 11
+}
