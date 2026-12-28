@@ -279,6 +279,8 @@ jobs:
           export WDBENCH_HTTP="${CARGO_TARGET_DIR:-target}/debug/triplelight"
           export WDBENCH_IDS="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-ids"
           export WDBENCH_OWNED="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-owned"
+          python3 -B -W error bench/vldb/path-reducers/suite.py selftest
+          python3 -B -W error bench/vldb/path-reducers/suite.py run "$WDBENCH_HTTP" off chain group power all
           python3 -IB -W error "$w/probe_chain.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
           python3 -IB -W error "$w/probe_concave.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
           t=bench/results/crj-ticks-01
