@@ -72,6 +72,15 @@ by 6.5% and 4.6%. Each ratio combines six paired blocks. The experiment
 predates the final cancellation and trace checks. The archive preserves
 the earlier blocked run and reconstructs the exact measured tree.
 
+[A second run on merged revisions](../bench/results/wdbench-path-reducers-02/README.md)
+verified 864 of 864 timed requests on the same six cases. First-pass
+geometric means of paired target-time ratios were **39.55× in Rust and 34.31× over HTTP**
+for #765 divided by #766 with all three reducers. The same comparison
+on the three controls gave increases of about 4.3% and 5.1%. Within #766 the controls together showed
+a small gain while [one short query](../bench/results/wdbench-path-reducers-02/controls/README.md)
+still slowed down. Each experiment uses its own paired blocks. Neither
+estimates the gain on all 2,658 requests.
+
 ### Enabling saturated CRJ across the full corpus
 
 [Six later sweeps](../bench/results/wd-linux-crj-01/README.md) compared earlier stock (M),

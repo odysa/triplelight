@@ -1,0 +1,62 @@
+{
+  "flags": {
+    "all": "all",
+    "chain": "chain",
+    "group": "group",
+    "main": null,
+    "power": "power",
+    "unset": null
+  },
+  "format": "path-six-arm-v2",
+  "limits": {
+    "cache_mb": 6144,
+    "cgroup_memory_mb": 12288,
+    "grace": 2,
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mb": 1024,
+    "startup_timeout": 300,
+    "timeout": 60
+  },
+  "logical_cpus_visible": 8,
+  "plans": {
+    "disk": true,
+    "stats": false,
+    "wide": false
+  },
+  "rayon_threads": 4,
+  "references": {
+    "direct_jena": 4,
+    "fresh_jena": false,
+    "missing": 1409,
+    "panel": 6,
+    "prior_sweeps": 22,
+    "queries": 2658,
+    "supplementary": 2,
+    "v3_cases": 1249
+  },
+  "revisions": {
+    "main": {
+      "commit": "27887025e25b73765b39348a0ff35492f6e04553",
+      "merged": 765,
+      "tree": "8aed7fdb749c1b8cb7aa93ba49cac48878d96fb2"
+    },
+    "trial": {
+      "commit": "9591f562641cb6a94aff158ff98849a77e05f57b",
+      "merged": 766,
+      "tree": "cb26d7c8a379502d0ed6a0d6fe6185152dc6f93e"
+    }
+  },
+  "same_boot": true,
+  "schedule_sha256": "7ffb7c6cbfd283f21c3938d2a5ec7e872efe7d82c9341b21c1431c7fea2011f8",
+  "store": {
+    "bytes": 26451598094,
+    "files": 6,
+    "triples": 1253567798
+  },
+  "worker_controls": {
+    "memory.max": 12884901888,
+    "memory.oom.group": 1,
+    "memory.swap.max": 0
+  }
+}

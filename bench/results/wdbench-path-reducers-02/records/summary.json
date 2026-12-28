@@ -1,0 +1,51 @@
+{
+  "diagnostic": {
+    "accepted": true,
+    "admissions": 12,
+    "assigned": 72,
+    "complete_bodies": 72,
+    "historical": {
+      "agree": 72
+    },
+    "issued": 72,
+    "observed_matches": 72,
+    "phase_status": "complete",
+    "reason": null,
+    "references": {
+      "match": 72
+    },
+    "session_outcomes": {
+      "complete": 12
+    },
+    "stage": "closed",
+    "statuses": {
+      "ok": 72
+    },
+    "unissued": 0,
+    "zero_native_clocks": 0
+  },
+  "timing": {
+    "accepted": true,
+    "assigned": 864,
+    "complete_bodies": 864,
+    "historical": {
+      "agree": 864
+    },
+    "issued": 864,
+    "observed_matches": 864,
+    "phase_status": "complete",
+    "reason": null,
+    "references": {
+      "match": 864
+    },
+    "session_outcomes": {
+      "complete": 72
+    },
+    "stage": "closed",
+    "statuses": {
+      "ok": 864
+    },
+    "unissued": 0,
+    "zero_native_clocks": 0
+  }
+}
