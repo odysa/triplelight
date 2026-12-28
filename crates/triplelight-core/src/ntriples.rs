@@ -790,49 +790,13 @@ pub fn read_ntriples_slice(data: &[u8]) -> impl Iterator<Item = Result<Triple, R
 /// The quads of an N-Quads document.
 pub fn read_nquads<R: BufRead>(input: R) -> impl Iterator<Item = Result<Quad, ReadError>> { StatementReader::new(input, true) }
 
-/// The offset just after the first line break (`\n`, `\r` or `\r\n`) at or after `from`, or the file size. Scans with
-/// a fixed 4 KiB buffer, so a file without breaks is not read into memory.
-fn next_line_start(file: &mut std::fs::File, from: u64, size: u64) -> std::io::Result<u64> {
-    use std::io::{Read, Seek, SeekFrom};
-    file.seek(SeekFrom::Start(from))?;
-    let mut buf = [0u8; 4096];
-    let mut pos = from;
-    let mut after_cr = false;
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 { return Ok(size) }
-        for (i, &b) in buf[..n].iter().enumerate() {
-            if after_cr { return Ok(if b == b'\n' { pos + i as u64 + 1 } else { pos + i as u64 }) }
-            match b { b'\n' => return Ok(pos + i as u64 + 1), b'\r' => after_cr = true, _ => {} }
-        }
-        pos += n as u64;
-    }
-}
+mod shards;
+pub use shards::FileShard;
 
-/// Splits an N-Triples file into at most `parts` readers at line breaks, for parallel parsing. Their triples,
-/// concatenated in order, are the file's. A pipe is consumed once by
-/// a single reader because it cannot be reopened at byte boundaries.
+/// Parse consecutive line-aligned inputs. Iteration in file order yields
+/// the original document, including a final line without a terminator.
 pub fn split_ntriples_file(path: &std::path::Path, parts: usize) -> std::io::Result<Vec<impl Iterator<Item = Result<Triple, ReadError>> + use<>>> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(path)?;
-    let metadata = file.metadata()?;
-    let reader = |file: std::fs::File, len| {
-        read_ntriples(std::io::BufReader::with_capacity(256 * 1024, file.take(len)))
-    };
-    if !metadata.is_file() { return Ok(vec![reader(file, u64::MAX)]); }
-    let size = metadata.len();
-    let mut bounds = vec![0u64];
-    for i in 1..parts.max(1) as u64 {
-        let at = next_line_start(&mut file, size * i / parts as u64, size)?;
-        if at > *bounds.last().unwrap() && at < size { bounds.push(at) }
-    }
-    bounds.push(size);
-    bounds.dedup();
-    bounds.windows(2).map(|w| {
-        let mut file = std::fs::File::open(path)?;
-        file.seek(SeekFrom::Start(w[0]))?;
-        Ok(reader(file, w[1] - w[0]))
-    }).collect()
+    Ok(FileShard::open(path, parts)?.into_iter().map(|part| read_ntriples(part.into_reader().0)).collect())
 }
 
 #[cfg(test)]

@@ -228,3 +228,53 @@ fn piped_triples_are_read_once_and_build_the_same_indexes() {
     assert!(text.contains("urn:s") && text.contains("urn:z"), "{text}");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn redirected_regular_input_agrees_with_the_path_and_rejects_a_bad_first_line() {
+    use std::fs::{self, File};
+
+    let root = std::env::temp_dir().join(format!("tl-redirect-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let exe = env!("CARGO_BIN_EXE_triplelight");
+    let file = root.join("input.nt");
+    // Cross the reader buffer and the shard cuts. Losing an aligned chunk
+    // of otherwise valid statements must be detected too.
+    use std::io::Write;
+    let mut data = Vec::new();
+    let comment = "x".repeat(72);
+    for i in 0..12_000 {
+        write!(data, "<urn:s{i}> <urn:p> <urn:b> . #{comment}\r\n").unwrap();
+    }
+    assert!(data.len() > 1 << 20);
+    data.extend_from_slice(b"<urn:last> <urn:p> <urn:c> .");
+    fs::write(&file, &data).unwrap();
+    let redirected = |command: &str, args: &[&str]| {
+        Command::new(exe).current_dir(&root).args([command, "/dev/stdin"]).args(args)
+            .stdin(File::open(&file).unwrap()).output().unwrap()
+    };
+    let query = "SELECT ?s WHERE { ?s <urn:p> ?o } ORDER BY ?s";
+    let expected = Command::new(exe).arg("query").arg(&file).args([query, "--parallel-load=1"]).output().unwrap();
+    let actual = redirected("query", &[query, "--parallel-load=4"]);
+    assert!(expected.status.success() && actual.status.success(), "{}", String::from_utf8_lossy(&actual.stderr));
+    assert_eq!(String::from_utf8_lossy(&actual.stdout).matches("urn:s").count(), 12_000);
+    assert_eq!(expected.stdout, actual.stdout);
+    for orders in ["--orders=4", "--orders=6"] {
+        let reference = root.join(format!("reference{orders}"));
+        let got = root.join(format!("actual{orders}"));
+        let regular = Command::new(exe).arg("build-disk").arg(&file).arg(&reference)
+            .args([orders, "--parallel-load=2"]).output().unwrap();
+        let fd = redirected("build-disk", &[got.to_str().unwrap(), orders, "--parallel-load=2"]);
+        assert!(regular.status.success() && fd.status.success(), "{}", String::from_utf8_lossy(&fd.stderr));
+        for entry in fs::read_dir(reference).unwrap() {
+            let entry = entry.unwrap();
+            assert!(fs::read(entry.path()).unwrap() == fs::read(got.join(entry.file_name())).unwrap(), "{:?}", entry.file_name());
+        }
+    }
+    fs::write(&file, [b"invalid\n".as_slice(), &data].concat()).unwrap();
+    let rejected = redirected("build-disk", &["broken", "--parallel-load=4", "--build-external"]);
+    assert!(!rejected.status.success());
+    assert!(!root.join("broken/MANIFEST").exists());
+    assert!(!redirected("query", &[query, "--parallel-load=4"]).status.success());
+    fs::remove_dir_all(root).unwrap();
+}
