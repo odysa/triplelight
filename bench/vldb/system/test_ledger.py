@@ -171,3 +171,15 @@ class RecentLedger(unittest.TestCase):
         records["paired-http"]["contrast"]["rest_ns"] += 1
         with self.assertRaisesRegex(ValueError, "split"):
             list(recent._direction_rows(records))
+
+    def test_saturation_requires_all_four_api_and_start_pairs(self):
+        path = ledger.RESULTS / "wd-saturation-01/analysis/tables/summary.tsv"
+        summary = recent._rows(path)
+        rows = list(recent._saturation_rows(summary))
+        self.assertEqual([row[-1] for row in rows], ["1/8", "1/8", "5/8", "5/8"])
+        self.assertTrue(all(float(row[1]) < 1 for row in rows))
+        self.assertEqual([float(row[2]) > 1 for row in rows], [False, False, True, True])
+        first = next(r for r in summary if (r["control"], r["candidate"]) == ("4", "5"))
+        for bad in [summary + [first], [r for r in summary if r is not first]]:
+            with self.assertRaisesRegex(ValueError, "saturation coverage"):
+                list(recent._saturation_rows(bad))

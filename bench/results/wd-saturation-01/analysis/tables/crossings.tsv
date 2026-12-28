@@ -1,0 +1,13 @@
+mode	cache	control	candidate	case	block	candidate_1_5	candidate_over_control
+ids	cold	0	1	124	6	slower	1.501867
+ids	cold	5	6	125	7	slower	1.615598
+ids	cold	0	4	125	0	slower	1.563272
+ids	cold	0	5	125	7	faster	0.644558
+ids	cold	0	7	123	4	faster	0.650967
+ids	repeat	2	3	127	5	slower	1.557081
+ids	repeat	3	4	125	7	slower	1.557527
+ids	repeat	0	3	127	5	slower	1.544550
+ids	repeat	0	5	125	6	faster	0.620814
+http	repeat	4	5	234	1	faster	0.653344
+http	repeat	3	4	234	1	slower	1.637786
+http	repeat	0	4	234	1	slower	1.618461

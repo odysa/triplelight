@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 830" width="1240" height="830" role="img" aria-labelledby="title desc">
+<title id="title">Cumulative reserve (arm 4) and saturated full-width reserve (arm 5)</title>
+<desc id="desc">Each panel shows arm 4 divided by arm 5 in blocks 0 through 7. Blue circles mark cold starts. Orange diamonds mark repeats. For each start condition the table shows geometric means over all blocks using all ten queries and two separate whole-query omissions. Embedded cold 0.97052, repeat 0.97220. HTTP cold 0.99756, repeat 0.99734. Omitting c2rpqs/143 moves both HTTP means from just below 1 to just above it. Physical run positions differ between arms.</desc>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0" y="0" width="1240" height="830" fill="#ffffff"/>
+<text x="36" y="34" font-size="15" text-anchor="start" font-weight="700" fill="#455f73">Sat8   /   10 selected WDBench queries</text>
+<text x="1204" y="34" font-size="16" text-anchor="end" font-weight="400" fill="#455f73">8 study arms   ·   2,560 reference matches</text>
+<text x="36" y="74" font-size="32" text-anchor="start" font-weight="700" fill="#132e42">Cumulative reserve (arm 4) and saturated full-width reserve (arm 5)</text>
+<text x="36" y="105" font-size="17" text-anchor="start" font-weight="400" fill="#132e42">Each point shows arm 4’s total time for ten queries divided by arm 5’s in the same block. Below 1 favors arm 4. Above 1 favors arm 5.</text>
+<path d="M36 124 L1204 124" stroke="#cfdae1" stroke-width="1"/>
+<path d="M620 144 L620 660" stroke="#cfdae1" stroke-width="1"/>
+<text x="36" y="157" font-size="25" text-anchor="start" font-weight="700" fill="#132e42">Embedded Rust</text>
+<text x="36" y="183" font-size="17" text-anchor="start" font-weight="400" fill="#455f73">Parse, plan, execute and visit IDs before typed export</text>
+<text x="36" y="219" font-size="15" text-anchor="start" font-weight="400" fill="#455f73">Block</text>
+<g transform="translate(450 213)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="462" y="219" font-size="15" text-anchor="start" font-weight="700" fill="#006c9f">Cold</text>
+<g transform="translate(536 213)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="548" y="219" font-size="15" text-anchor="start" font-weight="700" fill="#a24015">Repeat</text>
+<text x="102.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">0.85</text>
+<path d="M102.00 232 L102.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="182.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">0.90</text>
+<path d="M182.00 232 L182.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="262.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">0.95</text>
+<path d="M262.00 232 L262.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="342.00" y="219" font-size="15" text-anchor="middle" font-weight="700" fill="#132e42">1.00</text>
+<path d="M342.00 232 L342.00 510" stroke="#455f73" stroke-width="2"/>
+<text x="422.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">1.05</text>
+<path d="M422.00 232 L422.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="54" y="255" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">0</text>
+<path d="M342.00 242 L323.38 242" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(323.38 242)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="255" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9884</text>
+<path d="M342.00 256 L300.62 256" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(300.62 256)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="255" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9741</text>
+<text x="54" y="290" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">1</text>
+<path d="M342.00 277 L337.44 277" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(337.44 277)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="290" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9971</text>
+<path d="M342.00 291 L323.97 291" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(323.97 291)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="290" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9887</text>
+<text x="54" y="325" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">2</text>
+<path d="M342.00 312 L379.98 312" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(379.98 312)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="325" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.0237</text>
+<path d="M342.00 326 L320.26 326" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(320.26 326)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="325" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9864</text>
+<text x="54" y="360" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">3</text>
+<path d="M342.00 347 L278.04 347" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(278.04 347)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="360" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9600</text>
+<path d="M342.00 361 L289.75 361" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(289.75 361)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="360" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9673</text>
+<text x="54" y="395" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">4</text>
+<path d="M342.00 382 L224.30 382" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(224.30 382)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="395" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9264</text>
+<path d="M342.00 396 L123.17 396" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(123.17 396)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="395" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.8632</text>
+<text x="54" y="430" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">5</text>
+<path d="M342.00 417 L279.71 417" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(279.71 417)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="430" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9611</text>
+<path d="M342.00 431 L335.22 431" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(335.22 431)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="430" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9958</text>
+<text x="54" y="465" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">6</text>
+<path d="M342.00 452 L224.96 452" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(224.96 452)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="465" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9268</text>
+<path d="M342.00 466 L392.82 466" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(392.82 466)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="465" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.0318</text>
+<text x="54" y="500" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">7</text>
+<path d="M342.00 487 L317.53 487" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(317.53 487)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="476" y="500" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9847</text>
+<path d="M342.00 501 L308.63 501" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(308.63 501)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="562" y="500" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9791</text>
+<path d="M36 523 L600 523" stroke="#cfdae1" stroke-width="1"/>
+<text x="36" y="550" font-size="18" text-anchor="start" font-weight="700" fill="#132e42">Geometric mean across eight blocks</text>
+<text x="476" y="550" font-size="16" text-anchor="middle" font-weight="700" fill="#006c9f">Cold</text>
+<text x="562" y="550" font-size="16" text-anchor="middle" font-weight="700" fill="#a24015">Repeat</text>
+<rect x="36" y="562" width="564" height="32" fill="#ebf2f7"/>
+<text x="46" y="585" font-size="17" text-anchor="start" font-weight="700" fill="#132e42">All 10 queries</text>
+<text x="476" y="585" font-size="17" text-anchor="middle" font-weight="700" fill="#006c9f">0.97052</text>
+<text x="562" y="585" font-size="17" text-anchor="middle" font-weight="700" fill="#a24015">0.97220</text>
+<text x="46" y="618" font-size="17" text-anchor="start" font-weight="400" fill="#132e42">Without c2rpqs/143</text>
+<text x="476" y="618" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.96688</text>
+<text x="562" y="618" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.98251</text>
+<text x="46" y="651" font-size="17" text-anchor="start" font-weight="400" fill="#132e42">Without c2rpqs/234</text>
+<text x="476" y="651" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.97049</text>
+<text x="562" y="651" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.97220</text>
+<text x="640" y="157" font-size="25" text-anchor="start" font-weight="700" fill="#132e42">HTTP</text>
+<text x="640" y="183" font-size="17" text-anchor="start" font-weight="400" fill="#455f73">Request through response</text>
+<text x="640" y="219" font-size="15" text-anchor="start" font-weight="400" fill="#455f73">Block</text>
+<g transform="translate(1054 213)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1066" y="219" font-size="15" text-anchor="start" font-weight="700" fill="#006c9f">Cold</text>
+<g transform="translate(1140 213)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1152" y="219" font-size="15" text-anchor="start" font-weight="700" fill="#a24015">Repeat</text>
+<text x="706.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">0.85</text>
+<path d="M706.00 232 L706.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="786.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">0.90</text>
+<path d="M786.00 232 L786.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="866.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">0.95</text>
+<path d="M866.00 232 L866.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="946.00" y="219" font-size="15" text-anchor="middle" font-weight="700" fill="#132e42">1.00</text>
+<path d="M946.00 232 L946.00 510" stroke="#455f73" stroke-width="2"/>
+<text x="1026.00" y="219" font-size="15" text-anchor="middle" font-weight="400" fill="#455f73">1.05</text>
+<path d="M1026.00 232 L1026.00 510" stroke="#cfdae1" stroke-width="1"/>
+<text x="658" y="255" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">0</text>
+<path d="M946.00 242 L958.56 242" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(958.56 242)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="255" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.0079</text>
+<path d="M946.00 256 L955.91 256" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(955.91 256)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="255" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.0062</text>
+<text x="658" y="290" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">1</text>
+<path d="M946.00 277 L940.50 277" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(940.50 277)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="290" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9966</text>
+<path d="M946.00 291 L969.03 291" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(969.03 291)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="290" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.0144</text>
+<text x="658" y="325" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">2</text>
+<path d="M946.00 312 L964.65 312" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(964.65 312)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="325" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.0117</text>
+<path d="M946.00 326 L915.65 326" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(915.65 326)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="325" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9810</text>
+<text x="658" y="360" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">3</text>
+<path d="M946.00 347 L868.90 347" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(868.90 347)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="360" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9518</text>
+<path d="M946.00 361 L978.14 361" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(978.14 361)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="360" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.0201</text>
+<text x="658" y="395" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">4</text>
+<path d="M946.00 382 L950.28 382" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(950.28 382)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="395" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.0027</text>
+<path d="M946.00 396 L1017.81 396" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(1017.81 396)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="395" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.0449</text>
+<text x="658" y="430" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">5</text>
+<path d="M946.00 417 L988.24 417" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(988.24 417)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="430" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.0264</text>
+<path d="M946.00 431 L851.96 431" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(851.96 431)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="430" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9412</text>
+<text x="658" y="465" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">6</text>
+<path d="M946.00 452 L966.52 452" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(966.52 452)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="465" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.0128</text>
+<path d="M946.00 466 L875.97 466" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(875.97 466)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="465" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.9562</text>
+<text x="658" y="500" font-size="17" text-anchor="middle" font-weight="400" fill="#132e42">7</text>
+<path d="M946.00 487 L902.45 487" stroke="#006c9f" stroke-width="2"/>
+<g transform="translate(902.45 487)" fill="#006c9f"><circle r="5.5"/></g>
+<text x="1080" y="500" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.9728</text>
+<path d="M946.00 501 L976.51 501" stroke="#a24015" stroke-width="2"/>
+<g transform="translate(976.51 501)" fill="#a24015"><path d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g>
+<text x="1166" y="500" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.0191</text>
+<path d="M640 523 L1204 523" stroke="#cfdae1" stroke-width="1"/>
+<text x="640" y="550" font-size="18" text-anchor="start" font-weight="700" fill="#132e42">Geometric mean across eight blocks</text>
+<text x="1080" y="550" font-size="16" text-anchor="middle" font-weight="700" fill="#006c9f">Cold</text>
+<text x="1166" y="550" font-size="16" text-anchor="middle" font-weight="700" fill="#a24015">Repeat</text>
+<rect x="640" y="562" width="564" height="32" fill="#ebf2f7"/>
+<text x="650" y="585" font-size="17" text-anchor="start" font-weight="700" fill="#132e42">All 10 queries</text>
+<text x="1080" y="585" font-size="17" text-anchor="middle" font-weight="700" fill="#006c9f">0.99756</text>
+<text x="1166" y="585" font-size="17" text-anchor="middle" font-weight="700" fill="#a24015">0.99734</text>
+<text x="650" y="618" font-size="17" text-anchor="start" font-weight="400" fill="#132e42">Without c2rpqs/143</text>
+<text x="1080" y="618" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">1.00115</text>
+<text x="1166" y="618" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">1.00101</text>
+<text x="650" y="651" font-size="17" text-anchor="start" font-weight="400" fill="#132e42">Without c2rpqs/234</text>
+<text x="1080" y="651" font-size="17" text-anchor="middle" font-weight="400" fill="#006c9f">0.99753</text>
+<text x="1166" y="651" font-size="17" text-anchor="middle" font-weight="400" fill="#a24015">0.99728</text>
+<path d="M36 675 L1204 675" stroke="#cfdae1" stroke-width="1"/>
+<text x="36" y="707" font-size="19" text-anchor="start" font-weight="700" fill="#132e42">Omitting c2rpqs/143 moves both HTTP means from just below 1 to just above it.</text>
+<text x="36" y="736" font-size="16" text-anchor="start" font-weight="400" fill="#132e42">The only gap over 1.5× between arms 4 and 5 was c2rpqs/234 in HTTP repeat, block 1. Arm 4 took longer. The full results retain it.</text>
+<text x="36" y="764" font-size="16" text-anchor="start" font-weight="400" fill="#132e42">At each cold start, no pages were resident in six store files. Repeat starts a fresh worker immediately without eviction.</text>
+<text x="36" y="792" font-size="16" text-anchor="start" font-weight="400" fill="#132e42">The arms occupied disjoint physical positions within blocks. These observations cannot isolate the effect of changing the policy.</text>
+</g>
+</svg>

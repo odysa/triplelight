@@ -145,6 +145,13 @@ operators and storage prototypes. Each report identifies its queries, comparison
   [Adding /143 to the nine shared queries](bench/results/wd-prices-01/prices.svg) reversed the lead in three of four panels.
   A [separate Jena run](bench/results/wd-arq-01/README.md) matched five of ten on the full
   graph and timed out on five. All ten matched on reduced graphs.
+  A [later indexed check](bench/results/wd-saturation-01/answers/README.md)
+  verified all ten bags on the full graph, including the five earlier timeouts.
+- With [saturation](docs/experimental-evidence.md#capping-the-price-of-reuse),
+  embedded Rust ID time on ten path queries was 3.0% higher after eviction and 2.9%
+  higher on repeat. The two schedules occupied different physical run positions.
+  All 2,560 calls matched their registered references. HTTP changed by less than 0.3%
+  and [omitting one query](bench/results/wd-saturation-01/figure/sat8-primary.svg) reversed the sign.
 - [Expanded controls](docs/experimental-evidence.md#combined-policies) recovered seven more answers
   per interface in a separate study. Median and p99 rose on the shared matches.
 - [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
