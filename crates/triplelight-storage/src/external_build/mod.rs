@@ -7,6 +7,7 @@ use super::{
     fixed_sort::{FixedSort, FixedStream},
 };
 use crate::model::{Perm, TermId};
+use triplelight_core::ntriples::FileShard;
 use triplelight_rdf::Triple;
 #[cfg(feature = "rdf-12")]
 use triplelight_rdf::Term;
@@ -543,24 +544,6 @@ fn write_catalog(dir: &Path, mut graph_ids: Vec<u64>) -> io::Result<[u8; 32]> {
     out.get_ref().sync_all()?;
     Ok(identity)
 }
-/// Find the next line boundary without buffering an arbitrarily long line.
-fn next_line_boundary(path: &Path, offset: u64, size: u64) -> io::Result<u64> {
-    if offset == 0 || offset >= size { return Ok(offset.min(size)); }
-    let mut file = BufReader::new(File::open(path)?);
-    file.seek(SeekFrom::Start(offset - 1))?;
-    let mut prev = [0u8; 1]; file.read_exact(&mut prev)?;
-    if prev[0] == b'\n' { return Ok(offset); }
-    let mut at = offset;
-    loop {
-        let buf = file.fill_buf()?;
-        if buf.is_empty() { return Ok(size); }
-        let n = buf.iter().position(|&b| b == b'\n').map_or(buf.len(), |i| i + 1);
-        let found = buf[n - 1] == b'\n';
-        file.consume(n); at += n as u64;
-        if found { return Ok(at); }
-    }
-}
-
 /// Eight independent parsers create private sorted runs; worker IDs occupy disjoint ranges.
 /// The split is only used for N-Triples (Turtle grammar is not line splittable).
 pub(super) fn from_nt_parallel(dir: &Path, path: Option<&Path>, workers: usize) -> io::Result<()> {
@@ -622,7 +605,7 @@ fn read_shard(builder: &mut Builder, scratch: &Path, shard: usize, input: impl B
     Ok(None)
 }
 /// Reuse the parser as final sorter, avoiding an extra worker and merge.
-fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize, workers: usize) -> io::Result<()> {
+fn single_shard(dir: &Path, source: Option<FileShard>, dedup: Dedup, budget: usize, workers: usize) -> io::Result<()> {
     fs::create_dir(dir)?;
     // A single parser can spend one hint per 32 bytes of run, even when
     // reserving two maximum-size merge heads up front would exhaust its share.
@@ -635,12 +618,9 @@ fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize, wo
     };
     let terms = ExternalSort::with_target(dir, run, TERM_SORT_RECORD_MAX)?;
     let mut builder = Builder::with_terms(terms);
-    let rows = if let Some(path) = path {
-        let input = BufReader::with_capacity(256 * 1024, File::open(path)?);
-        // Only regular files can reduce the hint table to the source
-        // length. A pipe usually reports zero even with data waiting.
-        let metadata = input.get_ref().metadata()?;
-        let size = if metadata.is_file() { metadata.len() } else { u64::MAX };
+    let rows = if let Some(source) = source {
+        let (input, bytes) = source.into_reader();
+        let size = bytes.unwrap_or(u64::MAX);
         let scratch = builder.scratch_dir().to_path_buf();
         read_shard(&mut builder, &scratch, 0, input, hints, size)?.map(|shard| vec![shard])
     } else { None };
@@ -648,36 +628,27 @@ fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize, wo
 }
 
 pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: usize, dedup: Dedup) -> io::Result<()> {
-    let Some(path) = path else { return from_nt(dir, None); };
-    // A worker's merge must hold at least two maximum-length records and file buffers.
-    // The global limit is an advisory allocation target, not an RSS guarantee.
     let budget = budget_mb().saturating_mul(1_048_576);
-    let shards = workers.clamp(1, 8).min((budget / MIN_SORT).max(1));
-    let metadata = fs::metadata(path)?;
-    // A pipe has one cursor. Keep the worker allowance for constructing
-    // independent permutations once parsing has finished.
-    if shards == 1 || !metadata.is_file() {
-        return single_shard(dir, Some(path), dedup, budget, shards);
+    // Each worker must be able to merge two maximum-length records.
+    let parsers = workers.clamp(1, 8).min((budget / MIN_SORT).max(1));
+    let Some(path) = path else { return single_shard(dir, None, dedup, budget, 1) };
+    let mut inputs = FileShard::open(path, parsers)?;
+    let shards = inputs.len();
+    if shards <= 1 {
+        // Keep the worker allowance for index construction on a pipe.
+        return single_shard(dir, inputs.pop(), dedup, budget, parsers);
     }
     let (worker_budget, dedup) = parse_budget(budget / shards, dedup);
-    let size = metadata.len();
-    let mut boundaries = vec![0u64];
-    for i in 1..shards {
-        boundaries.push(next_line_boundary(path, (size as u128 * i as u128 / shards as u128) as u64, size)?);
-    }
-    boundaries.push(size);
     fs::create_dir(dir)?;
     let mut combined = Builder::new(dir)?;
     let scratch = combined.scratch_dir();
     let results = std::thread::scope(|scope| {
         let mut handles = Vec::new();
-        for (shard, limits) in boundaries.windows(2).enumerate() {
-            let (start, end) = (limits[0], limits[1]);
+        for (shard, source) in inputs.into_iter().enumerate() {
             handles.push(scope.spawn(move || {
                 let mut b = Builder::with_budget(scratch, worker_budget)?;
-                let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
-                let input = BufReader::with_capacity(256 * 1024, file.take(end - start));
-                let rows = read_shard(&mut b, scratch, shard, input, dedup, end - start)?;
+                let (input, bytes) = source.into_reader();
+                let rows = read_shard(&mut b, scratch, shard, input, dedup, bytes.unwrap_or(u64::MAX))?;
                 b.finish_shard(shards, rows)
             }));
         }
@@ -845,8 +816,9 @@ fn remap_dedup(assignments: &mut FixedStream<17>, direct: Option<DirectMap>, sha
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn from_nt(dir: &Path, path: Option<&Path>) -> io::Result<()> {
-    single_shard(dir, path, Dedup::Off, budget_mb().saturating_mul(1_048_576), 1)
+    from_nt_parallel_with(dir, path, 1, Dedup::Off)
 }
 
 /// A base of the default graph and every named graph of `source` (task #36): `RDFSNAP5` if it has named graphs,
@@ -960,10 +932,11 @@ mod tests {
         data.push_str("<urn:s0> <urn:p> <<( _:x <urn:inside> \"hi\"@en--ltr )>> .\n");
         fs::write(&path, &data).unwrap();
         let reference = root.join("reference");
-        single_shard(&reference, Some(&path), Dedup::Off, MEMORY, 1).unwrap();
+        let source = || FileShard::open(&path, 1).unwrap().pop();
+        single_shard(&reference, source(), Dedup::Off, MEMORY, 1).unwrap();
         for (name, mode) in [("plain", Dedup::Off), ("auto", Dedup::Auto), ("tiny", Dedup::Map(4))] {
             let dir = root.join(name);
-            single_shard(&dir, Some(&path), mode, 1 << 20, 1).unwrap();
+            single_shard(&dir, source(), mode, 1 << 20, 1).unwrap();
             for entry in fs::read_dir(&reference).unwrap() {
                 let file = entry.unwrap().file_name();
                 let expected = fs::read(reference.join(&file)).unwrap();
@@ -974,7 +947,7 @@ mod tests {
         data.push_str("bad triple\n");
         fs::write(&path, data).unwrap();
         let out = root.join("broken");
-        assert!(single_shard(&out, Some(&path), Dedup::Auto, 1 << 20, 1).is_err());
+        assert!(single_shard(&out, source(), Dedup::Auto, 1 << 20, 1).is_err());
         assert_eq!(fs::read_dir(out).unwrap().count(), 0);
         fs::remove_dir_all(root).unwrap();
     }
