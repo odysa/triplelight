@@ -266,3 +266,54 @@ def merge_sip(results, table, read):
            "The [request tails](../../bench/results/merge-sip-01/calls.tsv) and "
            "[worker costs](../../bench/results/merge-sip-01/workers.tsv) use different clocks.")
     yield ""
+
+
+def _crj_sweeps(report):
+    expected = {"match": 1236, "unverified": 16, "incomplete": 1406}
+    if (report["replay"]["assigned"] != {"full": 15948, "gate": 180, "diagnostic": 492}
+            or len(report["cases"]["six"]) != expected["match"]):
+        raise ValueError("incomplete WDBench experiment")
+    for api, label in (("ids", "Rust IDs"), ("http", "HTTP")):
+        pair = report["modes"][api]["same_trial"]
+        if (pair["A"], pair["B"]) != ("N", "S"):
+            raise ValueError("WDBench policy labels")
+        for key in ("all", "without_four"):
+            panel = pair["panels"][key]
+            stats = panel["common"]
+            n = 1236 if key == "all" else 1232
+            if (stats["a"]["n"] != n or stats["b"]["n"] != n
+                    or panel["assigned"] != n + 1422):
+                raise ValueError("WDBench comparison coverage")
+            left, right = stats["sum_ratio_a_b"]
+            yield [label, n, f"{left/1e9:.3f}", f"{right/1e9:.3f}", f"{left/right:.5f}",
+                   len(panel["improvements"]), len(panel["regressions"])]
+        for arm in ("M", "N", "S"):
+            session = report["replay"]["sessions"][f"full-{arm}-{api}"]
+            if session["grades"] != expected or session["verified_rows"] != 9338171:
+                raise ValueError("WDBench full sweep grades")
+
+
+def crj_sweeps(results, table, read):
+    folder = "wd-linux-crj-01"
+    packet = read(f"{folder}/sweeps.json.gz")
+    supplement = read(f"{folder}/secondary/secondary.json")
+    report = json.loads(_replay(results / folder / "replay.py"))
+    if (packet["registration"] != report["protocol"] or packet["index"] != report["index"]
+            or supplement["comparisons"] != 96 or supplement["conflicts"] != 0
+            or supplement["included_in_performance"]):
+        raise ValueError("full CRJ evidence")
+    yield "## Saturated CRJ across all WDBench queries"
+    yield ""
+    yield ("[Six full sweeps](../../bench/results/wd-linux-crj-01/README.md) attempted "
+           "2,658 queries each. N and S use the same binary. S opts into CRJ with "
+           "saturated meeting. Times sum verified native clocks in seconds. "
+           "The second row per interface removes four historical cases. "
+           "Large wins and losses use a strict 1.5× threshold.")
+    yield ""
+    yield from table("Interface/Matches/N seconds/S seconds/N divided by S/Large wins/Large losses",
+                     _crj_sweeps(report))
+    yield ("Every sweep had 1,406 incomplete requests. The 16 additional answers with "
+           "secondary checks stay outside the timings. Matched p95 increased on both interfaces. "
+           "See [service cost](../../bench/results/wd-linux-crj-01/SERVICE.md) for driver time, "
+           "restarts and timeout transitions.")
+    yield ""

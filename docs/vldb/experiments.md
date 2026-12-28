@@ -285,6 +285,19 @@ Each setting ran once per interface, without a dispatch trace. The ledger checks
 
 The omission is a sensitivity check. Each session started a fresh process. Later calls in an evicted session could reuse pages. The [analysis](../../bench/results/wd-saturation-01/analysis/README.md) includes throughput, tails, memory and 4,480 comparisons. A [separate Jena pass](../../bench/results/wd-saturation-01/answers/README.md) confirmed all ten reference bags. The policies remain experimental.
 
+## Saturated CRJ across all WDBench queries
+
+[Six full sweeps](../../bench/results/wd-linux-crj-01/README.md) attempted 2,658 queries each. N and S use the same binary. S opts into CRJ with saturated meeting. Times sum verified native clocks in seconds. The second row per interface removes four historical cases. Large wins and losses use a strict 1.5× threshold.
+
+| Interface | Matches | N seconds | S seconds | N divided by S | Large wins | Large losses |
+|---|---|---|---|---|---|---|
+| Rust IDs | 1236 | 392.209 | 350.858 | 1.11786 | 74 | 119 |
+| Rust IDs | 1232 | 350.932 | 346.320 | 1.01332 | 70 | 119 |
+| HTTP | 1236 | 361.183 | 319.742 | 1.12961 | 42 | 38 |
+| HTTP | 1232 | 321.351 | 316.737 | 1.01457 | 38 | 38 |
+
+Every sweep had 1,406 incomplete requests. The 16 additional answers with secondary checks stay outside the timings. Matched p95 increased on both interfaces. See [service cost](../../bench/results/wd-linux-crj-01/SERVICE.md) for driver time, restarts and timeout transitions.
+
 ## Skipping PSO blocks during a merge join
 
 [Two synthetic acquisitions](../../bench/results/merge-sip-01/README.md) each verified 864 calls. Each ratio divides the sum of 24 off times by the sum with fence filtering requested in the same binary. Above one favors filtering. First follows worker startup without eviction. Repeat uses the same worker and rotation.
@@ -320,5 +333,7 @@ The skewed layout improved in both acquisitions. Its repeat HTTP maximum rose bo
 | [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |
 | [wd-directions-01/contrast.json](../../bench/results/wd-directions-01/contrast.json) | `9e3a6034ad834cb31f0f66c493a705c27ad6f179684a180e05f4166af7bf0b55` |
 | [wd-saturation-01/replay/order.json](../../bench/results/wd-saturation-01/replay/order.json) | `aa6b8f42f09ea2507d72840e26af44620508102b25d3426e0153e1724695abdd` |
+| [wd-linux-crj-01/sweeps.json.gz](../../bench/results/wd-linux-crj-01/sweeps.json.gz) | `78e89bf46a3542b12a06d66fec64399a6609d44eecd14a8bab099044e060307e` |
+| [wd-linux-crj-01/secondary/secondary.json](../../bench/results/wd-linux-crj-01/secondary/secondary.json) | `9db6bcb69091fb12cec87be434925ea23862e3c0629f884758a49fc4bb141870` |
 | [merge-sip-01/ledger.json](../../bench/results/merge-sip-01/ledger.json) | `b0ec1b27ae65245cb543b15d6f8d7ce1001c8b5c1f7a67814e3507887621b754` |
 | [merge-sip-01/repeat-ledger.json](../../bench/results/merge-sip-01/repeat-ledger.json) | `673159c1d9407f5c26be2a921be7b054fd0d797edc054c71be525897adac9e5b` |

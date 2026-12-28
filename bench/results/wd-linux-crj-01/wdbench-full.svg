@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1216" width="1600" height="1216" role="img" aria-labelledby="title desc">
+<title id="title">Four queries accounted for 89% of net time saved</title>
+<desc id="desc">Six WDBench sweeps compare three configurations on two interfaces. Four of 1,236 verified queries account for most net time saved. More queries slowed down than sped up on both interfaces. The table includes all 2,658 requests per sweep.</desc>
+<style>text{font-family:Arial,Helvetica,"Liberation Sans",sans-serif;font-variant-numeric:tabular-nums}.headline{font-family:Georgia,"DejaVu Serif",serif}</style>
+<rect x="0" y="0" width="1600" height="1216" fill="#ffffff"/>
+<text x="64" y="47" fill="#195a7b" font-size="19" font-weight="700" text-anchor="start" letter-spacing="2">WDBENCH   /   SATURATED CRJ</text>
+<text x="1536" y="47" fill="#435c6d" font-size="18" font-weight="700" text-anchor="end">6 FULL SWEEPS     ·     15,948 REQUESTS</text>
+<text x="61" y="112" fill="#142b3c" font-size="51" font-weight="700" text-anchor="start" class="headline">Four queries accounted for 89% of net time saved</text>
+<text x="64" y="157" fill="#435c6d" font-size="24" font-weight="400" text-anchor="start">With saturated CRJ enabled, the same 1,236 verified queries took 10.5% less time via Rust IDs and 11.5% less via HTTP.</text>
+<rect x="64" y="185" width="684" height="12" fill="#195a7b"/>
+<rect x="748" y="185" width="9" height="12" fill="#c68b1e"/>
+<rect x="757" y="185" width="779" height="12" fill="#d1dbe1"/>
+<text x="64" y="233" fill="#142b3c" font-size="22" font-weight="700" text-anchor="start">2,658 queries per sweep</text>
+<rect x="421" y="216" width="17" height="17" fill="#195a7b"/>
+<text x="449" y="232" fill="#142b3c" font-size="21" font-weight="700" text-anchor="start">1,236 verified (46.5%)</text>
+<rect x="763" y="216" width="17" height="17" fill="#c68b1e"/>
+<text x="791" y="232" fill="#142b3c" font-size="21" font-weight="700" text-anchor="start">16 complete without V3 coverage</text>
+<rect x="1279" y="216" width="17" height="17" fill="#d1dbe1"/>
+<text x="1307" y="232" fill="#142b3c" font-size="21" font-weight="700" text-anchor="start">1,406 incomplete</text>
+<rect x="799" y="267" width="2" height="429" fill="#c5d2d8"/>
+<text x="64" y="294" fill="#142b3c" font-size="34" font-weight="700" text-anchor="start">Rust IDs</text>
+<text x="754" y="294" fill="#195a7b" font-size="30" font-weight="700" text-anchor="end">41.35 s saved</text>
+<text x="64" y="326" fill="#435c6d" font-size="20" font-weight="400" text-anchor="start">Parse through result visits</text>
+<text x="754" y="326" fill="#195a7b" font-size="20" font-weight="700" text-anchor="end">88.8% from four queries</text>
+<rect x="64" y="347" width="613" height="49" fill="#195a7b"/>
+<rect x="677" y="347" width="77" height="49" fill="#badce9"/>
+<text x="370" y="379" fill="#ffffff" font-size="22" font-weight="700" text-anchor="middle">36.74 s</text>
+<text x="715" y="378" fill="#142b3c" font-size="18" font-weight="700" text-anchor="middle">4.61 s</text>
+<text x="64" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="start">Verified queries</text>
+<text x="419" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">N  ·  Off</text>
+<text x="606" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">S  ·  On</text>
+<text x="754" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">N / S</text>
+<rect x="64" y="445" width="690" height="1" fill="#c5d2d8"/>
+<rect x="64" y="462" width="16" height="16" fill="#195a7b"/>
+<text x="91" y="478" fill="#142b3c" font-size="22" font-weight="400" text-anchor="start">Four queries</text>
+<text x="419" y="478" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">41.28 s</text>
+<text x="606" y="478" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">4.54 s</text>
+<text x="754" y="478" fill="#195a7b" font-size="23" font-weight="700" text-anchor="end">9.095×</text>
+<rect x="64" y="503" width="16" height="16" fill="#badce9"/>
+<text x="91" y="519" fill="#142b3c" font-size="22" font-weight="400" text-anchor="start">Other 1,232</text>
+<text x="419" y="519" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">350.93 s</text>
+<text x="606" y="519" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">346.32 s</text>
+<text x="754" y="519" fill="#195a7b" font-size="23" font-weight="700" text-anchor="end">1.013×</text>
+<rect x="64" y="532" width="690" height="1" fill="#c5d2d8"/>
+<text x="64" y="563" fill="#142b3c" font-size="22" font-weight="700" text-anchor="start">All 1,236</text>
+<text x="419" y="563" fill="#142b3c" font-size="22" font-weight="700" text-anchor="end">392.21 s</text>
+<text x="606" y="563" fill="#142b3c" font-size="22" font-weight="700" text-anchor="end">350.86 s</text>
+<text x="754" y="563" fill="#195a7b" font-size="23" font-weight="700" text-anchor="end">1.118×</text>
+<text x="64" y="613" fill="#006957" font-size="22" font-weight="700" text-anchor="start">564 faster with S</text>
+<text x="754" y="613" fill="#9d3f13" font-size="22" font-weight="700" text-anchor="end">672 slower with S</text>
+<rect x="64" y="630" width="315" height="28" fill="#a8d7ca"/>
+<rect x="379" y="630" width="375" height="28" fill="#f2c3a5"/>
+<rect x="378" y="630" width="2" height="28" fill="#ffffff"/>
+<rect x="64" y="630" width="41" height="28" fill="#006957"/>
+<rect x="688" y="630" width="66" height="28" fill="#9d3f13"/>
+<text x="64" y="689" fill="#006957" font-size="20" font-weight="700" text-anchor="start">74 with N/S &gt; 1.5×</text>
+<text x="754" y="689" fill="#9d3f13" font-size="20" font-weight="700" text-anchor="end">119 with S/N &gt; 1.5×</text>
+<text x="846" y="294" fill="#142b3c" font-size="34" font-weight="700" text-anchor="start">HTTP</text>
+<text x="1536" y="294" fill="#195a7b" font-size="30" font-weight="700" text-anchor="end">41.44 s saved</text>
+<text x="846" y="326" fill="#435c6d" font-size="20" font-weight="400" text-anchor="start">Request through the capped response read</text>
+<text x="1536" y="326" fill="#195a7b" font-size="20" font-weight="700" text-anchor="end">88.9% from four queries</text>
+<rect x="846" y="347" width="613" height="49" fill="#195a7b"/>
+<rect x="1459" y="347" width="77" height="49" fill="#badce9"/>
+<text x="1152" y="379" fill="#ffffff" font-size="22" font-weight="700" text-anchor="middle">36.83 s</text>
+<text x="1497" y="378" fill="#142b3c" font-size="18" font-weight="700" text-anchor="middle">4.61 s</text>
+<text x="846" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="start">Verified queries</text>
+<text x="1201" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">N  ·  Off</text>
+<text x="1388" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">S  ·  On</text>
+<text x="1536" y="433" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">N / S</text>
+<rect x="846" y="445" width="690" height="1" fill="#c5d2d8"/>
+<rect x="846" y="462" width="16" height="16" fill="#195a7b"/>
+<text x="873" y="478" fill="#142b3c" font-size="22" font-weight="400" text-anchor="start">Four queries</text>
+<text x="1201" y="478" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">39.83 s</text>
+<text x="1388" y="478" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">3.00 s</text>
+<text x="1536" y="478" fill="#195a7b" font-size="23" font-weight="700" text-anchor="end">13.258×</text>
+<rect x="846" y="503" width="16" height="16" fill="#badce9"/>
+<text x="873" y="519" fill="#142b3c" font-size="22" font-weight="400" text-anchor="start">Other 1,232</text>
+<text x="1201" y="519" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">321.35 s</text>
+<text x="1388" y="519" fill="#142b3c" font-size="22" font-weight="400" text-anchor="end">316.74 s</text>
+<text x="1536" y="519" fill="#195a7b" font-size="23" font-weight="700" text-anchor="end">1.015×</text>
+<rect x="846" y="532" width="690" height="1" fill="#c5d2d8"/>
+<text x="846" y="563" fill="#142b3c" font-size="22" font-weight="700" text-anchor="start">All 1,236</text>
+<text x="1201" y="563" fill="#142b3c" font-size="22" font-weight="700" text-anchor="end">361.18 s</text>
+<text x="1388" y="563" fill="#142b3c" font-size="22" font-weight="700" text-anchor="end">319.74 s</text>
+<text x="1536" y="563" fill="#195a7b" font-size="23" font-weight="700" text-anchor="end">1.130×</text>
+<text x="846" y="613" fill="#006957" font-size="22" font-weight="700" text-anchor="start">610 faster with S</text>
+<text x="1536" y="613" fill="#9d3f13" font-size="22" font-weight="700" text-anchor="end">626 slower with S</text>
+<rect x="846" y="630" width="341" height="28" fill="#a8d7ca"/>
+<rect x="1187" y="630" width="349" height="28" fill="#f2c3a5"/>
+<rect x="1186" y="630" width="2" height="28" fill="#ffffff"/>
+<rect x="846" y="630" width="23" height="28" fill="#006957"/>
+<rect x="1515" y="630" width="21" height="28" fill="#9d3f13"/>
+<text x="846" y="689" fill="#006957" font-size="20" font-weight="700" text-anchor="start">42 with N/S &gt; 1.5×</text>
+<text x="1536" y="689" fill="#9d3f13" font-size="20" font-weight="700" text-anchor="end">38 with S/N &gt; 1.5×</text>
+<rect x="64" y="722" width="1472" height="2" fill="#142b3c"/>
+<text x="64" y="770" fill="#142b3c" font-size="30" font-weight="700" text-anchor="start">Full sweeps</text>
+<text x="1536" y="769" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">M  Prior main (#752)     ·     N  Candidate with CRJ off     ·     S  Same build with saturated CRJ on</text>
+<rect x="64" y="791" width="1472" height="43" fill="#eaf0f3"/>
+<text x="76" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="start">Interface</text>
+<text x="218" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="start">Arm</text>
+<text x="418" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Matched (s)</text>
+<text x="568" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Driver (s)</text>
+<text x="713" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Verified/s</text>
+<text x="833" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Timed</text>
+<text x="983" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Memory cap</text>
+<text x="1118" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Row cap</text>
+<text x="1251" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Byte cap</text>
+<text x="1397" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Timeouts</text>
+<text x="1527" y="819" fill="#435c6d" font-size="19" font-weight="700" text-anchor="end">Restarts</text>
+<text x="76" y="865" fill="#142b3c" font-size="22" font-weight="700" text-anchor="start">Rust IDs</text>
+<text x="238" y="865" fill="#142b3c" font-size="21" font-weight="700" text-anchor="middle">M</text>
+<text x="418" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">398.81</text>
+<text x="568" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">3,029.27</text>
+<text x="713" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0.4080</text>
+<text x="833" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,658</text>
+<text x="983" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">752</text>
+<text x="1118" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">644</text>
+<text x="1251" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">1</text>
+<text x="1397" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">6</text>
+<text x="1527" y="865" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0</text>
+<text x="238" y="903" fill="#142b3c" font-size="21" font-weight="700" text-anchor="middle">N</text>
+<text x="418" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">392.21</text>
+<text x="568" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,936.63</text>
+<text x="713" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0.4209</text>
+<text x="833" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,658</text>
+<text x="983" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">753</text>
+<text x="1118" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">644</text>
+<text x="1251" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">1</text>
+<text x="1397" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">5</text>
+<text x="1527" y="903" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0</text>
+<rect x="198" y="914" width="1338" height="36" fill="#eff6f9"/>
+<text x="238" y="941" fill="#195a7b" font-size="21" font-weight="700" text-anchor="middle">S</text>
+<text x="418" y="941" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">350.86</text>
+<text x="568" y="941" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">2,841.72</text>
+<text x="713" y="941" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">0.4349</text>
+<text x="833" y="941" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,658</text>
+<text x="983" y="941" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">752</text>
+<text x="1118" y="941" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">645</text>
+<text x="1251" y="941" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">1</text>
+<text x="1397" y="941" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">5</text>
+<text x="1527" y="941" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0</text>
+<rect x="64" y="954" width="1472" height="1" fill="#c5d2d8"/>
+<text x="76" y="990" fill="#142b3c" font-size="22" font-weight="700" text-anchor="start">HTTP</text>
+<text x="238" y="990" fill="#142b3c" font-size="21" font-weight="700" text-anchor="middle">M</text>
+<text x="418" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">352.21</text>
+<text x="568" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">3,266.32</text>
+<text x="713" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0.3784</text>
+<text x="833" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,128</text>
+<text x="983" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">754</text>
+<text x="1118" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">116</text>
+<text x="1251" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">530</text>
+<text x="1397" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">3</text>
+<text x="1527" y="990" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">530</text>
+<text x="238" y="1028" fill="#142b3c" font-size="21" font-weight="700" text-anchor="middle">N</text>
+<text x="418" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">361.18</text>
+<text x="568" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">3,295.40</text>
+<text x="713" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">0.3751</text>
+<text x="833" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,128</text>
+<text x="983" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">752</text>
+<text x="1118" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">116</text>
+<text x="1251" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">530</text>
+<text x="1397" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">5</text>
+<text x="1527" y="1028" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">530</text>
+<rect x="198" y="1039" width="1338" height="36" fill="#eff6f9"/>
+<text x="238" y="1066" fill="#195a7b" font-size="21" font-weight="700" text-anchor="middle">S</text>
+<text x="418" y="1066" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">319.74</text>
+<text x="568" y="1066" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">3,165.05</text>
+<text x="713" y="1066" fill="#142b3c" font-size="21" font-weight="700" text-anchor="end">0.3905</text>
+<text x="833" y="1066" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">2,127</text>
+<text x="983" y="1066" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">752</text>
+<text x="1118" y="1066" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">116</text>
+<text x="1251" y="1066" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">531</text>
+<text x="1397" y="1066" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">4</text>
+<text x="1527" y="1066" fill="#142b3c" font-size="21" font-weight="400" text-anchor="end">531</text>
+<rect x="64" y="1087" width="1472" height="1" fill="#c5d2d8"/>
+<text x="64" y="1118" fill="#435c6d" font-size="18" font-weight="400" text-anchor="start">Matched time sums the same 1,236 verified queries in all six sweeps. N/S above 1 favors S. Dark ends mark ratios above 1.5×.</text>
+<text x="64" y="1145" fill="#435c6d" font-size="18" font-weight="400" text-anchor="start">Verified/s uses full driver time. “Timed” counts native clocks. Wall clocks cover every request. Three blank-node cases failed per sweep.</text>
+<text x="64" y="1172" fill="#435c6d" font-size="18" font-weight="400" text-anchor="start">Each configuration ran once per interface with one client and four threads. Matched time excludes timeouts. Cap columns count refusals.</text>
+</svg>

@@ -36,6 +36,23 @@ Each full pass attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB
 1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
 and 32 MiB. The primary V3 reference covers 1,249 queries.
 
+### Enabling saturated CRJ across the full corpus
+
+[Six later sweeps](../bench/results/wd-linux-crj-01/README.md) compared earlier stock (M),
+trial stock (N) and saturated CRJ (S). N and S used the same binary. Enabling CRJ with
+saturated meeting cut summed native time on 1,236 primary matches by 10.54% on Rust IDs
+and 11.47% on HTTP. Measured p95 increased by 0.72% and 2.51% respectively.
+
+![Four path queries supplied 89% of the saving on both interfaces. Each sweep retained 1,406 incomplete attempts.](../bench/results/wd-linux-crj-01/wdbench-full.svg)
+
+Removing the four leaves time ratios N/S of 1.013 on Rust IDs and 1.015 on HTTP.
+For M/S, HTTP reverses to 0.985. The [tables](../bench/results/wd-linux-crj-01/RESULTS.md)
+show the full failure counts. Incomplete requests accounted for over half the
+[driver-time saving](../bench/results/wd-linux-crj-01/SERVICE.md). A separate diagnostic
+observed eligible work on ten queries. Private traces recorded no saturation. Only the policy comparison
+uses the full roster. The [selected-query study](#opt-in-prices-for-shared-reads)
+addresses the narrower question of how two prices compare.
+
 ### Seven direction policies
 
 The [direction study](../bench/results/wd-directions-01/README.md) kept the binary fixed
