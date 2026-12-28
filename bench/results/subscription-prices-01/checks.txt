@@ -1,0 +1,8 @@
+small 1920 projections, 7782 schedules, 490 equivalence faces, 2015 extra proposals, 52500 price trials, 80 mixtures, 410 rays
+21 priced 16200 required -64 attainable -65 drop maxima [-64, -64, 1, -127, 8, -63]
+26 priced 18392 required -64 attainable -65 drop maxima [-64, 2, -118, 1]
+27 priced 17384 required 0 attainable None drop maxima [0]
+29 priced 15592 required 0 attainable None drop maxima [0]
+rejected 17 malformed or infeasible examples and preserved a loose zero-price case
+strict but insufficient 38 -1 -2
+64 slots, two all-dirty editions, supremum 424, feasible 426
