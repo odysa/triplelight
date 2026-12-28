@@ -79,6 +79,26 @@ of heuristic time to meeting time was 1.002 on those nine and [0.988 on all ten]
 in a post hoc check. Both are close to parity. This selected panel cannot predict performance
 across all 2,658 queries.
 
+### Capping the price of reuse
+
+When several searches share a posting, a price can stop rising after the last possible copy.
+Does that earlier cutoff improve response time? A [separate eight-policy study](../bench/results/wd-saturation-01/README.md)
+varied the cutoff while keeping the certified copy budget fixed in the primary comparison.
+All 2,560 requests matched their registered typed bag references. The frozen reference set
+uses Jena for `c2rpqs/234` and HDT for the other nine cases. A
+[later full-graph Jena check](../bench/results/wd-saturation-01/answers/README.md)
+confirmed all ten bags, including five earlier timeouts.
+
+![Cumulative divided by saturated policy time for ten WDBench path queries. Seven of eight blocks favor cumulative pricing on each Rust start. Removing query 143 reverses both HTTP means.](../bench/results/wd-saturation-01/figure/sat8-primary.svg)
+
+Summed Rust ID time with saturation was 3.04% higher after eviction and 2.86% higher on repeat,
+using geometric means over eight blocks. On HTTP it won five of eight blocks under
+each start condition, but the losses were larger. Removing `/143` reversed both HTTP
+averages. [The slower tail](../bench/results/wd-saturation-01/analysis/README.md#wall-throughput-and-tails)
+appears in all four comparisons. These ten queries had already reached the path operator.
+The arms occupied disjoint physical run positions. The differences are descriptive
+and give no estimate of savings across WDBench as a whole.
+
 ### Combined policies
 
 Two other comparisons varied several controls at once. Each ran its own P control.
@@ -138,6 +158,11 @@ Apache Jena ARQ 4.3.2 on these ten queries. The control and four of nine targets
 matched on the full mapped HDT graph. Five reached 900 seconds. On query-specific
 projections the control and all nine targets matched. The original timing cohorts,
 V3 grades and five full-graph timeouts are unchanged.
+A [second full-graph check](../bench/results/wd-saturation-01/answers/README.md)
+indexed all edges of seven predicates, kept HDT for other lookups and raised
+the time allowance to 1,800 seconds. The control and all nine targets matched,
+including the 709,993-row result for `/143`. The two changes make this an
+answer check. Their individual effects on runtime are unknown.
 
 The [Rust IDs study](../bench/results/wd-tape-01/README.md) varied response and recorder
 limits independently. Of 80 attempts, 76 matched the typed reference, 76 matched the

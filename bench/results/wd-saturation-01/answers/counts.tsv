@@ -1,0 +1,6 @@
+check	keys	rows	ids_cold	ids_repeat	http_cold	http_repeat
+earlier	5	21252	320	320	320	320
+indexed	10	732075	640	640	640	640
+additional	5	710823	320	320	320	320
+either	10	732075	640	640	640	640
+uncovered	0	0	0	0	0	0

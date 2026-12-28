@@ -181,3 +181,43 @@ def directions(results, table, read):
            "The ledger checks the published summaries and [figure](../experimental-evidence.md#seven-direction-policies). "
            "Use the [full replay](../../bench/results/wd-directions-01/replay.md) to check individual archives.")
     yield ""
+
+
+def _saturation_rows(summary):
+    selected = [r for r in summary if (r["control"], r["candidate"]) == ("4", "5")]
+    index = {(r["mode"], r["cache"]): r for r in selected}
+    modes = {"ids": "Embedded Rust IDs", "http": "HTTP"}
+    starts = {"cold": "after eviction", "repeat": "on repeat"}
+    if len(selected) != 4 or set(index) != {(m, s) for m in modes for s in starts}:
+        raise ValueError("saturation coverage")
+    for mode, api in modes.items():
+        for start, phase in starts.items():
+            row = index[mode, start]
+            yield [f"{api} {phase}", row["geomean"], row["drop_143"], f'{row["wins"]}/8']
+
+
+def saturation(results, table, read):
+    root = results / "wd-saturation-01"
+    order = read("wd-saturation-01/replay/order.json")
+    if order["primary"] != [4, 5] or len(order["block"]) != 8 or order["timing_slots"] != 2560:
+        raise ValueError("saturation registration")
+    tables = root / "analysis/tables"
+    _replay(root / "analysis/derive.py", root / "replay/data/sessions.jsonl", tables, "--check")
+    _replay(root / "answers/check.py")
+    yield "## Does saturation change measured response time?"
+    yield ""
+    yield ("[Eight policies](../../bench/results/wd-saturation-01/README.md) ran on ten path queries. "
+           "All 2,560 calls matched their registered references. "
+           "Arm 4 used cumulative reserve. Arm 5 saturated each posting at the same copy bound. "
+           "We divide arm 4's sum by arm 5's sum per block and take the geometric mean over "
+           "eight blocks. Above one favors arm 5.")
+    yield ""
+    yield from table("Interface and start/All ten/Omit query 143/Blocks won by arm 5 on all ten",
+                     _saturation_rows(_rows(tables / "summary.tsv")))
+    yield ("The omission is a sensitivity check. Each session started a fresh process. "
+           "Later calls in an evicted session could reuse pages. "
+           "The [analysis](../../bench/results/wd-saturation-01/analysis/README.md) includes "
+           "throughput, tails, memory and 4,480 comparisons. "
+           "A [separate Jena pass](../../bench/results/wd-saturation-01/answers/README.md) "
+           "confirmed all ten reference bags. The policies remain experimental.")
+    yield ""

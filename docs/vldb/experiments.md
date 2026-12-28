@@ -272,6 +272,19 @@ Ranges span the six alternatives minus the baseline within each interface. Negat
 
 Each setting ran once per interface, without a dispatch trace. The ledger checks the published summaries and [figure](../experimental-evidence.md#seven-direction-policies). Use the [full replay](../../bench/results/wd-directions-01/replay.md) to check individual archives.
 
+## Does saturation change measured response time?
+
+[Eight policies](../../bench/results/wd-saturation-01/README.md) ran on ten path queries. All 2,560 calls matched their registered references. Arm 4 used cumulative reserve. Arm 5 saturated each posting at the same copy bound. We divide arm 4's sum by arm 5's sum per block and take the geometric mean over eight blocks. Above one favors arm 5.
+
+| Interface and start | All ten | Omit query 143 | Blocks won by arm 5 on all ten |
+|---|---|---|---|
+| Embedded Rust IDs after eviction | 0.970519 | 0.966877 | 1/8 |
+| Embedded Rust IDs on repeat | 0.972201 | 0.982505 | 1/8 |
+| HTTP after eviction | 0.997560 | 1.001147 | 5/8 |
+| HTTP on repeat | 0.997336 | 1.001010 | 5/8 |
+
+The omission is a sensitivity check. Each session started a fresh process. Later calls in an evicted session could reuse pages. The [analysis](../../bench/results/wd-saturation-01/analysis/README.md) includes throughput, tails, memory and 4,480 comparisons. A [separate Jena pass](../../bench/results/wd-saturation-01/answers/README.md) confirmed all ten reference bags. The policies remain experimental.
+
 ## Source manifests
 
 | Campaign input | SHA-256 |
@@ -291,3 +304,4 @@ Each setting ran once per interface, without a dispatch trace. The ledger checks
 | [crj-corpus/summary.json](../../bench/results/crj-corpus/summary.json) | `0a6b3166f0e691b6ba06a88d427ccbc7ca7e1aaae7f5a4809f7dd851789eb7d6` |
 | [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |
 | [wd-directions-01/contrast.json](../../bench/results/wd-directions-01/contrast.json) | `9e3a6034ad834cb31f0f66c493a705c27ad6f179684a180e05f4166af7bf0b55` |
+| [wd-saturation-01/replay/order.json](../../bench/results/wd-saturation-01/replay/order.json) | `aa6b8f42f09ea2507d72840e26af44620508102b25d3426e0153e1724695abdd` |
