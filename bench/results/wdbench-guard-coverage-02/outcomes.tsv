@@ -1,0 +1,5 @@
+api	arm	gate_assigned	diagnostic_assigned	full_assigned	match	unverified	memory_limit	output_limit	timeout	unsupported_bnode	mismatch	error	oom
+ids	N	30	82	2658	1236	16	752	645	6	3	0	0	0
+ids	G	30	82	2658	1247	16	739	649	4	3	0	0	0
+http	N	30	82	2658	1236	16	753	646	4	3	0	0	0
+http	G	30	82	2658	1247	16	740	649	3	3	0	0	0

@@ -375,6 +375,21 @@ jobs:
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror test_replay.py
           python3 -IBS -Werror replay.py
+      - name: Compare WDBench coverage with reducers and check the separate response limit study
+        shell: bash
+        run: |
+          (cd bench/results/wdbench-guard-coverage-02
+           sha256sum -c SHA256SUMS
+           python3 -IBS -Werror test_replay.py
+           python3 -IBS -Werror replay.py --guard ../wdbench-guard-coverage-01
+           python3 -IBS -Werror replay.py --emit | cmp - summary.json)
+          cd bench/results/wdbench-guard-wide-01
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror test_replay.py
+          python3 -IBS -Werror replay.py
+      - name: Check how the preceding query changes WDBench probe latency
+        working-directory: bench/results/wdbench-path-reducers-03
+        run: bash replay.sh --pin 08b21d41acdfecfe1c254ea6606c64511b03cb1d18a616eea5aad22eb71d06cd
       - name: Replay the merged path reducers and short-control regressions
         working-directory: bench/results/wdbench-path-reducers-02
         run: bash check.sh
