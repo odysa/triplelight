@@ -5,18 +5,18 @@ cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 run() { "${PYTHON:-python3}" -IBS -Werror "$@"; }
-run verify.py data > "$tmp/report"
+run verify.py witnesses > "$tmp/report"
 cmp report.json "$tmp/report"
-run tests.py data > "$tmp/checks"
+run tests.py witnesses > "$tmp/checks"
 cmp checks.txt "$tmp/checks"
 run family/check.py
-run compare.py data report.json > "$tmp/ablation"
+run compare.py witnesses report.json > "$tmp/ablation"
 cmp ablations.json "$tmp/ablation"
 case "${1-}" in
     --search)
         run search.py "$tmp/regenerated"
         for name in prices search exclude mixtures; do
-            cmp "data/$name.jsonl" "$tmp/regenerated/$name.jsonl"
+            cmp "witnesses/$name.jsonl" "$tmp/regenerated/$name.jsonl"
         done
         ;;
     "") ;;

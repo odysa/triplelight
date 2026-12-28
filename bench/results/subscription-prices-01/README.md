@@ -42,11 +42,11 @@ specification. Their own expansion runs in [problem.py](problem.py).
 
 | What to verify | Evidence |
 | --- | --- |
-| Lower bound at a fixed vector | [Independent outgoing-stay calculation](direct.py) with [sparse prices](data/prices.jsonl) |
-| Impossibility of improving that bound with any other prices | [Mixtures of relaxed histories](data/mixtures.jsonl) or a single released feasible history |
-| Four strict inequalities at integer bounds | [Signed weights and parity sets](data/exclude.jsonl) |
+| Lower bound at a fixed vector | [Independent outgoing-stay calculation](direct.py) with [sparse prices](witnesses/prices.jsonl) |
+| Impossibility of improving that bound with any other prices | [Mixtures of relaxed histories](witnesses/mixtures.jsonl) or a single released feasible history |
+| Four strict inequalities at integer bounds | [Signed weights and parity sets](witnesses/exclude.jsonl) |
 | Capacity, bills, matching optima and per-roster failures of ordinary pricing | [Results](report.json) from [the verifier](verify.py) |
-| Price search, frozen vectors, changed masks and failed steps to reach exactness | [Trial ledger](data/search.jsonl) and [ablation sums](ablations.json) |
+| Price search, frozen vectors, changed masks and failed steps to reach exactness | [Trial ledger](witnesses/search.jsonl) and [ablation sums](ablations.json) |
 | Synthetic inputs, corrupted witnesses and removing individual tests | [Checks](checks.txt) and [code](tests.py) |
 
 The earlier solver could branch on a keep decision. Here the verifier
