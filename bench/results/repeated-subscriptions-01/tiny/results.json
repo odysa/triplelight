@@ -1,0 +1,672 @@
+{
+  "examples": [
+    {
+      "cuts": [
+        3
+      ],
+      "dirty": [
+        0
+      ],
+      "editions": [
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      "gap": 4,
+      "h": 1,
+      "k": 2,
+      "name": "identical equality",
+      "optimum": 8,
+      "reset": 12,
+      "w": 2
+    },
+    {
+      "cuts": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "dirty": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "editions": [
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      "gap": 20,
+      "h": 1,
+      "k": 2,
+      "name": "identical long",
+      "optimum": 16,
+      "reset": 36,
+      "w": 2
+    },
+    {
+      "cuts": [
+        3
+      ],
+      "dirty": [
+        0
+      ],
+      "editions": [
+        [
+          3,
+          3
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      "gap": 4,
+      "h": 1,
+      "k": 2,
+      "name": "different equality",
+      "optimum": 7,
+      "reset": 11,
+      "w": 2
+    },
+    {
+      "cuts": [
+        0
+      ],
+      "dirty": [
+        0
+      ],
+      "editions": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "gap": 0,
+      "h": 1,
+      "k": 1,
+      "name": "singleton tie",
+      "optimum": 4,
+      "reset": 4,
+      "w": 1
+    },
+    {
+      "cuts": [
+        3,
+        3,
+        3
+      ],
+      "dirty": [
+        0,
+        0,
+        0
+      ],
+      "editions": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "gap": 4,
+      "h": 1,
+      "k": 2,
+      "name": "singleton equality",
+      "optimum": 12,
+      "reset": 16,
+      "w": 2
+    },
+    {
+      "cuts": [
+        3,
+        3
+      ],
+      "dirty": [
+        0,
+        0
+      ],
+      "editions": [
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          1,
+          2
+        ],
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "gap": 5,
+      "h": 1,
+      "k": 2,
+      "name": "mixed equality",
+      "optimum": 10,
+      "reset": 15,
+      "w": 2
+    },
+    {
+      "cuts": [
+        1,
+        1
+      ],
+      "dirty": [
+        0,
+        0
+      ],
+      "editions": [
+        [
+          1,
+          1
+        ],
+        [],
+        [
+          1,
+          1
+        ]
+      ],
+      "gap": 1,
+      "h": 1,
+      "k": 1,
+      "name": "gap across empty edition",
+      "optimum": 5,
+      "reset": 6,
+      "w": 1
+    },
+    {
+      "cuts": [
+        0,
+        1
+      ],
+      "dirty": [
+        1,
+        0
+      ],
+      "editions": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "gap": 2,
+      "h": 1,
+      "k": 1,
+      "name": "dirty",
+      "optimum": 7,
+      "reset": 9,
+      "w": 1
+    },
+    {
+      "cuts": [
+        3
+      ],
+      "dirty": [
+        0
+      ],
+      "editions": [
+        [
+          3,
+          3
+        ],
+        [
+          3,
+          3
+        ]
+      ],
+      "gap": 3,
+      "h": 1,
+      "k": 2,
+      "name": "shared row",
+      "optimum": 7,
+      "reset": 10,
+      "w": 2
+    },
+    {
+      "cuts": [
+        15
+      ],
+      "dirty": [
+        0
+      ],
+      "editions": [
+        [
+          15,
+          15
+        ],
+        [
+          15,
+          15
+        ]
+      ],
+      "gap": 6,
+      "h": 2,
+      "k": 4,
+      "name": "row and column offers",
+      "optimum": 14,
+      "reset": 20,
+      "w": 2
+    },
+    {
+      "cuts": [
+        0
+      ],
+      "dirty": [
+        0
+      ],
+      "editions": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "gap": 0,
+      "h": 1,
+      "k": 0,
+      "name": "capacity zero",
+      "optimum": 8,
+      "reset": 8,
+      "w": 1
+    },
+    {
+      "cuts": [
+        0,
+        0
+      ],
+      "dirty": [
+        0,
+        0
+      ],
+      "editions": [
+        [],
+        [
+          0
+        ],
+        []
+      ],
+      "gap": 0,
+      "h": 1,
+      "k": 1,
+      "name": "empty",
+      "optimum": 0,
+      "reset": 0,
+      "w": 1
+    }
+  ],
+  "local_pairs": 120350,
+  "suites": [
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 13,
+          "improving": 0,
+          "m": 1,
+          "order": "arbitrary",
+          "perturbations": 0,
+          "positive": 12
+        },
+        {
+          "cases": 676,
+          "improving": 0,
+          "m": 2,
+          "order": "arbitrary",
+          "perturbations": 676,
+          "positive": 672
+        },
+        {
+          "cases": 35152,
+          "improving": 0,
+          "m": 3,
+          "order": "arbitrary",
+          "perturbations": 70304,
+          "positive": 35136
+        }
+      ],
+      "editions": 13,
+      "endpoint_pairs": 13,
+      "h": 1,
+      "k": 0,
+      "w": 2
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 13,
+          "improving": 0,
+          "m": 1,
+          "order": "arbitrary",
+          "perturbations": 0,
+          "positive": 12
+        },
+        {
+          "cases": 676,
+          "improving": 149,
+          "m": 2,
+          "order": "arbitrary",
+          "perturbations": 676,
+          "positive": 672
+        },
+        {
+          "cases": 35152,
+          "improving": 14400,
+          "m": 3,
+          "order": "arbitrary",
+          "perturbations": 70304,
+          "positive": 35136
+        }
+      ],
+      "editions": 13,
+      "endpoint_pairs": 105,
+      "h": 1,
+      "k": 1,
+      "w": 2
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 13,
+          "improving": 0,
+          "m": 1,
+          "order": "arbitrary",
+          "perturbations": 0,
+          "positive": 12
+        },
+        {
+          "cases": 676,
+          "improving": 175,
+          "m": 2,
+          "order": "arbitrary",
+          "perturbations": 676,
+          "positive": 672
+        },
+        {
+          "cases": 35152,
+          "improving": 16632,
+          "m": 3,
+          "order": "arbitrary",
+          "perturbations": 70304,
+          "positive": 35136
+        }
+      ],
+      "editions": 13,
+      "endpoint_pairs": 184,
+      "h": 1,
+      "k": 2,
+      "w": 2
+    },
+    {
+      "batch_limit": 3,
+      "checks": [
+        {
+          "cases": 160,
+          "improving": 0,
+          "m": 2,
+          "order": "same",
+          "perturbations": 160,
+          "positive": 156
+        },
+        {
+          "cases": 640,
+          "improving": 0,
+          "m": 3,
+          "order": "same",
+          "perturbations": 1280,
+          "positive": 624
+        },
+        {
+          "cases": 2560,
+          "improving": 0,
+          "m": 4,
+          "order": "same",
+          "perturbations": 7680,
+          "positive": 2496
+        }
+      ],
+      "editions": 40,
+      "endpoint_pairs": 40,
+      "h": 2,
+      "k": 0,
+      "w": 1
+    },
+    {
+      "batch_limit": 3,
+      "checks": [
+        {
+          "cases": 160,
+          "improving": 76,
+          "m": 2,
+          "order": "same",
+          "perturbations": 160,
+          "positive": 156
+        },
+        {
+          "cases": 640,
+          "improving": 454,
+          "m": 3,
+          "order": "same",
+          "perturbations": 1280,
+          "positive": 624
+        },
+        {
+          "cases": 2560,
+          "improving": 2086,
+          "m": 4,
+          "order": "same",
+          "perturbations": 7680,
+          "positive": 2496
+        }
+      ],
+      "editions": 40,
+      "endpoint_pairs": 344,
+      "h": 2,
+      "k": 1,
+      "w": 1
+    },
+    {
+      "batch_limit": 3,
+      "checks": [
+        {
+          "cases": 160,
+          "improving": 82,
+          "m": 2,
+          "order": "same",
+          "perturbations": 160,
+          "positive": 156
+        },
+        {
+          "cases": 640,
+          "improving": 484,
+          "m": 3,
+          "order": "same",
+          "perturbations": 1280,
+          "positive": 624
+        },
+        {
+          "cases": 2560,
+          "improving": 2165,
+          "m": 4,
+          "order": "same",
+          "perturbations": 7680,
+          "positive": 2496
+        }
+      ],
+      "editions": 40,
+      "endpoint_pairs": 608,
+      "h": 2,
+      "k": 2,
+      "w": 1
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 3856,
+          "improving": 0,
+          "m": 2,
+          "order": "same",
+          "perturbations": 7712,
+          "positive": 3840
+        }
+      ],
+      "editions": 241,
+      "endpoint_pairs": 241,
+      "h": 2,
+      "k": 0,
+      "w": 2
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 3856,
+          "improving": 1615,
+          "m": 2,
+          "order": "same",
+          "perturbations": 7712,
+          "positive": 3840
+        }
+      ],
+      "editions": 241,
+      "endpoint_pairs": 5113,
+      "h": 2,
+      "k": 1,
+      "w": 2
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 3856,
+          "improving": 1695,
+          "m": 2,
+          "order": "same",
+          "perturbations": 7712,
+          "positive": 3840
+        }
+      ],
+      "editions": 241,
+      "endpoint_pairs": 23083,
+      "h": 2,
+      "k": 2,
+      "w": 2
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 3856,
+          "improving": 1695,
+          "m": 2,
+          "order": "same",
+          "perturbations": 7712,
+          "positive": 3840
+        }
+      ],
+      "editions": 241,
+      "endpoint_pairs": 42347,
+      "h": 2,
+      "k": 3,
+      "w": 2
+    },
+    {
+      "batch_limit": 2,
+      "checks": [
+        {
+          "cases": 3856,
+          "improving": 1695,
+          "m": 2,
+          "order": "same",
+          "perturbations": 7712,
+          "positive": 3840
+        }
+      ],
+      "editions": 241,
+      "endpoint_pairs": 48272,
+      "h": 2,
+      "k": 4,
+      "w": 2
+    }
+  ],
+  "total_cases": 136883,
+  "total_perturbations": 278860
+}
