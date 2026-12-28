@@ -1,0 +1,4 @@
+from_ns	to_ns	choices	min_held_ns	pass_from_ns	pass_to_ns
+1	278250	DDID	1	1	278250
+278251	282293	DIID	1	278251	282293
+282294	-	DIII	1	282294	4503801

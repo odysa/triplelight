@@ -1,0 +1,74 @@
+{
+  "disjoint_copies": {
+    "H": 12,
+    "L": 3,
+    "distinct_round_totals": [
+      110,
+      133,
+      156,
+      179,
+      202,
+      225
+    ],
+    "n": 5,
+    "worst_interval_ratio_by_bits_read": [
+      "45/22",
+      "101/55",
+      "179/110",
+      "78/55",
+      "133/110",
+      "1"
+    ]
+  },
+  "four_switch_settings_checked": 512,
+  "invalid_inputs_rejected": 7,
+  "one_copy": [
+    {
+      "H": 3,
+      "L": 1,
+      "distinct_round_totals": [
+        7,
+        9
+      ],
+      "n": 1,
+      "worst_interval_ratio_by_bits_read": [
+        "9/7",
+        "1"
+      ]
+    },
+    {
+      "H": 64,
+      "L": 16,
+      "distinct_round_totals": [
+        113,
+        253
+      ],
+      "n": 1,
+      "worst_interval_ratio_by_bits_read": [
+        "253/113",
+        "1"
+      ]
+    },
+    {
+      "H": 128,
+      "L": 1,
+      "distinct_round_totals": [
+        132,
+        509
+      ],
+      "n": 1,
+      "worst_interval_ratio_by_bits_read": [
+        "509/132",
+        "1"
+      ]
+    }
+  ],
+  "oriented_rows_compared": 147712,
+  "parameter_pairs": 32,
+  "schema": "paired-uncertainty-v1",
+  "three_vertices": {
+    "matches_with_different_cost": 16,
+    "order_pair_checks": 184320,
+    "prior_history_matches": 2442
+  }
+}

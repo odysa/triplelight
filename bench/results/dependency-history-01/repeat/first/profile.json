@@ -1,0 +1,9 @@
+{
+  "platform": "darwin",
+  "portable": false,
+  "python": "3.12.12",
+  "workers": {
+    "embedded_bench": "6abbd686366041de634c444556c4d7d2ff605fb8aaaaa638f84e3d21b65e96ac",
+    "triplelight": "0f59174b81f3b25acd61b9735104595a0537146afed9cd88897b7803dd3ae276"
+  }
+}

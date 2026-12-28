@@ -637,6 +637,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Check dependency query variants and bounds on the cost of rewrites
+        run: bash bench/results/dependency-history-01/check.sh
       - name: Verify two PSO merge studies and their Rust ID and HTTP figures
         run: bash bench/results/merge-sip-01/check.sh
       - name: Replay six PSO placements with matched Rust and HTTP answers

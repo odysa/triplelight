@@ -1,0 +1,75 @@
+{
+  "examples": {
+    "columns": [
+      "given",
+      "reversed",
+      "color"
+    ],
+    "negativePath": {
+      "direct": [
+        2,
+        4,
+        2
+      ],
+      "meeting": [
+        2,
+        4,
+        2
+      ]
+    },
+    "pending16": [
+      [
+        0,
+        64,
+        32
+      ],
+      [
+        1,
+        62,
+        34
+      ],
+      [
+        4,
+        56,
+        40
+      ]
+    ],
+    "positiveStar": {
+      "direct": [
+        2,
+        4,
+        4
+      ],
+      "meeting": [
+        2,
+        4,
+        4
+      ]
+    },
+    "properMeeting": {
+      "direct": [
+        6,
+        8,
+        8
+      ],
+      "meeting": [
+        2,
+        4,
+        4
+      ]
+    }
+  },
+  "obstruction": {
+    "checks": 3120,
+    "commuting": 48,
+    "conflict": 780,
+    "diagonalConflict": 381
+  },
+  "products": 64,
+  "tests": {
+    "checks": 7168,
+    "equal": 3366,
+    "graphs": 528,
+    "sharp": 886
+  }
+}

@@ -25,6 +25,19 @@ a deterministic order. Blank nodes and RDF 1.2 terms need separate comparison ru
 The [earlier development tables](benchmarks-development.md) include policy-compatible answers
 under their own rules. Keep those separate from strict matches.
 
+## Can a developer ask about dependencies in either direction?
+
+[Reviewing dependency changes](../bench/results/dependency-history-01/)
+tests equivalent positive paths on 30 states from one project. On 37
+review panels the default direct spelling cost 2.069 times the inverse on
+repeat Rust IDs. With meeting CRJ the two timings were within 0.2% and
+their combined time fell by 38.8%. The repeat HTTP spelling ratio missed
+its 5% limit. The study preserves every delay, the stronger controls and
+the exact limits of pricing rewrites from previously observed work. A
+second acquisition passed both embedded conditions again. First-pass
+HTTP missed its held-out direction criterion. The joint test failed
+in both acquisitions.
+
 ## WDBench on Linux
 
 The [verified import](../bench/results/wd-linux-import-01/README.md) contains 1,253,567,798 triples.

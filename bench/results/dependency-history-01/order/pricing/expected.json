@@ -1,0 +1,51 @@
+{
+  "dag": [
+    {
+      "base": 4,
+      "extra": 1,
+      "high": 4,
+      "low": 3
+    },
+    {
+      "base": 6,
+      "extra": 2,
+      "high": 6,
+      "low": 4
+    },
+    {
+      "base": 14,
+      "extra": 6,
+      "high": 14,
+      "low": 8
+    },
+    {
+      "base": 62,
+      "extra": 30,
+      "high": 62,
+      "low": 32
+    },
+    {
+      "base": 254,
+      "extra": 126,
+      "high": 254,
+      "low": 128
+    }
+  ],
+  "graphs": {
+    "better": 9973,
+    "complete_inside": 36853,
+    "needed_for_cost": 15173,
+    "outside": 31312,
+    "price_exact": 43383,
+    "sharp_lower": 348,
+    "sharp_upper": 9965,
+    "trials": 55296,
+    "two": 1248,
+    "worse": 9973
+  },
+  "staircases": {
+    "affected": 18036,
+    "cap_changes": 42560,
+    "start_changes": 170240
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "sameGraphChecks": 216,
+  "fixedCounterexample": 32,
+  "projection": {
+    "h": 5,
+    "raw": [
+      10,
+      6
+    ],
+    "projected": [
+      2,
+      2
+    ]
+  },
+  "separation": {
+    "orderedComparisons": 1656,
+    "conflicts": 1560,
+    "commuting": 96,
+    "diagonal": 780,
+    "commonTarget": 780,
+    "checks": 37440
+  },
+  "dense": {
+    "pivots": 25,
+    "maxNuisance": 7,
+    "h": 9,
+    "checks": 300
+  },
+  "online": {
+    "gadgets": 4,
+    "runs": 1944,
+    "columns": [
+      "B",
+      "minBadWork",
+      "maxGoodWork"
+    ],
+    "bounds": [
+      [
+        0,
+        16,
+        8
+      ],
+      [
+        1,
+        14,
+        10
+      ],
+      [
+        2,
+        12,
+        12
+      ],
+      [
+        3,
+        10,
+        14
+      ],
+      [
+        4,
+        8,
+        16
+      ]
+    ]
+  },
+  "commuting": 6144,
+  "fixedDomain": [
+    {
+      "mixed": false,
+      "ties": 20,
+      "belowTwo": 242
+    },
+    {
+      "mixed": true,
+      "ties": 26,
+      "belowTwo": 254
+    }
+  ]
+}
