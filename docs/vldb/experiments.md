@@ -285,6 +285,21 @@ Each setting ran once per interface, without a dispatch trace. The ledger checks
 
 The omission is a sensitivity check. Each session started a fresh process. Later calls in an evicted session could reuse pages. The [analysis](../../bench/results/wd-saturation-01/analysis/README.md) includes throughput, tails, memory and 4,480 comparisons. A [separate Jena pass](../../bench/results/wd-saturation-01/answers/README.md) confirmed all ten reference bags. The policies remain experimental.
 
+## Skipping PSO blocks during a merge join
+
+[Two synthetic acquisitions](../../bench/results/merge-sip-01/README.md) each verified 864 calls. Each ratio divides the sum of 24 off times by the sum with fence filtering requested in the same binary. Above one favors filtering. First follows worker startup without eviction. Repeat uses the same worker and rotation.
+
+| Acquisition | Layout | Rust ID first | Rust ID repeat | HTTP first | HTTP repeat |
+|---|---|---|---|---|---|
+| Original | skew | 1.3917 | 1.5330 | 1.1113 | 1.0060 |
+| Original | dense | 0.9992 | 0.9697 | 0.9650 | 0.9746 |
+| Original | mixture | 1.0323 | 0.9573 | 0.9771 | 1.0112 |
+| Rerun | skew | 1.3736 | 1.5843 | 1.0719 | 1.0708 |
+| Rerun | dense | 1.0234 | 0.9594 | 1.0086 | 0.9812 |
+| Rerun | mixture | 0.9740 | 1.0039 | 1.0361 | 0.9813 |
+
+The skewed layout improved in both acquisitions. Its repeat HTTP maximum rose both times. Repeat time on dense data increased on both interfaces. Separate EXPLAIN calls reported skipped blocks only on skew. The [request tails](../../bench/results/merge-sip-01/calls.tsv) and [worker costs](../../bench/results/merge-sip-01/workers.tsv) use different clocks.
+
 ## Source manifests
 
 | Campaign input | SHA-256 |
@@ -305,3 +320,5 @@ The omission is a sensitivity check. Each session started a fresh process. Later
 | [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |
 | [wd-directions-01/contrast.json](../../bench/results/wd-directions-01/contrast.json) | `9e3a6034ad834cb31f0f66c493a705c27ad6f179684a180e05f4166af7bf0b55` |
 | [wd-saturation-01/replay/order.json](../../bench/results/wd-saturation-01/replay/order.json) | `aa6b8f42f09ea2507d72840e26af44620508102b25d3426e0153e1724695abdd` |
+| [merge-sip-01/ledger.json](../../bench/results/merge-sip-01/ledger.json) | `b0ec1b27ae65245cb543b15d6f8d7ce1001c8b5c1f7a67814e3507887621b754` |
+| [merge-sip-01/repeat-ledger.json](../../bench/results/merge-sip-01/repeat-ledger.json) | `673159c1d9407f5c26be2a921be7b054fd0d797edc054c71be525897adac9e5b` |

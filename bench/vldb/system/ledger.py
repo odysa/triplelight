@@ -455,6 +455,7 @@ def ledger():
     yield from subgroup(read("crj-corpus/extensions/summary.json"))
     yield from recent.directions(RESULTS, table, read)
     yield from recent.saturation(RESULTS, table, read)
+    yield from recent.merge_sip(RESULTS, table, read)
     yield "## Source manifests"
     yield ""
     yield from table("Campaign input/SHA-256", [[f"[{name}](../../bench/results/{name})", f"`{digest}`"]

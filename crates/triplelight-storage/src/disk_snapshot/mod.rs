@@ -836,6 +836,11 @@ impl Snapshot for DiskSnapshot {
             (Err(e), _) | (_, Err(e)) => Box::new(std::iter::once(Err(e))),
         }
     }
+    fn scan_subject_candidates(
+        &self, predicate: TermId, subjects: &mut dyn Iterator<Item = TermId>,
+    ) -> Option<triplelight_core::storage::SubjectScan<'_>> {
+        self.kept(Perm::Pso)?.scan_subject_candidates(predicate, subjects)
+    }
     /// From the always-kept order that shares `perm`'s first column (SPO, PSO or OSP), block-parallel.
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> {
         let kept = match perm { Perm::Spo | Perm::Sop => Perm::Spo, Perm::Pso | Perm::Pos => Perm::Pso, Perm::Osp | Perm::Ops => Perm::Osp };

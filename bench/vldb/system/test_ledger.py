@@ -183,3 +183,13 @@ class RecentLedger(unittest.TestCase):
         for bad in [summary + [first], [r for r in summary if r is not first]]:
             with self.assertRaisesRegex(ValueError, "saturation coverage"):
                 list(recent._saturation_rows(bad))
+
+    def test_merge_filter_requires_two_complete_acquisitions(self):
+        calls = recent._rows(ledger.RESULTS / "merge-sip-01/calls.tsv")
+        results = list(recent._merge_sip_rows(calls))
+        self.assertEqual(len(results), 6)
+        self.assertEqual(results[0], ["Original", "skew", "1.3917", "1.5330", "1.1113", "1.0060"])
+        self.assertEqual(results[3], ["Rerun", "skew", "1.3736", "1.5843", "1.0719", "1.0708"])
+        for bad in (calls[1:], calls + calls[:1], [dict(calls[0], n="23"), *calls[1:]]):
+            with self.assertRaisesRegex(ValueError, "merge filter coverage"):
+                list(recent._merge_sip_rows(bad))

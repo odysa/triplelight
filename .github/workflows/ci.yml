@@ -621,6 +621,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify two PSO merge studies and their Rust ID and HTTP figures
+        run: bash bench/results/merge-sip-01/check.sh
       - name: Select the repository toolchain for physical access tests
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2

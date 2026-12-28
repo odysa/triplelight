@@ -154,6 +154,9 @@ operators and storage prototypes. Each report identifies its queries, comparison
   and [omitting one query](bench/results/wd-saturation-01/figure/sat8-primary.svg) reversed the sign.
 - [Expanded controls](docs/experimental-evidence.md#combined-policies) recovered seven more answers
   per interface in a separate study. Median and p99 rose on the shared matches.
+- In [two synthetic merge studies](docs/experimental-evidence.md#skipping-pso-blocks-during-merge-joins),
+  skipping blocks on a skewed predicate cut repeated Rust ID time by 35% and 37%.
+  Dense repeats slowed on both interfaces. The filter remains opt-in.
 - [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
   with 4,192 successful calls linked to typed summaries across two Rust result modes and HTTP.
 - [Reader costs on ranked triples](docs/experimental-evidence.md#reader-costs-on-ranked-triples)

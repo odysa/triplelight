@@ -132,6 +132,35 @@ fn cursor_keeps_ordered_runs_and_defers_late_disorder_to_sort() {
     }
 }
 
+// A cancelled merge must not open a positioned stream. Triples inherits
+// scan_from_by_scan, which calls scan eagerly, even before the first pull.
+// POS is a negative control because subject pruning only applies to PSO.
+#[test]
+fn cancelled_merge_does_not_open_either_positioned_order() {
+    let rows: Vec<_> = (1..=MERGE_MIN_ROWS as u64)
+        .flat_map(|k| [TermId(k), UNBOUND])
+        .collect();
+    for pat in [
+        [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Var(1)],
+        [Slot::Var(1), Slot::Const(Some(TermId(1000))), Slot::Var(0)],
+    ] {
+        let snap = Triples::new(&[[1, 1000, 10]]);
+        let stop = crate::Interrupt::new();
+        let bgp = Bgp {
+            snap: &snap, w: 2, ranges: None, sorted_probe: false,
+            interrupt: Some(&stop), budget: None,
+        };
+        assert_eq!(bgp.extend_merge(&pat, &rows).unwrap().len(), 2);
+        assert_eq!(snap.scans.swap(0, AtomicOrdering::Relaxed), 1);
+        stop.cancel();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            bgp.extend_merge(&pat, &rows)
+        }));
+        assert!(result.unwrap_err().is::<crate::Interrupted>());
+        assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 0);
+    }
+}
+
 /// The merge join over key-sorted rows equals the probe join row for row: duplicate keys, keys without matches,
 /// keys past the last index key, morsel boundaries inside a key's run, the key as subject or as object.
 #[test]

@@ -1,5 +1,7 @@
 mod term_extensions;
 mod scope;
+#[cfg(unix)]
+mod merge_sip;
 
 use triplelight::exec::{query, QueryResult};
 use triplelight::storage::MemorySnapshot;

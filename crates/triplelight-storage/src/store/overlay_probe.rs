@@ -1,39 +1,58 @@
-//! Reuse a base probe only where a frozen overlay left the prefix intact.
-//! Changed tails use the merged snapshot and can decline fused access.
+//! Direct base access is valid only on ranges left intact by this overlay.
+//! A scan declares one range up front. A probe can switch ranges on each call.
 
-use super::Delta;
+use super::{Delta, Overlay, slot, untouched};
 use crate::model::{Perm, TermId};
 use crate::{Probe, Snapshot, StorageError};
 use triplelight_core::storage::FrameAccess;
 
-/// A probe can cross prefix boundaries. Only a completely unchanged
-/// order may use a base frame directly or reserve retained frame memory.
-/// With edits, one merged cursor controls both kinds of request.
-pub(super) fn open<'a>(
-    view: &'a dyn Snapshot,
-    base: &'a dyn Snapshot,
-    delta: &'a Delta,
-    perm: Perm,
-    frame: Option<(FrameAccess, &mut dyn FnMut(usize) -> bool)>,
-) -> Box<dyn Probe + 'a> {
-    if delta.untouched(perm, &[]) {
-        return match frame {
-            Some((access, reserve)) => base.frame_probe(perm, access, reserve),
-            None => base.probe(perm),
-        };
+impl Delta {
+    /// Every order describes the same updates. The whole order is
+    /// eligible only when there are no pending changes.
+    fn leaves_intact(&self, perm: Perm, prefix: &[TermId]) -> bool {
+        if prefix.len() > 3 {
+            return false;
+        }
+        if self.is_empty() {
+            return true;
+        }
+        let i = slot(perm);
+        !prefix.is_empty() && untouched(&self.adds[i], &self.dels[i], prefix)
     }
-    Box::new(OverlayProbe {
-        view,
-        perm,
-        delta,
-        base: base.probe(perm),
-    })
+}
+
+impl Overlay {
+    /// Metadata and data must describe the same range (#111).
+    pub(super) fn base_for_prefix(&self, perm: Perm, prefix: &[TermId]) -> Option<&dyn Snapshot> {
+        self.delta.leaves_intact(perm, prefix).then_some(&*self.base)
+    }
+
+    /// A probe may reserve retained frame memory only for a clean order.
+    /// Otherwise check each prefix against this same snapshot.
+    pub(super) fn open_probe(
+        &self,
+        perm: Perm,
+        frame: Option<(FrameAccess, &mut dyn FnMut(usize) -> bool)>,
+    ) -> Box<dyn Probe + '_> {
+        if let Some(base) = self.base_for_prefix(perm, &[]) {
+            return match frame {
+                Some((access, reserve)) => base.frame_probe(perm, access, reserve),
+                None => base.probe(perm),
+            };
+        }
+        Box::new(OverlayProbe {
+            view: self,
+            delta: &self.delta,
+            perm,
+            base: self.base.probe(perm),
+        })
+    }
 }
 
 struct OverlayProbe<'a> {
     view: &'a dyn Snapshot,
-    perm: Perm,
     delta: &'a Delta,
+    perm: Perm,
     base: Box<dyn Probe + 'a>,
 }
 
@@ -43,7 +62,7 @@ impl Probe for OverlayProbe<'_> {
         prefix: &[TermId; 2],
         emit: &mut dyn FnMut(TermId),
     ) -> Result<(), StorageError> {
-        if self.delta.untouched(self.perm, prefix) {
+        if self.delta.leaves_intact(self.perm, prefix) {
             return self.base.visit(prefix, emit);
         }
         for batch in self.view.scan(self.perm, prefix) {
@@ -59,7 +78,7 @@ impl Probe for OverlayProbe<'_> {
         limit: usize,
         out: &mut Vec<TermId>,
     ) -> Result<bool, StorageError> {
-        if self.delta.untouched(self.perm, prefix) {
+        if self.delta.leaves_intact(self.perm, prefix) {
             return self.base.collect_tail(prefix, limit, out);
         }
         out.clear();
@@ -75,7 +94,7 @@ impl Probe for OverlayProbe<'_> {
         keys: &[TermId],
         emit: &mut dyn FnMut(TermId),
     ) -> Result<bool, StorageError> {
-        if !self.delta.untouched(self.perm, prefix) {
+        if !self.delta.leaves_intact(self.perm, prefix) {
             return Ok(false);
         }
         self.base.intersect_tail(prefix, keys, emit)
