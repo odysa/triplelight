@@ -307,6 +307,17 @@ share binaries and used no page eviction. See the [original analysis](../bench/r
 and [rerun](../bench/results/merge-sip-01/REPEAT.md) for tails, throughput,
 memory and order effects. The filter stays off by default.
 
+A [placement experiment](../bench/results/merge-placement-01/README.md)
+then moved only irrelevant rows. With the filter requested, all 96 admitted
+block comparisons improved relative to the same build with the switch unset.
+Paired ratios ranged from 0.558 to 0.639 on Rust IDs and 0.865 to 0.898 on
+HTTP. Skipping 398 instead of 348 logical blocks improved six of eight
+comparisons. On the alternating layout the filter declined and the request
+lost 32 of 48 blocks. All 1,728 timed answers matched. The
+[per-call summaries](../bench/results/merge-placement-01/calls.tsv) and
+[paired results](../bench/results/merge-placement-01/pairs.tsv) include
+the 23 slower calls out of 384 on admitted layouts and the rejected cases.
+
 ## Storage and construction
 
 - [Successor search after durable updates](../bench/results/wal-successors-01/README.md)
