@@ -1,0 +1,13 @@
+phase	policy	api	match	unverified	incomplete	matched_rows	typed_with_blanks	segments	byte_stops	peak_mib_ceil	max_events	oom	oom_kill
+gate	N	ids	13	0	17	65701	0	1	0	6013	0	0	0
+gate	V	ids	14	0	16	65701	0	1	0	6092	0	0	0
+gate	V	http	14	0	16	65701	0	8	7	6214	0	0	0
+gate	N	http	13	0	17	65701	0	8	7	6227	0	0	0
+diagnostic	N	ids	37	7	38	211752	7	1	0	12288	512	0	0
+diagnostic	V	ids	48	7	27	230856	7	1	0	12288	708	0	0
+diagnostic	V	http	48	7	27	230856	7	17	16	8254	0	0	0
+diagnostic	N	http	37	7	38	211752	7	14	13	8166	0	0	0
+full	N	ids	1236	16	1406	9338171	41	1	0	12288	188576	0	0
+full	V	ids	1247	16	1395	9357275	41	1	0	12288	189686	0	0
+full	V	http	1247	16	1395	9357275	41	534	533	10340	0	0	0
+full	N	http	1236	16	1406	9338171	41	531	530	8930	0	0	0
