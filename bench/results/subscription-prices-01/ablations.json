@@ -1,0 +1,55 @@
+{
+  "cells": 601,
+  "distinct": 231,
+  "moves": [
+    [
+      22,
+      {
+        "after": 8536,
+        "before": 8532,
+        "direction": [
+          [
+            39,
+            2
+          ],
+          [
+            49,
+            -1
+          ],
+          [
+            68,
+            -1
+          ],
+          [
+            131,
+            2
+          ]
+        ],
+        "step": 2
+      }
+    ]
+  ],
+  "upper_on_savings": {
+    "clean": {
+      "boundary": 2841,
+      "eight": 2522,
+      "one": 2651,
+      "shift": 2471,
+      "start": 3433
+    },
+    "frozen": {
+      "boundary": 1568,
+      "eight": 813,
+      "one": 773,
+      "shift": 744,
+      "start": 244
+    },
+    "refit": {
+      "boundary": 244,
+      "eight": 199,
+      "one": 209,
+      "shift": 197,
+      "start": 244
+    }
+  }
+}

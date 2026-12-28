@@ -369,6 +369,11 @@ jobs:
           cd bench/results/repeated-subscriptions-01
           sha256sum -c SHA256SUMS
           bash replay.sh
+      - name: Check optimal slot prices and integer reachability schedules
+        run: |
+          cd bench/results/subscription-prices-01
+          sha256sum -c SHA256SUMS
+          sh replay.sh --search
       - name: Replay WDBench guard coverage and refusal transitions
         run: |
           cd bench/results/wdbench-guard-coverage-01

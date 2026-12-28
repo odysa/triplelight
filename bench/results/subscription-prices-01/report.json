@@ -1,0 +1,826 @@
+{
+  "rows": [
+    {
+      "ceiling": 532,
+      "certified": 532,
+      "changed": 119,
+      "index": 0,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 4256,
+      "relaxed_peak": 11,
+      "requests": 364,
+      "reset": 534,
+      "schedule": {
+        "cost": 532,
+        "hits": 123,
+        "peak": 11,
+        "service": 482,
+        "validation": 1,
+        "writes": 49
+      }
+    },
+    {
+      "ceiling": 552,
+      "certified": 552,
+      "changed": 122,
+      "index": 1,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 4416,
+      "relaxed_peak": 15,
+      "requests": 390,
+      "reset": 554,
+      "schedule": {
+        "cost": 552,
+        "hits": 143,
+        "peak": 15,
+        "service": 494,
+        "validation": 1,
+        "writes": 57
+      }
+    },
+    {
+      "ceiling": 404,
+      "certified": 404,
+      "changed": 95,
+      "index": 2,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 3232,
+      "relaxed_peak": 3,
+      "requests": 214,
+      "reset": 404,
+      "schedule": {
+        "cost": 404,
+        "hits": 24,
+        "peak": 3,
+        "service": 380,
+        "validation": 0,
+        "writes": 24
+      }
+    },
+    {
+      "ceiling": 402,
+      "certified": 402,
+      "changed": 95,
+      "index": 3,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 3216,
+      "relaxed_peak": 2,
+      "requests": 212,
+      "reset": 402,
+      "schedule": {
+        "cost": 402,
+        "hits": 22,
+        "peak": 2,
+        "service": 380,
+        "validation": 0,
+        "writes": 22
+      }
+    },
+    {
+      "ceiling": 574,
+      "certified": 574,
+      "changed": 129,
+      "index": 4,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 4592,
+      "relaxed_peak": 14,
+      "requests": 466,
+      "reset": 574,
+      "schedule": {
+        "cost": 574,
+        "hits": 208,
+        "peak": 14,
+        "service": 516,
+        "validation": 0,
+        "writes": 58
+      }
+    },
+    {
+      "ceiling": 572,
+      "certified": 572,
+      "changed": 128,
+      "index": 5,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 4576,
+      "relaxed_peak": 13,
+      "requests": 466,
+      "reset": 572,
+      "schedule": {
+        "cost": 572,
+        "hits": 210,
+        "peak": 13,
+        "service": 512,
+        "validation": 0,
+        "writes": 60
+      }
+    },
+    {
+      "ceiling": 800,
+      "certified": 800,
+      "changed": 172,
+      "index": 6,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 6400,
+      "relaxed_peak": 29,
+      "requests": 604,
+      "reset": 802,
+      "schedule": {
+        "cost": 800,
+        "hits": 257,
+        "peak": 29,
+        "service": 694,
+        "validation": 1,
+        "writes": 105
+      }
+    },
+    {
+      "ceiling": 764,
+      "certified": 764,
+      "changed": 164,
+      "index": 7,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 6112,
+      "relaxed_peak": 27,
+      "requests": 592,
+      "reset": 766,
+      "schedule": {
+        "cost": 764,
+        "hits": 261,
+        "peak": 27,
+        "service": 662,
+        "validation": 1,
+        "writes": 101
+      }
+    },
+    {
+      "ceiling": 398,
+      "certified": 398,
+      "changed": 94,
+      "index": 8,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 3184,
+      "relaxed_peak": 2,
+      "requests": 210,
+      "reset": 398,
+      "schedule": {
+        "cost": 398,
+        "hits": 22,
+        "peak": 2,
+        "service": 376,
+        "validation": 0,
+        "writes": 22
+      }
+    },
+    {
+      "ceiling": 402,
+      "certified": 402,
+      "changed": 94,
+      "index": 9,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 3216,
+      "relaxed_peak": 4,
+      "requests": 214,
+      "reset": 402,
+      "schedule": {
+        "cost": 402,
+        "hits": 26,
+        "peak": 4,
+        "service": 376,
+        "validation": 0,
+        "writes": 26
+      }
+    },
+    {
+      "ceiling": 1592,
+      "certified": 1592,
+      "changed": 291,
+      "index": 10,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 12736,
+      "relaxed_peak": 64,
+      "requests": 1758,
+      "reset": 1592,
+      "schedule": {
+        "cost": 1592,
+        "hits": 1077,
+        "peak": 64,
+        "service": 1362,
+        "validation": 0,
+        "writes": 230
+      }
+    },
+    {
+      "ceiling": 1592,
+      "certified": 1592,
+      "changed": 291,
+      "index": 11,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 12736,
+      "relaxed_peak": 64,
+      "requests": 1758,
+      "reset": 1592,
+      "schedule": {
+        "cost": 1592,
+        "hits": 1077,
+        "peak": 64,
+        "service": 1362,
+        "validation": 0,
+        "writes": 230
+      }
+    },
+    {
+      "ceiling": 1848,
+      "certified": 1848,
+      "changed": 342,
+      "index": 12,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 14784,
+      "relaxed_peak": 64,
+      "requests": 2064,
+      "reset": 1848,
+      "schedule": {
+        "cost": 1848,
+        "hits": 1264,
+        "peak": 64,
+        "service": 1600,
+        "validation": 0,
+        "writes": 248
+      }
+    },
+    {
+      "ceiling": 1784,
+      "certified": 1784,
+      "changed": 338,
+      "index": 13,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 14272,
+      "relaxed_peak": 64,
+      "requests": 1988,
+      "reset": 1784,
+      "schedule": {
+        "cost": 1784,
+        "hits": 1216,
+        "peak": 64,
+        "service": 1544,
+        "validation": 0,
+        "writes": 240
+      }
+    },
+    {
+      "ceiling": 2232,
+      "certified": 2232,
+      "changed": 389,
+      "index": 14,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 17856,
+      "relaxed_peak": 64,
+      "requests": 2590,
+      "reset": 2232,
+      "schedule": {
+        "cost": 2232,
+        "hits": 1628,
+        "peak": 64,
+        "service": 1924,
+        "validation": 0,
+        "writes": 308
+      }
+    },
+    {
+      "ceiling": 2262,
+      "certified": 2262,
+      "changed": 394,
+      "index": 15,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 18096,
+      "relaxed_peak": 64,
+      "requests": 2666,
+      "reset": 2262,
+      "schedule": {
+        "cost": 2262,
+        "hits": 1692,
+        "peak": 64,
+        "service": 1948,
+        "validation": 0,
+        "writes": 314
+      }
+    },
+    {
+      "ceiling": 1660,
+      "certified": 1660,
+      "changed": 318,
+      "index": 16,
+      "paths": 1,
+      "price_count": 4,
+      "priced": 13280,
+      "relaxed_peak": 64,
+      "requests": 1846,
+      "reset": 1660,
+      "schedule": {
+        "cost": 1660,
+        "hits": 1127,
+        "peak": 64,
+        "service": 1438,
+        "validation": 0,
+        "writes": 222
+      }
+    },
+    {
+      "ceiling": 1678,
+      "certified": 1678,
+      "changed": 321,
+      "index": 17,
+      "paths": 1,
+      "price_count": 4,
+      "priced": 13424,
+      "relaxed_peak": 64,
+      "requests": 1876,
+      "reset": 1678,
+      "schedule": {
+        "cost": 1678,
+        "hits": 1148,
+        "peak": 64,
+        "service": 1456,
+        "validation": 0,
+        "writes": 222
+      }
+    },
+    {
+      "ceiling": 1872,
+      "certified": 1872,
+      "changed": 350,
+      "index": 18,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 14976,
+      "relaxed_peak": 64,
+      "requests": 2060,
+      "reset": 1872,
+      "schedule": {
+        "cost": 1872,
+        "hits": 1246,
+        "peak": 64,
+        "service": 1628,
+        "validation": 0,
+        "writes": 244
+      }
+    },
+    {
+      "ceiling": 1844,
+      "certified": 1844,
+      "changed": 347,
+      "index": 19,
+      "paths": 1,
+      "price_count": 6,
+      "priced": 14752,
+      "relaxed_peak": 64,
+      "requests": 2066,
+      "reset": 1844,
+      "schedule": {
+        "cost": 1844,
+        "hits": 1259,
+        "peak": 64,
+        "service": 1614,
+        "validation": 0,
+        "writes": 230
+      }
+    },
+    {
+      "ceiling": 1764,
+      "certified": 1764,
+      "changed": 266,
+      "index": 20,
+      "paths": 2,
+      "price_count": 10,
+      "priced": 14108,
+      "relaxed_peak": 67,
+      "requests": 2876,
+      "reset": 1768,
+      "schedule": {
+        "cost": 1764,
+        "hits": 1919,
+        "peak": 64,
+        "service": 1471,
+        "validation": 4,
+        "writes": 289
+      }
+    },
+    {
+      "ceiling": 2025,
+      "certified": 2026,
+      "changed": 291,
+      "index": 21,
+      "maximum": -65,
+      "paths": 2,
+      "price_count": 9,
+      "priced": 16200,
+      "relaxed_peak": 65,
+      "requests": 3138,
+      "required": -64,
+      "reset": 2030,
+      "schedule": {
+        "cost": 2026,
+        "hits": 2050,
+        "peak": 64,
+        "service": 1679,
+        "validation": 4,
+        "writes": 343
+      }
+    },
+    {
+      "ceiling": 1067,
+      "certified": 1067,
+      "changed": 163,
+      "index": 22,
+      "paths": 2,
+      "price_count": 3,
+      "priced": 8536,
+      "relaxed_peak": 67,
+      "requests": 1638,
+      "reset": 1110,
+      "schedule": {
+        "cost": 1067,
+        "hits": 1113,
+        "peak": 64,
+        "service": 831,
+        "validation": 37,
+        "writes": 199
+      }
+    },
+    {
+      "ceiling": 1330,
+      "certified": 1330,
+      "changed": 207,
+      "index": 23,
+      "paths": 2,
+      "price_count": 2,
+      "priced": 10636,
+      "relaxed_peak": 65,
+      "requests": 1922,
+      "reset": 1364,
+      "schedule": {
+        "cost": 1330,
+        "hits": 1220,
+        "peak": 64,
+        "service": 1096,
+        "validation": 34,
+        "writes": 200
+      }
+    },
+    {
+      "ceiling": 1034,
+      "certified": 1034,
+      "changed": 160,
+      "index": 24,
+      "paths": 1,
+      "price_count": 1,
+      "priced": 8272,
+      "relaxed_peak": 64,
+      "requests": 1072,
+      "reset": 1078,
+      "schedule": {
+        "cost": 1034,
+        "hits": 561,
+        "peak": 64,
+        "service": 807,
+        "validation": 44,
+        "writes": 183
+      }
+    },
+    {
+      "ceiling": 741,
+      "certified": 741,
+      "changed": 115,
+      "index": 25,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 5928,
+      "relaxed_peak": 52,
+      "requests": 750,
+      "reset": 776,
+      "schedule": {
+        "cost": 741,
+        "hits": 374,
+        "peak": 52,
+        "service": 597,
+        "validation": 28,
+        "writes": 116
+      }
+    },
+    {
+      "ceiling": 2299,
+      "certified": 2300,
+      "changed": 375,
+      "index": 26,
+      "maximum": -65,
+      "paths": 2,
+      "price_count": 12,
+      "priced": 18392,
+      "relaxed_peak": 68,
+      "requests": 3604,
+      "required": -64,
+      "reset": 2300,
+      "schedule": {
+        "cost": 2300,
+        "hits": 2363,
+        "peak": 64,
+        "service": 1924,
+        "validation": 2,
+        "writes": 374
+      }
+    },
+    {
+      "ceiling": 2173,
+      "certified": 2174,
+      "changed": 352,
+      "index": 27,
+      "maximum": null,
+      "paths": 2,
+      "price_count": 9,
+      "priced": 17384,
+      "relaxed_peak": 67,
+      "requests": 3558,
+      "required": 0,
+      "reset": 2176,
+      "schedule": {
+        "cost": 2174,
+        "hits": 2394,
+        "peak": 64,
+        "service": 1788,
+        "validation": 4,
+        "writes": 382
+      }
+    },
+    {
+      "ceiling": 1827,
+      "certified": 1827,
+      "changed": 286,
+      "index": 28,
+      "paths": 3,
+      "price_count": 7,
+      "priced": 14610,
+      "relaxed_peak": 66,
+      "requests": 2524,
+      "reset": 1842,
+      "schedule": {
+        "cost": 1827,
+        "hits": 1545,
+        "peak": 64,
+        "service": 1514,
+        "validation": 15,
+        "writes": 298
+      }
+    },
+    {
+      "ceiling": 1949,
+      "certified": 1950,
+      "changed": 304,
+      "index": 29,
+      "maximum": null,
+      "paths": 2,
+      "price_count": 9,
+      "priced": 15592,
+      "relaxed_peak": 66,
+      "requests": 2748,
+      "required": 0,
+      "reset": 1954,
+      "schedule": {
+        "cost": 1950,
+        "hits": 1707,
+        "peak": 64,
+        "service": 1603,
+        "validation": 9,
+        "writes": 338
+      }
+    },
+    {
+      "ceiling": 40,
+      "certified": 40,
+      "changed": 19,
+      "index": 30,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 320,
+      "relaxed_peak": 0,
+      "requests": 38,
+      "reset": 40,
+      "schedule": {
+        "cost": 40,
+        "hits": 0,
+        "peak": 0,
+        "service": 40,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 40,
+      "certified": 40,
+      "changed": 19,
+      "index": 31,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 320,
+      "relaxed_peak": 0,
+      "requests": 38,
+      "reset": 40,
+      "schedule": {
+        "cost": 40,
+        "hits": 0,
+        "peak": 0,
+        "service": 40,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 50,
+      "certified": 50,
+      "changed": 24,
+      "index": 32,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 400,
+      "relaxed_peak": 0,
+      "requests": 48,
+      "reset": 50,
+      "schedule": {
+        "cost": 50,
+        "hits": 0,
+        "peak": 0,
+        "service": 50,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 50,
+      "certified": 50,
+      "changed": 24,
+      "index": 33,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 400,
+      "relaxed_peak": 0,
+      "requests": 48,
+      "reset": 50,
+      "schedule": {
+        "cost": 50,
+        "hits": 0,
+        "peak": 0,
+        "service": 50,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 28,
+      "certified": 28,
+      "changed": 13,
+      "index": 34,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 224,
+      "relaxed_peak": 0,
+      "requests": 26,
+      "reset": 28,
+      "schedule": {
+        "cost": 28,
+        "hits": 0,
+        "peak": 0,
+        "service": 28,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 28,
+      "certified": 28,
+      "changed": 13,
+      "index": 35,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 224,
+      "relaxed_peak": 0,
+      "requests": 26,
+      "reset": 28,
+      "schedule": {
+        "cost": 28,
+        "hits": 0,
+        "peak": 0,
+        "service": 28,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 152,
+      "certified": 152,
+      "changed": 37,
+      "index": 36,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 1216,
+      "relaxed_peak": 0,
+      "requests": 90,
+      "reset": 152,
+      "schedule": {
+        "cost": 152,
+        "hits": 0,
+        "peak": 0,
+        "service": 152,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 144,
+      "certified": 144,
+      "changed": 35,
+      "index": 37,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 1152,
+      "relaxed_peak": 0,
+      "requests": 86,
+      "reset": 144,
+      "schedule": {
+        "cost": 144,
+        "hits": 0,
+        "peak": 0,
+        "service": 144,
+        "validation": 0,
+        "writes": 0
+      }
+    },
+    {
+      "ceiling": 264,
+      "certified": 264,
+      "changed": 55,
+      "index": 38,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 2112,
+      "relaxed_peak": 20,
+      "requests": 176,
+      "reset": 264,
+      "schedule": {
+        "cost": 264,
+        "hits": 66,
+        "peak": 20,
+        "service": 220,
+        "validation": 0,
+        "writes": 44
+      }
+    },
+    {
+      "ceiling": 278,
+      "certified": 278,
+      "changed": 59,
+      "index": 39,
+      "paths": 1,
+      "price_count": 0,
+      "priced": 2224,
+      "relaxed_peak": 18,
+      "requests": 182,
+      "reset": 278,
+      "schedule": {
+        "cost": 278,
+        "hits": 64,
+        "peak": 18,
+        "service": 236,
+        "validation": 0,
+        "writes": 42
+      }
+    }
+  ],
+  "totals": {
+    "ceiling": 41047,
+    "certified": 41051,
+    "changed": 7410,
+    "direct": 33,
+    "exclusions": 4,
+    "mixtures": 8,
+    "price_count": 118,
+    "priced": 328362,
+    "primal": 41051,
+    "requests": 48992,
+    "reset": 41244,
+    "rounding": 3
+  }
+}
