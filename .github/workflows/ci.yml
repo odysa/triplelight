@@ -392,6 +392,19 @@ jobs:
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror test_replay.py
           python3 -IBS -Werror replay.py
+      - name: Check speculative work limits and the cost of warming the next query
+        shell: bash
+        run: |
+          (cd bench/results/wdbench-pivot-limit-01
+           sha256sum -c SHA256SUMS
+           python3 -IBS -Werror test_replay.py
+           python3 -IBS -Werror replay.py
+           python3 -IBS -Werror replay.py --emit | cmp - summary.json)
+          cd bench/results/wdbench-path-residency-01
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror tests.py
+          python3 -IBS -Werror replay.py
+          python3 -IBS -Werror replay.py --emit | cmp - RESULTS.md
       - name: Check how the preceding query changes WDBench probe latency
         working-directory: bench/results/wdbench-path-reducers-03
         run: bash replay.sh --pin 08b21d41acdfecfe1c254ea6606c64511b03cb1d18a616eea5aad22eb71d06cd

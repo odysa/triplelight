@@ -74,6 +74,23 @@ With the ten guard settings, all four Rust and HTTP responses matched.
 Stock timed out on all four attempts. Every match exceeded both original
 limits. The full-sweep counts above keep their original limits.
 
+### How long should a speculative join run?
+
+A [four-policy follow-up](../bench/results/wdbench-pivot-limit-01/README.md)
+cut the work limit for an experimental join from 67,108,864 to 65,536 units.
+Both limits preserved the same 33 reference matches among 83 selected
+requests per interface. The other 50 comprised 14 unverified responses,
+six memory refusals and 30 output limits. Across four repeats of the
+33 reference cases, both limits delivered all 132 matches per interface.
+With the join disabled and the other controls retained, eight repeats
+per interface hit the memory limit.
+
+On the three selected regressions, all six paired median time ratios
+for the original limit divided by the shorter limit exceeded three.
+The shorter attempt was still slower than stock in all six comparisons.
+The 2,624 assignments include gates and diagnostics. Only the repeated
+calls enter those ratios. This panel cannot estimate a corpus speedup.
+
 ### Three expensive paths and three controls
 
 [Six WDBench queries](../bench/results/wdbench-path-reducers-01/README.md)
@@ -102,6 +119,21 @@ matched. In the sessions with the costly first request, the five calls
 together still finished much sooner with reducers enabled. The experiment
 varies only the preceding request within each setting at this position.
 It leaves the mechanism open.
+
+### Does the next query benefit from those reads?
+
+A [page residency experiment](../bench/results/wdbench-path-residency-01/README.md)
+held the reduced plan fixed and changed which 45 pages a helper read.
+Across equivalent treatments, the first path query averaged about 4.5 ms
+less in Rust IDs and 3.9 ms less over HTTP. The helper's own read time
+exceeded those savings. The next graph pattern was slower on both
+interfaces, and the whole HTTP session was slower. All 190 calibration
+and test calls matched stored references. Every arm used a helper.
+
+The [proposed alternative](../bench/results/wdbench-path-residency-01/QUERY.md)
+overlaps independent reads the current query must make. Its scheduling
+bound assumes no contention. Whether enough reads are ready together
+remains an open measurement question.
 
 ### Enabling saturated CRJ across the full corpus
 
