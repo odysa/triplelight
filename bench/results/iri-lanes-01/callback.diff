@@ -1,0 +1,122 @@
+diff --git a/tests/iri_callback_order.rs b/tests/iri_callback_order.rs
+new file mode 100644
+index 000000000..a4d9feabe
+--- /dev/null
++++ b/tests/iri_callback_order.rs
+@@ -0,0 +1,116 @@
++//! Standalone integration test for TL_IRI_IN. Run each mode in a fresh process.
++//! A changed answer after a callback is observable even with the final ORDER BY.
++use std::sync::{Arc, Mutex};
++
++use triplelight::exec::udf::{FunctionLookup, QueryExtensions, RegisteredFunction};
++use triplelight::exec::{self, Options, QueryResult};
++use triplelight::extension::FunctionOptions;
++use triplelight::rdf::{Literal, NamedNode, Term};
++use triplelight::storage::{Dictionary, MemorySnapshot};
++
++const FIRST: &str = "urn:example:first";
++const PURE: &str = "SELECT ?s WHERE { ?s <urn:p> ?o . FILTER(?o IN (<urn:a>, <urn:b>)) }";
++const MIXED: &str = "SELECT ?s WHERE { ?s <urn:p> ?o . \
++    FILTER(?o IN (<urn:a>, <urn:b>) && <urn:example:first>(?s)) } ORDER BY ?s";
++
++struct Functions(RegisteredFunction);
++
++impl FunctionLookup for Functions {
++    fn scalar(&self, iri: &str) -> Option<&RegisteredFunction> {
++        (iri == FIRST).then_some(&self.0)
++    }
++}
++
++fn iri(label: &str) -> Term {
++    NamedNode::new(format!("urn:{label}")).unwrap().into()
++}
++
++fn fixture() -> MemorySnapshot {
++    // Introduce a before b without changing p's frequency. The subject
++    // order is s0, s1. Sorted object tails produce s1, s0 instead.
++    let mut nt = String::from(
++        "<urn:init> <urn:seed> <urn:a> .\n\
++         <urn:s0> <urn:p> <urn:b> .\n\
++         <urn:s1> <urn:p> <urn:a> .\n",
++    );
++    for i in 0..14 {
++        nt.push_str(&format!("<urn:z{i}> <urn:p> <urn:z> .\n"));
++    }
++    let snap = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
++    let id = |name| snap.lookup(&iri(name)).unwrap().unwrap();
++    assert!(id("s0") < id("s1"));
++    assert!(id("a") < id("b"));
++    snap
++}
++
++fn run(
++    snap: &MemorySnapshot,
++    sparql: &str,
++    range_pushdown: bool,
++    functions: Option<&dyn FunctionLookup>,
++) -> (Vec<Term>, String) {
++    let extensions = QueryExtensions {
++        functions,
++        ..Default::default()
++    };
++    let options = Options {
++        range_pushdown,
++        ..Default::default()
++    };
++    let (result, trace) = exec::plan_trace::capture(|| {
++        exec::query_with_extensions(snap, None, sparql, &options, extensions).unwrap()
++    });
++    let QueryResult::Solutions { rows, .. } = result else {
++        panic!("expected decoded SELECT rows");
++    };
++    let subjects: Vec<_> = rows
++        .into_iter()
++        .map(|row| row[0].clone().expect("a bound subject"))
++        .collect();
++    let plan = trace.join("\n");
++    eprintln!("range={range_pushdown} {sparql}\n{plan}\nrows={subjects:?}");
++    (subjects, plan)
++}
++
++#[test]
++fn pure_driver_order_identifies_the_plan() {
++    let snap = fixture();
++    let (control, _) = run(&snap, PURE, false, None);
++    assert_eq!(control, [iri("s0"), iri("s1")]);
++    let (candidate, plan) = run(&snap, PURE, true, None);
++    let mode = std::env::var("TL_IRI_IN").unwrap_or_default();
++    if matches!(mode.as_str(), "ordered" | "postings") {
++        assert!(plan.contains(&format!("strategy=iri-in-{mode}")), "{plan}");
++    }
++    if mode == "postings" {
++        assert_eq!(candidate, [iri("s1"), iri("s0")]);
++    } else {
++        assert_eq!(candidate, control);
++    }
++}
++
++#[test]
++fn impure_conjunct_keeps_callback_order_and_answer() {
++    let snap = fixture();
++    for pushdown in [false, true] {
++        let seen = Arc::new(Mutex::new(Vec::new()));
++        let log = Arc::clone(&seen);
++        let registry = Functions(RegisteredFunction::new(
++            FunctionOptions {
++                arity: Some(1),
++                pure: false,
++            },
++            move |args: &[Term]| {
++                let [subject] = args else { return None };
++                let mut calls = log.lock().unwrap();
++                calls.push(subject.clone());
++                Some(Literal::from(calls.len() == 1).into())
++            },
++        ));
++        let (rows, plan) = run(&snap, MIXED, pushdown, Some(&registry));
++        let calls = seen.lock().unwrap().clone();
++        eprintln!("calls={calls:?}");
++        assert_eq!(rows, [iri("s0")], "changed answer, calls={calls:?}\n{plan}");
++        assert_eq!(calls, [iri("s0"), iri("s1")], "{plan}");
++    }
++}

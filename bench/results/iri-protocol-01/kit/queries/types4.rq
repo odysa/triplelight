@@ -1,0 +1,19 @@
+PREFIX bsbm: <http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/vocabulary/>
+PREFIX ex: <http://bsbm.org/>
+SELECT ?country (COUNT(?product) AS ?products) (COUNT(DISTINCT ?maker) AS ?makers)
+WHERE {
+  {
+    SELECT ?product ?maker WHERE {
+      {
+        SELECT ?product WHERE {
+          ?product a ?category .
+          FILTER (?category IN (ex:ProductType0, ex:ProductType20, ex:ProductType40, ex:ProductType60))
+        }
+      }
+      ?product bsbm:producer ?maker .
+    }
+  }
+  ?maker bsbm:country ?country .
+}
+GROUP BY ?country
+ORDER BY ?country

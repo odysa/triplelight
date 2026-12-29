@@ -1,0 +1,715 @@
+diff --git a/crates/triplelight-exec/src/bgp/flat/mod.rs b/crates/triplelight-exec/src/bgp/flat/mod.rs
+index a8a3fe2a1..a8b1b4aed 100644
+--- a/crates/triplelight-exec/src/bgp/flat/mod.rs
++++ b/crates/triplelight-exec/src/bgp/flat/mod.rs
+@@ -215,6 +215,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+         }
+         let w = self.vars.len();
+         let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
++        if unbound_start && selection.is_none() && filters.len() == 1
++            && matches!(filters[0].0, Expression::In(..))
++            && self.range_pushdown && self.range_reorderable.contains(&(patterns.as_ptr() as usize))
++            && let Some((out, strategy)) = self.iri_seed(&pats, filters, &rows[0])
++        {
++            if let Some(tr) = tr { tr.finish(strategy, out.len() / w) }
++            return out;
++        }
+         let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
+         let flat: Vec<TermId> = rows.concat();
+         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
+diff --git a/crates/triplelight-exec/src/bgp/jumps.rs b/crates/triplelight-exec/src/bgp/jumps.rs
+new file mode 100644
+index 000000000..cb4f31ab7
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/jumps.rs
+@@ -0,0 +1,285 @@
++//! The unique driver has no replay queue. Each batch can therefore be
++//! walked directly. A numeric distance is only a hint for the next lower
++//! bound. Both sides of the candidate must prove its rank.
++use crate::{Perm, TermId, model::TripleBatch, storage_failure};
++use std::io;
++use std::sync::{
++    OnceLock,
++    atomic::{AtomicU64, Ordering},
++};
++
++#[derive(Debug, Copy, Clone, PartialEq, Eq)]
++enum Step {
++    Linear,
++    Gallop,
++    Checked,
++}
++
++impl Step {
++    fn get() -> Option<Self> {
++        static MODE: OnceLock<Option<Step>> = OnceLock::new();
++        *MODE.get_or_init(|| match std::env::var("TL_MERGE_STEP").as_deref() {
++            Ok("linear") => Some(Step::Linear),
++            Ok("gallop") => Some(Step::Gallop),
++            Ok("checked") => Some(Step::Checked),
++            _ => None,
++        })
++    }
++
++    // Require xs[0] < key <= xs[last]. If the guess fails, some
++    // adjacent step through the true lower bound differs from +1.
++    // Future calls start at or after that bound, so the same irregular
++    // step never pays for another failed prediction.
++    fn lower(self, xs: &[TermId], key: TermId) -> (usize, bool) {
++        debug_assert!(xs[0] < key && xs[xs.len() - 1] >= key);
++        if self == Self::Linear {
++            return (xs.iter().position(|&s| s >= key).unwrap(), false);
++        }
++        if self == Self::Checked {
++            let distance = key.0 - xs[0].0;
++            if distance < xs.len() as u64 {
++                let at = distance as usize;
++                if xs[at - 1] < key && key <= xs[at] {
++                    return (at, true);
++                }
++            }
++        }
++        let (mut lo, mut hi) = (0, 1);
++        while xs[hi] < key {
++            lo = hi;
++            hi = (hi * 2).min(xs.len() - 1);
++        }
++        (lo + 1 + xs[lo + 1..hi].partition_point(|&x| x < key), false)
++    }
++}
++
++#[derive(Default)]
++struct Totals {
++    batches: AtomicU64,
++    jumps: AtomicU64,
++    proved: AtomicU64,
++    skipped: AtomicU64,
++}
++
++pub(super) struct Cursor {
++    step: Step,
++    width: usize,
++    key: usize,
++    value: usize,
++    totals: Option<Totals>,
++}
++
++impl Cursor {
++    pub(super) fn new(
++        order: Perm,
++        unique_bounded: bool,
++        width: usize,
++        key: usize,
++        value: usize,
++    ) -> Option<Self> {
++        if order != Perm::Pso || !unique_bounded {
++            return None;
++        }
++        Some(Self {
++            step: Step::get()?,
++            width,
++            key,
++            value,
++            totals: crate::plan_trace::enabled().then(Totals::default),
++        })
++    }
++
++    // Consume one batch at a time. The current driver survives a match
++    // at the very end of a batch. An equal key may still have another
++    // object, and the next poll can still fail.
++    pub(super) fn extend(
++        &self,
++        input: &[TermId],
++        mut batches: impl Iterator<Item = io::Result<TripleBatch>>,
++        mut check: impl FnMut(),
++    ) -> Vec<TermId> {
++        let mut out = Vec::with_capacity(input.len());
++        let (mut batch_count, mut jumps, mut proved, mut skipped) = (0, 0, 0, 0);
++        let mut rows = input.chunks_exact(self.width);
++        let Some(mut row) = rows.next() else {
++            return out;
++        };
++        let high = input[input.len() - self.width + self.key];
++        'more: loop {
++            check();
++            let Some(next) = batches.next() else { break };
++            let batch = next.unwrap_or_else(|e| storage_failure(e));
++            let subjects = &batch.cols[1];
++            let objects = &batch.cols[2];
++            if subjects.len() != objects.len() || batch.len() != subjects.len() {
++                storage_failure(io::Error::new(
++                    io::ErrorKind::InvalidData,
++                    "uneven PSO columns",
++                ));
++            }
++            batch_count += 1;
++            let Some(&last) = subjects.last() else {
++                continue;
++            };
++            let mut index = 0;
++            while index < subjects.len() {
++                let key = row[self.key];
++                if subjects[index] < key {
++                    if last < key {
++                        skipped += (subjects.len() - index) as u64;
++                        break;
++                    }
++                    let (offset, exact) = self.step.lower(&subjects[index..], key);
++                    index += offset;
++                    jumps += 1;
++                    proved += u64::from(exact);
++                    skipped += offset as u64;
++                }
++                if subjects[index] > high {
++                    break 'more;
++                }
++                if subjects[index] > key {
++                    let Some(later) = rows.next() else {
++                        break 'more;
++                    };
++                    row = later;
++                    continue;
++                }
++                let dest = out.len() + self.value;
++                out.extend_from_slice(row);
++                out[dest] = objects[index];
++                index += 1;
++            }
++        }
++        if let Some(t) = &self.totals {
++            t.batches.fetch_add(batch_count, Ordering::Relaxed);
++            t.jumps.fetch_add(jumps, Ordering::Relaxed);
++            t.proved.fetch_add(proved, Ordering::Relaxed);
++            t.skipped.fetch_add(skipped, Ordering::Relaxed);
++        }
++        out
++    }
++
++    pub(super) fn report(self) {
++        let Some(t) = self.totals else { return };
++        crate::plan_trace::physical(|| {
++            format!(
++                "physical merge-step method={:?} batches={} jumps={} proved={} skipped={}",
++                self.step,
++                t.batches.into_inner(),
++                t.jumps.into_inner(),
++                t.proved.into_inner(),
++                t.skipped.into_inner()
++            )
++        });
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::UNBOUND;
++    use std::panic::{AssertUnwindSafe, catch_unwind};
++
++    fn cursor(step: Step) -> Cursor {
++        Cursor {
++            step,
++            width: 3,
++            key: 1,
++            value: 0,
++            totals: Some(Totals::default()),
++        }
++    }
++
++    fn batch(entries: &[(TermId, TermId)]) -> TripleBatch {
++        let mut b = TripleBatch::default();
++        for &(subject, object) in entries {
++            b.cols[0].push(TermId(101));
++            b.cols[1].push(subject);
++            b.cols[2].push(object);
++        }
++        b
++    }
++
++    #[test]
++    fn duplicates_cross_empty_batches_and_high_key() {
++        // A subject may own multiple objects across any split. An early
++        // subject or a predicate's trailing subjects may own none here.
++        let choices = [1, 2, 4, 5, 15, 20, u64::MAX];
++        let mut rows = Vec::new();
++        for &s in &[1, 1, 3, 4, 5, 5, 5, 5, 6, 9, 15, 20, 20, u64::MAX] {
++            rows.push((TermId(s), TermId(50 + rows.len() as u64)));
++        }
++        for mask in 1..(1 << choices.len()) {
++            let mut input = Vec::new();
++            let mut expected = Vec::new();
++            for (i, &key) in choices.iter().enumerate() {
++                if mask & (1 << i) == 0 {
++                    continue;
++                }
++                let extra = TermId(200 + i as u64);
++                input.extend([UNBOUND, TermId(key), extra]);
++                for &(s, o) in &rows {
++                    if s.0 == key {
++                        expected.extend([o, s, extra]);
++                    }
++                }
++            }
++            for cut in 0..=rows.len() {
++                for mode in [Step::Linear, Step::Gallop, Step::Checked] {
++                    let batches = [&rows[..cut], &[], &rows[cut..]]
++                        .into_iter()
++                        .map(|part| Ok(batch(part)));
++                    let got = cursor(mode).extend(&input, batches, || {});
++                    assert_eq!(got, expected, "{mask} {cut} {mode:?}");
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn checked_rank_never_skips_an_equal_predecessor() {
++        // Exhaust all nonempty nondecreasing sequences of length six
++        // over a four-value domain containing two holes.
++        for mut word in 0..4usize.pow(6) {
++            let mut xs = [UNBOUND; 6];
++            for x in &mut xs {
++                *x = TermId([1, 2, 4, 6][word % 4]);
++                word /= 4;
++            }
++            if !xs.is_sorted() {
++                continue;
++            }
++            for k in xs[0].0 + 1..=xs[5].0 {
++                let key = TermId(k);
++                let (at, certified) = Step::Checked.lower(&xs, key);
++                assert_eq!(at, xs.partition_point(|&s| s < key));
++                if !certified {
++                    assert!(xs[..=at].windows(2).any(|p| p[0].0 + 1 != p[1].0));
++                }
++            }
++        }
++        let whole = (1..=4096).map(TermId).collect::<Vec<_>>();
++        for k in 2..=4096 {
++            assert_eq!(
++                Step::Checked.lower(&whole, TermId(k)),
++                ((k - 1) as usize, true)
++            );
++        }
++    }
++
++    #[test]
++    fn a_read_error_after_the_last_match_is_observable() {
++        let input = [UNBOUND, TermId(7), TermId(91)];
++        for last in [7, 8] {
++            let entries = [(TermId(7), TermId(20)), (TermId(last), TermId(25))];
++            let mut polls = 0;
++            let result = catch_unwind(AssertUnwindSafe(|| {
++                let batches = [Ok(batch(&entries)), Err(io::Error::other("short read"))];
++                cursor(Step::Checked).extend(&input, batches.into_iter(), || polls += 1)
++            }));
++            assert_eq!(result.is_err(), last == 7);
++            assert_eq!(polls, if last == 7 { 2 } else { 1 });
++        }
++    }
++}
+diff --git a/crates/triplelight-exec/src/bgp/mod.rs b/crates/triplelight-exec/src/bgp/mod.rs
+index 96b5c1d2a..ac7aaeb40 100644
+--- a/crates/triplelight-exec/src/bgp/mod.rs
++++ b/crates/triplelight-exec/src/bgp/mod.rs
+@@ -5,6 +5,7 @@ pub(super) mod sorted_runs;
+ mod degree;
+ mod expansion;
+ mod flat;
++mod jumps;
+ mod nested;
+ mod paired;
+ mod product;
+@@ -393,10 +394,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+         });
+         let size = Expansion::new(self.budget, rows.len());
+         let source = scan::Merge::new(self.snap, perm, c);
++        let cursor = jumps::Cursor::new(perm, direct, w, kv, fv);
+         let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).panic_fuse().map(|chunk| {
+             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
+             self.check();
+             let mut scan = source.from(lo, chunk.chunks_exact(w).map(|r| r[kv]));
++            if let Some(cursor) = &cursor {
++                return cursor.extend(chunk, scan, || self.check());
++            }
+             let (mut batch, mut at) = (TripleBatch::default(), 0usize);
+             // The scan's next row (key, free value), or None at its end or past `hi`.
+             let mut next = || -> Option<(TermId, TermId)> {
+@@ -429,6 +434,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+                 size.runs(chunk, w, kv, fv, || self.check(), |_| {}, visit)
+             }
+         }).collect();
++        if let Some(cursor) = cursor { cursor.report(); }
+         source.report(parts.len());
+         Some(parts.concat())
+     }
+diff --git a/crates/triplelight-exec/src/expr/filter.rs b/crates/triplelight-exec/src/expr/filter.rs
+index 903f01f3e..f71dac7ae 100644
+--- a/crates/triplelight-exec/src/expr/filter.rs
++++ b/crates/triplelight-exec/src/expr/filter.rs
+@@ -116,6 +116,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+                 }, || self.check());
+                 continue;
+             }
++            if let Some(test) = self.iri_membership(e) {
++                let input = rows.len() / w;
++                retain_rows(rows, w, |r| test(r).unwrap_or_else(|| eval_ebv(r)), || self.check());
++                crate::plan_trace::physical(|| format!(
++                    "physical iri-in route=ids input={input} rows={}", rows.len() / w
++                ));
++                continue;
++            }
+             let lexical = self.lexical_test(e);
+             let fast = expr::NumFilter::compile(e, &self.vars);
+             let mut val = |id: TermId| {
+diff --git a/crates/triplelight-exec/src/iri_in.rs b/crates/triplelight-exec/src/iri_in.rs
+new file mode 100644
+index 000000000..7660d05ee
+--- /dev/null
++++ b/crates/triplelight-exec/src/iri_in.rs
+@@ -0,0 +1,333 @@
++//! A small, constant IRI list offers two separate choices. The executor
++//! can test bindings in place or generate them from the POS tails. Only
++//! the latter can change which permutation supplies the next join.
++use crate::{
++    Ctx, Expression, Perm, Slot, Snapshot, TermId, UNBOUND, model::id_tag, storage_failure,
++};
++use std::{io, sync::OnceLock};
++use triplelight_rdf::Term;
++
++const WIDTH: usize = 8;
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++enum Mode {
++    Off,
++    Ids,
++    Postings,
++    Ordered,
++}
++
++fn mode() -> Mode {
++    static MODE: OnceLock<Mode> = OnceLock::new();
++    *MODE.get_or_init(|| match std::env::var("TL_IRI_IN").as_deref() {
++        Ok("ids") => Mode::Ids,
++        Ok("postings") => Mode::Postings,
++        Ok("ordered") => Mode::Ordered,
++        _ => Mode::Off,
++    })
++}
++
++// Fixed storage makes admission independent of the number of input rows.
++// Duplicate IN constants do not multiply matches. Distinct objects of
++// one subject can still produce duplicate projected subjects.
++struct Choices {
++    ids: [TermId; WIDTH],
++    len: usize,
++}
++
++impl Choices {
++    fn compile(
++        list: &[Expression],
++        mut lookup: impl FnMut(&Term) -> Option<TermId>,
++    ) -> Option<Self> {
++        if !(1..=WIDTH).contains(&list.len())
++            || !list.iter().all(|c| matches!(c, Expression::NamedNode(_)))
++        {
++            return None;
++        }
++        let mut set = Self {
++            ids: [UNBOUND; WIDTH],
++            len: 0,
++        };
++        for item in list {
++            let Expression::NamedNode(iri) = item else {
++                unreachable!()
++            };
++            if let Some(id) = lookup(&Term::NamedNode(iri.clone())) {
++                if id == UNBOUND || id.0 >> 60 == id_tag::SCRATCH {
++                    return None;
++                }
++                if !set.keys().contains(&id) {
++                    set.ids[set.len] = id;
++                    set.len += 1;
++                }
++            }
++        }
++        set.ids[..set.len].sort_unstable();
++        Some(set)
++    }
++
++    fn keys(&self) -> &[TermId] {
++        &self.ids[..self.len]
++    }
++
++    fn accepts(&self, value: TermId) -> Option<bool> {
++        // A scratch value is not identified by the snapshot's dictionary.
++        // For an unbound variable, FILTER drops the expression error.
++        (value.0 >> 60 != id_tag::SCRATCH).then(|| self.keys().contains(&value))
++    }
++}
++
++impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++    fn iri_choices(&self, e: &Expression) -> Option<(usize, Choices)> {
++        let Expression::In(key, list) = e else {
++            return None;
++        };
++        let Expression::Variable(v) = key.as_ref() else {
++            return None;
++        };
++        let slot = *self.vars.get(v.as_str())?;
++        let set = Choices::compile(list, |t| self.lookup(t))?;
++        Some((slot, set))
++    }
++
++    pub(crate) fn iri_membership(
++        &self,
++        e: &Expression,
++    ) -> Option<impl Fn(&[TermId]) -> Option<bool>> {
++        if !matches!(e, Expression::In(..)) || mode() == Mode::Off {
++            return None;
++        }
++        let (slot, set) = self.iri_choices(e)?;
++        Some(move |row: &[TermId]| set.accepts(row[slot]))
++    }
++
++    /// Require a single empty input and one pure, positive IN conjunct.
++    /// Like ordinary range pushdown, stay out of bound, dataset and
++    /// order-sensitive paths. Keep the original path for other filters.
++    pub(crate) fn iri_seed(
++        &self,
++        pats: &[[Slot; 3]],
++        filters: &[(&Expression, Vec<usize>)],
++        template: &[TermId],
++    ) -> Option<(Vec<TermId>, &'static str)> {
++        let [[Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)]] = pats else {
++            return None;
++        };
++        let [(e, _)] = filters else { return None };
++        if !matches!(e, Expression::In(..)) {
++            return None;
++        }
++        let strategy = mode();
++        if !matches!(strategy, Mode::Postings | Mode::Ordered)
++            || s == o
++            || self.data.get().is_some()
++            || self.force_wide_tables
++        {
++            return None;
++        }
++        let (col, choices) = self.iri_choices(e)?;
++        if col != *o {
++            return None;
++        }
++        self.check();
++        let objects = choices.keys();
++        let mut probe = self.snap.probe(Perm::Pos);
++        let total = probe.count(&[*p]).unwrap_or_else(|e| storage_failure(e));
++        let mut ends = [0usize; WIDTH];
++        let mut rows = 0usize;
++        for (i, &id) in objects.iter().enumerate() {
++            let count = probe
++                .count(&[*p, id])
++                .unwrap_or_else(|e| storage_failure(e));
++            rows = rows.checked_add(usize::try_from(count).ok()?)?;
++            // Reject broad lists before reserving any subject buffers.
++            if rows as u64 > total / 8 {
++                return None;
++            }
++            ends[i] = rows;
++        }
++        let cells = rows.checked_mul(template.len())?;
++        let bytes = rows
++            .checked_add(cells)?
++            .checked_add(template.len())?
++            .checked_mul(8)?;
++        if bytes > isize::MAX as usize || self.budget.is_some_and(|b| bytes as u64 > b.available())
++        {
++            return None;
++        }
++        let _memory = self.reserve(bytes as u64);
++        let mut keys = Vec::with_capacity(rows);
++        for (&object, &end) in objects.iter().zip(&ends) {
++            self.check();
++            probe
++                .visit(&[*p, object], &mut |key| {
++                    if keys.len().is_multiple_of(4096) {
++                        self.check();
++                    }
++                    if keys.len() == end {
++                        bad_count();
++                    }
++                    keys.push(key);
++                })
++                .unwrap_or_else(|e| storage_failure(e));
++            if keys.len() != end {
++                bad_count();
++            }
++        }
++        drop(probe);
++        let mut out = Vec::with_capacity(cells);
++        let mut emit = |subject, object| {
++            let start = out.len();
++            out.extend_from_slice(template);
++            out[start + *s] = subject;
++            out[start + *o] = object;
++        };
++        let name = if strategy == Mode::Ordered {
++            "iri-in-ordered"
++        } else {
++            "iri-in-postings"
++        };
++        drain(
++            objects,
++            &keys,
++            &ends,
++            strategy == Mode::Ordered,
++            &mut emit,
++            || self.check(),
++        );
++        crate::plan_trace::physical(|| {
++            format!(
++                "physical iri-in route={name} objects={} rows={rows}",
++                objects.len()
++            )
++        });
++        Some((out, name))
++    }
++}
++
++fn bad_count() -> ! {
++    storage_failure(io::Error::new(
++        io::ErrorKind::InvalidData,
++        "POS tail length disagrees with count",
++    ))
++}
++
++// In ordered mode the minimum head is the least remaining PSO row.
++// Each POS tail is sorted by subject. Iteration in object-ID order
++// breaks ties exactly as the predicate's subject-ordered scan does.
++// The comparison arm walks the same buffer in posting order.
++fn drain(
++    objects: &[TermId],
++    subjects: &[TermId],
++    ends: &[usize; WIDTH],
++    ordered: bool,
++    mut emit: impl FnMut(TermId, TermId),
++    mut check: impl FnMut(),
++) {
++    let mut heads = [0usize; WIDTH];
++    heads[1..].copy_from_slice(&ends[..WIDTH - 1]);
++    if !ordered {
++        for (lane, &object) in objects.iter().enumerate() {
++            for (j, &subject) in subjects[heads[lane]..ends[lane]].iter().enumerate() {
++                if j.is_multiple_of(4096) {
++                    check();
++                }
++                emit(subject, object);
++            }
++        }
++        return;
++    }
++    for k in 0..subjects.len() {
++        if k.is_multiple_of(4096) {
++            check();
++        }
++        let next = (0..objects.len())
++            .filter(|&i| heads[i] != ends[i])
++            .min_by_key(|&i| subjects[heads[i]])
++            .expect("validated POS lengths cover the remaining subjects");
++        emit(subjects[heads[next]], objects[next]);
++        heads[next] += 1;
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use triplelight_rdf::NamedNode;
++
++    fn iri(name: &str) -> Expression {
++        Expression::NamedNode(NamedNode::new(format!("http://example.org/{name}")).unwrap())
++    }
++
++    #[test]
++    fn only_valid_constant_lists_reach_the_dictionary() {
++        let mut calls = 0;
++        let mut read = |_: &Term| {
++            calls += 1;
++            None
++        };
++        assert!(Choices::compile(&[], &mut read).is_none());
++        assert!(Choices::compile(&vec![iri("a"); WIDTH + 1], &mut read).is_none());
++        let literal = Expression::Literal(triplelight_rdf::Literal::new_simple_literal("a"));
++        assert!(Choices::compile(&[iri("a"), literal], &mut read).is_none());
++        assert_eq!(calls, 0);
++    }
++
++    #[test]
++    fn missing_names_and_list_repetition_are_not_bindings() {
++        let known = TermId(17);
++        let absent = iri("absent");
++        let set = Choices::compile(&[iri("a"), absent.clone(), iri("a")], |t| {
++            let Term::NamedNode(name) = t else {
++                unreachable!()
++            };
++            name.as_str().ends_with("/a").then_some(known)
++        })
++        .unwrap();
++        assert_eq!(set.keys(), &[known]);
++        assert_eq!(set.accepts(known), Some(true));
++        assert_eq!(set.accepts(TermId(18)), Some(false));
++        assert_eq!(set.accepts(UNBOUND), Some(false));
++        let scratch = TermId(id_tag::SCRATCH << 60);
++        assert_eq!(set.accepts(scratch), None);
++        assert!(Choices::compile(&[absent], |_| Some(scratch)).is_none());
++    }
++
++    #[test]
++    fn merge_preserves_every_object_per_subject() {
++        // Exhaust every incidence matrix on four subjects and three
++        // objects, including empty tails and repeated subject bindings.
++        let objects = [TermId(11), TermId(13), TermId(29)];
++        for mask in 0..(1usize << 12) {
++            let mut ends = [0; WIDTH];
++            let mut keys = Vec::new();
++            let mut reference = Vec::new();
++            for (i, &object) in objects.iter().enumerate() {
++                for j in 0..4 {
++                    if mask & (1 << (4 * i + j)) != 0 {
++                        let subject = TermId(1 + j as u64);
++                        reference.push((subject, object));
++                        keys.push(subject);
++                    }
++                }
++                ends[i] = keys.len();
++            }
++            for ordered in [false, true] {
++                if ordered {
++                    reference.sort_unstable();
++                }
++                let mut rows = Vec::new();
++                drain(
++                    &objects,
++                    &keys,
++                    &ends,
++                    ordered,
++                    |a, b| rows.push((a, b)),
++                    || {},
++                );
++                assert_eq!(rows, reference);
++            }
++        }
++    }
++}
+diff --git a/crates/triplelight-exec/src/lib.rs b/crates/triplelight-exec/src/lib.rs
+index ca6ef12c0..7d80e59a3 100644
+--- a/crates/triplelight-exec/src/lib.rs
++++ b/crates/triplelight-exec/src/lib.rs
+@@ -34,6 +34,7 @@ mod path;
+ mod pattern;
+ mod sequence;
+ mod expr;
++mod iri_in;
+ mod support;
+ #[cfg(feature = "rdf-12")]
+ mod triple_term;

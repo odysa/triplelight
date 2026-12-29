@@ -1,0 +1,974 @@
+@@ h001
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=4 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=4 us=~
+    - Filter calls=1 bindings_in=1 rows_out=4 us=~
+      - Join calls=1 bindings_in=1 rows_out=6 us=~
+        - Values variables=2 rows=5 calls=1 bindings_in=1 rows_out=5 us=~
+        - BGP patterns=1 calls=1 bindings_in=5 rows_out=6 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h002
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=21 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=21 us=~
+    - Filter calls=1 bindings_in=1 rows_out=21 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=21 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h003
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=20 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=20 us=~
+    - Filter calls=1 bindings_in=1 rows_out=20 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=20 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h004
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=0 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=0 us=~
+    - Filter calls=1 bindings_in=1 rows_out=0 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=0 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h005
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=7 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=7 us=~
+    - Filter calls=1 bindings_in=1 rows_out=7 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=7 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h006
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=14 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=14 us=~
+    - Filter calls=1 bindings_in=1 rows_out=14 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=14 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h007
+Observed operator tree
+- Slice offset=0 limit=0 calls=1 bindings_in=1 rows_out=0 us=~
+  - Project variables=2 calls=1 bindings_in=1 rows_out=0 us=~
+    - OrderBy keys=2 calls=1 bindings_in=1 rows_out=0 us=~
+      - Filter calls=1 bindings_in=1 rows_out=14 us=~
+        - BGP patterns=1 calls=1 bindings_in=1 rows_out=14 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h008
+Observed operator tree
+- Project variables=1 calls=1 bindings_in=1 rows_out=6 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=6 us=~
+    - Filter calls=1 bindings_in=1 rows_out=6 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=6 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h009
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=3 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=3 us=~
+    - Filter calls=1 bindings_in=1 rows_out=3 us=~
+      - Join calls=1 bindings_in=1 rows_out=6 us=~
+        - Values variables=1 rows=4 calls=1 bindings_in=1 rows_out=4 us=~
+        - BGP patterns=1 calls=1 bindings_in=4 rows_out=6 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h010
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=4 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=4 us=~
+    - Filter calls=1 bindings_in=1 rows_out=4 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=4 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h011
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=4 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=4 us=~
+    - LeftJoin condition=true calls=1 bindings_in=1 rows_out=4 us=~
+      - Values variables=1 rows=3 calls=1 bindings_in=1 rows_out=3 us=~
+      - BGP patterns=1 calls=3 bindings_in=3 rows_out=4 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h012
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=2 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=2 us=~
+    - Filter calls=1 bindings_in=1 rows_out=2 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=2 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h013
+Observed operator tree
+- Project variables=1 calls=1 bindings_in=1 rows_out=14 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=14 us=~
+    - Filter calls=1 bindings_in=1 rows_out=14 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=14 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h014
+Observed operator tree
+- Project variables=1 calls=1 bindings_in=1 rows_out=1 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=1 us=~
+    - Filter calls=1 bindings_in=1 rows_out=1 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=1 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h015
+Observed operator tree
+- Project variables=1 calls=1 bindings_in=1 rows_out=3 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=3 us=~
+    - Filter calls=1 bindings_in=1 rows_out=3 us=~
+      - Extend ?t calls=1 bindings_in=1 rows_out=3 us=~
+        - Values variables=1 rows=3 calls=1 bindings_in=1 rows_out=3 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h016
+Observed operator tree
+- Slice offset=2 limit=6 calls=1 bindings_in=1 rows_out=6 us=~
+  - Project variables=2 calls=1 bindings_in=1 rows_out=8 us=~
+    - OrderBy keys=2 calls=1 bindings_in=1 rows_out=8 us=~
+      - Filter calls=1 bindings_in=1 rows_out=14 us=~
+        - BGP patterns=1 calls=1 bindings_in=1 rows_out=14 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h017
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=3 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=3 us=~
+    - Filter calls=1 bindings_in=1 rows_out=3 us=~
+      - BGP patterns=1 calls=1 bindings_in=1 rows_out=3 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h018
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=3 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=3 us=~
+    - Extend ?n calls=1 bindings_in=1 rows_out=3 us=~
+      - Group keys=1 aggregates=1 calls=1 bindings_in=1 rows_out=3 us=~
+        - Filter calls=1 bindings_in=1 rows_out=14 us=~
+          - BGP patterns=1 calls=1 bindings_in=1 rows_out=14 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h019
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=2 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=2 us=~
+    - Filter calls=1 bindings_in=1 rows_out=2 us=~
+      - LeftJoin condition=false calls=1 bindings_in=1 rows_out=5 us=~
+        - Values variables=1 rows=3 calls=1 bindings_in=1 rows_out=3 us=~
+        - BGP patterns=1 calls=1 bindings_in=3 rows_out=4 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h020
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=4605 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=4095 us=~
+              - Filter calls=1 bindings_in=1 rows_out=4095 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=4095 us=~
+            - BGP patterns=1 calls=1 bindings_in=4095 rows_out=4605 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h021
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=4605 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=4096 us=~
+              - Filter calls=1 bindings_in=1 rows_out=4096 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=4096 us=~
+            - BGP patterns=1 calls=1 bindings_in=4096 rows_out=4605 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h022
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=8702 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=4097 us=~
+              - Filter calls=1 bindings_in=1 rows_out=4097 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=4097 us=~
+            - BGP patterns=1 calls=1 bindings_in=4097 rows_out=8702 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h023
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=12794 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=8192 us=~
+              - Filter calls=1 bindings_in=1 rows_out=8192 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=8192 us=~
+            - BGP patterns=1 calls=1 bindings_in=8192 rows_out=12794 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h024
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=16897 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=8193 us=~
+              - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+            - BGP patterns=1 calls=1 bindings_in=8193 rows_out=16897 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h025
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=20994 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=8194 us=~
+              - Filter calls=1 bindings_in=1 rows_out=8194 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=8194 us=~
+            - BGP patterns=1 calls=1 bindings_in=8194 rows_out=20994 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h026
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=16402 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=57350 us=~
+              - BGP patterns=1 calls=1 bindings_in=1 rows_out=57350 us=~
+            - BGP patterns=1 calls=1 bindings_in=57350 rows_out=16402 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h027
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=16891 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=8193 us=~
+              - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+            - BGP patterns=1 calls=1 bindings_in=8193 rows_out=16891 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h028
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=39 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=39 us=~
+    - Filter calls=1 bindings_in=1 rows_out=39 us=~
+      - Project variables=2 calls=1 bindings_in=1 rows_out=16897 us=~
+        - Join calls=1 bindings_in=1 rows_out=16897 us=~
+          - Project variables=1 calls=1 bindings_in=1 rows_out=8193 us=~
+            - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+              - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+          - BGP patterns=1 calls=1 bindings_in=8193 rows_out=16897 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h029
+Observed operator tree
+- Project variables=2 calls=1 bindings_in=1 rows_out=38 us=~
+  - OrderBy keys=2 calls=1 bindings_in=1 rows_out=38 us=~
+    - Filter calls=1 bindings_in=1 rows_out=38 us=~
+      - Project variables=2 calls=1 bindings_in=1 rows_out=16891 us=~
+        - Join calls=1 bindings_in=1 rows_out=16891 us=~
+          - Project variables=1 calls=1 bindings_in=1 rows_out=8193 us=~
+            - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+              - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+          - BGP patterns=1 calls=1 bindings_in=8193 rows_out=16891 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h030
+Observed operator tree
+- Project variables=4 calls=1 bindings_in=1 rows_out=4 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=4 us=~
+    - Extend ?objects calls=1 bindings_in=1 rows_out=4 us=~
+      - Extend ?subjects calls=1 bindings_in=1 rows_out=4 us=~
+        - Extend ?matches calls=1 bindings_in=1 rows_out=4 us=~
+          - Group keys=1 aggregates=3 calls=1 bindings_in=1 rows_out=4 us=~
+            - Join calls=1 bindings_in=1 rows_out=16897 us=~
+              - Project variables=2 calls=1 bindings_in=1 rows_out=8193 us=~
+                - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+                  - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+              - BGP patterns=1 calls=1 bindings_in=8193 rows_out=16897 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h031
+Observed operator tree
+- Project variables=4 calls=1 bindings_in=1 rows_out=5 us=~
+  - OrderBy keys=1 calls=1 bindings_in=1 rows_out=5 us=~
+    - Extend ?objects calls=1 bindings_in=1 rows_out=5 us=~
+      - Extend ?subjects calls=1 bindings_in=1 rows_out=5 us=~
+        - Extend ?matches calls=1 bindings_in=1 rows_out=5 us=~
+          - Group keys=1 aggregates=3 calls=1 bindings_in=1 rows_out=5 us=~
+            - Join calls=1 bindings_in=1 rows_out=20994 us=~
+              - Project variables=2 calls=1 bindings_in=1 rows_out=8193 us=~
+                - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+                  - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+              - BGP patterns=1 calls=1 bindings_in=8193 rows_out=20994 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h032
+Observed operator tree
+- Project variables=3 calls=1 bindings_in=1 rows_out=1 us=~
+  - Extend ?objects calls=1 bindings_in=1 rows_out=1 us=~
+    - Extend ?subjects calls=1 bindings_in=1 rows_out=1 us=~
+      - Extend ?matches calls=1 bindings_in=1 rows_out=1 us=~
+        - Group keys=0 aggregates=3 calls=1 bindings_in=1 rows_out=1 us=~
+          - Join calls=1 bindings_in=1 rows_out=12794 us=~
+            - Project variables=1 calls=1 bindings_in=1 rows_out=8193 us=~
+              - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+                - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+            - BGP patterns=1 calls=1 bindings_in=8193 rows_out=12794 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ h033
+Observed operator tree
+- Slice offset=12792 limit=5 calls=1 bindings_in=1 rows_out=5 us=~
+  - Project variables=2 calls=1 bindings_in=1 rows_out=12797 us=~
+    - OrderBy keys=2 calls=1 bindings_in=1 rows_out=12797 us=~
+      - Join calls=1 bindings_in=1 rows_out=16897 us=~
+        - Project variables=1 calls=1 bindings_in=1 rows_out=8193 us=~
+          - Filter calls=1 bindings_in=1 rows_out=8193 us=~
+            - BGP patterns=1 calls=1 bindings_in=1 rows_out=8193 us=~
+        - BGP patterns=1 calls=1 bindings_in=8193 rows_out=16897 us=~
+Phase timings (microseconds; nested work may overlap)
+parse_us=~ bgp_us=~ group_us=~ count_us=~ sort_us=~ filter_us=~ extend_us=~ join_us=~
+@@ p001
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=5 out=6 us=~ ranges=0 filters=0 order=0 | #0[?s small ?t] access=probe in=5 out=6 us=~
+@@ p002
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=21 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=21 us=~
+@@ p003
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=20 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=20 us=~
+@@ p004
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=0 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=0 us=~
+@@ p005
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=7 us=~ ranges=0 filters=2 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=7 us=~
+@@ p006
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=14 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=14 us=~
+@@ p007
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=6 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=6 us=~
+@@ p008
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=4 out=6 us=~ ranges=0 filters=0 order=0 | #0[?s small ?t] access=probe in=4 out=6 us=~
+@@ p009
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=4 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=4 us=~
+@@ p010
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=3 us=~ ranges=0 filters=0 order=0 | #0[?s small ?t] access=probe in=1 out=3 us=~
+plan_trace strategy=greedy patterns=1 in=1 out=1 us=~ ranges=0 filters=0 order=0 | #0[?s small ?t] access=probe in=1 out=1 us=~
+plan_trace strategy=greedy patterns=1 in=1 out=0 us=~ ranges=0 filters=0 order=0 | #0[?s small ?t] access=probe in=1 out=0 us=~
+@@ p011
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=2 us=~ ranges=0 filters=1 order=0 | #0[q000 ?p ?t] access=probe in=1 out=3 kept=2 us=~
+@@ p012
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=1 us=~ ranges=0 filters=1 order=0 | #0[?s small ?s] access=probe in=1 out=1 us=~
+@@ p013
+Observed basic graph pattern plan
+No basic graph pattern was traced.
+@@ p014
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=3 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=3 us=~
+@@ p015
+Observed basic graph pattern plan
+plan_trace strategy=optional-probe patterns=1 in=3 out=4 us=~
+@@ p016
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=4095 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4095 us=~
+plan_trace strategy=greedy patterns=1 in=4095 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=4095 out=4605 us=~
+@@ p017
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p018
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p019
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p020
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p021
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8194 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8194 us=~
+plan_trace strategy=greedy patterns=1 in=8194 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8194 out=20994 us=~
+@@ p022
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p023
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16891 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16891 us=~
+@@ p024
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=20994 us=~
+@@ p025
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p026
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=21
+plan_trace strategy=greedy patterns=1 in=1 out=21 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=21 us=~
+@@ p027
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=20
+plan_trace strategy=greedy patterns=1 in=1 out=20 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=20 us=~
+@@ p028
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=0
+plan_trace strategy=greedy patterns=1 in=1 out=0 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=0 us=~
+@@ p029
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=9
+plan_trace strategy=greedy patterns=1 in=1 out=7 us=~ ranges=0 filters=2 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=7 us=~
+@@ p030
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=14
+plan_trace strategy=greedy patterns=1 in=1 out=14 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=14 us=~
+@@ p031
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=4
+plan_trace strategy=greedy patterns=1 in=1 out=4 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=4 us=~
+@@ p032
+Observed basic graph pattern plan
+physical iri-in route=ids input=3 rows=2
+plan_trace strategy=greedy patterns=1 in=1 out=2 us=~ ranges=0 filters=1 order=0 | #0[q000 ?p ?t] access=probe in=1 out=3 kept=2 us=~
+@@ p033
+Observed basic graph pattern plan
+physical iri-in route=ids input=1 rows=1
+plan_trace strategy=greedy patterns=1 in=1 out=1 us=~ ranges=0 filters=1 order=0 | #0[?s small ?s] access=probe in=1 out=1 us=~
+@@ p034
+Observed basic graph pattern plan
+physical iri-in route=ids input=160 rows=3
+plan_trace strategy=greedy patterns=1 in=1 out=3 us=~ ranges=0 filters=1 order=0 | #0[?s small ?t] access=probe in=1 out=160 kept=3 us=~
+@@ p035
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4095
+plan_trace strategy=greedy patterns=1 in=1 out=4095 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4095 us=~
+plan_trace strategy=greedy patterns=1 in=4095 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=4095 out=4605 us=~
+@@ p036
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p037
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p038
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p039
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p040
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8194
+plan_trace strategy=greedy patterns=1 in=1 out=8194 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8194 us=~
+plan_trace strategy=greedy patterns=1 in=8194 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8194 out=20994 us=~
+@@ p041
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16891 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16891 us=~
+@@ p042
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=20994 us=~
+@@ p043
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p044
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=6 rows=20
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=20 us=~
+@@ p045
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=0 rows=0
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=0 us=~
+@@ p046
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=3 rows=14
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=14 us=~
+@@ p047
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=1 rows=0
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=0 us=~
+@@ p048
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=1 rows=4
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4 us=~
+@@ p049
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=1 rows=4095
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4095 us=~
+plan_trace strategy=greedy patterns=1 in=4095 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=4095 out=4605 us=~
+@@ p050
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=2 rows=4096
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4096 us=~
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p051
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=3 rows=4097
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4097 us=~
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p052
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=4 rows=8192
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=8192 us=~
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=8192 out=12794 us=~
+@@ p053
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=6 rows=8193
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=8193 out=16897 us=~
+@@ p054
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=5 rows=8193
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16891 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=8193 out=16891 us=~
+@@ p055
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=5 rows=8193
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=8193 out=16897 us=~
+@@ p056
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=5 rows=8193
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=8193 out=20994 us=~
+@@ p057
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=5 rows=8193
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=8193 out=12794 us=~
+@@ p058
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=6 rows=20
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=20 us=~
+@@ p059
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=0 rows=0
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=0 us=~
+@@ p060
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=3 rows=14
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=14 us=~
+@@ p061
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=1 rows=0
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=0 us=~
+@@ p062
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=1 rows=4
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4 us=~
+@@ p063
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=1 rows=4095
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4095 us=~
+plan_trace strategy=greedy patterns=1 in=4095 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=cursor in=4095 out=4605 us=~
+@@ p064
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=2 rows=4096
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4096 us=~
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p065
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=3 rows=4097
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4097 us=~
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p066
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=4 rows=8192
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8192 us=~
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p067
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=6 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p068
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16891 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16891 us=~
+@@ p069
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p070
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=20994 us=~
+@@ p071
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p072
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-step method=Linear batches=7 jumps=4093 proved=0 skipped=20492
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p073
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-step method=Linear batches=8 jumps=4094 proved=0 skipped=20493
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p074
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-step method=Linear batches=8 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p075
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Linear batches=10 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p076
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-step method=Linear batches=8 jumps=8183 proved=0 skipped=12793
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p077
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Linear batches=8 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p078
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Linear batches=10 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p079
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-step method=Gallop batches=7 jumps=4093 proved=0 skipped=20492
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p080
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-step method=Gallop batches=8 jumps=4094 proved=0 skipped=20493
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p081
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-step method=Gallop batches=8 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p082
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Gallop batches=10 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p083
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-step method=Gallop batches=8 jumps=8183 proved=0 skipped=12793
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p084
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Gallop batches=8 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p085
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Gallop batches=10 jumps=8188 proved=0 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p086
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-step method=Checked batches=7 jumps=4093 proved=4088 skipped=20492
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p087
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-step method=Checked batches=8 jumps=4094 proved=4089 skipped=20493
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p088
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-step method=Checked batches=8 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p089
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Checked batches=10 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p090
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-step method=Checked batches=8 jumps=8183 proved=8181 skipped=12793
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p091
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Checked batches=8 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p092
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Checked batches=10 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p093
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p094
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p095
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p096
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p097
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8194
+plan_trace strategy=greedy patterns=1 in=1 out=8194 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8194 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8194 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8194 out=20994 us=~
+@@ p098
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=8 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p099
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16891 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16891 us=~
+@@ p100
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=20994 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=20994 us=~
+@@ p101
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p102
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p103
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-step method=Linear batches=7 jumps=4093 proved=0 skipped=20492
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p104
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-step method=Linear batches=8 jumps=4094 proved=0 skipped=20493
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p105
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-step method=Linear batches=8 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p106
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Linear batches=10 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p107
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-step method=Linear batches=8 jumps=8183 proved=0 skipped=12793
+physical merge-sip request=fence outcome=declined accepted=0 declined=8 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p108
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Linear batches=8 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p109
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Linear batches=10 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p110
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-step method=Gallop batches=7 jumps=4093 proved=0 skipped=20492
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p111
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-step method=Gallop batches=8 jumps=4094 proved=0 skipped=20493
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p112
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-step method=Gallop batches=8 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p113
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Gallop batches=10 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p114
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-step method=Gallop batches=8 jumps=8183 proved=0 skipped=12793
+physical merge-sip request=fence outcome=declined accepted=0 declined=8 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p115
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Gallop batches=8 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p116
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Gallop batches=10 jumps=8188 proved=0 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p117
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical merge-step method=Checked batches=7 jumps=4093 proved=4088 skipped=20492
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ p118
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical merge-step method=Checked batches=8 jumps=4094 proved=4089 skipped=20493
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ p119
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical merge-step method=Checked batches=8 jumps=8188 proved=8186 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=1 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ p120
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Checked batches=10 jumps=8188 proved=8186 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ p121
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical merge-step method=Checked batches=8 jumps=8183 proved=8181 skipped=12793
+physical merge-sip request=fence outcome=declined accepted=0 declined=8 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ p122
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Checked batches=8 jumps=8188 proved=8186 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ p123
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical merge-step method=Checked batches=10 jumps=8188 proved=8186 skipped=16401
+physical merge-sip request=fence outcome=declined accepted=0 declined=2 considered=0 skipped=0 loaded=0 fence_hits=0
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~

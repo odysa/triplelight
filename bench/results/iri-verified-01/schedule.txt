@@ -1,0 +1,16 @@
+if __name__=="__main__":
+    measure("unset",E,{},True)
+    for seed in ("ids","postings","ordered"):
+        measure(seed,E,{"TL_IRI_IN":seed},True)
+        measure(seed+"-checked",E,{"TL_IRI_IN":seed,"TL_MERGE_STEP":"checked"},True)
+        measure(seed+"-gather",E,{"TL_IRI_IN":seed,"TL_SUBJECT_ACCESS":"gather"},True)
+    for kind in ("span","decode"):
+        measure("ids-"+kind,E,{"TL_IRI_IN":"ids","TL_SUBJECT_ACCESS":kind},True)
+    for fence in ("absent","fence"):
+        for step in ("absent","linear","gallop","checked"):
+            if fence=="absent" and step in ("absent","checked"):
+                continue
+            flags={"TL_IRI_IN":"ids"}
+            if step!="absent": flags["TL_MERGE_STEP"]=step
+            if fence!="absent": flags["TL_MERGE_SIP"]=fence
+            measure(fence+"-"+step,E,flags,True)
