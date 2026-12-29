@@ -1,0 +1,23 @@
+{
+  "parent": {
+    "inputs.json": "4f6029e1a9dfb83143b613548bf9cea168c90e099f44a6bb7185437edcb2dd03",
+    "witnesses.json": "2180bc50fda01ebf81eb28f079edd971b4c25341dc83d4d8067f6f745aea633a"
+  },
+  "siblings": {
+    "repeated-subscriptions-01": {
+      "data": {
+        "carry.jsonl": "32da161d8e2349b70c5e8f13902d0c3eb32d068fba07fcfcf440fc68a4d63405",
+        "subscriptions.jsonl": "5bbdcec4a7ef68dad045abfad1f5414b680413397c07aa908874124bc9474ff9",
+        "tables.jsonl": "b110f988712233aa1d8e10c6ebfb8b00f844e38d266018b285bcb20e2f49772c"
+      },
+      "manifest": "100002a075b23a9d4446ae7e5165e8cae0143df88eefac86ffa632046e63b3e4"
+    },
+    "subscription-prices-01": {
+      "data": {
+        "witnesses/mixtures.jsonl": "cf41d8f104a9a0b26f8a6b5aa146be172da8288c476fbd1954a7ab27dba0ca4b",
+        "witnesses/prices.jsonl": "dda4448813e2a766d30acbf8dc5a13ec5d7ffc4a11fe80302a7c585513a76d7c"
+      },
+      "manifest": "477b1291ef29716b752f4382106b1a9d19ed922dde30bb141a1982966f569646"
+    }
+  }
+}

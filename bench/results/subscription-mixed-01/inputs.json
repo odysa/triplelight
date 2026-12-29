@@ -1,0 +1,16 @@
+{
+  "repeated-subscriptions-01/carry.jsonl": "32da161d8e2349b70c5e8f13902d0c3eb32d068fba07fcfcf440fc68a4d63405",
+  "repeated-subscriptions-01/reset.jsonl": "f6e236cb18e32dec96a949cd002a97eef63f114cf609082ad2b0b81098f86946",
+  "repeated-subscriptions-01/subscriptions.jsonl": "5bbdcec4a7ef68dad045abfad1f5414b680413397c07aa908874124bc9474ff9",
+  "repeated-subscriptions-01/subscriptions.py": "34c540f349539fbb5349a95efd1d157be81b4d2ff8a8e49bd5eead6128f9e4f8",
+  "repeated-subscriptions-01/tables.jsonl": "b110f988712233aa1d8e10c6ebfb8b00f844e38d266018b285bcb20e2f49772c",
+  "subscription-prices-01/columns.py": "f9c4b2e9fe8a50043644bc427ee37270eac91097bd374348c849c62bc6be48ff",
+  "subscription-prices-01/compact.py": "0afac480b9dc4377b791da95eb04b59d958b03f68eb7b9dba0719089a5e5f384",
+  "subscription-prices-01/direct.py": "eacdf8b316e801500faf283950594c867e7beef8edc53cae4c8e6f4bef57bfd8",
+  "subscription-prices-01/envelope.py": "72a2bd6e849d11ed44e9369c35b7cc11f66f1f6ba3caef250b008cfc6d7166d0",
+  "subscription-prices-01/hull.py": "e919e8b15fa1136b009442bbde281a149fb2f6b88e24d92622d76ac93e46f101",
+  "subscription-prices-01/problem.py": "d167cf5bc2a60e33f8d2aa6c2b68c6172afb887de76cbd0a5f182b3f2b1ef1a2",
+  "subscription-prices-01/study.py": "016a6377462daf129e738ea4538186f0e0177197fde264bdac906842f7199a04",
+  "subscription-prices-01/witnesses/mixtures.jsonl": "cf41d8f104a9a0b26f8a6b5aa146be172da8288c476fbd1954a7ab27dba0ca4b",
+  "subscription-prices-01/witnesses/prices.jsonl": "dda4448813e2a766d30acbf8dc5a13ec5d7ffc4a11fe80302a7c585513a76d7c"
+}
