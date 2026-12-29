@@ -3,6 +3,8 @@
 //! Work on the intersection of the predicate's subject and object IDs.
 //! No incoming/outgoing edge of a cycle can leave this candidate set.
 
+pub(super) mod union;
+
 use crate::{MemoryBudget, UNBOUND, storage_failure};
 use crate::model::TermId;
 use crate::storage::Probe;
@@ -38,6 +40,12 @@ struct Mark<R> {
     component: R,
 }
 
+impl<R: Rank> Mark<R> {
+    fn fresh(i: usize) -> Self {
+        Self { stack: R::NONE, successor: R::encode(i), component: R::NONE }
+    }
+}
+
 /// A mark belongs to a candidate ID. The active stack keeps unresolved
 /// components, while the path only keeps frames requiring another seek.
 struct Search<R> {
@@ -60,7 +68,9 @@ impl<R: Rank> Search<R> {
         let bytes = Self::bytes(ids.len());
         let _scratch = match budget { Some(b) => Some(b.try_charge(bytes).ok()?), None => None };
         let mut search = Self::new(ids.len(), &check);
-        search.run(ids, p, edges, &check);
+        search.run(ids, &mut |x, from| {
+            edges.seek(&[p, x], from).unwrap_or_else(|e| storage_failure(e))
+        }, &check);
         search.compact(ids, label, &check);
         Some(())
     }
@@ -69,7 +79,7 @@ impl<R: Rank> Search<R> {
         assert!(size <= R::NONE.index());
         let marks = (0..size).map(|i| {
             if i.is_multiple_of(4096) { check() }
-            Mark { stack: R::NONE, successor: R::encode(i), component: R::NONE }
+            Mark::fresh(i)
         }).collect();
         Self { marks, active: Vec::with_capacity(size), path: Vec::with_capacity(size) }
     }
@@ -122,23 +132,19 @@ impl<R: Rank> Search<R> {
     /// sorted IDs and the outgoing posting list. At lowlink zero no
     /// edge to an open or finalized vertex can lower the lowlink.
     /// Still test the root's own rank once to catch a self-loop.
-    fn neighbor(&mut self, ids: &[TermId], p: TermId, edges: &mut dyn Probe, check: &impl Fn()) -> Option<usize> {
+    fn neighbor(
+        &mut self, ids: &[TermId], seek: &mut impl FnMut(TermId, TermId) -> Option<TermId>, check: &impl Fn(),
+    ) -> Option<usize> {
         let frame = self.path.last().unwrap();
         let x = ids[self.active[frame.entry.index()].index()];
         let skip = frame.low.index() == 0;
-        let mut next = frame.next.index();
-        loop {
-            check();
-            if skip && next > self.active[0].index() { next = self.undiscovered(next, check) }
-            let from = *ids.get(next)?;
-            let y = edges.seek(&[p, x], from).unwrap_or_else(|e| storage_failure(e))?;
-            if y != from {
-                next += ids[next..].partition_point(|&id| id < y);
-                if ids.get(next) != Some(&y) { continue }
-            }
-            self.path.last_mut().unwrap().next = R::encode(next + 1);
-            return Some(next);
-        }
+        let root = self.active[0].index();
+        let next = frame.next.index();
+        let rank = next_candidate(ids, x, next, seek, check, |i| {
+            if skip && i > root { self.undiscovered(i, check) } else { i }
+        })?;
+        self.path.last_mut().unwrap().next = R::encode(rank + 1);
+        Some(rank)
     }
 
     fn follow(&mut self, rank: usize) {
@@ -148,13 +154,15 @@ impl<R: Rank> Search<R> {
         else { frame.low = frame.low.min(self.marks[rank].stack) }
     }
 
-    fn run(&mut self, ids: &[TermId], p: TermId, edges: &mut dyn Probe, check: &impl Fn()) {
+    fn run(
+        &mut self, ids: &[TermId], seek: &mut impl FnMut(TermId, TermId) -> Option<TermId>, check: &impl Fn(),
+    ) {
         for root in 0..ids.len() {
             if root.is_multiple_of(4096) { check() }
             if self.marks[root].successor.index() != root { continue }
             self.open(root, root);
             while !self.path.is_empty() {
-                match self.neighbor(ids, p, edges, check) {
+                match self.neighbor(ids, seek, check) {
                     Some(rank) => self.follow(rank),
                     None => self.close(check),
                 }
@@ -171,6 +179,63 @@ impl<R: Rank> Search<R> {
             label(mark.component.index());
             true
         });
+    }
+}
+
+/// The union caller admits the complete layout before any allocation.
+/// Keep exactly that capacity, including both worst-case DFS stacks.
+fn slots<T>(count: usize) -> Option<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(count).ok()?;
+    (v.capacity() == count).then_some(v)
+}
+
+impl Search<u32> {
+    fn packed(
+        ids: &mut Vec<TermId>, seek: &mut impl FnMut(TermId, TermId) -> Option<TermId>, check: &impl Fn(),
+    ) -> Option<()> {
+        let n = ids.len();
+        u32::try_from(n).ok()?;
+        let mut search = Self { marks: slots(n)?, active: slots(n)?, path: slots(n)? };
+        for i in 0..n {
+            if i.is_multiple_of(4096) { check() }
+            search.marks.push(Mark::fresh(i));
+        }
+        search.run(ids, seek, check);
+        search.compact(ids, |_| {}, check);
+        Some(())
+    }
+}
+
+/// Immutable ordered IDs. Selection fails only on exhaustion. A lower
+/// bound returns the first rank at or after start, or the column length.
+trait Candidates {
+    fn select(&self, rank: usize) -> Option<TermId>;
+    fn lower_bound(&self, start: usize, id: TermId) -> usize;
+}
+
+impl Candidates for [TermId] {
+    fn select(&self, rank: usize) -> Option<TermId> { self.get(rank).copied() }
+    fn lower_bound(&self, start: usize, id: TermId) -> usize {
+        start + self[start..].partition_point(|&x| x < id)
+    }
+}
+
+/// Intersect one outgoing list with the candidate suffix. A layout may
+/// additionally skip a proved irrelevant prefix before each seek.
+fn next_candidate(
+    ids: &(impl Candidates + ?Sized), x: TermId, mut next: usize,
+    seek: &mut impl FnMut(TermId, TermId) -> Option<TermId>, check: &impl Fn(),
+    mut advance: impl FnMut(usize) -> usize,
+) -> Option<usize> {
+    loop {
+        check();
+        next = advance(next);
+        let from = ids.select(next)?;
+        let y = seek(x, from)?;
+        if y == from { return Some(next) }
+        next = ids.lower_bound(next, y);
+        if ids.select(next) == Some(y) { return Some(next) }
     }
 }
 

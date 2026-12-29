@@ -1,0 +1,11 @@
+api	case	candidates	depth_needed	active_needed	T_floor	T_decision	K_decision	K_capacity	K_active	K_depth	K_bucket	K_full	K_peak	K_api
+http	cap65535	65536	65535	65535	1339512	declined	accepted	65535	65535	65535	0	0	956674	match
+http	cap65536	65536	65536	65536	1339528	declined	declined	65535	65535	65535	0	1	956674	memory_limit
+http	star64	64	2	64	584	accepted	accepted	64	64	2	64	0	2096	match
+http	wide40960	179616	40960	40960	1478560	declined	accepted	65361	40960	40960	0	0	1048220	match
+http	wide64	179616	64	64	824224	accepted	accepted	65361	64	64	0	0	1048220	match
+ids	cap65535	65536	65535	65535	1339512	declined	accepted	65535	65535	65535	0	0	956674	match
+ids	cap65536	65536	65536	65536	1339528	declined	declined	65535	65535	65535	0	1	956674	memory_limit
+ids	star64	64	2	64	584	accepted	accepted	64	64	2	64	0	2096	match
+ids	wide40960	179616	40960	40960	1478560	declined	accepted	65361	40960	40960	0	0	1048220	match
+ids	wide64	179616	64	64	824224	accepted	accepted	65361	64	64	0	0	1048220	match

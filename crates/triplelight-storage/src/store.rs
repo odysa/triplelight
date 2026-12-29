@@ -303,6 +303,13 @@ impl Snapshot for Overlay {
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
         self.open_probe(perm, None)
     }
+    fn try_probe(&self, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool) -> Option<Box<dyn crate::Probe + '_>> {
+        // A probe can switch prefixes. Forward only an entirely clean order.
+        match self.base_for_prefix(perm, &[]) {
+            Some(base) => base.try_probe(perm, reserve),
+            None => triplelight_core::storage::try_stateless_probe(self, perm, reserve),
+        }
+    }
     fn frame_probe(&self, perm: Perm, access: triplelight_core::storage::FrameAccess, reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn triplelight_core::storage::Probe + '_> {
         self.open_probe(perm, Some((access, reserve)))
     }

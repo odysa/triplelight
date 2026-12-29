@@ -382,6 +382,19 @@ jobs:
         run: |
           d=bench/results/crj-interfaces-1
           python3 -B bench/vldb/wdbench/owned_report.py "$d/http.json.gz" "$d/ids.json.gz" "$d/owned.json.gz" --verify "$d/report.json"
+      - name: Check WDBench return paths, independent answers and source history
+        working-directory: bench/results/path-union-wd-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check the archived positive path sources
+        working-directory: bench/results/path-union-source-01
+        run: sha256sum -c SHA256SUMS
+      - name: Reproduce sparse membership, stack limits and time losses
+        working-directory: bench/results/path-union-sparse-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh python3
       - name: Replay the compact reader controls, answers, clocks and validation trade-offs
         working-directory: bench/results/slim-reader-modes-01
         run: |

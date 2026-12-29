@@ -51,6 +51,14 @@ and 32 MiB. The primary V3 reference covers 1,249 queries.
 
 ### Which memory refusals became answers?
 
+A [separate positive path study](../bench/results/path-union-wd-01/README.md)
+selected one repeated-endpoint query and three controls. The two enabled
+variants each answered the target on all 16 calls. Both baselines exhausted
+the query budget on every target call. The [source checks](../bench/results/path-union-source-01/README.md)
+identify the measured versions. In a [synthetic test](../bench/results/path-union-sparse-01/README.md),
+sparse membership helped at 1 MiB but incurred 52 losses in 88 ordinary
+timing comparisons. All path-union selectors remain off by default.
+
 The [guarded WDBench comparison](../bench/results/wdbench-guard-coverage-01/README.md)
 accounts for all 2,658 requests per setting and interface. Verified
 answers rose from 1,236 to 1,247 in both embedded Rust and HTTP. The

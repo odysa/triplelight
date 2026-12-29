@@ -1,0 +1,62 @@
+{
+  "base": "c70db09a0247c7dffbc7c144d10b157cda04bc6e",
+  "delta_sha256": "eb2d619c1eddd6f20c26bec477bacc4982e04e1bf5f1502abb3b12b92c630a5f",
+  "later": "56228c321436fb82d59cb467b9b6cee4ba511db8",
+  "locks": {
+    "Cargo.lock": "a458d6b3515f7a5609b2824b2881637392b36939f8796003b29a35b3e7d83c5c",
+    "bench/vldb/wdbench/Cargo.lock": "97e90cd17f981f279df78a29f7a914e630be038501aa84e92305a6d5f90b4e48"
+  },
+  "stock_archive_sha256": "db1f74d5d73c3858252e398d8d404e1611b00d1a1164512554a654a526599d1f",
+  "stock_overlay_sha256": "fad1987258632fc0f41fcbcdce872da0418312ef7f0ff270b8a2b9c955491807",
+  "variants": {
+    "adaptive": {
+      "added": 4,
+      "changed": 14,
+      "files": 636,
+      "overlay_sha256": "6f7bebc43df93d67591314115a60455bb3fcb86e680efbf649f2f5ccc3a04227",
+      "patch_bytes": 77952,
+      "patch_sha256": "05573452ced3cd065b3780d58262ea912f0858f72ece0c9ba7dd761c07795069",
+      "source_sha256": "cdfcbc3ef43a13611b53ed92c039dc2a817f55447edc7e6673ee750ff6479bcf"
+    },
+    "real": {
+      "added": 2,
+      "changed": 4,
+      "files": 634,
+      "overlay_sha256": "5a946578258d4a1b1a68f61490f4cec053c0f5cf992817bd711f9437ea78a22b",
+      "patch_bytes": 36172,
+      "patch_sha256": "2ca841ad481aeef0ebdb3b84ae215b4c60916b2bbfa3983eba4d335fe58fdbf7",
+      "source_sha256": "74a3ce5f60d73d2836f2f373977ef04ec5ca8b36ce6384fe2c7a7a72631e1382"
+    },
+    "route": {
+      "added": 9,
+      "changed": 19,
+      "files": 641,
+      "overlay_sha256": "0c593ac319a097cbc81c3e963a06b16c157147da2ff17ceddfeaa1700985da17",
+      "patch_bytes": 148311,
+      "patch_sha256": "f8112c6ccbf735fa41fae1d8c6d9125ab820ae5e3ec99be5b9e6c4334a421b33",
+      "source_sha256": "f788a16104e3a723375e4848533eb45a83438162ea65ca3fe722b7efb27fd202"
+    },
+    "span": {
+      "added": 8,
+      "changed": 18,
+      "files": 640,
+      "overlay_sha256": "17d465b4c428d00b911e99fdccd80d8ab2b938b68cd7ce971855ab2b4bf1c5b4",
+      "patch_bytes": 130347,
+      "patch_sha256": "4a169fe62d84228dbe4f19446305bd566b23bae127bfe6b9e35af40a413badd1",
+      "source_sha256": "1d0f7684cd906f2525ae90c41a1a9ebc2a17d46bf0f08baf77b764c305fc2e90"
+    },
+    "sparse": {
+      "added": 10,
+      "changed": 20,
+      "files": 642,
+      "overlay_sha256": "56aed4f22553ad77f81120b6d0099081433c3abaaa80aa86405f8151cc0dfbe3",
+      "patch_bytes": 168549,
+      "patch_sha256": "4f31daf7f354229c852ee4994a7923cf1d2b93248f67baf3a9171c47c3d8a935",
+      "source_sha256": "fe2c96e6b3d598cfb11ec8df411e0065b850b5269bdaf1551bf5b68c671ffd1f"
+    },
+    "stock": {
+      "files": 632,
+      "source_sha256": "f0f7df35b37fb916e8a0bae497b898bc5837f289b7f34579c706b36225ede92d"
+    }
+  }
+}

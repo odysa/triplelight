@@ -1,0 +1,54 @@
+{
+  "diagnostic": {
+    "assigned": 32,
+    "complete": true,
+    "issues": {},
+    "outcomes": {
+      "match": 28,
+      "memory_limit": 4
+    },
+    "phase": "diagnostic",
+    "pin": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+    "receipt": "b3209be0d909d75201b43b7f62e0af32cc5f47cb344afe80160e71cf0219c40e",
+    "resources": "48f912cfba42c433224e30914217603e98ad1799d58c6064c5a4b6948f60194a",
+    "samples": "53173d11bfa5d5f5df38d86870f495cb4140d2ff8cbaacd2bebee50418387310",
+    "services": 32,
+    "target_trace": {
+      "accepted": 4
+    }
+  },
+  "pilot": {
+    "assigned": 2,
+    "complete": true,
+    "issues": {},
+    "outcomes": {
+      "match": 2
+    },
+    "phase": "pilot",
+    "pin": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+    "receipt": "ee38e2e2de309494fbf37e7231fae1019584de9cc9cfa0bc65e919f02102e1f0",
+    "resources": "29286c3ebc3cf3928da52c362729701acef834b1b0cd859dd3d6ab991afc58b9",
+    "samples": "10e0fa37ec27962d8fed7b107e9c7cb08e2604decdfeb030ada0b7fcebccade8",
+    "services": 2,
+    "target_trace": {
+      "accepted": 2
+    }
+  },
+  "timed": {
+    "assigned": 256,
+    "complete": true,
+    "issues": {},
+    "outcomes": {
+      "match": 224,
+      "memory_limit": 32
+    },
+    "phase": "timed",
+    "pin": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+    "receipt": "c8e6da8d9a7261e0aa49f30155ff558f74c9badf8d1dc8151c441d747bdbd4c7",
+    "resources": "dd1768e191e9266cfde535852fd81d3d548f4aac8aab12b7f74b29e67a209497",
+    "samples": "e1a72b9a8f16c8d6a4e5107636146dca91695616983392e41e746b98458c2e94",
+    "services": 128,
+    "statistics": "dac596a4394d528a08a0a52255b4a4a0ce90ead3fe15583ebdb3b137102de948",
+    "target_trace": {}
+  }
+}

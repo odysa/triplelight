@@ -286,23 +286,27 @@ fn retained_cursor_checks_the_first_endpoint_after_cache_clear_at_eof() {
 }
 
 #[test]
-fn ordinary_cursor_cannot_use_a_frame_after_cache_clear() {
+fn admitted_and_ordinary_cursors_observe_cache_clear() {
     use crate::Probe;
 
     let rows = fixture(&[512]);
     for layout in [None, Some(Layout::Literal), Some(Layout::Offsets)] {
         let image = encode(&rows, layout, Packing::Standard).unwrap();
         let index = open(&image).unwrap();
-        let mut cursor = index.cursor();
         let key = pair(&rows[0]);
         let first = rows[0][2];
-        assert_eq!(cursor.seek_value(&key, first).unwrap(), Some(first));
-        assert_eq!(cursor.in_frame(&key, first), Some(true));
-        index.clear_cache().unwrap();
-        assert_eq!(cursor.in_frame(&key, first), None);
-        assert_eq!(cursor.next_in_frame(&key, first), None);
-        assert_eq!(cursor.seek_value(&key, first).unwrap(), Some(first));
-        assert_eq!(cursor.next_in_frame(&key, first), Some(Some(rows[1][2])));
+        let check = |cursor: &mut dyn Probe| {
+            assert_eq!(cursor.seek(&key, first).unwrap(), Some(first));
+            assert_eq!(cursor.in_frame(&key, first), Some(true));
+            index.clear_cache().unwrap();
+            assert_eq!(cursor.in_frame(&key, first), None);
+            assert_eq!(cursor.next_in_frame(&key, first), None);
+            assert_eq!(cursor.seek(&key, first).unwrap(), Some(first));
+            assert_eq!(cursor.next_in_frame(&key, first), Some(Some(rows[1][2])));
+        };
+        check(&mut index.cursor());
+        let mut admitted = index.try_query_probe(|_| true).unwrap();
+        check(&mut *admitted);
     }
 }
 

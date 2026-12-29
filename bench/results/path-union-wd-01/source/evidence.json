@@ -1,0 +1,393 @@
+{
+  "calls": "2116110ff8a396712e5d878475aa002ca09b1a9af52df2a2277ba667dcd0e123",
+  "commands": "e85ab406d8de77512c83703f3f49c556f4c583be72eae3c66ec9daf59624bae2",
+  "compiled": {
+    "builds": {
+      "patch": {
+        "http": "fdf46b9c113f892548a073efdbebaac1c09022508dae55813411104075ccf664",
+        "ids": "86551edc895484871cdca30b8e13035b074575c41c9d1bb78afe9bb312f6dcf4"
+      },
+      "stock": {
+        "http": "df8c6b2cf3c35f0e2f82ca56d6de2e7e324be6a8298584f7a75cb811e97e515c",
+        "ids": "38fb20b6e3d301549b74e4706b128b79825a42f16bc3b19f58a42e2234a3a9bb"
+      }
+    },
+    "files": [
+      [
+        "KIT",
+        "f3a74bf388c161107ebc0f1c1f7cff451456d673f5ecb43a88e97f36d8d44d9b"
+      ],
+      [
+        "check/environment",
+        "e8a88c8034266443244bfbc140d1c62168125b187c408d98bf755ff4349e0c38"
+      ],
+      [
+        "check/kit.log",
+        "f911bd44d5d90fb107bcb24f5fe9edfa133f166d61d8edff1b849c2a1bd2c0fb"
+      ],
+      [
+        "check/kit.rc",
+        "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      ],
+      [
+        "stock/COMPILED",
+        "d57d9d5e8f30c5a88416be8143ff68b66d5c0237c963b34a11100fe355445d3f"
+      ],
+      [
+        "patch/COMPILED",
+        "87ed9265c9e428a3823dabfcef16364aa4ae9038fe7efeaa50a1c4daf93e0de1"
+      ]
+    ],
+    "receipts": {
+      "patch": [
+        [
+          "ids.rc",
+          "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        ],
+        [
+          "server.rc",
+          "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        ],
+        [
+          "tests.rc",
+          "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        ],
+        [
+          "ids.log",
+          "d4153d06d9472bcd4a8153c352bb580af0330b9b1c34da84b687a79416056f98"
+        ],
+        [
+          "server.log",
+          "c2bdce981fdbc010bc044665caa9ee4e57c49e6e8e6327d490027256d213bd3d"
+        ],
+        [
+          "tests.log",
+          "16c5a2738479791262e043edcdc1ec6e7f25c5d3468a74e718faf4e06455a601"
+        ],
+        [
+          "target/release/triplelight",
+          "fdf46b9c113f892548a073efdbebaac1c09022508dae55813411104075ccf664"
+        ],
+        [
+          "target/release/wdbench-ids",
+          "86551edc895484871cdca30b8e13035b074575c41c9d1bb78afe9bb312f6dcf4"
+        ]
+      ],
+      "stock": [
+        [
+          "ids.rc",
+          "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        ],
+        [
+          "server.rc",
+          "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        ],
+        [
+          "tests.rc",
+          "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        ],
+        [
+          "ids.log",
+          "b6760d207c9e7dd93fc21015afe8d21e84efabe5779bfdea39c4f3cd59e56a9b"
+        ],
+        [
+          "server.log",
+          "9f1e49feeeb31f44d4efb148aa7e234b7276365b904f0583483a06b5d6cfcbf1"
+        ],
+        [
+          "tests.log",
+          "c2fcab14f96c4703b1dcc336ead69dbfb494b87da7764d7a85abc45974f910d3"
+        ],
+        [
+          "target/release/triplelight",
+          "df8c6b2cf3c35f0e2f82ca56d6de2e7e324be6a8298584f7a75cb811e97e515c"
+        ],
+        [
+          "target/release/wdbench-ids",
+          "38fb20b6e3d301549b74e4706b128b79825a42f16bc3b19f58a42e2234a3a9bb"
+        ]
+      ]
+    },
+    "sources": "cb6050b33179b48a939aa8737973e4ce8ddb04c1de39eadbd1c2fe493ab9ae0c"
+  },
+  "inputs": {
+    "archive": "db1f74d5d73c3858252e398d8d404e1611b00d1a1164512554a654a526599d1f",
+    "changes": {
+      "crates/triplelight-exec/src/path/cycles/mod.rs": "23e9ef34b7fc200f16c105918ef618a6d9f44fde221cd2cf19df857a01733120",
+      "crates/triplelight-exec/src/path/cycles/union.rs": "07cbcabbe835a531dca05124a60ed1f3b1c4d293034269d2af45ff0e82f36206",
+      "crates/triplelight-exec/src/path/cycles/union/tests.rs": "f136ee47e13c35d90b003aebe8224a09408d36eab4bffe155566967cdbd73b04",
+      "crates/triplelight-exec/src/path/mod.rs": "e50e70bb660a9308391e4078dc8fe7aeeeede3978bb3c2bcdd86fe1391c046f5"
+    },
+    "commit": "c70db09a0247c7dffbc7c144d10b157cda04bc6e",
+    "kit": "f3a74bf388c161107ebc0f1c1f7cff451456d673f5ecb43a88e97f36d8d44d9b",
+    "manifests": {
+      "patch": "74a3ce5f60d73d2836f2f373977ef04ec5ca8b36ce6384fe2c7a7a72631e1382",
+      "stock": "f0f7df35b37fb916e8a0bae497b898bc5837f289b7f34579c706b36225ede92d"
+    },
+    "patch": "2ca841ad481aeef0ebdb3b84ae215b4c60916b2bbfa3983eba4d335fe58fdbf7",
+    "study": [
+      [
+        "README.md",
+        "6e17a9ac88dbb0dd40e2e0c6c37e14d5bf6f9fa220bfcdc3e043e10961c82ef0"
+      ],
+      [
+        "audit.py",
+        "9bffd8bec71d9b7e12e3ba9261124f3cc34f63a3838b1e7b26af8c5b082de055"
+      ],
+      [
+        "design.py",
+        "8734a8d0acdea3679fe878a3a9aece353be6cff9e0a008b570700ff1ff792a92"
+      ],
+      [
+        "prepare.py",
+        "dfa9486ecdac474798018392dcf48b8ef8b42de76d94662797f276518bd66fb8"
+      ],
+      [
+        "service.py",
+        "05bc7cb3f9aed534f7a4aea3083ae04488ef7648d737ca41cb40a6a899bf3afd"
+      ],
+      [
+        "study.py",
+        "c92f6f6d24fc08c3af953e83bd7db381faa06ae3a60ce6e000bb44c94eeb7de6"
+      ],
+      [
+        "tests.py",
+        "7f1130bace992de463636feeeda3739ba71707d5b36ab7c6c0920a01e3a57e48"
+      ],
+      [
+        "stock.sha256",
+        "ff734d2754a0e84818af2b5b04519c4c0042d0633c80a2e04df4f6e5727aa1f5"
+      ],
+      [
+        "patch.sha256",
+        "0d196f65f6e98ef6c14d4cbb6e86ec013025b4b358784426e63bbdfa5e4650b2"
+      ],
+      [
+        "support/LICENSE",
+        "f11f8dffe1467cf3152f141b3516d0e6ca12e968b253e7819d99ab5c0104ce56"
+      ],
+      [
+        "support/cacheguard.py",
+        "3fec337955a1766fe861b07a94db2d756a34cc7ada113a4562d2e2f22b603e29"
+      ],
+      [
+        "support/canary.txt",
+        "8977877f4ca43687a2eabe690ab7ee4fdb025b87c7bb9087139403aea868baa6"
+      ],
+      [
+        "support/enforce.py",
+        "c0d50fa3fc6b1b919c24538bb91544aa15e38419eae1025335d1c98640459a37"
+      ],
+      [
+        "support/framed.py",
+        "cd84538a349599d778ea5fdc6216c35ab383c2845707d127d3771b11db36ce29"
+      ],
+      [
+        "support/slimcold.py",
+        "b706ff52ede6d577126156c92d3ba319d211e44b7cc54b24bc09b6f031733e69"
+      ],
+      [
+        "support/trial.py",
+        "f0cf3fcf6747675b28a2d6961d5ad729e204ef664485c44bccb4e15b5c92855c"
+      ],
+      [
+        "support/worker.py",
+        "3288824b39ad07873b048382d78d4ae680a344ebffba6c9316cf07249894486b"
+      ],
+      [
+        "private/SHA256SUMS",
+        "74a306360cba170979e09d7d2460384d33e4d96a3162640987bb5c7a3c89fc85"
+      ]
+    ],
+    "study_digest": "234e0d988e35c87c96b823bcd1e2c83367b27bfd12d2b3e7bba3e63189e633db",
+    "subsets": {
+      "patch": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "bench/vldb/wdbench/worker.py",
+        "bench/vldb/wdbench/framed.py",
+        "bench/vldb/wdbench/Cargo.toml",
+        "bench/vldb/wdbench/Cargo.lock",
+        "bench/vldb/wdbench/src/main.rs",
+        "src/bin/triplelight.rs",
+        "src/bin/server.rs",
+        "crates/triplelight-exec/src/path/mod.rs",
+        "crates/triplelight-exec/src/path/links.rs",
+        "crates/triplelight-exec/src/path/cycles/mod.rs",
+        "crates/triplelight-exec/src/path/cycles/union.rs",
+        "crates/triplelight-exec/src/path/cycles/union/tests.rs"
+      ],
+      "stock": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "bench/vldb/wdbench/worker.py",
+        "bench/vldb/wdbench/framed.py",
+        "bench/vldb/wdbench/Cargo.toml",
+        "bench/vldb/wdbench/Cargo.lock",
+        "bench/vldb/wdbench/src/main.rs",
+        "src/bin/triplelight.rs",
+        "src/bin/server.rs",
+        "crates/triplelight-exec/src/path/mod.rs",
+        "crates/triplelight-exec/src/path/links.rs",
+        "crates/triplelight-exec/src/path/cycles/mod.rs"
+      ]
+    }
+  },
+  "observations": "7248f8a98b6401fb74382cb5b0b4f789aebdf42e6f6de8dcb2d05da8bce7c0cb",
+  "oracle": {
+    "binary": "2548695ad4ca1637e7eb05173ae12c88a389a52754411d77f4a0e2ef2da256de",
+    "complete": "b2421cad5fb5e5d4d692f01250172c0499dadc0c16301ee83b668b7e92e12dc6",
+    "exit": "847c313b57af955e15e81849140a5a8cae94f2a4a51702c90a2c3899c536f38a",
+    "graph": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "launcher": [
+      [
+        "collect.py",
+        "51eb9b664055aa362e148c0ff0e31ce5aa0f7eb28baac51e178c8d7eff93b0bc"
+      ],
+      [
+        "hdt.py",
+        "3b7fdecf1cb718ade7da9df1314e8f7b25a58a90854b86d5c095f8d1eea746d4"
+      ],
+      [
+        "test_oracle.py",
+        "feea573577a2360f9c68dfea947aa61baec99d141876c63f5725e9e134650a8e"
+      ],
+      [
+        "model.cpp",
+        "91bb2827c06dc1fca51359c8f73b576754c1dacf642ab9f3f2ab6576b7355441"
+      ],
+      [
+        "oracle.cpp",
+        "70088935a50b69360ae74dba05fea284da67301f2a45a0506caf5cf31335f4ac"
+      ],
+      [
+        "projection.hpp",
+        "dbf292d952782a36a0ef027fcfb8cbba186c07298f95171748e0b313f4702cb9"
+      ],
+      [
+        "run.sh",
+        "7df5b546bc61ae58779f2fc6e58c1ec03b3ada733f29fe3404069a3fe8f951d5"
+      ],
+      [
+        "SCOPE.md",
+        "02198a8200be05d5b91f998f5e57c902f7438bb5ed00f3ad046fbd004f9001a5"
+      ]
+    ],
+    "launcher_digest": "862ad6a70b2a696acf5ceac0c128ccfa1990e2e9623dc50cb44034f985c805af",
+    "plan": "ce4e6d200d69c75d9dcd641b8466a1bfb707ba7984890264dd5d721e62611d45",
+    "qualification": {
+      "BUILD.sha256": "239c59038bf44066d55a5ceeced6ad064341b6a2df88d6f43f596895c545dc07",
+      "compiler.txt": "12ea5a1fc4209c02c9435961f0a1cf55709b06baf6d6b6c354c381a27ed41683",
+      "model.out": "6ffd8e0a0e40231a47d9c5c017c57815107fd44dc1321acafff1493201a80a26",
+      "python.txt": "11127b908355ca05c3fd89fb6e7622ae40cd54419cb5d62508fd633c259ee313",
+      "tests.out": "5c39c257df15ea331f1efe7f97862cdda8576771d20cc2e9fd5eb7c8e079c77a"
+    },
+    "receipt": "f9b1aadae8e020b7ed4e84a719fa07c108f95fac8abf6c0837c1f9d3827eb6a5",
+    "sources": {
+      "collect.py": "51eb9b664055aa362e148c0ff0e31ce5aa0f7eb28baac51e178c8d7eff93b0bc",
+      "hdt.py": "3b7fdecf1cb718ade7da9df1314e8f7b25a58a90854b86d5c095f8d1eea746d4",
+      "oracle.cpp": "70088935a50b69360ae74dba05fea284da67301f2a45a0506caf5cf31335f4ac",
+      "projection.hpp": "dbf292d952782a36a0ef027fcfb8cbba186c07298f95171748e0b313f4702cb9"
+    },
+    "summary": {
+      "byte_status": "unmeasured",
+      "claim": "independent_oracle_only",
+      "controls_passed": 3,
+      "delivery": "unmeasured",
+      "row_status": "within_rows",
+      "rows": 235,
+      "schema": "mixed-diagonal-v1",
+      "variant": "derived-55-v1"
+    },
+    "typed_commitment": "c95a96c24b6ee223150a4f3d470f8831ec687da88d2ac85973ae7aa29eae36e3"
+  },
+  "phases": {
+    "diagnostic": {
+      "assigned": 32,
+      "audit_exit": 3,
+      "complete": true,
+      "issues": {},
+      "outcomes": {
+        "match": 28,
+        "memory_limit": 4
+      },
+      "phase": "diagnostic",
+      "pin": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+      "receipt": "b3209be0d909d75201b43b7f62e0af32cc5f47cb344afe80160e71cf0219c40e",
+      "report": "19f41618737a989524ef2f74dff371540835af4db9cdd560c493c398d394126b",
+      "resources": "48f912cfba42c433224e30914217603e98ad1799d58c6064c5a4b6948f60194a",
+      "samples": "53173d11bfa5d5f5df38d86870f495cb4140d2ff8cbaacd2bebee50418387310",
+      "services": 32,
+      "target_trace": {
+        "accepted": 4
+      }
+    },
+    "pilot": {
+      "assigned": 2,
+      "audit_exit": 0,
+      "complete": true,
+      "issues": {},
+      "outcomes": {
+        "match": 2
+      },
+      "phase": "pilot",
+      "pin": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+      "receipt": "ee38e2e2de309494fbf37e7231fae1019584de9cc9cfa0bc65e919f02102e1f0",
+      "report": "76c593da57ec488072cc1b6f2644775a67c311d39847daf60024d5b794d7dd1f",
+      "resources": "29286c3ebc3cf3928da52c362729701acef834b1b0cd859dd3d6ab991afc58b9",
+      "samples": "10e0fa37ec27962d8fed7b107e9c7cb08e2604decdfeb030ada0b7fcebccade8",
+      "services": 2,
+      "target_trace": {
+        "accepted": 2
+      }
+    },
+    "timed": {
+      "assigned": 256,
+      "audit_exit": 3,
+      "complete": true,
+      "issues": {},
+      "outcomes": {
+        "match": 224,
+        "memory_limit": 32
+      },
+      "phase": "timed",
+      "pin": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+      "receipt": "c8e6da8d9a7261e0aa49f30155ff558f74c9badf8d1dc8151c441d747bdbd4c7",
+      "report": "152f4b3a1b6d7ade5ac8df45fa9ab0daa98ba0816f62fa4fe3d18a7a49b44a40",
+      "resources": "dd1768e191e9266cfde535852fd81d3d548f4aac8aab12b7f74b29e67a209497",
+      "samples": "e1a72b9a8f16c8d6a4e5107636146dca91695616983392e41e746b98458c2e94",
+      "services": 128,
+      "target_trace": {}
+    }
+  },
+  "trial": {
+    "frozen": "506eb46a7fe884e132b2888702d3612673bd11f19d198df2b8e0d5fa97062b44",
+    "graph": {
+      "stock_inventory": "5542026a1761cf2325480ed21cb797e0c0d5cce0ce1fe59641790fa5341e0c74",
+      "triples": 1253567798,
+      "variant": "derived-55-v1"
+    },
+    "limits": {
+      "bytes": 33554432,
+      "cache_mib": 6144,
+      "cgroup_bytes": 12884901888,
+      "cpu_count": 8,
+      "grace": 2,
+      "memory_mib": 1024,
+      "rayon": 4,
+      "rows": 100000,
+      "startup": 300,
+      "swap": 0,
+      "timeout": 60,
+      "unit_seconds": 520
+    },
+    "plan": "7f72cdac10d249f2cedb1c45c4d903a15298b207e1c66debf2a33a7515abb2db",
+    "policy": {
+      "C": "compact",
+      "P": "packed",
+      "S": null,
+      "U": null
+    },
+    "version": "diagonal-real-346-v1"
+  }
+}

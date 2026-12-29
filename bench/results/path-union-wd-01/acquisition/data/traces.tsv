@@ -1,0 +1,7 @@
+phase	unit	mode	status	arms	candidates	scc_bytes	count_seeks	fill_seeks	edge_seeks	order_seeks	rows
+pilot	1	compact	accepted	2	179616	3592320	570131	570131	718011	235	235
+pilot	2	compact	accepted	2	179616	3592320	570131	570131	718011	235	235
+diagnostic	3	compact	accepted	2	179616	3592320	570131	570131	718011	235	235
+diagnostic	4	packed	accepted	2	179616	5029248	570131	570131	717598	235	235
+diagnostic	5	packed	accepted	2	179616	5029248	570131	570131	717598	235	235
+diagnostic	6	compact	accepted	2	179616	3592320	570131	570131	718011	235	235
