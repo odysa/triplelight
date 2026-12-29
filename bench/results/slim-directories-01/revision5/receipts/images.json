@@ -1,0 +1,479 @@
+{
+  "comparisons": {
+    "literal": {
+      "bytes_per_triple": 7.035828311100941,
+      "candidate_bytes": 7040873,
+      "orders": {
+        "osp": {
+          "bytes": 1235467,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "pos": {
+          "bytes": 1325001,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "pso": {
+          "bytes": 1634505,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "spo": {
+          "bytes": 1757860,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        }
+      },
+      "saved_bytes": 297152
+    },
+    "offsets": {
+      "bytes_per_triple": 7.01233315712634,
+      "candidate_bytes": 7017361,
+      "orders": {
+        "osp": {
+          "bytes": 1235467,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "pos": {
+          "bytes": 1301489,
+          "directory_bytes": 42960,
+          "endpoint_decodes": 495,
+          "frames": 3910,
+          "mode": "offsets",
+          "repeats": 3001,
+          "rows": 1000717,
+          "runs": 248,
+          "saved_bytes": 97800
+        },
+        "pso": {
+          "bytes": 1634505,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "spo": {
+          "bytes": 1757860,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        }
+      },
+      "saved_bytes": 320664
+    },
+    "repeat": {
+      "bytes_per_triple": 7.011837512503535,
+      "candidate_bytes": 7016865,
+      "orders": {
+        "osp": {
+          "bytes": 1235467,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "pos": {
+          "bytes": 1300993,
+          "directory_bytes": 42464,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "repeat",
+          "repeats": 3001,
+          "rows": 1000717,
+          "runs": 248,
+          "saved_bytes": 98296
+        },
+        "pso": {
+          "bytes": 1634505,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        },
+        "spo": {
+          "bytes": 1757860,
+          "directory_bytes": 66472,
+          "endpoint_decodes": 0,
+          "frames": 3910,
+          "mode": "literal",
+          "repeats": 0,
+          "rows": 1000717,
+          "runs": 0,
+          "saved_bytes": 74288
+        }
+      },
+      "saved_bytes": 321160
+    }
+  },
+  "images": {
+    "literal": {
+      "allocated_B": 7057408,
+      "allocated_bytes_per_triple": 7.052351464000312,
+      "bytes_per_triple": 7.035828311100941,
+      "distinct_triples": 1000717,
+      "files": {
+        "MANIFEST": {
+          "allocated_B": 4096,
+          "logical_B": 170
+        },
+        "dictionary.unified": {
+          "allocated_B": 1089536,
+          "identity": "a89752378bd766de4f2c9b83368ff0e977db475e56c2412a75670043644e5794",
+          "logical_B": 1087870,
+          "magic": "RDFDID04"
+        },
+        "osp": {
+          "allocated_B": 1236992,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "26a229b9fc832eaecb95860baf55a168f772f006e8d068ee01f9f14a6bbb47b7",
+          "logical_B": 1235467,
+          "magic": "TLSDIR01",
+          "payload_B": 1168939
+        },
+        "pos": {
+          "allocated_B": 1327104,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "7f4829d574ee80d644bdfcb26261a68fe66c7db614f7e21e6d19d5faae3f4a05",
+          "logical_B": 1325001,
+          "magic": "TLSDIR01",
+          "payload_B": 1258473
+        },
+        "pso": {
+          "allocated_B": 1638400,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "8e4e2876260a0071326f20802cebeb889f68ba159d98a4d1f50eef38a627b7d3",
+          "logical_B": 1634505,
+          "magic": "TLSDIR01",
+          "payload_B": 1567977
+        },
+        "spo": {
+          "allocated_B": 1761280,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "23c067bafac74301badd1aa3ab5c61c283a6e0355602837a94bb7f6b1b8c485c",
+          "logical_B": 1757860,
+          "magic": "TLSDIR01",
+          "payload_B": 1691332
+        }
+      },
+      "logical_B": 7040873,
+      "manifest_sha256": "634e0a4261e832ae4412bec04dd921fec1159154d743b35ab730619b18956404",
+      "sha256": {
+        "MANIFEST": "634e0a4261e832ae4412bec04dd921fec1159154d743b35ab730619b18956404",
+        "dictionary.unified": "054ef65222b6d72ed8f8903804e06f5be7e1d76c7bffb3300170c0c740b2b074",
+        "osp": "06b438310abae592944ac6378b3a8fa82c973f639f08eaaf160f27f7c72d922b",
+        "pos": "024fd10fe56978308d3e0a5a6a36a7d70322db8c5b038dfc1773844e60dea3a9",
+        "pso": "5055c41350443b17da8ccd3401f851df0ba3437bb63b93e6f519a927f40405b9",
+        "spo": "d906c760cf405247418ba9fd32c460879f903a4e70bfec35a6e241e78fd405dd"
+      }
+    },
+    "offsets": {
+      "allocated_B": 7032832,
+      "allocated_bytes_per_triple": 7.027793072367113,
+      "bytes_per_triple": 7.01233315712634,
+      "distinct_triples": 1000717,
+      "files": {
+        "MANIFEST": {
+          "allocated_B": 4096,
+          "logical_B": 170
+        },
+        "dictionary.unified": {
+          "allocated_B": 1089536,
+          "identity": "a89752378bd766de4f2c9b83368ff0e977db475e56c2412a75670043644e5794",
+          "logical_B": 1087870,
+          "magic": "RDFDID04"
+        },
+        "osp": {
+          "allocated_B": 1236992,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "26a229b9fc832eaecb95860baf55a168f772f006e8d068ee01f9f14a6bbb47b7",
+          "logical_B": 1235467,
+          "magic": "TLSDIR01",
+          "payload_B": 1168939
+        },
+        "pos": {
+          "allocated_B": 1302528,
+          "directory_B": 42960,
+          "frames": 3910,
+          "identity": "f1df32074b019eacea004b8dbbfdc63a8fcba43a930c9f2e3c3545f1651109a6",
+          "logical_B": 1301489,
+          "magic": "TLSDIR03",
+          "payload_B": 1258473
+        },
+        "pso": {
+          "allocated_B": 1638400,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "8e4e2876260a0071326f20802cebeb889f68ba159d98a4d1f50eef38a627b7d3",
+          "logical_B": 1634505,
+          "magic": "TLSDIR01",
+          "payload_B": 1567977
+        },
+        "spo": {
+          "allocated_B": 1761280,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "23c067bafac74301badd1aa3ab5c61c283a6e0355602837a94bb7f6b1b8c485c",
+          "logical_B": 1757860,
+          "magic": "TLSDIR01",
+          "payload_B": 1691332
+        }
+      },
+      "logical_B": 7017361,
+      "manifest_sha256": "841a3ea3a83e35a31715025c5b52517531a1286fb64d91dc610e02d2b8f7b9d8",
+      "sha256": {
+        "MANIFEST": "841a3ea3a83e35a31715025c5b52517531a1286fb64d91dc610e02d2b8f7b9d8",
+        "dictionary.unified": "054ef65222b6d72ed8f8903804e06f5be7e1d76c7bffb3300170c0c740b2b074",
+        "osp": "06b438310abae592944ac6378b3a8fa82c973f639f08eaaf160f27f7c72d922b",
+        "pos": "d3c277e0eedc3619b8894d763cd0eaf3042011e6d5fa43408e770297e020e460",
+        "pso": "5055c41350443b17da8ccd3401f851df0ba3437bb63b93e6f519a927f40405b9",
+        "spo": "d906c760cf405247418ba9fd32c460879f903a4e70bfec35a6e241e78fd405dd"
+      }
+    },
+    "repeat": {
+      "allocated_B": 7032832,
+      "allocated_bytes_per_triple": 7.027793072367113,
+      "bytes_per_triple": 7.011837512503535,
+      "distinct_triples": 1000717,
+      "files": {
+        "MANIFEST": {
+          "allocated_B": 4096,
+          "logical_B": 170
+        },
+        "dictionary.unified": {
+          "allocated_B": 1089536,
+          "identity": "a89752378bd766de4f2c9b83368ff0e977db475e56c2412a75670043644e5794",
+          "logical_B": 1087870,
+          "magic": "RDFDID04"
+        },
+        "osp": {
+          "allocated_B": 1236992,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "26a229b9fc832eaecb95860baf55a168f772f006e8d068ee01f9f14a6bbb47b7",
+          "logical_B": 1235467,
+          "magic": "TLSDIR01",
+          "payload_B": 1168939
+        },
+        "pos": {
+          "allocated_B": 1302528,
+          "directory_B": 42464,
+          "frames": 3910,
+          "identity": "55965118132e57952c7dd4da27204fff0c3b4a5a0abcac3fef9b92b7f45ec78d",
+          "logical_B": 1300993,
+          "magic": "TLSDIR02",
+          "payload_B": 1258473
+        },
+        "pso": {
+          "allocated_B": 1638400,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "8e4e2876260a0071326f20802cebeb889f68ba159d98a4d1f50eef38a627b7d3",
+          "logical_B": 1634505,
+          "magic": "TLSDIR01",
+          "payload_B": 1567977
+        },
+        "spo": {
+          "allocated_B": 1761280,
+          "directory_B": 66472,
+          "frames": 3910,
+          "identity": "23c067bafac74301badd1aa3ab5c61c283a6e0355602837a94bb7f6b1b8c485c",
+          "logical_B": 1757860,
+          "magic": "TLSDIR01",
+          "payload_B": 1691332
+        }
+      },
+      "logical_B": 7016865,
+      "manifest_sha256": "fb6d28bac22bb1bbed10e4488f5998cfb9205d9c87acedbb22c8bdf4e8cc3cd2",
+      "sha256": {
+        "MANIFEST": "fb6d28bac22bb1bbed10e4488f5998cfb9205d9c87acedbb22c8bdf4e8cc3cd2",
+        "dictionary.unified": "054ef65222b6d72ed8f8903804e06f5be7e1d76c7bffb3300170c0c740b2b074",
+        "osp": "06b438310abae592944ac6378b3a8fa82c973f639f08eaaf160f27f7c72d922b",
+        "pos": "e2877a50697649b7f72281b35f317125e1850d59b1a10376cb00d59d0748b453",
+        "pso": "5055c41350443b17da8ccd3401f851df0ba3437bb63b93e6f519a927f40405b9",
+        "spo": "d906c760cf405247418ba9fd32c460879f903a4e70bfec35a6e241e78fd405dd"
+      }
+    },
+    "stock": {
+      "allocated_B": 7352320,
+      "allocated_bytes_per_triple": 7.3470521635987,
+      "bytes_per_triple": 7.3327674057700625,
+      "distinct_triples": 1000717,
+      "files": {
+        "MANIFEST": {
+          "allocated_B": 4096,
+          "logical_B": 170
+        },
+        "dictionary.unified": {
+          "allocated_B": 1089536,
+          "identity": "a89752378bd766de4f2c9b83368ff0e977db475e56c2412a75670043644e5794",
+          "logical_B": 1087870,
+          "magic": "RDFDID04"
+        },
+        "osp": {
+          "allocated_B": 1310720,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "d41303057bdcac0bbf73596c74b506727db846540e994ce6c70d5d926e0e68bc",
+          "logical_B": 1309755,
+          "magic": "RDFIDX05",
+          "payload_B": 1168939
+        },
+        "pos": {
+          "allocated_B": 1400832,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "5cec699c56a0530670294175fdd121c9e21d230348836c4886f807300f28aaab",
+          "logical_B": 1399289,
+          "magic": "RDFIDX05",
+          "payload_B": 1258473
+        },
+        "pso": {
+          "allocated_B": 1712128,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "30bda4aa7183520b80eced6af4cd2c09e3a51be372fb998ec0a0b7479e6912d2",
+          "logical_B": 1708793,
+          "magic": "RDFIDX05",
+          "payload_B": 1567977
+        },
+        "spo": {
+          "allocated_B": 1835008,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "52291fdcc2f87006c63ae4f8329f20666b1d4cd37167be7c4e2b58bd79f9376c",
+          "logical_B": 1832148,
+          "magic": "RDFIDX05",
+          "payload_B": 1691332
+        }
+      },
+      "logical_B": 7338025,
+      "manifest_sha256": "e113e0064547e1ed40f111686b9c3f0fd0b972f2a7ae68292c1bc58a8afd9e9c",
+      "sha256": {
+        "MANIFEST": "e113e0064547e1ed40f111686b9c3f0fd0b972f2a7ae68292c1bc58a8afd9e9c",
+        "dictionary.unified": "054ef65222b6d72ed8f8903804e06f5be7e1d76c7bffb3300170c0c740b2b074",
+        "osp": "54f39911d8d4d63a1d681fe1205bd7b4929e9fc5245675062e1295b0574933a5",
+        "pos": "2251b0b7f950c93f08336d617a2ef83738fd3c5f150b189fddf3541d07002fdc",
+        "pso": "d693f18c2e006150baa339c03bd8f231b7d50b1fce8d04208a772ff90de74b2a",
+        "spo": "a411f413512f188ac780c7acf1236981da70ba8b2de354695c7a031e85c3e06d"
+      }
+    },
+    "unset": {
+      "allocated_B": 7352320,
+      "allocated_bytes_per_triple": 7.3470521635987,
+      "bytes_per_triple": 7.3327674057700625,
+      "distinct_triples": 1000717,
+      "files": {
+        "MANIFEST": {
+          "allocated_B": 4096,
+          "logical_B": 170
+        },
+        "dictionary.unified": {
+          "allocated_B": 1089536,
+          "identity": "a89752378bd766de4f2c9b83368ff0e977db475e56c2412a75670043644e5794",
+          "logical_B": 1087870,
+          "magic": "RDFDID04"
+        },
+        "osp": {
+          "allocated_B": 1310720,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "d41303057bdcac0bbf73596c74b506727db846540e994ce6c70d5d926e0e68bc",
+          "logical_B": 1309755,
+          "magic": "RDFIDX05",
+          "payload_B": 1168939
+        },
+        "pos": {
+          "allocated_B": 1400832,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "5cec699c56a0530670294175fdd121c9e21d230348836c4886f807300f28aaab",
+          "logical_B": 1399289,
+          "magic": "RDFIDX05",
+          "payload_B": 1258473
+        },
+        "pso": {
+          "allocated_B": 1712128,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "30bda4aa7183520b80eced6af4cd2c09e3a51be372fb998ec0a0b7479e6912d2",
+          "logical_B": 1708793,
+          "magic": "RDFIDX05",
+          "payload_B": 1567977
+        },
+        "spo": {
+          "allocated_B": 1835008,
+          "directory_B": 140760,
+          "frames": 3910,
+          "identity": "52291fdcc2f87006c63ae4f8329f20666b1d4cd37167be7c4e2b58bd79f9376c",
+          "logical_B": 1832148,
+          "magic": "RDFIDX05",
+          "payload_B": 1691332
+        }
+      },
+      "logical_B": 7338025,
+      "manifest_sha256": "e113e0064547e1ed40f111686b9c3f0fd0b972f2a7ae68292c1bc58a8afd9e9c",
+      "sha256": {
+        "MANIFEST": "e113e0064547e1ed40f111686b9c3f0fd0b972f2a7ae68292c1bc58a8afd9e9c",
+        "dictionary.unified": "054ef65222b6d72ed8f8903804e06f5be7e1d76c7bffb3300170c0c740b2b074",
+        "osp": "54f39911d8d4d63a1d681fe1205bd7b4929e9fc5245675062e1295b0574933a5",
+        "pos": "2251b0b7f950c93f08336d617a2ef83738fd3c5f150b189fddf3541d07002fdc",
+        "pso": "d693f18c2e006150baa339c03bd8f231b7d50b1fce8d04208a772ff90de74b2a",
+        "spo": "a411f413512f188ac780c7acf1236981da70ba8b2de354695c7a031e85c3e06d"
+      }
+    }
+  }
+}

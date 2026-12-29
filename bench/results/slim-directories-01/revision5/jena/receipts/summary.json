@@ -1,0 +1,28 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "checked": 32,
+      "grader_exit": 0,
+      "observations_sha256": "5d5bf42bf0fd884628ac16de6869343879096443b1f19f43dddaf822dda6cbf4",
+      "passed": 32,
+      "process_exit": 0
+    }
+  ],
+  "scales": {
+    "full": {
+      "literal": 10,
+      "queries": 16,
+      "rows": 31,
+      "triples": 1000717,
+      "uri": 27
+    },
+    "small": {
+      "literal": 10,
+      "queries": 16,
+      "rows": 28,
+      "triples": 36109,
+      "uri": 21
+    }
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "binaries": {
+    "clean_embedded": "54ef0e31c96643683994c9e0e0b1f747d7e1cfb1b03379225d179530752b2d9f",
+    "clean_http": "39776d32bc6be5d8a35fba13b70a107adfc6ab4663d788e657b190a53188fc2c",
+    "patched_embedded": "a9415d45f1b2ff53bf4704c6310f6e89969aa4523af191a63e43a7927eab1f02",
+    "patched_http": "9182a10bd5b07ce936430f2c3698f9c743bc757b26561aadf2614086445dcbe7"
+  },
+  "build_driver_sha256": "0d531167231b9fce726391141c3d7bc3c5d2ccb0b84c58500eede7c9745b4239",
+  "cgroups": {
+    "build_after": {
+      "cpu.max": "max 100000",
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.swap.max": 0
+    },
+    "build_before": {
+      "cpu.max": "max 100000",
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.swap.max": 0
+    },
+    "query_after": {
+      "cpu.max": "max 100000",
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.swap.max": 0
+    },
+    "query_before": {
+      "cpu.max": "max 100000",
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.swap.max": 0
+    }
+  },
+  "disk_fields": [
+    "at_ns",
+    "observed_files",
+    "vanished",
+    "temporary_logical_B",
+    "temporary_allocated_B",
+    "total_logical_B",
+    "total_allocated_B"
+  ],
+  "failures": {
+    "build": 0,
+    "query": 0
+  },
+  "fixture": {
+    "graph_nt_bytes": 51360362,
+    "graph_nt_sha256": "04bc50d76de1ea23e837129e50372e505f1e733de832a97023b3324da24a189e",
+    "manifest_sha256": "968ade7c735b0e1cf96cb0f8415461c02bd65059a956677393c1b26614cafb79"
+  },
+  "flags": [
+    "--orders=4",
+    "--build-external",
+    "--parallel-load=4",
+    "--build-memory-mb=2048",
+    "--cache-mb=1024"
+  ],
+  "kernel": "6.8",
+  "load": {
+    "rotate": 0,
+    "sample_ms": 10,
+    "source_policy": "hash_read",
+    "timeout_s": 240,
+    "version": "slimload-323-v1"
+  },
+  "platform": [
+    "Linux",
+    "x86_64",
+    8
+  ],
+  "processor": "AMD EPYC-Milan Processor",
+  "query": {
+    "cache_mib": 128,
+    "http_limit_mib": 64,
+    "passes": [
+      "fresh",
+      "repeat"
+    ],
+    "ready_timeout_s": 320,
+    "request_timeout_s": 60,
+    "threads": 1,
+    "version": "slimquery-323-v1",
+    "worker_timeout_s": 90.0
+  },
+  "query_driver_sha256": "12cef28d10276b7577a688e0b641c43eabf23c95559d7d7564a06e9b0194852b",
+  "query_python": "3.12.3",
+  "registration_sha256": {
+    "build": "c81f7e127628cc224e5ca4addde96b70269806dc088d1856e1e5a9dc8bd150df",
+    "query": "5d779548651b6d815389b38c6bcacc96099a1fc58973502e0c29210f173d890b"
+  },
+  "same_boot": true,
+  "source_coverage": {
+    "build_files": 771,
+    "omitted_query_side_files": 288,
+    "query_files": 6929,
+    "results_files": 8
+  },
+  "source_manifests": {
+    "discovery327.sha": "1c54534e18357927bf29441b9e23ecf6f1c65d8f4ad30fea32749970bd384186",
+    "discovery327/reports.sha": "598bc77b0cde95633d4d335ccc1f02580879c2819a373ef669676c94a2a0ee50",
+    "discovery327/verify/SHA256SUMS": "23463d2d6068450cdb747cfcaa747d3fdd1427fc04f35c6d0833e050a9ae21d4",
+    "query328.sha": "42d95e1d5f03e21e8e2d13474f10f01d3848cc60063ff74233af494778164c83",
+    "results329b/SHA256SUMS": "e76c56ab2f05b4bb30d7888ec60081adabad4eadf9053639e67ea18c9838bc29"
+  },
+  "study": "historical"
+}

@@ -1,0 +1,122 @@
+{
+  "directory": {
+    "literal_saved_B": 372152992,
+    "net_saved_B": 385256902,
+    "offset_cost_B": 282730,
+    "repeat_saved_B": 13386640
+  },
+  "files": {
+    "MANIFEST": {
+      "recovered_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+      "sha256": "686504cf97aa5212a6538c64480500d9fa061bd51b515883f9e198372986169b"
+    },
+    "dictionary.unified": {
+      "recovered_sha256": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+      "sha256": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b"
+    },
+    "osp": {
+      "endpoint_checks": 0,
+      "max_witnessed_posting": null,
+      "min_witnessed_posting": null,
+      "recovered_identity": "7dcd4a64688ed4336179df707787c1f47824db99f19e1e10be43ef50af51de25",
+      "recovered_sha256": "fce6e216f16ec708d72de68d4411ee4aef69851e62a4b54a51d245cd0a9fd721",
+      "repeats": 0,
+      "runs": 0,
+      "sha256": "8bb6401b4c0a07ca42e7f4b77d4773fc34f955bccd73b5c1fc6cf2b87cff9da4",
+      "witnessed_rows": null
+    },
+    "pos": {
+      "endpoint_checks": 282730,
+      "max_witnessed_posting": 37280216,
+      "min_witnessed_posting": 257,
+      "recovered_identity": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+      "recovered_sha256": "9273b825aad517ac5a0a81d9a6d2d7c41f305d1ec2f0d27ad802a14117fce476",
+      "repeats": 1673330,
+      "runs": 141365,
+      "sha256": "7225814a2df058e79f5d66848a567124d2b36abc209a20ec77a2e5d6c4686cd9",
+      "witnessed_rows": 459855942
+    },
+    "pso": {
+      "endpoint_checks": 0,
+      "max_witnessed_posting": null,
+      "min_witnessed_posting": null,
+      "recovered_identity": "fd67381d023ca1271e8c5bf54fa14ba6ed6a102c296a683c3c757244ab9c4d1b",
+      "recovered_sha256": "b6c0e858f4df29fcf4a2f0e84b11cc853936e1ad10a2f449a261de5fcbd4de95",
+      "repeats": 0,
+      "runs": 0,
+      "sha256": "f60e2d96e9955eba5308cf64b9c1b8c673c6942c54648d09b22609c4bd3af5df",
+      "witnessed_rows": null
+    },
+    "spo": {
+      "endpoint_checks": 0,
+      "max_witnessed_posting": null,
+      "min_witnessed_posting": null,
+      "recovered_identity": "ecb224f2ae8494825b7e10fb70a4942362f9bfde20a0d507f6fa2a7019947016",
+      "recovered_sha256": "1036247d079fa818b128cc45df0f753b096a3927790d35acd4428f385b41ffe1",
+      "repeats": 0,
+      "runs": 0,
+      "sha256": "b28d5a0a2840167d90f9de6d906dac6f937de2360cc6aba6b151a8fc60ae18f4",
+      "witnessed_rows": null
+    }
+  },
+  "mismatches": [],
+  "mode": "offsets",
+  "ok": true,
+  "snapshot": {
+    "allocated_B": 26066374656,
+    "allocated_bytes_per_triple": 20.79374940676324,
+    "bytes_per_triple": 20.79372271175715,
+    "files": {
+      "MANIFEST": {
+        "allocated_B": 4096,
+        "logical_B": 170
+      },
+      "dictionary.unified": {
+        "allocated_B": 3086184448,
+        "identity": "419c395069bb4f27e6bff1f86f61f1852a1fd18834cf5044d92cd2e0e976d9e7",
+        "logical_B": 3086177252,
+        "magic": "RDFDID04"
+      },
+      "osp": {
+        "allocated_B": 5137592320,
+        "directory_B": 83244752,
+        "frames": 4896750,
+        "identity": "eae1387cb6b51d96102a1223f072717c40d4c9347053869a2737f35e26540a6d",
+        "logical_B": 5137587935,
+        "magic": "TLSDIR01",
+        "payload_B": 5054343127
+      },
+      "pos": {
+        "allocated_B": 4617117696,
+        "directory_B": 70140842,
+        "frames": 4896750,
+        "identity": "8aa9fe458c95f199fbe047c32933c68a7cd191b1261ec20d88ebda2283bb8845",
+        "logical_B": 4617111780,
+        "magic": "TLSDIR03",
+        "payload_B": 4546970882
+      },
+      "pso": {
+        "allocated_B": 5602181120,
+        "directory_B": 83244752,
+        "frames": 4896750,
+        "identity": "f6690b8b7a7fa2dc914e307f9292bf98afac5b9a25aceeb795402669e08c2be1",
+        "logical_B": 5602173477,
+        "magic": "TLSDIR01",
+        "payload_B": 5518928669
+      },
+      "spo": {
+        "allocated_B": 7623294976,
+        "directory_B": 83244752,
+        "frames": 4896750,
+        "identity": "fd831522ce6b6444c08615e1e40904f570e6b2464cfb1223b597615563231072",
+        "logical_B": 7623290578,
+        "magic": "TLSDIR01",
+        "payload_B": 7540045770
+      }
+    },
+    "logical_B": 26066341192,
+    "logical_saved_B": 385256902,
+    "manifest_sha256": "686504cf97aa5212a6538c64480500d9fa061bd51b515883f9e198372986169b",
+    "triples": 1253567798
+  }
+}

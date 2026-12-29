@@ -1,0 +1,3 @@
+derived WDBench 13741626: 1 language tag and 54 IRI substitutions
+Domains { shared: 33580954, subjects: 92498623, predicates: 8604, objects: 305877616 }
+825288511 predicate groups, 1253567798 triples

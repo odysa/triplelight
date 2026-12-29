@@ -737,6 +737,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify compact directories, six-file recovery and query controls
+        working-directory: bench/results/slim-directories-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Replay order checks, weighted packing and recovery after crossings
         working-directory: bench/results/ordered-groups-05
         run: |

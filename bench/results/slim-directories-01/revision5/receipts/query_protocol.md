@@ -1,0 +1,7 @@
+# POS range lookup pilot on the full synthetic input
+
+Use the first verified store for each build mode. Twelve balanced blocks of six fresh arm processes per interface run under a 12 GiB cgroup. Every arm has a Rust worker and separate HTTP worker, one requested Rayon thread, 128 MiB cache. For every cyclic shift of the fixed Williams row, reverse the row in the next block and switch the leading API. Every arm in each position occurs once per leading API and directed neighbor pairs occur once per leading API.
+
+The controller requests eviction of the six private snapshot files and records mincore residency immediately before starting each worker. No eviction for executable pages or the host as a whole. Statistics and earlier queries may warm the store before requests begin. Separate worker readiness and wall time from query latency. Fixed q01 through q16, then repeat in the same order. Treat observations within a pass and the passes as correlated.
+
+Primary reuse/offsets on all 16 queries, by interface and pass, using geometric mean of ratios of block sums. Other controls compare offsets to repeat, repeat to literal, literal to patch, patch to stock and reuse to stock. Report individual losses, median, p95, p99, serial throughput, worker RSS and all statuses. No dropping or replacing failures. No claim that the rank shortcut ran based on elapsed time. This pilot and separate diagnostics can motivate a revision. They cannot estimate workload prevalence.
