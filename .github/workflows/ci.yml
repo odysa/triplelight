@@ -168,6 +168,15 @@ jobs:
           cmp bench/results/crj-strips/retention.json "$RUNNER_TEMP/crj-retention.json"
           python3 -B -m bench.vldb.crj.oracle.exhaustive > "$RUNNER_TEMP/crj-counts.json"
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
+          cd bench/results/crj-price-uncertainty-01
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py | cmp - report.json
+          python3 -IBS -Werror test_prices.py
+          python3 -IBS -Werror observed.py | cmp - prices.tsv
+          cd marginal
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror toy.py | cmp - toy.json
+          python3 -IBS -Werror verify.py | cmp - report.json
       - name: Check external identity paths and versioned EXISTS substitution
         run: |
           python3 -B -m unittest docs.vldb.cardinality.test_volume_anchor docs.vldb.cardinality.test_volume_correlation docs.vldb.cardinality.test_volume_images
