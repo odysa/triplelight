@@ -32,6 +32,21 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           PYTHON=python3 bash verify.sh
+      - name: Check matched builds and all 1148 incidence and V5 pages
+        working-directory: bench/results/incidence-pages-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Check incidence panel schedules and paired projections
+        working-directory: bench/results/incidence-panel-kit-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Reconstruct native incidence controls and check ordinal readers
+        working-directory: bench/results/incidence-native-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --features server,async -- -D warnings
       - name: Test

@@ -1,0 +1,165 @@
+{
+  "commit": "a04a73be0149d8581f341f524cc8740c47ddb5f5",
+  "fixture": "0386558094e4fc821db7dd838d17b5ed9e11460f08abe0c8e03bf0442d310ec8",
+  "materials": {
+    "control/cycle.rs": "d25338d2c5df8717321aba06e5e8a0c4919933f1b2249ed45a3e6fc8d3689db3",
+    "control/pair.rs": "86f03e434b71e43a4ca5ea23fd5067c47b9f484c5e54ef91724ea0d51b99b361",
+    "variants/adaptive-reader.patch": "ad1c9660ec0f0cf86b03abf9f655a4df8d3afb942ba097dcff35697edfed9da7",
+    "variants/adaptive.patch": "d998e3574d9fb89cb5f041052031a5d2aa0c82db98941660b1faf2cd73d065ec",
+    "variants/rank-reader.patch": "b9533cd7a9a37e402cb3dea757ca12ddcd4f7331a60e0749c12acf34223f4a65",
+    "variants/rank.patch": "218dc5411c13ee3cba6f1f6dcbe72590342173d8e3e80800a9f6d6dbdf0d067e",
+    "variants/scan.patch": "1ee368eacdcd407b56cbecb35a3a7480eb2b8e5baf71fde3a0e9f2059f74ba65"
+  },
+  "pins": "5664a37952e22a549bd8319b0e820d9459ccddce969baee35eb3446d2692061f",
+  "protocol": {
+    "baseline": {
+      "arms": [
+        "A",
+        "B",
+        "dual-stars-plain",
+        "dual-stars-auto",
+        "forward-auto"
+      ],
+      "design": "latin",
+      "driver_sha256": "b95be1b8c0fe1cf749f3b4442f9a6eb15e1a9df70c4e681872801f511a8db5d5",
+      "execution": "b154ce3ceec9027bbc6578554efd965fef289464fff09e8f5f36d1aa0f15ffa2",
+      "incidence_binary": "7809b3f16062358a9108d2f00f31c43ef0bf59029fe7ace82629100adff3616f",
+      "jobs": 50,
+      "jobs_sha256": "0419831ed8f6a91348422db61876a93118ceeef16da893a092aa9591cfc52333",
+      "orders": false,
+      "repeats": 4,
+      "reserve_mib": 768,
+      "schedule": "5a1055f4dea0128be216ffdccada0f547e5b72dc9b08bc127418d49c7fac67d5",
+      "watchdog": 180
+    },
+    "pages": {
+      "design": "williams",
+      "driver_sha256": "22d64495da4ed3f1e416bfff2f7f27c32901d80c2e247a9d1eb3227905018fc6",
+      "execution": "657341c65c0582ea91a499494f9ad651629520f6ba0888a4be600f02daeecc4d",
+      "images": {
+        "155-A": {
+          "bytes": 117572604,
+          "sha256": "2789c69ae0738048a46ade53893247ca4ab9ba268ac4f592dd82b19b03d4b107"
+        },
+        "155-B": {
+          "bytes": 173937310,
+          "sha256": "d372b678b0718a8a34273b6d68aea952958bda4de8d05f159b337191e591acdd"
+        },
+        "158-A": {
+          "bytes": 168469771,
+          "sha256": "5c7954d577f498c7b09f5836d3d41712f9ab666bf554278f38fa81e8fed10fb5"
+        },
+        "158-B": {
+          "bytes": 254094300,
+          "sha256": "57c7a23da4461b8ad3c93c7642d7f30e32376597f243a167c3ddf78556cdb9ff"
+        }
+      },
+      "jobs": 64,
+      "jobs_sha256": "520549ee2e4a8476bf3e0ebdbe8202288cb1b1f49de16d3e0b3f31c7e936562a",
+      "schedule": "89107a6a03d971dde2f5aa19ae73b1cc5ce9320a5eb03dc10b4da94796878179",
+      "validation_and_dispatch": "f50ceb2ee6eb65e32d045227530165adcd2ff65ef1e286df6e040592a1ee1005",
+      "watchdog": 180
+    }
+  },
+  "resources": "6577595c546cbdf92565be1b6d1c66997bd2c3eb83a2253f0a657955a6d94bc6",
+  "rustc_commit": "0ef1bc386059596dada8fb65b50425aab2ea637a",
+  "schema": 1,
+  "source_inventory": "142220235760090b429eb81f459c11c8d35e051280425c180b44f85c8c148c90",
+  "toolchain": "1.100.0",
+  "variants": {
+    "adaptive": {
+      "adapter": {
+        "dictionary.rs": "c10e868dd479bb550123303fd5fc35627f8d091fcc2e4c72feec93a5433b81ec",
+        "image.rs": "ddcea7e6a1c761884ca585778da40e45736c04c95416d8950b0e7e5018acf6da",
+        "lib.rs": "8d3176e7014d74d342558581941720e0d367aa42118b844f128f08479c198f14",
+        "native.rs": "44be5b26a6f3bcbab18355ab82694da11f005f900dd70d178cde6266289e62bd",
+        "orders.rs": "42a131887d0ea3522982f0ab75f30010bed11b2ff08cde767875d08800176c99",
+        "queries.rs": "289ac06a547c40389d4c1d650f06957fc59b7e8cad687c3f3fddf809cb003a1f"
+      },
+      "consumer": "1225acdcf2089b846dba1ddfda7cfe0c68f4afd147a598de880764b6a13a0e05",
+      "files": {
+        "adapter.patch": "bab9a6eea9813832644fd54199a006e52908f6f5f77789a391e8a4eff77cb1d6",
+        "cycle.rs": "8ebd5308c697315f78eb162a7e37c17f8958dc1cd8a772a4d5b20d45eea3efcd",
+        "pair.rs": "b62746206651d1b5184c4d0c641d8c9a3f6184c5cbcd96b1ae9962e95c390d5a",
+        "pair/disk_tests.rs": "90847747b8931ddadf8c00a453d616385804bce7d4d303cacb756fff94c1e2bb",
+        "pair/rank.rs": "242919dc55a7b531c013d44e37fb77092b7ae5c33d8d0ffc11a12b1b46bd285e"
+      },
+      "observed_builds": {
+        "aarch64-apple-darwin": {
+          "binary": "981584ae82ca0023f70053432382062c373b9b9bd71760109fc07f69a5f58dd2",
+          "phase_sha256": "5babd764b4bfa040ee8610d25d0240fccf82852657f412c9db09c706a75f2255"
+        }
+      }
+    },
+    "base": {
+      "adapter": {
+        "dictionary.rs": "c10e868dd479bb550123303fd5fc35627f8d091fcc2e4c72feec93a5433b81ec",
+        "image.rs": "ddcea7e6a1c761884ca585778da40e45736c04c95416d8950b0e7e5018acf6da",
+        "lib.rs": "e1e5b6748d79cf4107bae1002d4b944c9cf068fb2536960c246c7dd5b7fd8852",
+        "native.rs": "44be5b26a6f3bcbab18355ab82694da11f005f900dd70d178cde6266289e62bd",
+        "orders.rs": "da9b5ac4afdd368fb0729758a791caf88c971334e48014d1d9906ffb52c0b963",
+        "queries.rs": "0df892bef28830bf16ef904ea1c1d4b75274d351eca5629d81bb48dd84ad622f"
+      },
+      "consumer": "4b9ce5acbccecfac471198fd500c11be5b476468c77369387838facdd7a4551e",
+      "files": {
+        "cycle.rs": "d25338d2c5df8717321aba06e5e8a0c4919933f1b2249ed45a3e6fc8d3689db3",
+        "pair.rs": "86f03e434b71e43a4ca5ea23fd5067c47b9f484c5e54ef91724ea0d51b99b361"
+      },
+      "observed_builds": {
+        "aarch64-apple-darwin": {
+          "binary": "7796ec8423e7dbd6815f632adeefbfb32bebbfb528ab58a22c8b09f393dac28b",
+          "phase_sha256": "5babd764b4bfa040ee8610d25d0240fccf82852657f412c9db09c706a75f2255"
+        },
+        "x86_64-unknown-linux-gnu": {
+          "binary": "6ee3f156cbe3a4e0e7e9cbdf49db57560c05a6e678e4141f4d1bead8ac65a2fa",
+          "phase_sha256": "095429aae87836f114624d41c7685ef090d328b60a671419623ce072afd497e2"
+        }
+      }
+    },
+    "rank": {
+      "adapter": {
+        "dictionary.rs": "c10e868dd479bb550123303fd5fc35627f8d091fcc2e4c72feec93a5433b81ec",
+        "image.rs": "ddcea7e6a1c761884ca585778da40e45736c04c95416d8950b0e7e5018acf6da",
+        "lib.rs": "8d3176e7014d74d342558581941720e0d367aa42118b844f128f08479c198f14",
+        "native.rs": "44be5b26a6f3bcbab18355ab82694da11f005f900dd70d178cde6266289e62bd",
+        "orders.rs": "786cd1f61ad28fb670351768222c72f5ed557c8ebe079af1c7bd2ee7e94f6a36",
+        "queries.rs": "cf4ebe67c42edcd4e9393bbf94ad8cd11f3a60794d27da1155ee13523d917678"
+      },
+      "consumer": "41423a74266a216125577f739b84efe0e60d2dc5e2eda3e47ce50f00abc9aeeb",
+      "files": {
+        "adapter.patch": "c28df3bdd187de11b7e0106e402a3701ae706dca3891f774fbc28be7d36846eb",
+        "cycle.rs": "8ebd5308c697315f78eb162a7e37c17f8958dc1cd8a772a4d5b20d45eea3efcd",
+        "pair.rs": "2a509f33db4857a20d7d5a111839600a13735482ba3a9430b38316c34d04a23f",
+        "pair/disk_tests.rs": "64e9574e4578872263db09e87e26c0d47235a1805f5461c685b2a6a442e875d6",
+        "pair/rank.rs": "3e71ad70db958a4ac868ef8c4919f6d7bb70da2df3012063229e8d0304277c80"
+      },
+      "observed_builds": {
+        "aarch64-apple-darwin": {
+          "binary": "b4ec27142fcce93a86ebe15e38df8570f8bde675bd7bf3e4f205ad47fbcdc6ce",
+          "phase_sha256": "5babd764b4bfa040ee8610d25d0240fccf82852657f412c9db09c706a75f2255"
+        }
+      }
+    },
+    "scan": {
+      "adapter": {
+        "dictionary.rs": "c10e868dd479bb550123303fd5fc35627f8d091fcc2e4c72feec93a5433b81ec",
+        "image.rs": "ddcea7e6a1c761884ca585778da40e45736c04c95416d8950b0e7e5018acf6da",
+        "lib.rs": "e1e5b6748d79cf4107bae1002d4b944c9cf068fb2536960c246c7dd5b7fd8852",
+        "native.rs": "44be5b26a6f3bcbab18355ab82694da11f005f900dd70d178cde6266289e62bd",
+        "orders.rs": "da9b5ac4afdd368fb0729758a791caf88c971334e48014d1d9906ffb52c0b963",
+        "queries.rs": "0df892bef28830bf16ef904ea1c1d4b75274d351eca5629d81bb48dd84ad622f"
+      },
+      "consumer": "761695591c34926d973ceec8522d81723fabdd221bd859989f0ee476ba69f9df",
+      "files": {
+        "cycle.rs": "74b6c0f4e2888059ac9c52277a1b474ec6ad043ca1d68a4c3320dde3157fa6b9",
+        "pair.rs": "86f03e434b71e43a4ca5ea23fd5067c47b9f484c5e54ef91724ea0d51b99b361"
+      },
+      "observed_builds": {
+        "x86_64-unknown-linux-gnu": {
+          "binary": "cb5243c41041aaaf7ae1b46cf0bee62dd0a9faa8e40f1fbede8202a6fe40dda4",
+          "phase_sha256": "095429aae87836f114624d41c7685ef090d328b60a671419623ce072afd497e2"
+        }
+      }
+    }
+  }
+}

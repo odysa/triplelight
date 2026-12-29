@@ -1,0 +1,661 @@
+{
+  "adapter": "bab9a6eea9813832644fd54199a006e52908f6f5f77789a391e8a4eff77cb1d6",
+  "binary": "981584ae82ca0023f70053432382062c373b9b9bd71760109fc07f69a5f58dd2",
+  "cases": {
+    "155": {
+      "centers": 16096,
+      "certificate": {
+        "bytes": 137018224,
+        "sha256": "37c918b020e445bae7c4f9b2135e71c522f3434bed19e12805147bd605208d8c"
+      },
+      "count": 3798059560441,
+      "entries": 17062894,
+      "largest": 2872438559929,
+      "offsets": [
+        0,
+        1,
+        1023,
+        1899029780220,
+        3798059560373,
+        3798059560441,
+        18446744073709551615
+      ],
+      "pages": [
+        {
+          "bytes": 3048,
+          "sha256": "1646b9ddbe6c357e4ee79799f1a23c4ceb27909bf0d51ac496310183a48a2f1c"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "abfc8f025794307f1f72f7b91523b5f493ec3177d93445f8df6d8c73b7718e87"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "27694fdd49c85c1cbfec5f776f33578d9789eba6daf5cd8d53cfe29122e0e3a6"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "3e162b7c8afcb7acf97abcb843286aa737db2616a36898489311e19468d881b6"
+        },
+        {
+          "bytes": 1632,
+          "sha256": "b4581aed3cbf6d59b6d8abd4aba1832defa2f3b675712d1836acb5ff144b3e62"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "predicates": [
+        106,
+        106
+      ],
+      "rows": 8531447,
+      "shape": "in_star",
+      "source": {
+        "bytes": 204754728,
+        "sha256": "ebfe11701f0eb85a6b7807dcc24d46abfbcfb130f35877a3414179b70ac05e72"
+      }
+    },
+    "158": {
+      "centers": 4500,
+      "certificate": {
+        "bytes": 65351224,
+        "sha256": "b72a0ba0120ec5c0b85da569dbf57ff0d3e929829dc15caf8ffe54190873bca0"
+      },
+      "count": 368869491,
+      "entries": 8150903,
+      "largest": 105079274,
+      "offsets": [
+        0,
+        1,
+        1023,
+        184434745,
+        368869423,
+        368869491,
+        18446744073709551615
+      ],
+      "pages": [
+        {
+          "bytes": 3048,
+          "sha256": "7f9fa606371880c81155dc19e3c655a50b3840b6acc10fa573f8714818a7a50e"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "6ee31d7d83df812bf4d3fd1ad6df8da1faf6749bbaf8c669dea197bf9eaa06f4"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "b9645cd0f46588f78280afcc1c9293c8bd8b3aeb759b4a86c6595a45e7e7c5b9"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "5de8e7a8e7b83703661f0bb8d83412aada5fa3ed81d9bb6fbbcf17721e5542aa"
+        },
+        {
+          "bytes": 1632,
+          "sha256": "617d83103a0554da8abcb64cee75a540cf35b5cb6613666bb97a4daeb069df20"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "predicates": [
+        106,
+        279
+      ],
+      "rows": 11659405,
+      "shape": "in_star",
+      "source": {
+        "bytes": 279825720,
+        "sha256": "3833ff0d82803dac854f949a305a95b830aab65781a2f760eab09e5f7bf032a3"
+      }
+    }
+  },
+  "design": "williams",
+  "driver": "22d64495da4ed3f1e416bfff2f7f27c32901d80c2e247a9d1eb3227905018fc6",
+  "fresh_certificate": false,
+  "images": {
+    "155-A": {
+      "bytes": 117572604,
+      "sha256": "2789c69ae0738048a46ade53893247ca4ab9ba268ac4f592dd82b19b03d4b107"
+    },
+    "155-B": {
+      "bytes": 173937310,
+      "sha256": "d372b678b0718a8a34273b6d68aea952958bda4de8d05f159b337191e591acdd"
+    },
+    "158-A": {
+      "bytes": 168469771,
+      "sha256": "5c7954d577f498c7b09f5836d3d41712f9ab666bf554278f38fa81e8fed10fb5"
+    },
+    "158-B": {
+      "bytes": 254094300,
+      "sha256": "57c7a23da4461b8ad3c93c7642d7f30e32376597f243a167c3ddf78556cdb9ff"
+    }
+  },
+  "jobs": [
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-1-1-pages",
+      "position": 1,
+      "round": 1,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-1-2-pages-rank",
+      "position": 2,
+      "round": 1,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-1-3-pages-adaptive",
+      "position": 3,
+      "round": 1,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-1-4-pages-coalesced",
+      "position": 4,
+      "round": 1,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-1-1-pages-rank",
+      "position": 1,
+      "round": 1,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-1-2-pages-coalesced",
+      "position": 2,
+      "round": 1,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-1-3-pages",
+      "position": 3,
+      "round": 1,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-1-4-pages-adaptive",
+      "position": 4,
+      "round": 1,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-1-1-pages-coalesced",
+      "position": 1,
+      "round": 1,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-1-2-pages-adaptive",
+      "position": 2,
+      "round": 1,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-1-3-pages-rank",
+      "position": 3,
+      "round": 1,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-1-4-pages",
+      "position": 4,
+      "round": 1,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-1-1-pages-adaptive",
+      "position": 1,
+      "round": 1,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-1-2-pages",
+      "position": 2,
+      "round": 1,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-1-3-pages-coalesced",
+      "position": 3,
+      "round": 1,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-1-4-pages-rank",
+      "position": 4,
+      "round": 1,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-2-1-pages",
+      "position": 1,
+      "round": 2,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-2-2-pages-rank",
+      "position": 2,
+      "round": 2,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-2-3-pages-adaptive",
+      "position": 3,
+      "round": 2,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-2-4-pages-coalesced",
+      "position": 4,
+      "round": 2,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-2-1-pages-adaptive",
+      "position": 1,
+      "round": 2,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-2-2-pages",
+      "position": 2,
+      "round": 2,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-2-3-pages-coalesced",
+      "position": 3,
+      "round": 2,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-2-4-pages-rank",
+      "position": 4,
+      "round": 2,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-2-1-pages-coalesced",
+      "position": 1,
+      "round": 2,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-2-2-pages-adaptive",
+      "position": 2,
+      "round": 2,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-2-3-pages-rank",
+      "position": 3,
+      "round": 2,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-2-4-pages",
+      "position": 4,
+      "round": 2,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-2-1-pages-rank",
+      "position": 1,
+      "round": 2,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-2-2-pages-coalesced",
+      "position": 2,
+      "round": 2,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-2-3-pages",
+      "position": 3,
+      "round": 2,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-2-4-pages-adaptive",
+      "position": 4,
+      "round": 2,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-3-1-pages-coalesced",
+      "position": 1,
+      "round": 3,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-3-2-pages-adaptive",
+      "position": 2,
+      "round": 3,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-3-3-pages-rank",
+      "position": 3,
+      "round": 3,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-3-4-pages",
+      "position": 4,
+      "round": 3,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-3-1-pages-adaptive",
+      "position": 1,
+      "round": 3,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-3-2-pages",
+      "position": 2,
+      "round": 3,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-3-3-pages-coalesced",
+      "position": 3,
+      "round": 3,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-3-4-pages-rank",
+      "position": 4,
+      "round": 3,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-3-1-pages",
+      "position": 1,
+      "round": 3,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-3-2-pages-rank",
+      "position": 2,
+      "round": 3,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-3-3-pages-adaptive",
+      "position": 3,
+      "round": 3,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-3-4-pages-coalesced",
+      "position": 4,
+      "round": 3,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-3-1-pages-rank",
+      "position": 1,
+      "round": 3,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-3-2-pages-coalesced",
+      "position": 2,
+      "round": 3,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-3-3-pages",
+      "position": 3,
+      "round": 3,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-3-4-pages-adaptive",
+      "position": 4,
+      "round": 3,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-4-1-pages-coalesced",
+      "position": 1,
+      "round": 4,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-4-2-pages-adaptive",
+      "position": 2,
+      "round": 4,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-4-3-pages-rank",
+      "position": 3,
+      "round": 4,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "158",
+      "directory": "158-B-4-4-pages",
+      "position": 4,
+      "round": 4,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-4-1-pages-rank",
+      "position": 1,
+      "round": 4,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-4-2-pages-coalesced",
+      "position": 2,
+      "round": 4,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-4-3-pages",
+      "position": 3,
+      "round": 4,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "158",
+      "directory": "158-A-4-4-pages-adaptive",
+      "position": 4,
+      "round": 4,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-4-1-pages",
+      "position": 1,
+      "round": 4,
+      "strategy": "pages"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-4-2-pages-rank",
+      "position": 2,
+      "round": 4,
+      "strategy": "pages-rank"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-4-3-pages-adaptive",
+      "position": 3,
+      "round": 4,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "B",
+      "case": "155",
+      "directory": "155-B-4-4-pages-coalesced",
+      "position": 4,
+      "round": 4,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-4-1-pages-adaptive",
+      "position": 1,
+      "round": 4,
+      "strategy": "pages-adaptive"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-4-2-pages",
+      "position": 2,
+      "round": 4,
+      "strategy": "pages"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-4-3-pages-coalesced",
+      "position": 3,
+      "round": 4,
+      "strategy": "pages-coalesced"
+    },
+    {
+      "arm": "A",
+      "case": "155",
+      "directory": "155-A-4-4-pages-rank",
+      "position": 4,
+      "round": 4,
+      "strategy": "pages-rank"
+    }
+  ],
+  "trace": false,
+  "watchdog": 180
+}

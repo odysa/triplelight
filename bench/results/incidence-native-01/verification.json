@@ -1,0 +1,69 @@
+{
+  "cargo_log_replay": {
+    "aarch64-apple-darwin": {
+      "cargo_jsonl_sha256": "be8121269ff687767e567d749b58231df1b599fde4df021b42de9b8e1948df5a",
+      "externs": [
+        "production",
+        "serde_json"
+      ],
+      "filenames_only": true,
+      "libraries_linked": false,
+      "library_names": 82,
+      "search_paths": 42
+    },
+    "x86_64-unknown-linux-gnu": {
+      "cargo_jsonl_sha256": "70f16bcd1676076651aecad3da9dc742045f531d823d961fb7f161b172d90503",
+      "externs": [
+        "production",
+        "serde_json"
+      ],
+      "filenames_only": true,
+      "libraries_linked": false,
+      "library_names": 82,
+      "search_paths": 42
+    }
+  },
+  "new_engine_runs": false,
+  "protocol": {
+    "baseline": {
+      "design": "latin",
+      "jobs": 50,
+      "jobs_sha256": "0419831ed8f6a91348422db61876a93118ceeef16da893a092aa9591cfc52333"
+    },
+    "pages": {
+      "design": "williams",
+      "jobs": 64,
+      "jobs_sha256": "520549ee2e4a8476bf3e0ebdbe8202288cb1b1f49de16d3e0b3f31c7e936562a"
+    }
+  },
+  "python": {
+    "Python 3.12.12": {
+      "test_kit": 8,
+      "test_panel": 7
+    },
+    "Python 3.14.3": {
+      "test_kit": 8,
+      "test_panel": 7
+    }
+  },
+  "real_graphs_or_images_read": false,
+  "restored": {
+    "consumers": {
+      "adaptive": "1225acdcf2089b846dba1ddfda7cfe0c68f4afd147a598de880764b6a13a0e05",
+      "base": "4b9ce5acbccecfac471198fd500c11be5b476468c77369387838facdd7a4551e",
+      "rank": "41423a74266a216125577f739b84efe0e60d2dc5e2eda3e47ce50f00abc9aeeb",
+      "scan": "761695591c34926d973ceec8522d81723fabdd221bd859989f0ee476ba69f9df"
+    },
+    "history": "5afbc034acc367baab36652d8bab07d191c3fd60ddcc547f6b6ca0b46ac5ae1c",
+    "revision": "a04a73be0149d8581f341f524cc8740c47ddb5f5"
+  },
+  "rust_compilation_performed": false,
+  "rustfmt_checked": [
+    "adaptive",
+    "base",
+    "rank",
+    "scan"
+  ],
+  "schema": 1,
+  "source_inventory_files": 577
+}

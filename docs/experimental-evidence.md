@@ -688,6 +688,19 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+### Which costs disappear when a join returns only a page?
+
+[Two incoming joins on complete Wikidata predicate slices](../bench/results/incidence-pages-01/README.md)
+compare the shared index with four and six physical V5 orders.
+A compressed directory skips pairs before the requested interval.
+Tests replay 1,148 ordered pages including empty and partial results.
+The [paired protocol](../bench/results/incidence-panel-kit-01/README.md)
+and [native readers](../bench/results/incidence-native-01/README.md)
+separate directory construction from ordinal access. Faster native
+access closes most of the gap on individual pages. The full logical
+outputs were never materialized. These are numeric operators on two
+slices, with neither an HTTP client nor a SPARQL optimizer.
+
 ### Can scans and joins share the same compressed memberships?
 
 [One incidence image for six orders and two kinds of joins](../bench/results/incidence-joins-01/README.md)

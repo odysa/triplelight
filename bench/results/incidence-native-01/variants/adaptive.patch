@@ -1,0 +1,492 @@
+--- a/pair.rs
++++ b/pair.rs
+@@ -496,8 +496,10 @@
+             );
+         }
+         [mode, folder, width, offsets @ ..]
+-            if matches!(mode.as_str(), "pages" | "pages-rank" | "pages-coalesced")
+-                && !offsets.is_empty() =>
++            if matches!(
++                mode.as_str(),
++                "pages" | "pages-rank" | "pages-coalesced" | "pages-adaptive"
++            ) && !offsets.is_empty() =>
+         {
+             let n = parse(width)?;
+             if n > 65536 {
+@@ -519,7 +521,11 @@
+                         roles,
+                         &answer,
+                         (offset, n),
+-                        mode == "pages-coalesced",
++                        match mode.as_str() {
++                            "pages-coalesced" => rank::Access::Coalesced,
++                            "pages-adaptive" => rank::Access::Adaptive,
++                            _ => rank::Access::Separate,
++                        },
+                         &mut buf,
+                         &mut work,
+                     )?)
+@@ -538,7 +544,8 @@
+                     }
+                     record["rank"] = json!({"strategy":mode,"blocks":stats.blocks,
+                         "lookups":stats.lookups,"intervals":stats.intervals,
+-                        "logical_ids":stats.logical_ids,"requested_ids":stats.requested_ids});
++                        "logical_ids":stats.logical_ids,"requested_ids":stats.requested_ids,
++                        "span_probes":stats.probes,"accepted_spans":stats.spans,"grouped_centers":stats.grouped});
+                 }
+                 if let Some(delta) = trace {
+                     record["cache_delta"] = json!(delta);
+@@ -548,7 +555,7 @@
+         }
+         _ => {
+             return Err(invalid(
+-                "expected scan|jump|probe|view CALLS, cert FILE, or pages|pages-rank|pages-coalesced DIR LIMIT OFFSETS...",
++                "expected scan|jump|probe|view CALLS, cert FILE, or pages|pages-rank|pages-coalesced|pages-adaptive DIR LIMIT OFFSETS...",
+             ));
+         }
+     }
+@@ -644,14 +651,18 @@
+                         flat[lo as usize * 24..hi as usize * 24],
+                         "{shape} {p:?} {offset} {limit} scan"
+                     );
+-                    for coalesce in [false, true] {
++                    for access in [
++                        rank::Access::Separate,
++                        rank::Access::Coalesced,
++                        rank::Access::Adaptive,
++                    ] {
+                         let mut exposure = Work::default();
+                         let stats = rank::page(
+                             index,
+                             roles,
+                             &v,
+                             (offset, limit),
+-                            coalesce,
++                            access,
+                             &mut got,
+                             &mut exposure,
+                         )
+@@ -662,7 +673,7 @@
+                         assert_eq!(
+                             got,
+                             flat[lo as usize * 24..hi as usize * 24],
+-                            "{shape} {p:?} {offset} {limit} coalesced={coalesce}"
++                            "{shape} {p:?} {offset} {limit} access={access:?}"
+                         );
+                     }
+                 }
+--- a/pair/rank.rs
++++ b/pair/rank.rs
+@@ -20,6 +20,9 @@
+     pub(super) intervals: u64,
+     pub(super) logical_ids: u64,
+     pub(super) requested_ids: u64,
++    pub(super) probes: u64,
++    pub(super) spans: u64,
++    pub(super) grouped: u64,
+ }
+
+ // Each side maps center-local Cartesian ranks to one or two sorted
+@@ -34,7 +37,22 @@
+ const LEFT: u8 = 1;
+ const RIGHT: u8 = 2;
+
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub(super) enum Access {
++    Separate,
++    Coalesced,
++    Adaptive,
++}
++
+ impl Clip {
++    fn full(block: Block) -> Self {
++        Self {
++            block,
++            lo: 0,
++            hi: block.end - block.start(),
++        }
++    }
++
+     fn width(&self) -> u64 {
+         u64::from(self.block.degree[1])
+     }
+@@ -131,6 +149,91 @@
+         Ok(())
+     }
+
++    // A page that spans many products completely consumes its interior
++    // blocks. For each role the matched lists have cardinality sum(expected).
++    // Their physical endpoint span contains precisely those lists plus any
++    // intervening unmatched lists. Equality proves one scan is exact.
++    fn run_side(
++        &mut self,
++        blocks: &[Block],
++        dst: &mut [u8],
++        mask: u8,
++        expected: u64,
++    ) -> io::Result<()> {
++        let side = usize::from(mask == RIGHT);
++        let role = self.roles[side];
++        let bounds = [role.pred, blocks[0].center, blocks[blocks.len() - 1].center];
++        let mut current = 0;
++        let mut rank = 0;
++        let mut pos = 0;
++        self.stats.probes += 1;
++        self.stats.lookups += 2;
++        let accepted = self.index.visit_consecutive(
++            role.order,
++            bounds,
++            expected,
++            self.work,
++            &mut |center, id| {
++                let block = *blocks.get(current).ok_or_else(|| invalid("excess group"))?;
++                if center != block.center {
++                    return Err(invalid("wrong group order"));
++                }
++                let c = Clip::full(block);
++                c.place(&mut dst[pos..], mask, rank, id);
++                rank += 1;
++                if rank == u64::from(block.degree[side]) {
++                    current += 1;
++                    rank = 0;
++                    pos += c.hi as usize * 24;
++                }
++                Ok(())
++            },
++        )?;
++        if accepted {
++            if current != blocks.len() || pos != dst.len() || rank != 0 {
++                return Err(invalid("incomplete group stream"));
++            }
++            self.stats.spans += 1;
++            self.stats.intervals += 1;
++            self.stats.grouped += blocks.len() as u64;
++            self.stats.requested_ids += expected;
++            return Ok(());
++        }
++        if current != 0 || rank != 0 {
++            return Err(invalid("declined span after output"));
++        }
++        // A gap on one side must not force a restart or redundant read on
++        // the other. Consume only this side through exact per-center ranks.
++        for &block in blocks {
++            let c = Clip::full(block);
++            let ranks = 0..u64::from(block.degree[side]);
++            self.read(&c, &mut dst[pos..], mask, std::slice::from_ref(&ranks))?;
++            pos += c.hi as usize * 24;
++        }
++        Ok(())
++    }
++
++    fn run(&mut self, blocks: &[Block], dst: &mut [u8]) -> io::Result<()> {
++        let mut sums = [0u64; 2];
++        let same = self.roles[0] == self.roles[1];
++        for b in blocks {
++            if same && b.degree[0] != b.degree[1] {
++                return Err(invalid("identical roles disagree"));
++            }
++            for (sum, d) in sums.iter_mut().zip(b.degree) {
++                *sum += u64::from(d);
++            }
++        }
++        self.stats.blocks += blocks.len() as u64;
++        self.stats.logical_ids += sums[0] + sums[1];
++        if same {
++            self.run_side(blocks, dst, LEFT | RIGHT, sums[0])
++        } else {
++            self.run_side(blocks, dst, LEFT, sums[0])?;
++            self.run_side(blocks, dst, RIGHT, sums[1])
++        }
++    }
++
+     fn visit(&mut self, c: Clip, dst: &mut [u8], coalesce: bool) -> io::Result<()> {
+         self.stats.blocks += 1;
+         let mut all = c.intervals();
+@@ -153,7 +256,7 @@
+     roles: [Role; 2],
+     answer: &Answer,
+     bounds: (u64, u64),
+-    coalesce: bool,
++    access: Access,
+     bytes: &mut Vec<u8>,
+     work: &mut Work,
+ ) -> io::Result<Counters> {
+@@ -176,7 +279,28 @@
+     };
+     let mut cursor = offset;
+     let first = answer.blocks.partition_point(|b| b.end <= offset);
+-    for &block in &answer.blocks[first..] {
++    let mut pos = first;
++    while pos < answer.blocks.len() {
++        let block = answer.blocks[pos];
++        // Two endpoint lookups replace at least three individual lookups.
++        // Partial boundary products continue to use clipped rank intervals.
++        if access == Access::Adaptive && block.start() == cursor && block.end <= high {
++            let full = answer.blocks[pos..].partition_point(|b| b.end <= high);
++            if full >= 3 {
++                let blocks = &answer.blocks[pos..pos + full];
++                let end = blocks[full - 1].end;
++                let a = (cursor - offset) as usize * 24;
++                let b = (end - offset) as usize * 24;
++                reader.run(blocks, &mut bytes[a..b])?;
++                pos += full;
++                cursor = end;
++                if cursor == high {
++                    break;
++                }
++                continue;
++            }
++        }
++        pos += 1;
+         let begin = block.start();
+         let end = high.min(block.end);
+         if begin > cursor || cursor >= end {
+@@ -189,7 +313,7 @@
+         };
+         let a = (cursor - offset) as usize * 24;
+         let b = (end - offset) as usize * 24;
+-        reader.visit(local, &mut bytes[a..b], coalesce)?;
++        reader.visit(local, &mut bytes[a..b], access != Access::Separate)?;
+         cursor = end;
+         if cursor == high {
+             break;
+--- a/pair/disk_tests.rs
++++ b/pair/disk_tests.rs
+@@ -55,21 +55,25 @@
+                 &mut scan,
+             )
+             .unwrap();
+-            for merge in [false, true] {
++            for access in [
++                rank::Access::Separate,
++                rank::Access::Coalesced,
++                rank::Access::Adaptive,
++            ] {
+                 let mut work = Work::default();
+                 let s = rank::page(
+                     &index,
+                     inputs,
+                     &answer,
+                     (offset, limit),
+-                    merge,
++                    access,
+                     &mut candidate,
+                     &mut work,
+                 )
+                 .unwrap();
+                 assert_eq!(
+                     candidate, baseline,
+-                    "offset={offset} limit={limit} merge={merge}"
++                    "offset={offset} limit={limit} access={access:?}"
+                 );
+                 assert_eq!(work.decoded, s.requested_ids);
+                 assert!(work.decoded <= 2 * n);
+@@ -77,12 +81,27 @@
+                 if n == 0 {
+                     assert_eq!(s.lookups, 0);
+                 } else {
+-                    assert_eq!(s.lookups, s.blocks * if merge { 1 } else { 2 });
++                    assert_eq!(
++                        s.lookups,
++                        s.blocks
++                            * if access != rank::Access::Separate {
++                                1
++                            } else {
++                                2
++                            }
++                    );
+                 }
+                 if offset == D * D - 2 && limit == 3 {
+                     assert!(scan.decoded >= 2 * D);
+                     assert_eq!(s.logical_ids, 4);
+-                    assert_eq!(s.requested_ids, if merge { 3 } else { 4 });
++                    assert_eq!(
++                        s.requested_ids,
++                        if access != rank::Access::Separate {
++                            3
++                        } else {
++                            4
++                        }
++                    );
+                     let expected = [D - 3, D - 2, u64::MAX]
+                         .into_iter()
+                         .flat_map(|v| [u64::MAX, 9, v])
+@@ -93,19 +112,30 @@
+                 if offset == D - 1 && limit == 3 {
+                     // The suffix and prefix wrap, and ranks overlap between roles.
+                     assert_eq!(s.logical_ids, 5);
+-                    assert_eq!(s.requested_ids, if merge { 4 } else { 5 });
++                    assert_eq!(
++                        s.requested_ids,
++                        if access != rank::Access::Separate {
++                            4
++                        } else {
++                            5
++                        }
++                    );
+                 }
+             }
+         }
+     }
+-    for merge in [false, true] {
++    for access in [
++        rank::Access::Separate,
++        rank::Access::Coalesced,
++        rank::Access::Adaptive,
++    ] {
+         assert!(
+             rank::page(
+                 &index,
+                 inputs,
+                 &answer,
+                 (0, 65537),
+-                merge,
++                access,
+                 &mut candidate,
+                 &mut Work::default()
+             )
+@@ -201,7 +231,16 @@
+     let answer = aggregate::<Independent, true>(&index, inputs, "view").unwrap();
+     let mut rows = Vec::new();
+     let mut work = Work::default();
+-    let s = rank::page(&index, inputs, &answer, (2, 3), true, &mut rows, &mut work).unwrap();
++    let s = rank::page(
++        &index,
++        inputs,
++        &answer,
++        (2, 3),
++        rank::Access::Adaptive,
++        &mut rows,
++        &mut work,
++    )
++    .unwrap();
+     assert_eq!(s.lookups, 2);
+     assert_eq!(s.logical_ids, s.requested_ids);
+     let expect = [4u64, 12, 19, 5, 12, 17, 5, 12, 18]
+@@ -210,3 +249,126 @@
+         .collect::<Vec<_>>();
+     assert_eq!(rows, expect);
+ }
++
++fn check_grouped<T: RankIndex>(index: &T, p: [u64; 2], offset: u64, limit: u64) -> rank::Counters {
++    let inputs = roles("in_star", p).unwrap();
++    let answer = aggregate::<T, true>(index, inputs, "view").unwrap();
++    let mut old = Vec::new();
++    let mut got = Vec::new();
++    let mut w = Work::default();
++    let mut stats = None;
++    let n = page(
++        index,
++        inputs,
++        &answer,
++        offset,
++        limit,
++        &mut old,
++        &mut Work::default(),
++    )
++    .unwrap();
++    let mut charge = None;
++    for mode in [rank::Access::Coalesced, rank::Access::Adaptive] {
++        w.decoded = 0;
++        let s = rank::page(
++            index,
++            inputs,
++            &answer,
++            (offset, limit),
++            mode,
++            &mut got,
++            &mut w,
++        )
++        .unwrap();
++        assert_eq!(old, got);
++        assert_eq!(s.requested_ids, w.decoded);
++        assert!(s.requested_ids <= 2 * n);
++        if let Some(count) = charge {
++            assert_eq!(count, s.requested_ids);
++        }
++        charge = Some(s.requested_ids);
++        stats = Some(s);
++    }
++    stats.unwrap()
++}
++
++fn singleton<T: RankIndex>() {
++    // A first and last singleton can carry an arbitrary term ID. One
++    // unmatched right-side key in each gap forces a side-local decline.
++    let mut rows = Vec::new();
++    for i in 0..530 {
++        rows.push([100 + i, 3, i * 2]);
++        rows.push([i, 4, i * 2]);
++        rows.push([i, 4, i * 2 + 1]);
++    }
++    let index: T = reopen(rows);
++    let s = check_grouped(&index, [3, 3], 200, 127);
++    assert_eq!(
++        (s.requested_ids, s.lookups, s.probes, s.spans, s.grouped),
++        (127, 2, 1, 1, 127)
++    );
++    for p in [[3, 4], [4, 3]] {
++        let s = check_grouped(&index, p, 200, 127);
++        assert_eq!(
++            (s.requested_ids, s.lookups, s.probes, s.spans, s.grouped),
++            (254, 131, 2, 1, 127)
++        );
++    }
++    let s = check_grouped(&index, [3, 3], 0, 2);
++    assert_eq!((s.probes, s.lookups), (0, 2));
++    // A larger span than requested is a clean decline. A short or
++    // nonexistent span fails before emitting a single value.
++    let mut w = Work::default();
++    let never = &mut |_, _| panic!("invalid request emitted a row");
++    assert!(
++        !index
++            .visit_consecutive(POS, [4, 0, 4], 3, &mut w, never)
++            .unwrap()
++    );
++    assert!(
++        index
++            .visit_consecutive(POS, [3, 0, 4], 4, &mut w, never)
++            .is_err()
++    );
++    assert!(
++        index
++            .visit_consecutive(POS, [3, 0, 5], 4, &mut w, never)
++            .is_err()
++    );
++    assert!(
++        index
++            .visit_consecutive(POS, [3, 4, 0], 3, &mut w, never)
++            .is_err()
++    );
++    assert_eq!(w.decoded, 0);
++}
++
++#[test]
++fn contiguous_span_and_side_local_decline() {
++    singleton::<Production>();
++    singleton::<Independent>();
++}
++
++#[test]
++fn unequal_products_with_partial_boundaries() {
++    let mut rows = Vec::new();
++    for (i, center) in [0u64, 11, 21, 31, 41, 51, u64::MAX].into_iter().enumerate() {
++        for x in 0..(1 + i % 4) {
++            rows.push([x as u64, 5, center]);
++        }
++        for x in 0..(2 + i % 3) {
++            rows.push([x as u64 + 7, 6, center]);
++        }
++    }
++    let index: Production = reopen(rows);
++    let full = check_grouped(&index, [5, 6], 0, 65536);
++    assert_eq!((full.probes, full.spans, full.grouped), (2, 2, 14));
++    let partial = check_grouped(&index, [5, 6], 1, full.logical_ids);
++    assert_eq!(partial.probes, 2);
++    for at in 0..60 {
++        for n in [0, 1, 7, 20, 43, 127] {
++            check_grouped(&index, [5, 6], at, n);
++            check_grouped(&index, [5, 5], at, n);
++        }
++    }
++}

@@ -1,0 +1,588 @@
+--- a/cycle.rs
++++ b/cycle.rs
+@@ -1,7 +1,7 @@
+ //! Paired ID-level references. The engine's adapter supplies A/B files,
+ //! ordered scans, checked tail counts and their usual fallbacks.
+ use production::{
+-    Independent, Production,
++    Independent, Production, RankIndex,
+     contract::{Index, ORDERS, Order, Triple, Work},
+ };
+ use serde_json::json;
+@@ -212,7 +212,7 @@
+     s.parse().map_err(|_| invalid("expected u64"))
+ }
+
+-fn run<T: Index>(args: &[String], counters: fn(&T) -> (u64, u64)) -> io::Result<()> {
++fn run<T: RankIndex>(args: &[String], counters: fn(&T) -> (u64, u64)) -> io::Result<()> {
+     if let [mode, input, image] = args
+         && mode == "build"
+     {
+@@ -278,7 +278,7 @@
+         count
+     }
+
+-    fn check<T: Index>(rows: &[Triple], counters: fn(&T) -> (u64, u64)) {
++    fn check<T: RankIndex>(rows: &[Triple], counters: fn(&T) -> (u64, u64)) {
+         let mut image = Vec::new();
+         T::build(rows).write(&mut image).unwrap();
+         let index = T::open(&image).unwrap();
+--- a/pair.rs
++++ b/pair.rs
+@@ -1,7 +1,13 @@
+ //! Two-atom joins over the native ordered PSO and POS indexes.
+ //! The only persistent view is a sorted prefix sum over nonempty products.
+ use super::{Index, Order, POS, PSO, Work, invalid, parse};
++use production::RankIndex;
+ use serde_json::json;
++
++mod rank;
++
++#[cfg(test)]
++mod disk_tests;
+ use std::{
+     cmp::Ordering,
+     fs::File,
+@@ -458,7 +464,7 @@
+     Ok(answer)
+ }
+
+-pub(super) fn run<T: Index>(
++pub(super) fn run<T: RankIndex>(
+     index: &T,
+     shape: &str,
+     predicates: [u64; 2],
+@@ -489,7 +495,10 @@
+                 json!({"stage":"cert","scratch":scratch,"batch_rows":work.decoded,"ns":ns})
+             );
+         }
+-        [mode, folder, width, offsets @ ..] if mode == "pages" && !offsets.is_empty() => {
++        [mode, folder, width, offsets @ ..]
++            if matches!(mode.as_str(), "pages" | "pages-rank" | "pages-coalesced")
++                && !offsets.is_empty() =>
++        {
+             let n = parse(width)?;
+             if n > 65536 {
+                 return Err(invalid("page limit"));
+@@ -499,22 +508,47 @@
+                 let offset = parse(s)?;
+                 let mut buf = Vec::with_capacity(n as usize * 24);
+                 let mut work = Work::default();
++                let before = index.rank_trace();
+                 let t = Instant::now();
+-                let rows = page(index, roles, &answer, offset, n, &mut buf, &mut work)?;
++                let ranks = if mode == "pages" {
++                    page(index, roles, &answer, offset, n, &mut buf, &mut work)?;
++                    None
++                } else {
++                    Some(rank::page(
++                        index,
++                        roles,
++                        &answer,
++                        (offset, n),
++                        mode == "pages-coalesced",
++                        &mut buf,
++                        &mut work,
++                    )?)
++                };
+                 let ns = t.elapsed().as_nanos();
++                let trace = rank::delta(before, index.rank_trace());
++                let rows = buf.len() / 24;
+                 let mut file = File::create_new(format!("{folder}/{i}.le"))?;
+                 file.write_all(&buf)?;
+                 file.flush()?;
+-                println!(
+-                    "{}",
+-                    json!({"stage":"page","index":i,"offset":offset,"limit":n,
+-                    "rows":rows,"scratch":0,"batch_rows":work.decoded,"ns":ns})
+-                );
++                let mut record = json!({"stage":"page","index":i,"offset":offset,"limit":n,
++                    "rows":rows,"scratch":0,"batch_rows":work.decoded,"ns":ns});
++                if let Some(stats) = ranks {
++                    if stats.requested_ids != work.decoded {
++                        return Err(invalid("incomplete or excess rank delivery"));
++                    }
++                    record["rank"] = json!({"strategy":mode,"blocks":stats.blocks,
++                        "lookups":stats.lookups,"intervals":stats.intervals,
++                        "logical_ids":stats.logical_ids,"requested_ids":stats.requested_ids});
++                }
++                if let Some(delta) = trace {
++                    record["cache_delta"] = json!(delta);
++                }
++                println!("{record}");
+             }
+         }
+         _ => {
+             return Err(invalid(
+-                "expected scan|jump|probe|view CALLS, cert FILE, or pages DIR LIMIT OFFSETS...",
++                "expected scan|jump|probe|view CALLS, cert FILE, or pages|pages-rank|pages-coalesced DIR LIMIT OFFSETS...",
+             ));
+         }
+     }
+@@ -522,7 +556,7 @@
+ }
+
+ #[cfg(test)]
+-pub(super) fn check<T: Index>(index: &T, rows: &[super::Triple]) {
++pub(super) fn check<T: RankIndex>(index: &T, rows: &[super::Triple]) {
+     use std::collections::BTreeMap;
+     let m = u64::MAX;
+     for shape in ["out_star", "in_star", "path"] {
+@@ -608,10 +642,31 @@
+                     assert_eq!(
+                         got,
+                         flat[lo as usize * 24..hi as usize * 24],
+-                        "{shape} {p:?} {offset} {limit}"
++                        "{shape} {p:?} {offset} {limit} scan"
+                     );
+-                }
+-            }
+-        }
+-    }
+-}
++                    for coalesce in [false, true] {
++                        let mut exposure = Work::default();
++                        let stats = rank::page(
++                            index,
++                            roles,
++                            &v,
++                            (offset, limit),
++                            coalesce,
++                            &mut got,
++                            &mut exposure,
++                        )
++                        .unwrap();
++                        assert_eq!(stats.requested_ids, exposure.decoded);
++                        assert!(stats.requested_ids <= stats.logical_ids);
++                        assert!(stats.logical_ids <= 2 * (hi - lo));
++                        assert_eq!(
++                            got,
++                            flat[lo as usize * 24..hi as usize * 24],
++                            "{shape} {p:?} {offset} {limit} coalesced={coalesce}"
++                        );
++                    }
++                }
++            }
++        }
++    }
++}
+--- /dev/null
++++ b/pair/rank.rs
+@@ -0,0 +1,202 @@
++//! Page only the tail ordinals that can reach a requested binding.
++//! Prefix ranks and term-ID lower bounds are different coordinate systems.
++use super::{Answer, Block, Role, Work, field, invalid};
++use production::RankIndex;
++use std::{io, ops::Range};
++
++pub(super) type Trace = [[u64; 5]; 6];
++
++pub(super) fn delta(before: Option<Trace>, after: Option<Trace>) -> Option<Trace> {
++    let (a, b) = before.zip(after)?;
++    Some(std::array::from_fn(|i| {
++        std::array::from_fn(|j| b[i][j].saturating_sub(a[i][j]))
++    }))
++}
++
++#[derive(Default)]
++pub(super) struct Counters {
++    pub(super) blocks: u64,
++    pub(super) lookups: u64,
++    pub(super) intervals: u64,
++    pub(super) logical_ids: u64,
++    pub(super) requested_ids: u64,
++}
++
++// Each side maps center-local Cartesian ranks to one or two sorted
++// intervals. When both inputs address the same prefix, their union has at
++// most three components. Never allocate a list proportional to the degree.
++struct Clip {
++    block: Block,
++    lo: u64,
++    hi: u64,
++}
++
++const LEFT: u8 = 1;
++const RIGHT: u8 = 2;
++
++impl Clip {
++    fn width(&self) -> u64 {
++        u64::from(self.block.degree[1])
++    }
++
++    fn intervals(&self) -> [Range<u64>; 3] {
++        let width = self.width();
++        let left = self.lo / width..self.hi.div_ceil(width);
++        let take = self.hi - self.lo;
++        let rem = self.lo % width;
++        if take >= width {
++            [left, 0..width, 0..0]
++        } else if rem + take <= width {
++            [left, rem..rem + take, 0..0]
++        } else {
++            [left, 0..rem + take - width, rem..width]
++        }
++    }
++
++    fn place(&self, dst: &mut [u8], mask: u8, rank: u64, id: u64) {
++        let width = self.width();
++        if mask & LEFT != 0 {
++            let start = rank * width;
++            for at in start.max(self.lo)..(start + width).min(self.hi) {
++                field(dst, at - self.lo, 0, id);
++                field(dst, at - self.lo, 1, self.block.center);
++            }
++        }
++        if mask & RIGHT != 0 {
++            let rem = self.lo % width;
++            let mut at = if rank >= rem {
++                rank - rem
++            } else {
++                width + rank - rem
++            };
++            while at < self.hi - self.lo {
++                field(dst, at, 2, id);
++                at += width;
++            }
++        }
++    }
++}
++
++fn union(ranges: &mut [Range<u64>]) -> &[Range<u64>] {
++    ranges.sort_unstable_by_key(|r| r.start);
++    let mut n = 0;
++    for i in 0..ranges.len() {
++        if n != 0 && ranges[n - 1].end >= ranges[i].start {
++            ranges[n - 1].end = ranges[n - 1].end.max(ranges[i].end);
++        } else {
++            ranges[n] = ranges[i].clone();
++            n += 1;
++        }
++    }
++    &ranges[..n]
++}
++
++struct Reader<'a, T> {
++    index: &'a T,
++    roles: [Role; 2],
++    work: &'a mut Work,
++    stats: Counters,
++}
++
++impl<T: RankIndex> Reader<'_, T> {
++    fn read(
++        &mut self,
++        c: &Clip,
++        dst: &mut [u8],
++        mask: u8,
++        ranges: &[Range<u64>],
++    ) -> io::Result<()> {
++        let side = usize::from(mask == RIGHT);
++        let role = self.roles[side];
++        let degree = c.block.degree[side] as u64;
++        let accepted = self.index.visit_ranks(
++            role.order,
++            [role.pred, c.block.center],
++            degree,
++            ranges,
++            self.work,
++            &mut |rank, id| c.place(dst, mask, rank, id),
++        )?;
++        if !accepted {
++            // Forced variants fail loudly so they cannot be scored as successful
++            // direct reads after a fallback to the original linear path.
++            return Err(io::Error::new(
++                io::ErrorKind::Unsupported,
++                "order has no rank reader",
++            ));
++        }
++        self.stats.lookups += 1;
++        self.stats.intervals += ranges.len() as u64;
++        self.stats.requested_ids += ranges.iter().map(|r| r.end - r.start).sum::<u64>();
++        Ok(())
++    }
++
++    fn visit(&mut self, c: Clip, dst: &mut [u8], coalesce: bool) -> io::Result<()> {
++        self.stats.blocks += 1;
++        let mut all = c.intervals();
++        let n = if all[2].is_empty() { 2 } else { 3 };
++        self.stats.logical_ids += all.iter().map(|r| r.end - r.start).sum::<u64>();
++        if coalesce && self.roles[0] == self.roles[1] {
++            if c.block.degree[0] != c.block.degree[1] {
++                return Err(invalid("same role has unequal degrees"));
++            }
++            self.read(&c, dst, LEFT | RIGHT, union(&mut all[..n]))
++        } else {
++            self.read(&c, dst, LEFT, &all[..1])?;
++            self.read(&c, dst, RIGHT, &all[1..n])
++        }
++    }
++}
++
++pub(super) fn page<T: RankIndex>(
++    index: &T,
++    roles: [Role; 2],
++    answer: &Answer,
++    bounds: (u64, u64),
++    coalesce: bool,
++    bytes: &mut Vec<u8>,
++    work: &mut Work,
++) -> io::Result<Counters> {
++    let (offset, limit) = bounds;
++    bytes.clear();
++    if limit > 65536 {
++        return Err(invalid("page limit"));
++    }
++    let high = answer.stats.answer.min(offset.saturating_add(limit));
++    if offset >= high {
++        return Ok(Counters::default());
++    }
++    let n = (high - offset) as usize;
++    bytes.resize(n * 24, 0);
++    let mut reader = Reader {
++        index,
++        roles,
++        work,
++        stats: Counters::default(),
++    };
++    let mut cursor = offset;
++    let first = answer.blocks.partition_point(|b| b.end <= offset);
++    for &block in &answer.blocks[first..] {
++        let begin = block.start();
++        let end = high.min(block.end);
++        if begin > cursor || cursor >= end {
++            return Err(invalid("non-contiguous rank directory"));
++        }
++        let local = Clip {
++            block,
++            lo: cursor - begin,
++            hi: end - begin,
++        };
++        let a = (cursor - offset) as usize * 24;
++        let b = (end - offset) as usize * 24;
++        reader.visit(local, &mut bytes[a..b], coalesce)?;
++        cursor = end;
++        if cursor == high {
++            break;
++        }
++    }
++    if cursor != high {
++        return Err(invalid("incomplete rank directory"));
++    }
++    Ok(reader.stats)
++}
+--- /dev/null
++++ b/pair/disk_tests.rs
+@@ -0,0 +1,212 @@
++//! Disk-backed rank regressions exercise real V5 directory and block paths.
++//! These fixtures are built, serialized, then opened through the public adapter.
++use super::*;
++use production::{Independent, Production, contract::ORDERS};
++
++fn reopen<T: RankIndex>(mut rows: Vec<[u64; 3]>) -> T {
++    production::set_cache_budget_mb(128).unwrap();
++    rows.sort_unstable();
++    let mut bytes = Vec::new();
++    T::build(&rows).write(&mut bytes).unwrap();
++    T::open(&bytes).unwrap()
++}
++
++fn hub<T: RankIndex>() {
++    const D: u64 = 4097;
++    let mut rows = Vec::new();
++    // One preceding physical triple makes the tested prefix non-aligned.
++    rows.push([9, 1, 0]);
++    for value in (0..D - 1).chain([u64::MAX]) {
++        rows.push([value, 1, 9]);
++    }
++    let index: T = reopen(rows);
++    let inputs = roles("in_star", [1, 1]).unwrap();
++    let answer = aggregate::<T, true>(&index, inputs, "view").unwrap();
++    assert_eq!(answer.stats.answer, D * D + 1);
++    let mut baseline = Vec::new();
++    let mut candidate = Vec::new();
++    for offset in [
++        0,
++        1,
++        2,
++        254,
++        255,
++        256,
++        257,
++        D - 1,
++        D,
++        D + 2,
++        11 * D - 120,
++        D * D - 126,
++        D * D - 2,
++        D * D,
++        D * D + 1,
++        u64::MAX,
++    ] {
++        for limit in [0, 1, 3, 127, 256, D + 2, 65536] {
++            let mut scan = Work::default();
++            let n = page(
++                &index,
++                inputs,
++                &answer,
++                offset,
++                limit,
++                &mut baseline,
++                &mut scan,
++            )
++            .unwrap();
++            for merge in [false, true] {
++                let mut work = Work::default();
++                let s = rank::page(
++                    &index,
++                    inputs,
++                    &answer,
++                    (offset, limit),
++                    merge,
++                    &mut candidate,
++                    &mut work,
++                )
++                .unwrap();
++                assert_eq!(
++                    candidate, baseline,
++                    "offset={offset} limit={limit} merge={merge}"
++                );
++                assert_eq!(work.decoded, s.requested_ids);
++                assert!(work.decoded <= 2 * n);
++                assert!(s.requested_ids <= s.logical_ids);
++                if n == 0 {
++                    assert_eq!(s.lookups, 0);
++                } else {
++                    assert_eq!(s.lookups, s.blocks * if merge { 1 } else { 2 });
++                }
++                if offset == D * D - 2 && limit == 3 {
++                    assert!(scan.decoded >= 2 * D);
++                    assert_eq!(s.logical_ids, 4);
++                    assert_eq!(s.requested_ids, if merge { 3 } else { 4 });
++                    let expected = [D - 3, D - 2, u64::MAX]
++                        .into_iter()
++                        .flat_map(|v| [u64::MAX, 9, v])
++                        .flat_map(u64::to_le_bytes)
++                        .collect::<Vec<_>>();
++                    assert_eq!(candidate, expected);
++                }
++                if offset == D - 1 && limit == 3 {
++                    // The suffix and prefix wrap, and ranks overlap between roles.
++                    assert_eq!(s.logical_ids, 5);
++                    assert_eq!(s.requested_ids, if merge { 4 } else { 5 });
++                }
++            }
++        }
++    }
++    for merge in [false, true] {
++        assert!(
++            rank::page(
++                &index,
++                inputs,
++                &answer,
++                (0, 65537),
++                merge,
++                &mut candidate,
++                &mut Work::default()
++            )
++            .is_err()
++        );
++    }
++}
++
++#[test]
++fn deep_hub_and_wrap_both_layouts() {
++    hub::<Production>();
++    hub::<Independent>();
++}
++
++#[test]
++fn partial_blocks_and_invalid_ranges() {
++    let index: Production = reopen(
++        (0..520)
++            .map(|id| [1, 0, id])
++            .chain([[1, 0, u64::MAX]])
++            .collect(),
++    );
++    let mut out = Vec::new();
++    let mut work = Work::default();
++    let ok = index
++        .visit_ranks(
++            PSO,
++            [0, 1],
++            521,
++            &[0..1, 255..258, 511..513, 520..521],
++            &mut work,
++            &mut |i, id| out.push((i, id)),
++        )
++        .unwrap();
++    assert!(ok);
++    assert_eq!(
++        out,
++        [
++            (0, 0),
++            (255, 255),
++            (256, 256),
++            (257, 257),
++            (511, 511),
++            (512, 512),
++            (520, u64::MAX)
++        ]
++    );
++    assert_eq!(work.decoded, 7);
++    // An unkept order declines before calling the sink.
++    let never = &mut |_, _| panic!("invalid or unsupported rank emitted");
++    assert!(
++        !index
++            .visit_ranks(ORDERS[1], [1, 0], 1, &[0..1], &mut work, never)
++            .unwrap()
++    );
++    let backwards = std::ops::Range { start: 4, end: 3 };
++    for ranges in [
++        vec![0..1, 521..522],
++        vec![0..7, 6..9],
++        vec![3..5, 0..2],
++        vec![backwards],
++        vec![5..5],
++    ] {
++        assert!(
++            index
++                .visit_ranks(PSO, [0, 1], 521, &ranges, &mut work, never)
++                .is_err()
++        );
++    }
++    assert!(
++        index
++            .visit_ranks(PSO, [0, 1], 520, &[0..5], &mut work, never)
++            .is_err()
++    );
++    assert!(
++        index
++            .visit_ranks(PSO, [0, 520], 1, &[0..1], &mut work, never)
++            .is_err()
++    );
++    assert_eq!(work.decoded, 7);
++}
++
++#[test]
++fn repeated_predicate_path_has_distinct_orientations() {
++    let index: Independent = reopen(vec![
++        [4, 7, 12],
++        [5, 7, 12],
++        [12, 7, 17],
++        [12, 7, 18],
++        [12, 7, 19],
++    ]);
++    let inputs = roles("path", [7, 7]).unwrap();
++    let answer = aggregate::<Independent, true>(&index, inputs, "view").unwrap();
++    let mut rows = Vec::new();
++    let mut work = Work::default();
++    let s = rank::page(&index, inputs, &answer, (2, 3), true, &mut rows, &mut work).unwrap();
++    assert_eq!(s.lookups, 2);
++    assert_eq!(s.logical_ids, s.requested_ids);
++    let expect = [4u64, 12, 19, 5, 12, 17, 5, 12, 18]
++        .into_iter()
++        .flat_map(u64::to_le_bytes)
++        .collect::<Vec<_>>();
++    assert_eq!(rows, expect);
++}
