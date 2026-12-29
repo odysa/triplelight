@@ -1,0 +1,115 @@
+{
+  "GE": {
+    "all_rdf_bytes": 106113271,
+    "answer_rows": 6120,
+    "assigned": {
+      "nested": 1320,
+      "ordinary": 1624,
+      "stress": 40
+    },
+    "cases": "3d8ab04f1d4fba1aa27de4cceec9cb0d2fee56484d8f490a8694b57da17d8927",
+    "changed": [
+      "README.md",
+      "nested.py",
+      "protocol.py",
+      "tests.py",
+      "witness.py"
+    ],
+    "graph": "3b1fa68a4604e6d08697fce738c5f9a7512dbfcb6ccd873148e74f3fb4786696",
+    "kit": "dbd1e1b4d63cd68c36eef6a5d1f62a136851da90c124f566120af08faf2d184d",
+    "old_cases": "aa88e1735a3c10c4f491527c8330dc7d9c4ff0b9e77379b304368829bd84859d",
+    "old_graph": "30bd057a16e4d2de59fa78392ffb1fa4b18887e8aa1e68196713c5cd31b504bc",
+    "old_kit": "bfc51cff42e065f0c1f908351222ecb0317316e7d785af7bed3eb5eed3658927",
+    "old_registration": "dd160c147fb199d614fe614a3ad2c2c47a67233e24642c4942d6b30c8834998e",
+    "predicted_pins": {
+      "nested": "2be9faaffe0ea0fae55c0e193402bc915c86d539604034773220cdc523ae103c",
+      "ordinary": "d5f7f80ea0f24223e4b047e0d7704443a4b05dcd6d887733b2b805c181f87ae8",
+      "stress": "e0df9821d0ee9aeac93d2b76455ad816931bad76a178e094df7b31ee6045067b"
+    },
+    "predicted_registration": "700efc106e269d365c26ec46b177a66dc045aec77dcb5cbdfc0a8df575d8fb1a",
+    "profile": "nested",
+    "queries": 42,
+    "rdf_bytes": 85592495,
+    "schedule": {
+      "nested": "8a020c70ad18880648b1bd8571f59b66bea9667b702dc7e4158b15abda25d0d5",
+      "ordinary": "ba5b2d77d9ec7fd8d7497d07e7dc7447ecfeb284cfa0ac5fc95fa97078063a49",
+      "stress": "3b31333d13219af9189d589fbfe6de8608961de601e6bda60d4312e35b50eccc"
+    },
+    "triples": 799930
+  },
+  "GH": {
+    "all_rdf_bytes": 106113271,
+    "answer_rows": 6120,
+    "assigned": {
+      "nested": 1320,
+      "ordinary": 1624,
+      "stress": 40
+    },
+    "cases": "3d8ab04f1d4fba1aa27de4cceec9cb0d2fee56484d8f490a8694b57da17d8927",
+    "changed": [
+      "README.md",
+      "nested.py",
+      "protocol.py",
+      "tests.py",
+      "witness.py"
+    ],
+    "graph": "3b1fa68a4604e6d08697fce738c5f9a7512dbfcb6ccd873148e74f3fb4786696",
+    "kit": "b4bffcf8b2be4f6f2cee3e4ac471021fead7261ccdfde0d5a87b85939610fa8c",
+    "old_cases": "aa88e1735a3c10c4f491527c8330dc7d9c4ff0b9e77379b304368829bd84859d",
+    "old_graph": "30bd057a16e4d2de59fa78392ffb1fa4b18887e8aa1e68196713c5cd31b504bc",
+    "old_kit": "a54e47a5b16e484718cc20bc8139afb328e215669ec60e715d3d431a14e6468c",
+    "old_registration": "e2cf8b177521ec9879008a9ac2b1f9ca2ebe54edc57af482d9893c5c43246da0",
+    "predicted_pins": {
+      "nested": "f3981bc8bfbe5fa79a40061ac80351f82eb669becd385023b4770cf7b5d00320",
+      "ordinary": "a67048c864d26975fcebc4545dac6e2475b1a3882a73f2d9b20cdd257d20f805",
+      "stress": "d810a92750504f6af7090fdb2fabfe011147c8eed74b11be8effbb6fe46088c7"
+    },
+    "predicted_registration": "08324fffe90e015fc38618bdb06a66567c68ff0e5f54085775f3c2a1957e0755",
+    "profile": "nested",
+    "queries": 42,
+    "rdf_bytes": 85592495,
+    "schedule": {
+      "nested": "1343713a24a3d2d07b6a377b469c33ffd992a5f6bb9cf30bc2e9c3f05643ab01",
+      "ordinary": "2a328263f83aee191cb326b4f536319d49c00446fa028db8a46683f25cf1e9ad",
+      "stress": "d8136712a98ad7ce1ceed1d55168df755734c96b43388c3a5274b94a645ebccd"
+    },
+    "triples": 799930
+  },
+  "KG": {
+    "all_rdf_bytes": 96791076,
+    "answer_rows": 3392,
+    "assigned": {
+      "fan": 544,
+      "ordinary": 1624,
+      "stress": 40
+    },
+    "cases": "2800d3d488905275ceb471e8334cbf35c7ca66b2d761b089a9934b851fa4e23f",
+    "changed": [
+      "README.md",
+      "fan.py",
+      "protocol.py",
+      "tests.py"
+    ],
+    "graph": "97fe3d0a45a1f758b58157294e0dda67e79e592c645954484378e64c86f91a99",
+    "kit": "5ad51b12fabe4854452c44386a6471d3616c8dde1ce2b0d4616f3b775f62fedc",
+    "old_cases": "b3d464432636cde524e975d1b5365ad0a148a257e2d529bdc4f4e38d3b7cb3cb",
+    "old_graph": "c3238427fceb835153f17baf132420d1dcece8a045b4716f00c979bd5f1f61c3",
+    "old_kit": "969795f1323fab6b0f09e05c8e848dee92e28b09a712c5b9a0feb510b98a6bd2",
+    "old_registration": "2f5a82f4c24f28a9a7aeb118712be8c55785559bddfe7add629c95d1aed0226d",
+    "predicted_pins": {
+      "fan": "46c66647e64ac9c971d4d67aad076fe26e06ae19defbc2ccb84adb30e69379e3",
+      "ordinary": "3688d52ea4be06a9018a1cc79773d843b4ec75257bd9ff3650932dcb00b3924a",
+      "stress": "e24de6e63b0a0106686bf49fa71ccecd8bf212cf836108949697d45710ed2908"
+    },
+    "predicted_registration": "d63af78d6804d499034fbb2bb8881257aa1337709b6a72ed9c69235b7373019d",
+    "profile": "fan",
+    "queries": 8,
+    "rdf_bytes": 76270300,
+    "schedule": {
+      "fan": "5c289001a04088eb48222a72995675484ea2a12b2f8b0ab26538595a40f3bde4",
+      "ordinary": "1521724a548d2d63199b42647d2e7a4aa53e8c770a7d1adb3f357df2d78487dc",
+      "stress": "6bc690f9a17c0de85bb7a6c22458de5edb5406a9ca7d639ef18e92b1e2f172ec"
+    },
+    "triples": 663220
+  }
+}

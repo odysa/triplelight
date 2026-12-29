@@ -64,6 +64,22 @@ check and contribute no timings.
 
 ### Which memory refusals became answers?
 
+For a path that must return to its starting vertex, the search can often
+skip successors that belong to the current component. On [synthetic graphs
+with strict RDF identifiers](../bench/results/path-union-https-01/README.md),
+tracking active ranks sped up nested cases by 9.33–13.71× over the
+two-stack search. It lost 22 of 44 ordinary comparisons. A
+[follow-up on the same graph families](../bench/results/path-union-probes-01/README.md)
+found that remembering exhausted lists cut nested seeks by 27.2% while
+repeated HTTP requests took 5.57% longer. These selectors remain experimental.
+An [exact probe bound](../bench/results/path-union-certificate-01/README.md)
+applies to reproducing a fixed ordered traversal. Computing only the final
+answer can cost less.
+A [longer Jena run](../bench/results/path-union-https-jena-01/README.md)
+resolved three reference timeouts. Across the five trials, 13,982 calls
+matched the reference sequence or multiset, 80 returned different legal
+slices and 82 hit memory limits.
+
 A [separate positive path study](../bench/results/path-union-wd-01/README.md)
 selected one repeated-endpoint query and three controls. The two enabled
 variants each answered the target on all 16 calls. Both baselines exhausted

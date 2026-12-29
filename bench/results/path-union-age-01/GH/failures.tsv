@@ -1,0 +1,17 @@
+profile	job	api	arm	case	status	verdict	decision	stack_full	http_code	error_sha256	native_ns	wall_ns
+stress	001	http	W	cap65535	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	11321625	11531166
+stress	001	http	W	cap65536	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	2287959	2385083
+stress	001	http	W	wide40960	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	1979250	2074666
+stress	001	http	W	wide64	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	1074500	1136625
+stress	002	http	U	cap65535	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	5753750	5851375
+stress	002	http	U	cap65536	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	1237000	1309500
+stress	002	http	U	wide40960	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	706417	741625
+stress	002	http	U	wide64	memory_limit	memory_limit	unavailable	-	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	659208	686625
+stress	007	ids	U	cap65535	memory_limit	memory_limit	unavailable	-	-	-	1289416	1334916
+stress	007	ids	U	cap65536	memory_limit	memory_limit	unavailable	-	-	-	303750	328625
+stress	007	ids	U	wide40960	memory_limit	memory_limit	unavailable	-	-	-	310167	338333
+stress	007	ids	U	wide64	memory_limit	memory_limit	unavailable	-	-	-	293542	313375
+stress	008	ids	W	cap65535	memory_limit	memory_limit	unavailable	-	-	-	1735291	1834417
+stress	008	ids	W	cap65536	memory_limit	memory_limit	unavailable	-	-	-	412917	455458
+stress	008	ids	W	wide40960	memory_limit	memory_limit	unavailable	-	-	-	375125	438250
+stress	008	ids	W	wide64	memory_limit	memory_limit	unavailable	-	-	-	304292	338916

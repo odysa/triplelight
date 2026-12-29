@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="386" viewBox="0 0 1000 386" role="img" aria-labelledby="title desc">
+<title id="title">G / H paired native time ratios</title>
+<desc id="desc">Time ratios for the nested and ordinary panels and three nested subsets. Blue indicates faster than G and orange indicates slower. Exact ratios follow in the tables.</desc>
+<rect width="1000" height="386" fill="#f8fafc" rx="12"/>
+<g font-family="system-ui, sans-serif" fill="#173347">
+<text x="24" y="37" text-anchor="start" font-size="24" font-weight="720" fill="#173347">Bounded prefix   ·   G / H</text>
+<text x="976" y="36" text-anchor="end" font-size="16" font-weight="510" fill="#173347">Paired native time    ·    eight blocks</text>
+<text x="370" y="79" text-anchor="middle" font-size="17" font-weight="610" fill="#173347">Rust IDs  first</text>
+<text x="544" y="79" text-anchor="middle" font-size="17" font-weight="610" fill="#173347">Rust IDs  repeat</text>
+<text x="718" y="79" text-anchor="middle" font-size="17" font-weight="610" fill="#173347">HTTP  first</text>
+<text x="892" y="79" text-anchor="middle" font-size="17" font-weight="610" fill="#173347">HTTP  repeat</text>
+<text x="24" y="118" text-anchor="start" font-size="18" font-weight="660" fill="#173347">Nested · all 18</text>
+<rect x="286" y="90" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="370" y="119" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">8.489×</text>
+<rect x="460" y="90" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="544" y="119" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">9.096×</text>
+<rect x="634" y="90" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="718" y="119" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">6.515×</text>
+<rect x="808" y="90" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="892" y="119" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">7.060×</text>
+<text x="48" y="167" text-anchor="start" font-size="18" font-weight="460" fill="#173347">k = 8, 256 children</text>
+<rect x="286" y="139" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="370" y="168" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">8.421×</text>
+<rect x="460" y="139" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="544" y="168" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">8.626×</text>
+<rect x="634" y="139" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="718" y="168" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">5.081×</text>
+<rect x="808" y="139" width="168" height="43" rx="5" fill="#15587d"/>
+<text x="892" y="168" text-anchor="middle" font-size="20" font-weight="630" fill="#ffffff">5.375×</text>
+<text x="48" y="216" text-anchor="start" font-size="18" font-weight="460" fill="#173347">k = 9, 256 children</text>
+<rect x="286" y="188" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="370" y="217" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.976×</text>
+<rect x="460" y="188" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="544" y="217" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.969×</text>
+<rect x="634" y="188" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="718" y="217" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.974×</text>
+<rect x="808" y="188" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="892" y="217" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.980×</text>
+<text x="48" y="265" text-anchor="start" font-size="18" font-weight="460" fill="#173347">Reversed vertex ranks</text>
+<rect x="286" y="237" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="370" y="266" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.924×</text>
+<rect x="460" y="237" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="544" y="266" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.933×</text>
+<rect x="634" y="237" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="718" y="266" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.991×</text>
+<rect x="808" y="237" width="168" height="43" rx="5" fill="#d7ecf7"/>
+<text x="892" y="266" text-anchor="middle" font-size="20" font-weight="630" fill="#104363">1.093×</text>
+<text x="24" y="322" text-anchor="start" font-size="18" font-weight="660" fill="#173347">Ordinary · all 11</text>
+<rect x="286" y="294" width="168" height="43" rx="5" fill="#d7ecf7"/>
+<text x="370" y="323" text-anchor="middle" font-size="20" font-weight="630" fill="#104363">1.019×</text>
+<rect x="460" y="294" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="544" y="323" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.972×</text>
+<rect x="634" y="294" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="718" y="323" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.928×</text>
+<rect x="808" y="294" width="168" height="43" rx="5" fill="#fbe0c9"/>
+<text x="892" y="323" text-anchor="middle" font-size="20" font-weight="630" fill="#893700">0.912×</text>
+<text x="24" y="368" text-anchor="start" font-size="16" font-weight="490" fill="#173347">Above 1× favors H. Dark blue marks ≥2×. Orange favors G.</text>
+</g>
+</svg>

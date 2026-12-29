@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="566" viewBox="0 0 1220 566" role="img" aria-labelledby="title desc">
+<title id="title">Native time relative to E in two independent path crossovers</title>
+<desc id="desc">Blue leftward bars indicate shorter times. Orange rightward bars indicate longer times. J lost on repeat ordinary HTTP. M3 lost on repeat nested HTTP and both ordinary HTTP passes. Each row is a comparison with its own E control.</desc>
+<rect width="1220" height="566" rx="12" fill="#f3f7fa"/>
+<g font-family="system-ui, sans-serif">
+<text x="24" y="38" font-size="25" font-weight="720" text-anchor="start" fill="#16354b">Path probe experiments</text>
+<text x="1190" y="38" font-size="17" font-weight="540" text-anchor="end" fill="#16354b">Native time change from E   /   eight paired blocks per row</text>
+<text x="24" y="117" font-size="15" font-weight="650" text-anchor="start" fill="#16354b">Candidate</text>
+<text x="134" y="117" font-size="15" font-weight="650" text-anchor="start" fill="#16354b">Interface</text>
+<text x="483" y="80" font-size="19" font-weight="680" text-anchor="middle" fill="#16354b">Nested   ·   18 cases</text>
+<text x="287" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">-15%</text>
+<text x="342" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">-10%</text>
+<text x="397" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">-5%</text>
+<text x="452" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">0%</text>
+<text x="507" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">5%</text>
+<text x="591" y="117" font-size="15" font-weight="650" text-anchor="middle" fill="#16354b">Change</text>
+<text x="684" y="117" font-size="15" font-weight="650" text-anchor="middle" fill="#16354b">Losses</text>
+<text x="961" y="80" font-size="19" font-weight="680" text-anchor="middle" fill="#16354b">Ordinary   ·   11 cases</text>
+<text x="765" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">-15%</text>
+<text x="820" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">-10%</text>
+<text x="875" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">-5%</text>
+<text x="930" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">0%</text>
+<text x="985" y="117" font-size="14" font-weight="500" text-anchor="middle" fill="#16354b">5%</text>
+<text x="1069" y="117" font-size="15" font-weight="650" text-anchor="middle" fill="#16354b">Change</text>
+<text x="1162" y="117" font-size="15" font-weight="650" text-anchor="middle" fill="#16354b">Losses</text>
+<rect x="12" y="132" width="1196" height="172" rx="2" fill="#ffffff"/>
+<text x="62" y="214" font-size="25" font-weight="720" text-anchor="middle" fill="#16354b">J</text>
+<text x="62" y="238" font-size="15" font-weight="500" text-anchor="middle" fill="#16354b">vs E</text>
+<rect x="287" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="342" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="397" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="452" y="140" width="1" height="156" rx="2" fill="#566e80"/>
+<rect x="507" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="765" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="820" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="875" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="930" y="140" width="1" height="156" rx="2" fill="#566e80"/>
+<rect x="985" y="140" width="1" height="156" rx="2" fill="#cddde8"/>
+<text x="134" y="163" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">Rust IDs  first</text>
+<rect x="312.30" y="151" width="139.70" height="14" rx="2" fill="#006986"/>
+<circle cx="312.30" cy="158" r="3" fill="#006986"/>
+<text x="629" y="163" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-12.70%</text>
+<text x="684" y="163" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">3/18</text>
+<rect x="877.86" y="151" width="52.14" height="14" rx="2" fill="#006986"/>
+<circle cx="877.86" cy="158" r="3" fill="#006986"/>
+<text x="1107" y="163" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-4.74%</text>
+<text x="1162" y="163" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">1/11</text>
+<text x="134" y="203" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">Rust IDs  repeat</text>
+<rect x="323.36" y="191" width="128.64" height="14" rx="2" fill="#006986"/>
+<circle cx="323.36" cy="198" r="3" fill="#006986"/>
+<text x="629" y="203" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-11.69%</text>
+<text x="684" y="203" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">4/18</text>
+<rect x="866.39" y="191" width="63.61" height="14" rx="2" fill="#006986"/>
+<circle cx="866.39" cy="198" r="3" fill="#006986"/>
+<text x="1107" y="203" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-5.78%</text>
+<text x="1162" y="203" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">5/11</text>
+<text x="134" y="243" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">HTTP  first</text>
+<rect x="359.10" y="231" width="92.90" height="14" rx="2" fill="#006986"/>
+<circle cx="359.10" cy="238" r="3" fill="#006986"/>
+<text x="629" y="243" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-8.45%</text>
+<text x="684" y="243" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">5/18</text>
+<rect x="775.50" y="231" width="154.50" height="14" rx="2" fill="#006986"/>
+<circle cx="775.50" cy="238" r="3" fill="#006986"/>
+<text x="1107" y="243" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-14.05%</text>
+<text x="1162" y="243" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">3/11</text>
+<text x="134" y="283" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">HTTP  repeat</text>
+<rect x="354.14" y="271" width="97.86" height="14" rx="2" fill="#006986"/>
+<circle cx="354.14" cy="278" r="3" fill="#006986"/>
+<text x="629" y="283" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-8.90%</text>
+<text x="684" y="283" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">4/18</text>
+<rect x="930.00" y="271" width="41.10" height="14" rx="2" fill="#b54610"/>
+<circle cx="971.10" cy="278" r="3" fill="#b54610"/>
+<text x="1107" y="283" font-size="16" font-weight="650" text-anchor="end" fill="#b54610">+3.74%</text>
+<text x="1162" y="283" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">7/11</text>
+<rect x="12" y="312" width="1196" height="172" rx="2" fill="#e6eff5"/>
+<text x="62" y="394" font-size="25" font-weight="720" text-anchor="middle" fill="#16354b">M3</text>
+<text x="62" y="418" font-size="15" font-weight="500" text-anchor="middle" fill="#16354b">vs E</text>
+<rect x="287" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="342" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="397" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="452" y="320" width="1" height="156" rx="2" fill="#566e80"/>
+<rect x="507" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="765" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="820" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="875" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<rect x="930" y="320" width="1" height="156" rx="2" fill="#566e80"/>
+<rect x="985" y="320" width="1" height="156" rx="2" fill="#cddde8"/>
+<text x="134" y="343" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">Rust IDs  first</text>
+<rect x="368.23" y="331" width="83.77" height="14" rx="2" fill="#006986"/>
+<circle cx="368.23" cy="338" r="3" fill="#006986"/>
+<text x="629" y="343" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-7.62%</text>
+<text x="684" y="343" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">5/18</text>
+<rect x="922.20" y="331" width="7.80" height="14" rx="2" fill="#006986"/>
+<circle cx="922.20" cy="338" r="3" fill="#006986"/>
+<text x="1107" y="343" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-0.71%</text>
+<text x="1162" y="343" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">5/11</text>
+<text x="134" y="383" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">Rust IDs  repeat</text>
+<rect x="401.57" y="371" width="50.43" height="14" rx="2" fill="#006986"/>
+<circle cx="401.57" cy="378" r="3" fill="#006986"/>
+<text x="629" y="383" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-4.58%</text>
+<text x="684" y="383" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">9/18</text>
+<rect x="872.60" y="371" width="57.40" height="14" rx="2" fill="#006986"/>
+<circle cx="872.60" cy="378" r="3" fill="#006986"/>
+<text x="1107" y="383" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-5.22%</text>
+<text x="1162" y="383" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">4/11</text>
+<text x="134" y="423" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">HTTP  first</text>
+<rect x="443.35" y="411" width="8.65" height="14" rx="2" fill="#006986"/>
+<circle cx="443.35" cy="418" r="3" fill="#006986"/>
+<text x="629" y="423" font-size="16" font-weight="650" text-anchor="end" fill="#006986">-0.79%</text>
+<text x="684" y="423" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">10/18</text>
+<rect x="930.00" y="411" width="0.87" height="14" rx="2" fill="#b54610"/>
+<circle cx="930.87" cy="418" r="3" fill="#b54610"/>
+<text x="1107" y="423" font-size="16" font-weight="650" text-anchor="end" fill="#b54610">+0.08%</text>
+<text x="1162" y="423" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">5/11</text>
+<text x="134" y="463" font-size="15" font-weight="530" text-anchor="start" fill="#16354b">HTTP  repeat</text>
+<rect x="452.00" y="451" width="61.31" height="14" rx="2" fill="#b54610"/>
+<circle cx="513.31" cy="458" r="3" fill="#b54610"/>
+<text x="629" y="463" font-size="16" font-weight="650" text-anchor="end" fill="#b54610">+5.57%</text>
+<text x="684" y="463" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">10/18</text>
+<rect x="930.00" y="451" width="13.13" height="14" rx="2" fill="#b54610"/>
+<circle cx="943.13" cy="458" r="3" fill="#b54610"/>
+<text x="1107" y="463" font-size="16" font-weight="650" text-anchor="end" fill="#b54610">+1.19%</text>
+<text x="1162" y="463" font-size="16" font-weight="500" text-anchor="middle" fill="#16354b">5/11</text>
+<text x="24" y="517" font-size="16" font-weight="620" text-anchor="start" fill="#16354b">Blue means faster. Orange means slower. Losses count cases whose paired time increased.</text>
+<text x="24" y="545" font-size="15" font-weight="480" text-anchor="start" fill="#16354b">Each study used its own E baseline. The first pass and repeat shared a worker. Background activity varied.</text>
+</g>
+</svg>

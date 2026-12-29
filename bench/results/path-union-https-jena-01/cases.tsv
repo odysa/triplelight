@@ -1,0 +1,6 @@
+case	prior_status	later_status	later_rows	KG	GH	GE	EJ	EM	total_new
+cap65535	timeout	ok	1	4	4	4	4	4	20
+cap65536	timeout	ok	1	2	4	4	4	4	18
+star64	ok	ok	64	0	0	0	0	0	0
+wide40960	timeout	ok	1	4	4	4	4	4	20
+wide64	ok	ok	1	0	0	0	0	0	0
