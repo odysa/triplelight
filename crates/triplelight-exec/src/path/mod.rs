@@ -230,7 +230,7 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
         };
         let p = self.resolve_path(path);
         let mut input = input;
-        let out = if self.try_crj(s, path, &p, o, &mut input) || self.filter_reachable(s, &p, o, &mut input) {
+        let out = if self.late_control(s, &p, o, &mut input).is_some() || self.try_crj(s, path, &p, o, &mut input) || self.filter_reachable(s, &p, o, &mut input) {
             input
         } else {
             self.expand_path(s, &p, o, input)

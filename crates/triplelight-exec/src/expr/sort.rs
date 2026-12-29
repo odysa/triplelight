@@ -1,9 +1,12 @@
 //! ORDER BY over materialized rows (`Ctx::sort_rows`), in memory or, under the memory budget, as an external merge
-//! sort (#111). The in-memory sort holds one decoded term per row and key; when those keys do not fit what is free
+//! sort (#111). The default in-memory sort holds one decoded term per row and key; when those keys do not fit what is free
 //! (and the budget can spill), the rows are sorted in runs that fit, each written to a run file, and the runs are
 //! merged. Ties keep input order in both: a run covers consecutive input rows and is sorted stably (`order::order`),
 //! and the merge breaks ties on the input position, so the answer is the in-memory one, order included. A LIMIT
-//! (top-k) never spills: it keeps the keys of the candidates only.
+//! (top-k) never spills: it keeps the keys of the candidates only. The opt-in full IRI sort ranks
+//! the observed dictionary and falls back here before moving rows on any eligibility failure.
+mod iri_rank;
+
 use super::order::order;
 use super::order_cmp;
 use crate::limits::spill;
@@ -42,6 +45,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             (e, column)
         }).collect();
         let desc: Vec<bool> = expression.iter().map(|e| matches!(e, OrderExpression::Desc(_))).collect();
+        if limit.is_none() && self.budget.is_none()
+            && iri_rank::try_sort(
+                self.snap, &mut rows, &desc,
+                |k| {
+                    let (expr, col) = keys_by_column[k];
+                    if matches!(expr, Expression::Variable(_)) { col } else { None }
+                },
+                || self.check(),
+            )
+        {
+            return rows;
+        }
         let keys = rows.len() as u64 * desc.len() as u64 * KEY_BYTES;
         if limit.is_none() && rows.len() > 1 && self.budget.is_some_and(|b| b.spill_dir_for(rows.len(), keys.saturating_mul(2)).is_some()) {
             return self.sort_spilled(&keys_by_column, &desc, rows);

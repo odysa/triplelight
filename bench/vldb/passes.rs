@@ -56,6 +56,10 @@ impl Passes {
         fingerprint: impl Fn(&T) -> u64,
         export: impl Fn(&T, &Path) -> BenchResult<()>,
     ) -> BenchResult<()> {
+        // The six-field timing protocol accompanies length-delimited bodies.
+        // Legacy file dumps and the ordinary passes mode retain five fields.
+        let framed = self.breadth_first && std::env::var("TL_EXPORT_PIPE").as_deref() == Ok("1");
+        let origin = Instant::now();
         for (index, sample) in self.turns() {
             let text = &self.requests[index];
             let start = Instant::now();
@@ -67,7 +71,12 @@ impl Passes {
             let before_drop = Instant::now();
             drop(answer);
             let drop_ns = before_drop.elapsed().as_nanos();
-            println!("{index} {sample} {count} {ns} {drop_ns}");
+            if framed {
+                let begin = start.duration_since(origin).as_nanos();
+                println!("{index} {sample} {count} {ns} {drop_ns} {begin}");
+            } else {
+                println!("{index} {sample} {count} {ns} {drop_ns}");
+            }
         }
         Ok(())
     }
