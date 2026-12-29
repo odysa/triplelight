@@ -110,6 +110,12 @@ impl Snapshot for NamedGraph {
             None => Ok(range(&self.rows.adds[i], prefix).len() as u64),
         }
     }
+    fn try_probe(&self, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool) -> Option<Box<dyn crate::Probe + '_>> {
+        match &self.stored {
+            Some(base) if self.rows.is_empty() => base.try_probe(perm, reserve),
+            _ => triplelight_core::storage::try_stateless_probe(self, perm, reserve),
+        }
+    }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         let i = slot(perm);
         match &self.stored {

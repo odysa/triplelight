@@ -1,0 +1,17 @@
+[
+  {
+    "graphs": 65536,
+    "labels": 1,
+    "strict_superset": 2760,
+    "vertices": 4
+  },
+  {
+    "graphs": 262144,
+    "labels": 2,
+    "split_answers_miss": 19494,
+    "split_cores_miss": 18630,
+    "split_cores_rescue": 864,
+    "strict_superset": 1944,
+    "vertices": 3
+  }
+]

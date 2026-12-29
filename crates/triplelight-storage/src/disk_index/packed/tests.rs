@@ -1863,3 +1863,44 @@ fn short_sparse_postings_admit_exact_slice_and_check_the_final_u32_offset() {
         }
     }
 }
+
+#[test]
+fn try_probe_keeps_the_chosen_layout_even_if_admission_changes_residency() {
+    let data: Vec<_> = rows(1, 1..=1024).collect();
+    let (idx, _) = index(&data, Some(V5), Mode::Full, 1 << 18);
+    let mut calls = Vec::new();
+    let plain = std::mem::size_of_val(&*idx.query_probe());
+    let mut cursor = idx
+        .try_query_probe(|bytes| {
+            calls.push(bytes);
+            let plan = idx.plan(key(1), &|| {}).unwrap().unwrap();
+            idx.project(plan, &|| {}).unwrap().unwrap();
+            true
+        })
+        .unwrap();
+    assert_eq!(std::mem::size_of_val(&*cursor), plain);
+    let packed = std::mem::size_of_val(&*idx.query_probe());
+    assert!(packed > plain);
+    assert!(
+        idx.try_query_probe(|bytes| {
+            calls.push(bytes);
+            false
+        })
+        .is_none()
+    );
+    let mut resident = idx
+        .try_query_probe(|bytes| {
+            calls.push(bytes);
+            idx.clear_cache().unwrap();
+            true
+        })
+        .unwrap();
+    assert_eq!(calls, [plain, packed, packed]);
+    assert_eq!(std::mem::size_of_val(&*resident), packed);
+    for from in [TermId(500), TermId(1025), TermId(0)] {
+        assert_eq!(
+            cursor.seek(&key(1), from).unwrap(),
+            resident.seek(&key(1), from).unwrap()
+        );
+    }
+}

@@ -585,13 +585,32 @@ impl DiskIndex<3> {
     }
 
     pub(crate) fn query_probe(&self) -> Box<dyn Probe + '_> {
+        self.try_query_probe(|_| true).expect("unconditional probe")
+    }
+
+    pub(crate) fn try_query_probe(
+        &self,
+        reserve: impl FnOnce(usize) -> bool,
+    ) -> Option<Box<dyn Probe + '_>> {
+        // Both layouts keep the hint and any pin handles inline. Decide
+        // the layout once so publication during admission cannot change it.
+        fn open<'a, P: Probe + 'a>(
+            reserve: impl FnOnce(usize) -> bool,
+            make: impl FnOnce() -> P,
+        ) -> Option<Box<dyn Probe + 'a>> {
+            if !reserve(size_of::<P>()) {
+                return None;
+            }
+            Some(Box::new(make()))
+        }
+
         if let Some(pool) = &self.packed
             && pool.mode == Mode::Full
             && pool.keys.load(Ordering::Relaxed) != 0
         {
-            return Box::new(ResidentProbe::new(self.cursor(), pool));
+            return open(reserve, || ResidentProbe::new(self.cursor(), pool));
         }
-        Box::new(self.cursor())
+        open(reserve, || self.cursor())
     }
 }
 

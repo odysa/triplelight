@@ -1,0 +1,22 @@
+{
+  "adapted_from": {
+    "captures.py": "2a59b2ccf9255add8efe635cfd2e1743c3ddcbafa207247553893d6fef9e7dd6",
+    "check.py": "3c83ed6d8e51654df548683258f8d0f2c0cacadb4e9ed067d4748b05025c69e1",
+    "predict.py": "2d29fae95cd2b2ed4d03639b19a503f5e6217ffa19cfe336cea9b638ca506ced",
+    "routes.py": "81f6b52efa405fec841f3147645411f0c49d682f457218256190e04aaba4bd1a",
+    "tests.py": "4f83a2c71e8e259774b831a88d1ebee11e67a9accc680debb7d965dd2c1e4846",
+    "truth.py": "0c423717e2c81dc0e037dbcc917c3450c8a76563778a439a58927e4183b3004d"
+  },
+  "copied": {
+    "arq/control-01.json.gz": "546cb84129216a9155a724a90d01e31c786cb00228d82910a3cb5490bd35386f",
+    "arq/expanded-01.json.gz": "2c27e361bc985909332b6e55e9e3b4be74eee2277809e801bd4dfc618aa99a70",
+    "arq/small-01.json.gz": "649cfbb981df0be69ce72e730080c4b1af3649e2ccb0de6c8c2197a6d369a897",
+    "paths/depth-2.tsv.gz": "4156fe6b1d4201cb4c1943cdcda9dad7237e0d45a25678e4d0faf5f500dc4fe0",
+    "paths/depth-256.tsv.gz": "b34cba993b053a1541fc1358c7248655ff6c1b4b38f5006ae5a2f12c452f0177",
+    "paths/depth-8194.tsv.gz": "59eb58ed2c9531d373e1a98d0033689e1edcf86b8cf64b298d9d594fbbae7b01",
+    "profiles.tsv": "5a2f2ca081e91abc6b2cda94cbebd5e40a95688129847f1db337f95547696d95",
+    "suite.py": "b4d8a60f5cba6d58018964477555b62782ff12d0d81c6a4f9c5c75fc818411e5"
+  },
+  "packed_model_source": "203afd490774bfb18306c8db58d1ca49ab0a8ae5c3c90c83294892e0abfd9415",
+  "predecessor_manifest": "2ce1d2b311c36a00ea75c43c077942909d81eaed8f07b5a408ccefca8ee11114"
+}

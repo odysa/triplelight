@@ -479,7 +479,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let _input = self.reserve(input.len() as u64 * self.row_bytes());
         if let (Endpoint::Column(a), Endpoint::Column(b)) = (s, o)
             && a == b && input.len() == 1 && input[0][a] == UNBOUND
-            && let Some(rows) = self.diagonal(p, &input[0], a)
+            && let Some(rows) = self.diagonal(p, &input[0], a, input.capacity() - 1)
         {
             return rows;
         }
@@ -565,10 +565,16 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         order
     }
 
-    fn diagonal(&self, path: &P, input: &Row, slot: usize) -> Option<Vec<Row>> {
+    fn diagonal(&self, path: &P, input: &Row, slot: usize, spare: usize) -> Option<Vec<Row>> {
         // An outer inverse swaps equal columns. Inside a closure an
         // inverse changes the order of first occurrences, even for '+'.
         let (path, _) = oriented(path, false);
+        if let P::Plus(step) = path && matches!(step.as_ref(), P::Alt(..)) {
+            return on_data!(self, |graph| {
+                let scope = physical::Scope { graph, budget: self.budget, interrupt: self.interrupt };
+                cycles::union::rows(&scope, step, input, slot, spare)
+            });
+        }
         let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
         let (ids, strategy) = match path {
             P::Star(_) | P::Opt(_) => (self.graph_nodes(0), "path-identity"),

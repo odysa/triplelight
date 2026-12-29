@@ -187,4 +187,79 @@ mod tests {
         assert_eq!(out, [old]);
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    #[test]
+    fn try_probe_admits_one_body_through_clean_and_edited_views() {
+        use crate::model::{DatasetChange, GraphTarget};
+        use triplelight_core::storage::DatasetView;
+
+        fn check(snap: &dyn Snapshot, perm: Perm, spo: [TermId; 3], expected: usize) {
+            let row = perm.order().map(|i| spo[i]);
+            for approve in [false, true] {
+                let mut sizes = Vec::new();
+                let result = snap.try_probe(perm, &mut |bytes| {
+                    sizes.push(bytes);
+                    approve
+                });
+                assert_eq!(sizes, [expected]);
+                assert_eq!(result.is_some(), approve);
+                let Some(mut probe) = result else { continue };
+                assert_eq!(std::mem::size_of_val(&*probe), expected);
+                for prefix in [&row[..2], &row[..1], &row[..0], &row[..2]] {
+                    assert_eq!(
+                        probe.count(prefix).unwrap(),
+                        snap.count(perm, prefix).unwrap()
+                    );
+                    for from in [TermId(0), TermId(u64::MAX), row[prefix.len()]] {
+                        assert_eq!(
+                            probe.seek(prefix, from).unwrap(),
+                            snap.seek(perm, prefix, from).unwrap()
+                        );
+                    }
+                }
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!("rdf-admit-cursor-{}", std::process::id()));
+        let iri = |s: &str| NamedNode::new(s).unwrap();
+        let a = iri("urn:a");
+        let deleted = Triple::new(a.clone(), iri("urn:p"), iri("urn:o"));
+        let kept = Triple::new(iri("urn:b"), iri("urn:p"), iri("urn:o"));
+        let memory = Arc::new(MemorySnapshot::from_triples([deleted.clone(), kept]));
+        let source = Overlay::from_base(memory.clone());
+        crate::external_build::from_dataset_keeping(&dir, &source, crate::REQUIRED_ORDERS).unwrap();
+        let disk = crate::DiskSnapshot::open(&dir).unwrap();
+        let id = |s| disk.lookup(&iri(s).into()).unwrap().unwrap();
+        let spo = [id("urn:a"), id("urn:p"), id("urn:o")];
+        let tables =
+            Arc::new(crate::wide_tables::WithTables::build(disk, Default::default()).unwrap());
+        let clean = Overlay::from_dataset_base(tables.clone(), vec![(spo[0], tables.clone())]);
+        let (edited, _) = clean
+            .with_dataset_changes(&[
+                DatasetChange::Quad(GraphTarget::Default, Change::Delete, deleted.clone()),
+                DatasetChange::Quad(GraphTarget::Named(a), Change::Delete, deleted),
+            ])
+            .unwrap();
+        let named_clean = clean.graph(spo[0]).unwrap().unwrap();
+        let named_edited = edited.graph(spo[0]).unwrap().unwrap();
+        for perm in Perm::ALL {
+            let plain = std::mem::size_of_val(&*memory.probe(perm));
+            let retained = std::mem::size_of_val(&*tables.probe(perm));
+            if matches!(perm, Perm::Sop | Perm::Ops) {
+                assert_eq!(retained, plain);
+            } else {
+                assert!(retained > plain);
+            }
+            for view in [memory.as_ref() as &dyn Snapshot, &edited, named_edited] {
+                check(view, perm, spo, plain);
+            }
+            for view in [tables.as_ref() as &dyn Snapshot, &clean, named_clean] {
+                check(view, perm, spo, retained);
+            }
+        }
+        for view in [&edited as &dyn Snapshot, named_edited] {
+            assert_eq!(view.count(Perm::Spo, &spo).unwrap(), 0);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

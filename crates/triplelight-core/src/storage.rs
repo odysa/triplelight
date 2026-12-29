@@ -174,6 +174,15 @@ impl<S: Snapshot + ?Sized> Probe for Stateless<'_, S> {
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }
 
+/// Admit one inline adapter for a view that cannot forward a probe to its base.
+/// It uses the view's own count and seek and owns no child cursor.
+pub fn try_stateless_probe<'a, S: Snapshot + ?Sized>(
+    snap: &'a S, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool,
+) -> Option<Box<dyn Probe + 'a>> {
+    if !reserve(size_of::<Stateless<'_, S>>()) { return None }
+    Some(Box::new(Stateless(snap, perm)))
+}
+
 /// A reusable opener for one sorted SPO shard of a snapshot's statistics scan.
 /// Returning a factory rather than an iterator lets statistics run two passes over the same
 /// subject-aligned shard boundaries and spawn each shard on its own thread.
@@ -300,6 +309,18 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// default answers each by `count` / `seek`; a backend whose search can resume from the previous position should
     /// override it, and a wrapper that forwards `count` and `seek` unchanged to an inner view should forward this too.
     fn probe(&self, perm: Perm) -> Box<dyn Probe + '_> { Box::new(Stateless(self, perm)) }
+    /// Open a probe only after admitting the entire private cursor allocation.
+    /// Call `reserve` exactly once, before allocating, with the boxed body size
+    /// including padding and all privately owned child buffers. A refusal returns
+    /// `None` without retrying. On approval return the probe without further
+    /// admission. The caller holds the charge until the probe drops and accounts
+    /// for the box handle separately. Shared backend pages, cache entries,
+    /// per-operation scratch and allocator overhead are outside this charge.
+    /// The default uses stateless probes even if `probe` has been overridden.
+    fn try_probe(&self, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool) -> Option<Box<dyn Probe + '_>> {
+        try_stateless_probe(self, perm, reserve)
+    }
+
     /// Optional intersection of sorted two-key tails. Return their common
     /// cardinality and, when requested, visit the common IDs in ascending
     /// order. A backend declining returns `None` before emitting. The caller

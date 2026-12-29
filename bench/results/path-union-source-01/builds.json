@@ -1,0 +1,152 @@
+{
+  "selector": {
+    "A": "adaptive",
+    "B": "single",
+    "C": "compact",
+    "I": "bits",
+    "K": "sparse",
+    "L": "plain",
+    "P": "packed",
+    "R": "route",
+    "S": null,
+    "T": "span",
+    "U": null,
+    "V": "survey"
+  },
+  "studies": {
+    "adaptive": {
+      "arms": "SUPCBA",
+      "base": "c70db09a0247c7dffbc7c144d10b157cda04bc6e",
+      "builds": {
+        "patch": {
+          "http": "5070653b78e1690517022edd32a8d4f4308231497505704468c8de4998e1e08a",
+          "ids": "54e4edbdbfdfa5cd6d155bb79c775a2f718d206441df1941d15adb2f91921a17"
+        },
+        "stock": {
+          "http": "a185f623c48121b5f2bcbfdb51ffa8060aaffc0b855e94c754a4148f1bc5077d",
+          "ids": "0c4c1c92628f1b19080e4efd6f0605789d2201c2c3cfa9651cb5ccbcfbf975c3"
+        }
+      },
+      "registrations": {
+        "main": {
+          "calls": 8760,
+          "kit": "3fe872cb022d4b0d1410057142020efbe8052ca031b0835486bd7d9733354a99",
+          "profiles": 10,
+          "registration": "f694e44069aa2f2060b3bb78f3481a8a711448d5724fa2ad1b1df736d1885acb"
+        }
+      },
+      "release": "8d95799a882d52c786c8147e98ea23c27d6c6f67394571a991bb1be6303d3a88",
+      "variant": "adaptive"
+    },
+    "original": {
+      "arms": "SUPC",
+      "base": "c70db09a0247c7dffbc7c144d10b157cda04bc6e",
+      "builds": {
+        "patch": {
+          "http": "f4d5eb4a506298f66bcb7787eefbaae12bb09813651af709ab88b92c332f30f9",
+          "ids": "6803fa3c5304305148fbfc7ddbb5c6ba9d3d52d0ccfb4471203690ad25a613d4"
+        },
+        "stock": {
+          "http": "a185f623c48121b5f2bcbfdb51ffa8060aaffc0b855e94c754a4148f1bc5077d",
+          "ids": "0c4c1c92628f1b19080e4efd6f0605789d2201c2c3cfa9651cb5ccbcfbf975c3"
+        }
+      },
+      "registrations": {
+        "pilot": {
+          "calls": 4944,
+          "kit": "19f149d5743ca1bfe9241db241449bad09059c431a199e6112b08011cc577ef9",
+          "profiles": 4,
+          "registration": "7f6d8ca04fb9e45c967ab29f7f980c2f0fabf9ad14266af82e092c41593f8cd1"
+        },
+        "strict": {
+          "calls": 4944,
+          "kit": "4dcbf4d13c4009b7b5751b20300533775ca769a5af19e7893e5b1815642150ae",
+          "profiles": 4,
+          "registration": "015095b7345b5f67387218a53f06551b090c51a229b866051179eac5d0489d72"
+        }
+      },
+      "release": "5c2c10a58513f04c993b0233fc23ba709b7c1d4689752ce3b721533ce2091b44",
+      "variant": "real"
+    },
+    "real": {
+      "arms": "SUPC",
+      "base": "c70db09a0247c7dffbc7c144d10b157cda04bc6e",
+      "builds": {
+        "patch": {
+          "http": "fdf46b9c113f892548a073efdbebaac1c09022508dae55813411104075ccf664",
+          "ids": "86551edc895484871cdca30b8e13035b074575c41c9d1bb78afe9bb312f6dcf4"
+        },
+        "stock": {
+          "http": "df8c6b2cf3c35f0e2f82ca56d6de2e7e324be6a8298584f7a75cb811e97e515c",
+          "ids": "38fb20b6e3d301549b74e4706b128b79825a42f16bc3b19f58a42e2234a3a9bb"
+        }
+      },
+      "observations": "7248f8a98b6401fb74382cb5b0b4f789aebdf42e6f6de8dcb2d05da8bce7c0cb",
+      "release": "cb6050b33179b48a939aa8737973e4ce8ddb04c1de39eadbd1c2fe493ab9ae0c",
+      "variant": "real"
+    },
+    "route": {
+      "arms": "SUITRV",
+      "base": "56228c321436fb82d59cb467b9b6cee4ba511db8",
+      "builds": {
+        "patch": {
+          "http": "c7900031436e156d7d867ef1602833cdda1f40b4f39dc6950d58b5929744f3dc",
+          "ids": "0d20050f4edfb66cc7756c2540c3b6cbf5a2d817fb6ece90ef7257a1fae693f1"
+        },
+        "stock": {
+          "http": "a185f623c48121b5f2bcbfdb51ffa8060aaffc0b855e94c754a4148f1bc5077d",
+          "ids": "0c4c1c92628f1b19080e4efd6f0605789d2201c2c3cfa9651cb5ccbcfbf975c3"
+        }
+      },
+      "registrations": {
+        "adversary": {
+          "calls": 2400,
+          "kit": "4eab2a02ca830f94ffc574bf6653a3800b378c5da2ab453b8679bf1581d22efe",
+          "profiles": 1,
+          "published_registration": "7486e15f299afb777ac9a01e01a521efe348e48990e8d258477dfd37a1a0c70f",
+          "registration": "374b1c92c9bb2280ebf2cc6315316b906017f6058b1b6d2afc9c11414427e215"
+        },
+        "main": {
+          "calls": 8760,
+          "kit": "4eab2a02ca830f94ffc574bf6653a3800b378c5da2ab453b8679bf1581d22efe",
+          "profiles": 10,
+          "published_registration": "44c180fcf4c29963ad3bbcbed58336c37b6efb9e0ad6f1b05d092f39a620db15",
+          "registration": "a3c8ae35520dca8f3817a4bc84a67e1526715a239478f2f95fc09d5484d0405c"
+        }
+      },
+      "release": "89d277173adf90d5ca0b291cdee6de384f68197c71c1b5d2ebb93d8102928a41",
+      "variant": "route"
+    },
+    "span": {
+      "arms": "SUPCBALIT",
+      "base": "56228c321436fb82d59cb467b9b6cee4ba511db8",
+      "builds": {
+        "patch": {
+          "http": "15d707ac29c108e1e73645797ed5fcb6134385a0d324d3de83813af40fae7128",
+          "ids": "1c3a06ebba2771138e43f6a142b570d1dc651ef0ad16821477e79f48e0c528b2"
+        },
+        "stock": {
+          "http": "a185f623c48121b5f2bcbfdb51ffa8060aaffc0b855e94c754a4148f1bc5077d",
+          "ids": "0c4c1c92628f1b19080e4efd6f0605789d2201c2c3cfa9651cb5ccbcfbf975c3"
+        }
+      },
+      "registrations": {
+        "main": {
+          "calls": 17892,
+          "kit": "4ad192e585f8870ef775ddc6d8414b5d3e34e151f136948ff2980031ee667316",
+          "profiles": 10,
+          "published_registration": "d5bc19c4a0141bd825f576d08766cf82145b34f941ca714ab57cc20cf25a0616",
+          "registration": "f0e2f9af8434e681a59f27f107eb68ed8fe5c985e491a4ca996c18bc386c8c7f"
+        }
+      },
+      "release": "f512c7bc34bed1215cfe7a21ce633eaa2a50f03a8e8799c53d84134ce5e46cae",
+      "variant": "span"
+    },
+    "sparse": {
+      "arms": "SUITVK",
+      "base": "56228c321436fb82d59cb467b9b6cee4ba511db8",
+      "kit": "ce9ba6cc7b07bc768f0e9496de3e0adddff402cc1d348e5ffa36902e0e64f099",
+      "variant": "sparse"
+    }
+  }
+}
