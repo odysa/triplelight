@@ -1,0 +1,2881 @@
+phase	block	api	arm	sweep	position	key	receipt	marker	ns	drop_ns
+diagnostic	-2	ids	F	0	0	ridgeok	0	0	7000292	13000
+diagnostic	-2	ids	F	0	1	ridgelate	1	1	2706916	792
+diagnostic	-2	ids	F	0	2	foldok	2	2	661292	709
+diagnostic	-2	ids	F	0	3	foldlate	3	3	507334	500
+diagnostic	-2	ids	F	0	4	denseok	4	4	1149083	1208
+diagnostic	-2	ids	F	0	5	denselate	5	5	1022708	791
+diagnostic	-2	ids	F	0	6	knotok	6	6	334708	333
+diagnostic	-2	ids	F	0	7	knotlate	7	6	171083	292
+diagnostic	-2	ids	F	0	8	ridgeback	8	0	728417	708
+diagnostic	-2	ids	F	0	9	ridgeearly	9	1	1695584	709
+diagnostic	-2	ids	F	0	10	foldback	10	3	992584	875
+diagnostic	-2	ids	F	0	11	foldearly	11	7	544958	791
+diagnostic	-2	ids	F	0	12	edgeok	12	8	1000792	542
+diagnostic	-2	ids	F	0	13	edgelate	13	8	489250	208
+diagnostic	-2	ids	F	0	14	lextrap	14	9	476792	1042
+diagnostic	-2	ids	F	0	15	resetok	15	10	257709	167
+diagnostic	-2	ids	F	0	16	tilefull	16	11	185166	209
+diagnostic	-2	ids	F	0	17	knottwin	7	6	183375	166
+diagnostic	-2	ids	F	0	18	knotrev	17	6	175292	125
+diagnostic	-2	ids	F	0	19	knotright	18	6	164667	167
+diagnostic	-2	ids	F	0	20	knotonly	19	6	199958	167
+diagnostic	-2	ids	F	0	21	knotag	20	6	186084	334
+diagnostic	-2	ids	F	0	22	knotbg	21	6	182459	250
+diagnostic	-2	ids	F	0	23	knotshow	22	6	163875	208
+diagnostic	-2	ids	F	0	24	knothide	23	6	174459	208
+diagnostic	-2	ids	F	0	25	knotgroup	24	6	167333	166
+diagnostic	-2	ids	F	0	26	knotthree	25	12	160750	167
+diagnostic	-2	ids	F	0	27	flatsame	26	13	186833	166
+diagnostic	-2	ids	F	0	28	guardwide	27	14	274459	333
+diagnostic	-2	ids	F	1	0	ridgeok	0	0	722459	709
+diagnostic	-2	ids	F	1	1	ridgelate	1	1	827542	666
+diagnostic	-2	ids	F	1	2	foldok	2	2	499334	334
+diagnostic	-2	ids	F	1	3	foldlate	3	3	732000	916
+diagnostic	-2	ids	F	1	4	denseok	4	4	893333	750
+diagnostic	-2	ids	F	1	5	denselate	5	5	858000	959
+diagnostic	-2	ids	F	1	6	knotok	6	6	236875	167
+diagnostic	-2	ids	F	1	7	knotlate	7	6	225500	167
+diagnostic	-2	ids	F	1	8	ridgeback	8	0	715959	375
+diagnostic	-2	ids	F	1	9	ridgeearly	9	1	694084	583
+diagnostic	-2	ids	F	1	10	foldback	10	3	459541	459
+diagnostic	-2	ids	F	1	11	foldearly	11	7	492166	792
+diagnostic	-2	ids	F	1	12	edgeok	12	8	465834	250
+diagnostic	-2	ids	F	1	13	edgelate	13	8	431542	167
+diagnostic	-2	ids	F	1	14	lextrap	14	9	434500	2166
+diagnostic	-2	ids	F	1	15	resetok	15	10	182167	166
+diagnostic	-2	ids	F	1	16	tilefull	16	11	183292	125
+diagnostic	-2	ids	F	1	17	knottwin	7	6	186250	125
+diagnostic	-2	ids	F	1	18	knotrev	17	6	177375	166
+diagnostic	-2	ids	F	1	19	knotright	18	6	171125	125
+diagnostic	-2	ids	F	1	20	knotonly	19	6	280625	208
+diagnostic	-2	ids	F	1	21	knotag	20	6	204458	333
+diagnostic	-2	ids	F	1	22	knotbg	21	6	184500	292
+diagnostic	-2	ids	F	1	23	knotshow	22	6	182125	292
+diagnostic	-2	ids	F	1	24	knothide	23	6	181833	292
+diagnostic	-2	ids	F	1	25	knotgroup	24	6	181500	208
+diagnostic	-2	ids	F	1	26	knotthree	25	12	183291	208
+diagnostic	-2	ids	F	1	27	flatsame	26	13	188666	208
+diagnostic	-2	ids	F	1	28	guardwide	27	14	275000	1042
+diagnostic	-2	ids	V	0	0	ridgeok	0	15	16885167	8292
+diagnostic	-2	ids	V	0	1	ridgelate	1	16	13644958	500
+diagnostic	-2	ids	V	0	2	foldok	2	17	9578083	1000
+diagnostic	-2	ids	V	0	3	foldlate	3	17	10039875	875
+diagnostic	-2	ids	V	0	4	denseok	4	18	10554917	1041
+diagnostic	-2	ids	V	0	5	denselate	5	19	11702458	792
+diagnostic	-2	ids	V	0	6	knotok	6	20	405667	208
+diagnostic	-2	ids	V	0	7	knotlate	7	20	213208	166
+diagnostic	-2	ids	V	0	8	ridgeback	8	15	15000625	1459
+diagnostic	-2	ids	V	0	9	ridgeearly	9	16	14184209	542
+diagnostic	-2	ids	V	0	10	foldback	10	17	8427458	500
+diagnostic	-2	ids	V	0	11	foldearly	11	17	7655667	833
+diagnostic	-2	ids	V	0	12	edgeok	12	21	6389792	500
+diagnostic	-2	ids	V	0	13	edgelate	13	21	7786167	584
+diagnostic	-2	ids	V	0	14	lextrap	14	22	6620750	333
+diagnostic	-2	ids	V	0	15	resetok	15	23	265792	209
+diagnostic	-2	ids	V	0	16	tilefull	16	24	192292	125
+diagnostic	-2	ids	V	0	17	knottwin	7	20	200333	125
+diagnostic	-2	ids	V	0	18	knotrev	17	20	191250	125
+diagnostic	-2	ids	V	0	19	knotright	18	20	186875	84
+diagnostic	-2	ids	V	0	20	knotonly	19	20	184750	125
+diagnostic	-2	ids	V	0	21	knotag	20	20	188250	292
+diagnostic	-2	ids	V	0	22	knotbg	21	20	184667	250
+diagnostic	-2	ids	V	0	23	knotshow	22	20	184750	250
+diagnostic	-2	ids	V	0	24	knothide	23	25	150375	208
+diagnostic	-2	ids	V	0	25	knotgroup	24	26	156000	125
+diagnostic	-2	ids	V	0	26	knotthree	25	25	145084	208
+diagnostic	-2	ids	V	0	27	flatsame	26	27	168750	125
+diagnostic	-2	ids	V	0	28	guardwide	27	28	542375	250
+diagnostic	-2	ids	V	1	0	ridgeok	0	15	13097417	958
+diagnostic	-2	ids	V	1	1	ridgelate	1	16	12635667	708
+diagnostic	-2	ids	V	1	2	foldok	2	17	7942416	709
+diagnostic	-2	ids	V	1	3	foldlate	3	17	8963125	917
+diagnostic	-2	ids	V	1	4	denseok	4	18	10611042	1958
+diagnostic	-2	ids	V	1	5	denselate	5	19	10944667	958
+diagnostic	-2	ids	V	1	6	knotok	6	20	2012625	459
+diagnostic	-2	ids	V	1	7	knotlate	7	20	776583	375
+diagnostic	-2	ids	V	1	8	ridgeback	8	15	13355750	1042
+diagnostic	-2	ids	V	1	9	ridgeearly	9	16	13659625	750
+diagnostic	-2	ids	V	1	10	foldback	10	17	7818292	750
+diagnostic	-2	ids	V	1	11	foldearly	11	17	7289583	1333
+diagnostic	-2	ids	V	1	12	edgeok	12	21	6914708	542
+diagnostic	-2	ids	V	1	13	edgelate	13	21	6752750	875
+diagnostic	-2	ids	V	1	14	lextrap	14	22	7182500	459
+diagnostic	-2	ids	V	1	15	resetok	15	23	226750	208
+diagnostic	-2	ids	V	1	16	tilefull	16	24	178375	125
+diagnostic	-2	ids	V	1	17	knottwin	7	20	191084	83
+diagnostic	-2	ids	V	1	18	knotrev	17	20	186583	84
+diagnostic	-2	ids	V	1	19	knotright	18	20	183250	83
+diagnostic	-2	ids	V	1	20	knotonly	19	20	186292	125
+diagnostic	-2	ids	V	1	21	knotag	20	20	178500	125
+diagnostic	-2	ids	V	1	22	knotbg	21	20	176916	167
+diagnostic	-2	ids	V	1	23	knotshow	22	20	176750	250
+diagnostic	-2	ids	V	1	24	knothide	23	25	140416	83
+diagnostic	-2	ids	V	1	25	knotgroup	24	26	144042	167
+diagnostic	-2	ids	V	1	26	knotthree	25	25	138084	42
+diagnostic	-2	ids	V	1	27	flatsame	26	27	153750	125
+diagnostic	-2	ids	V	1	28	guardwide	27	28	495542	792
+diagnostic	-2	ids	X	0	0	ridgeok	0	29	1003833	834
+diagnostic	-2	ids	X	0	1	ridgelate	1	16	16512500	1500
+diagnostic	-2	ids	X	0	2	foldok	2	30	816750	625
+diagnostic	-2	ids	X	0	3	foldlate	3	17	7700333	1083
+diagnostic	-2	ids	X	0	4	denseok	4	31	929959	1000
+diagnostic	-2	ids	X	0	5	denselate	5	19	10737833	1333
+diagnostic	-2	ids	X	0	6	knotok	6	32	302459	250
+diagnostic	-2	ids	X	0	7	knotlate	7	20	245708	167
+diagnostic	-2	ids	X	0	8	ridgeback	8	29	703000	417
+diagnostic	-2	ids	X	0	9	ridgeearly	9	16	12550542	750
+diagnostic	-2	ids	X	0	10	foldback	10	30	548917	292
+diagnostic	-2	ids	X	0	11	foldearly	11	17	8000625	584
+diagnostic	-2	ids	X	0	12	edgeok	12	33	523459	250
+diagnostic	-2	ids	X	0	13	edgelate	13	21	6806875	458
+diagnostic	-2	ids	X	0	14	lextrap	14	22	6396666	416
+diagnostic	-2	ids	X	0	15	resetok	15	34	196500	167
+diagnostic	-2	ids	X	0	16	tilefull	16	24	196125	166
+diagnostic	-2	ids	X	0	17	knottwin	7	20	369000	416
+diagnostic	-2	ids	X	0	18	knotrev	17	32	206708	209
+diagnostic	-2	ids	X	0	19	knotright	18	20	208042	167
+diagnostic	-2	ids	X	0	20	knotonly	19	32	146042	125
+diagnostic	-2	ids	X	0	21	knotag	20	32	146791	291
+diagnostic	-2	ids	X	0	22	knotbg	21	32	151667	208
+diagnostic	-2	ids	X	0	23	knotshow	22	20	192500	1375
+diagnostic	-2	ids	X	0	24	knothide	23	32	787584	250
+diagnostic	-2	ids	X	0	25	knotgroup	24	35	363542	209
+diagnostic	-2	ids	X	0	26	knotthree	25	32	376792	375
+diagnostic	-2	ids	X	0	27	flatsame	26	36	406709	375
+diagnostic	-2	ids	X	0	28	guardwide	27	28	737291	375
+diagnostic	-2	ids	X	1	0	ridgeok	0	29	1111291	666
+diagnostic	-2	ids	X	1	1	ridgelate	1	16	14310042	1333
+diagnostic	-2	ids	X	1	2	foldok	2	30	2525583	1250
+diagnostic	-2	ids	X	1	3	foldlate	3	17	8004875	667
+diagnostic	-2	ids	X	1	4	denseok	4	31	828292	541
+diagnostic	-2	ids	X	1	5	denselate	5	19	10881375	958
+diagnostic	-2	ids	X	1	6	knotok	6	32	611875	209
+diagnostic	-2	ids	X	1	7	knotlate	7	20	443666	209
+diagnostic	-2	ids	X	1	8	ridgeback	8	29	903834	875
+diagnostic	-2	ids	X	1	9	ridgeearly	9	16	13772708	708
+diagnostic	-2	ids	X	1	10	foldback	10	30	693458	500
+diagnostic	-2	ids	X	1	11	foldearly	11	17	8017250	1084
+diagnostic	-2	ids	X	1	12	edgeok	12	33	822166	459
+diagnostic	-2	ids	X	1	13	edgelate	13	21	6703250	500
+diagnostic	-2	ids	X	1	14	lextrap	14	22	6403500	542
+diagnostic	-2	ids	X	1	15	resetok	15	34	172666	209
+diagnostic	-2	ids	X	1	16	tilefull	16	24	185791	125
+diagnostic	-2	ids	X	1	17	knottwin	7	20	190916	125
+diagnostic	-2	ids	X	1	18	knotrev	17	32	146709	83
+diagnostic	-2	ids	X	1	19	knotright	18	20	182083	125
+diagnostic	-2	ids	X	1	20	knotonly	19	32	147000	125
+diagnostic	-2	ids	X	1	21	knotag	20	32	138500	125
+diagnostic	-2	ids	X	1	22	knotbg	21	32	138125	125
+diagnostic	-2	ids	X	1	23	knotshow	22	20	180542	250
+diagnostic	-2	ids	X	1	24	knothide	23	32	139042	125
+diagnostic	-2	ids	X	1	25	knotgroup	24	35	140042	125
+diagnostic	-2	ids	X	1	26	knotthree	25	32	141333	83
+diagnostic	-2	ids	X	1	27	flatsame	26	36	144250	125
+diagnostic	-2	ids	X	1	28	guardwide	27	28	386333	208
+diagnostic	-2	ids	S	0	0	ridgeok	0	15	17755583	1125
+diagnostic	-2	ids	S	0	1	ridgelate	1	16	14149500	1125
+diagnostic	-2	ids	S	0	2	foldok	2	17	8151458	750
+diagnostic	-2	ids	S	0	3	foldlate	3	17	7699541	1125
+diagnostic	-2	ids	S	0	4	denseok	4	18	11130291	3500
+diagnostic	-2	ids	S	0	5	denselate	5	19	10359250	792
+diagnostic	-2	ids	S	0	6	knotok	6	20	323292	125
+diagnostic	-2	ids	S	0	7	knotlate	7	20	194958	83
+diagnostic	-2	ids	S	0	8	ridgeback	8	15	14068125	875
+diagnostic	-2	ids	S	0	9	ridgeearly	9	16	13016083	750
+diagnostic	-2	ids	S	0	10	foldback	10	17	7728958	542
+diagnostic	-2	ids	S	0	11	foldearly	11	17	7130667	833
+diagnostic	-2	ids	S	0	12	edgeok	12	21	6685500	375
+diagnostic	-2	ids	S	0	13	edgelate	13	21	6966916	500
+diagnostic	-2	ids	S	0	14	lextrap	14	22	6475875	375
+diagnostic	-2	ids	S	0	15	resetok	15	23	244375	208
+diagnostic	-2	ids	S	0	16	tilefull	16	24	179375	125
+diagnostic	-2	ids	S	0	17	knottwin	7	20	201500	125
+diagnostic	-2	ids	S	0	18	knotrev	17	20	180375	83
+diagnostic	-2	ids	S	0	19	knotright	18	20	176417	83
+diagnostic	-2	ids	S	0	20	knotonly	19	20	180875	42
+diagnostic	-2	ids	S	0	21	knotag	20	20	179250	208
+diagnostic	-2	ids	S	0	22	knotbg	21	20	173542	166
+diagnostic	-2	ids	S	0	23	knotshow	22	20	173375	209
+diagnostic	-2	ids	S	0	24	knothide	23	25	139500	208
+diagnostic	-2	ids	S	0	25	knotgroup	24	26	164125	167
+diagnostic	-2	ids	S	0	26	knotthree	25	25	149209	208
+diagnostic	-2	ids	S	0	27	flatsame	26	27	156958	125
+diagnostic	-2	ids	S	0	28	guardwide	27	28	424042	167
+diagnostic	-2	ids	S	1	0	ridgeok	0	15	12660917	1125
+diagnostic	-2	ids	S	1	1	ridgelate	1	16	12956500	1041
+diagnostic	-2	ids	S	1	2	foldok	2	17	7377708	792
+diagnostic	-2	ids	S	1	3	foldlate	3	17	7385833	1417
+diagnostic	-2	ids	S	1	4	denseok	4	18	10432583	1833
+diagnostic	-2	ids	S	1	5	denselate	5	19	10485917	875
+diagnostic	-2	ids	S	1	6	knotok	6	20	322750	208
+diagnostic	-2	ids	S	1	7	knotlate	7	20	195292	125
+diagnostic	-2	ids	S	1	8	ridgeback	8	15	14097625	792
+diagnostic	-2	ids	S	1	9	ridgeearly	9	16	14464584	750
+diagnostic	-2	ids	S	1	10	foldback	10	17	7124875	709
+diagnostic	-2	ids	S	1	11	foldearly	11	17	8142625	458
+diagnostic	-2	ids	S	1	12	edgeok	12	21	7706250	375
+diagnostic	-2	ids	S	1	13	edgelate	13	21	6501459	542
+diagnostic	-2	ids	S	1	14	lextrap	14	22	6169167	458
+diagnostic	-2	ids	S	1	15	resetok	15	23	220458	250
+diagnostic	-2	ids	S	1	16	tilefull	16	24	173208	83
+diagnostic	-2	ids	S	1	17	knottwin	7	20	186500	125
+diagnostic	-2	ids	S	1	18	knotrev	17	20	179458	84
+diagnostic	-2	ids	S	1	19	knotright	18	20	178417	125
+diagnostic	-2	ids	S	1	20	knotonly	19	20	183500	83
+diagnostic	-2	ids	S	1	21	knotag	20	20	180042	125
+diagnostic	-2	ids	S	1	22	knotbg	21	20	175875	125
+diagnostic	-2	ids	S	1	23	knotshow	22	20	176292	250
+diagnostic	-2	ids	S	1	24	knothide	23	25	138042	84
+diagnostic	-2	ids	S	1	25	knotgroup	24	26	142583	167
+diagnostic	-2	ids	S	1	26	knotthree	25	25	139125	125
+diagnostic	-2	ids	S	1	27	flatsame	26	27	165583	125
+diagnostic	-2	ids	S	1	28	guardwide	27	28	395708	166
+diagnostic	-2	http	S	0	0	ridgeok	28	15	20550209	0
+diagnostic	-2	http	S	0	1	ridgelate	29	16	16243083	0
+diagnostic	-2	http	S	0	2	foldok	30	17	10318417	0
+diagnostic	-2	http	S	0	3	foldlate	31	17	10334792	0
+diagnostic	-2	http	S	0	4	denseok	32	18	14902417	0
+diagnostic	-2	http	S	0	5	denselate	33	19	15363917	0
+diagnostic	-2	http	S	0	6	knotok	34	20	1021292	0
+diagnostic	-2	http	S	0	7	knotlate	35	20	711333	0
+diagnostic	-2	http	S	0	8	ridgeback	36	15	17778833	0
+diagnostic	-2	http	S	0	9	ridgeearly	37	16	16871458	0
+diagnostic	-2	http	S	0	10	foldback	38	17	10102292	0
+diagnostic	-2	http	S	0	11	foldearly	39	17	9783500	0
+diagnostic	-2	http	S	0	12	edgeok	40	21	8127417	0
+diagnostic	-2	http	S	0	13	edgelate	41	21	7368125	0
+diagnostic	-2	http	S	0	14	lextrap	42	22	7951125	0
+diagnostic	-2	http	S	0	15	resetok	43	23	1878000	0
+diagnostic	-2	http	S	0	16	tilefull	44	24	1059833	0
+diagnostic	-2	http	S	0	17	knottwin	35	20	923625	0
+diagnostic	-2	http	S	0	18	knotrev	45	20	584042	0
+diagnostic	-2	http	S	0	19	knotright	46	20	571625	0
+diagnostic	-2	http	S	0	20	knotonly	47	20	548000	0
+diagnostic	-2	http	S	0	21	knotag	48	20	498500	0
+diagnostic	-2	http	S	0	22	knotbg	49	20	439250	0
+diagnostic	-2	http	S	0	23	knotshow	50	20	442917	0
+diagnostic	-2	http	S	0	24	knothide	51	25	431333	0
+diagnostic	-2	http	S	0	25	knotgroup	52	26	396750	0
+diagnostic	-2	http	S	0	26	knotthree	53	25	411791	0
+diagnostic	-2	http	S	0	27	flatsame	54	27	492500	0
+diagnostic	-2	http	S	0	28	guardwide	55	28	868125	0
+diagnostic	-2	http	S	1	0	ridgeok	28	15	16496792	0
+diagnostic	-2	http	S	1	1	ridgelate	29	16	15866708	0
+diagnostic	-2	http	S	1	2	foldok	30	17	11049000	0
+diagnostic	-2	http	S	1	3	foldlate	31	17	8953709	0
+diagnostic	-2	http	S	1	4	denseok	32	18	14036292	0
+diagnostic	-2	http	S	1	5	denselate	33	19	13340041	0
+diagnostic	-2	http	S	1	6	knotok	34	20	767334	0
+diagnostic	-2	http	S	1	7	knotlate	35	20	525583	0
+diagnostic	-2	http	S	1	8	ridgeback	36	15	16134291	0
+diagnostic	-2	http	S	1	9	ridgeearly	37	16	16467625	0
+diagnostic	-2	http	S	1	10	foldback	38	17	9119542	0
+diagnostic	-2	http	S	1	11	foldearly	39	17	9247209	0
+diagnostic	-2	http	S	1	12	edgeok	40	21	7150083	0
+diagnostic	-2	http	S	1	13	edgelate	41	21	6858500	0
+diagnostic	-2	http	S	1	14	lextrap	42	22	7003459	0
+diagnostic	-2	http	S	1	15	resetok	43	23	817166	0
+diagnostic	-2	http	S	1	16	tilefull	44	24	564583	0
+diagnostic	-2	http	S	1	17	knottwin	35	20	562833	0
+diagnostic	-2	http	S	1	18	knotrev	45	20	526458	0
+diagnostic	-2	http	S	1	19	knotright	46	20	535083	0
+diagnostic	-2	http	S	1	20	knotonly	47	20	586500	0
+diagnostic	-2	http	S	1	21	knotag	48	20	543125	0
+diagnostic	-2	http	S	1	22	knotbg	49	20	541542	0
+diagnostic	-2	http	S	1	23	knotshow	50	20	647375	0
+diagnostic	-2	http	S	1	24	knothide	51	25	511667	0
+diagnostic	-2	http	S	1	25	knotgroup	52	26	599167	0
+diagnostic	-2	http	S	1	26	knotthree	53	25	473750	0
+diagnostic	-2	http	S	1	27	flatsame	54	27	499875	0
+diagnostic	-2	http	S	1	28	guardwide	55	28	783250	0
+diagnostic	-2	http	X	0	0	ridgeok	28	29	3897209	0
+diagnostic	-2	http	X	0	1	ridgelate	29	16	19188458	0
+diagnostic	-2	http	X	0	2	foldok	30	30	2141583	0
+diagnostic	-2	http	X	0	3	foldlate	31	17	10100042	0
+diagnostic	-2	http	X	0	4	denseok	32	31	4265708	0
+diagnostic	-2	http	X	0	5	denselate	33	19	14629125	0
+diagnostic	-2	http	X	0	6	knotok	34	32	740375	0
+diagnostic	-2	http	X	0	7	knotlate	35	20	758875	0
+diagnostic	-2	http	X	0	8	ridgeback	36	29	3124750	0
+diagnostic	-2	http	X	0	9	ridgeearly	37	16	16305042	0
+diagnostic	-2	http	X	0	10	foldback	38	30	3890083	0
+diagnostic	-2	http	X	0	11	foldearly	39	17	10604375	0
+diagnostic	-2	http	X	0	12	edgeok	40	33	1317584	0
+diagnostic	-2	http	X	0	13	edgelate	41	21	7264958	0
+diagnostic	-2	http	X	0	14	lextrap	42	22	7763375	0
+diagnostic	-2	http	X	0	15	resetok	43	34	687917	0
+diagnostic	-2	http	X	0	16	tilefull	44	24	1983417	0
+diagnostic	-2	http	X	0	17	knottwin	35	20	1520541	0
+diagnostic	-2	http	X	0	18	knotrev	45	32	672958	0
+diagnostic	-2	http	X	0	19	knotright	46	20	567167	0
+diagnostic	-2	http	X	0	20	knotonly	47	32	549792	0
+diagnostic	-2	http	X	0	21	knotag	48	32	563917	0
+diagnostic	-2	http	X	0	22	knotbg	49	32	543125	0
+diagnostic	-2	http	X	0	23	knotshow	50	20	585833	0
+diagnostic	-2	http	X	0	24	knothide	51	32	555833	0
+diagnostic	-2	http	X	0	25	knotgroup	52	35	454416	0
+diagnostic	-2	http	X	0	26	knotthree	53	32	455542	0
+diagnostic	-2	http	X	0	27	flatsame	54	36	514458	0
+diagnostic	-2	http	X	0	28	guardwide	55	28	960083	0
+diagnostic	-2	http	X	1	0	ridgeok	28	29	3067083	0
+diagnostic	-2	http	X	1	1	ridgelate	29	16	16740125	0
+diagnostic	-2	http	X	1	2	foldok	30	30	2828166	0
+diagnostic	-2	http	X	1	3	foldlate	31	17	9341625	0
+diagnostic	-2	http	X	1	4	denseok	32	31	3692083	0
+diagnostic	-2	http	X	1	5	denselate	33	19	14733792	0
+diagnostic	-2	http	X	1	6	knotok	34	32	2089959	0
+diagnostic	-2	http	X	1	7	knotlate	35	20	717583	0
+diagnostic	-2	http	X	1	8	ridgeback	36	29	3257125	0
+diagnostic	-2	http	X	1	9	ridgeearly	37	16	17496167	0
+diagnostic	-2	http	X	1	10	foldback	38	30	2640916	0
+diagnostic	-2	http	X	1	11	foldearly	39	17	9415209	0
+diagnostic	-2	http	X	1	12	edgeok	40	33	1027916	0
+diagnostic	-2	http	X	1	13	edgelate	41	21	7176625	0
+diagnostic	-2	http	X	1	14	lextrap	42	22	7596708	0
+diagnostic	-2	http	X	1	15	resetok	43	34	713125	0
+diagnostic	-2	http	X	1	16	tilefull	44	24	604209	0
+diagnostic	-2	http	X	1	17	knottwin	35	20	593625	0
+diagnostic	-2	http	X	1	18	knotrev	45	32	478542	0
+diagnostic	-2	http	X	1	19	knotright	46	20	509000	0
+diagnostic	-2	http	X	1	20	knotonly	47	32	426500	0
+diagnostic	-2	http	X	1	21	knotag	48	32	406875	0
+diagnostic	-2	http	X	1	22	knotbg	49	32	404917	0
+diagnostic	-2	http	X	1	23	knotshow	50	20	470875	0
+diagnostic	-2	http	X	1	24	knothide	51	32	517125	0
+diagnostic	-2	http	X	1	25	knotgroup	52	35	486792	0
+diagnostic	-2	http	X	1	26	knotthree	53	32	522709	0
+diagnostic	-2	http	X	1	27	flatsame	54	36	504000	0
+diagnostic	-2	http	X	1	28	guardwide	55	28	1107875	0
+diagnostic	-2	http	V	0	0	ridgeok	28	15	19100083	0
+diagnostic	-2	http	V	0	1	ridgelate	29	16	17626458	0
+diagnostic	-2	http	V	0	2	foldok	30	17	10544917	0
+diagnostic	-2	http	V	0	3	foldlate	31	17	10926042	0
+diagnostic	-2	http	V	0	4	denseok	32	18	14276666	0
+diagnostic	-2	http	V	0	5	denselate	33	19	13561958	0
+diagnostic	-2	http	V	0	6	knotok	34	20	1034875	0
+diagnostic	-2	http	V	0	7	knotlate	35	20	659459	0
+diagnostic	-2	http	V	0	8	ridgeback	36	15	16863000	0
+diagnostic	-2	http	V	0	9	ridgeearly	37	16	16157250	0
+diagnostic	-2	http	V	0	10	foldback	38	17	9456208	0
+diagnostic	-2	http	V	0	11	foldearly	39	17	9412500	0
+diagnostic	-2	http	V	0	12	edgeok	40	21	8227125	0
+diagnostic	-2	http	V	0	13	edgelate	41	21	7501500	0
+diagnostic	-2	http	V	0	14	lextrap	42	22	7510792	0
+diagnostic	-2	http	V	0	15	resetok	43	23	847583	0
+diagnostic	-2	http	V	0	16	tilefull	44	24	872125	0
+diagnostic	-2	http	V	0	17	knottwin	35	20	724167	0
+diagnostic	-2	http	V	0	18	knotrev	45	20	569000	0
+diagnostic	-2	http	V	0	19	knotright	46	20	498791	0
+diagnostic	-2	http	V	0	20	knotonly	47	20	482833	0
+diagnostic	-2	http	V	0	21	knotag	48	20	531833	0
+diagnostic	-2	http	V	0	22	knotbg	49	20	614625	0
+diagnostic	-2	http	V	0	23	knotshow	50	20	496625	0
+diagnostic	-2	http	V	0	24	knothide	51	25	475250	0
+diagnostic	-2	http	V	0	25	knotgroup	52	26	514542	0
+diagnostic	-2	http	V	0	26	knotthree	53	25	544334	0
+diagnostic	-2	http	V	0	27	flatsame	54	27	562958	0
+diagnostic	-2	http	V	0	28	guardwide	55	28	936708	0
+diagnostic	-2	http	V	1	0	ridgeok	28	15	15358125	0
+diagnostic	-2	http	V	1	1	ridgelate	29	16	16279500	0
+diagnostic	-2	http	V	1	2	foldok	30	17	9617917	0
+diagnostic	-2	http	V	1	3	foldlate	31	17	9698750	0
+diagnostic	-2	http	V	1	4	denseok	32	18	13315417	0
+diagnostic	-2	http	V	1	5	denselate	33	19	14058459	0
+diagnostic	-2	http	V	1	6	knotok	34	20	915375	0
+diagnostic	-2	http	V	1	7	knotlate	35	20	733833	0
+diagnostic	-2	http	V	1	8	ridgeback	36	15	15823667	0
+diagnostic	-2	http	V	1	9	ridgeearly	37	16	18028875	0
+diagnostic	-2	http	V	1	10	foldback	38	17	11758958	0
+diagnostic	-2	http	V	1	11	foldearly	39	17	9227166	0
+diagnostic	-2	http	V	1	12	edgeok	40	21	7594083	0
+diagnostic	-2	http	V	1	13	edgelate	41	21	9357250	0
+diagnostic	-2	http	V	1	14	lextrap	42	22	7108875	0
+diagnostic	-2	http	V	1	15	resetok	43	23	2456792	0
+diagnostic	-2	http	V	1	16	tilefull	44	24	1575084	0
+diagnostic	-2	http	V	1	17	knottwin	35	20	571292	0
+diagnostic	-2	http	V	1	18	knotrev	45	20	566083	0
+diagnostic	-2	http	V	1	19	knotright	46	20	503417	0
+diagnostic	-2	http	V	1	20	knotonly	47	20	484167	0
+diagnostic	-2	http	V	1	21	knotag	48	20	508291	0
+diagnostic	-2	http	V	1	22	knotbg	49	20	560625	0
+diagnostic	-2	http	V	1	23	knotshow	50	20	470792	0
+diagnostic	-2	http	V	1	24	knothide	51	25	437625	0
+diagnostic	-2	http	V	1	25	knotgroup	52	26	496917	0
+diagnostic	-2	http	V	1	26	knotthree	53	25	496000	0
+diagnostic	-2	http	V	1	27	flatsame	54	27	485791	0
+diagnostic	-2	http	V	1	28	guardwide	55	28	794583	0
+diagnostic	-2	http	F	0	0	ridgeok	28	0	3734209	0
+diagnostic	-2	http	F	0	1	ridgelate	29	1	2916708	0
+diagnostic	-2	http	F	0	2	foldok	30	2	2367250	0
+diagnostic	-2	http	F	0	3	foldlate	31	3	2004917	0
+diagnostic	-2	http	F	0	4	denseok	32	4	3970083	0
+diagnostic	-2	http	F	0	5	denselate	33	5	3476208	0
+diagnostic	-2	http	F	0	6	knotok	34	6	705250	0
+diagnostic	-2	http	F	0	7	knotlate	35	6	537084	0
+diagnostic	-2	http	F	0	8	ridgeback	36	0	2680333	0
+diagnostic	-2	http	F	0	9	ridgeearly	37	1	3238416	0
+diagnostic	-2	http	F	0	10	foldback	38	3	2099625	0
+diagnostic	-2	http	F	0	11	foldearly	39	7	1813500	0
+diagnostic	-2	http	F	0	12	edgeok	40	8	949041	0
+diagnostic	-2	http	F	0	13	edgelate	41	8	842959	0
+diagnostic	-2	http	F	0	14	lextrap	42	9	933792	0
+diagnostic	-2	http	F	0	15	resetok	43	10	556292	0
+diagnostic	-2	http	F	0	16	tilefull	44	11	440250	0
+diagnostic	-2	http	F	0	17	knottwin	35	6	484542	0
+diagnostic	-2	http	F	0	18	knotrev	45	6	467583	0
+diagnostic	-2	http	F	0	19	knotright	46	6	426250	0
+diagnostic	-2	http	F	0	20	knotonly	47	6	420417	0
+diagnostic	-2	http	F	0	21	knotag	48	6	454042	0
+diagnostic	-2	http	F	0	22	knotbg	49	6	391500	0
+diagnostic	-2	http	F	0	23	knotshow	50	6	385667	0
+diagnostic	-2	http	F	0	24	knothide	51	6	440125	0
+diagnostic	-2	http	F	0	25	knotgroup	52	6	1003792	0
+diagnostic	-2	http	F	0	26	knotthree	53	12	630417	0
+diagnostic	-2	http	F	0	27	flatsame	54	13	523792	0
+diagnostic	-2	http	F	0	28	guardwide	55	14	645709	0
+diagnostic	-2	http	F	1	0	ridgeok	28	0	2649792	0
+diagnostic	-2	http	F	1	1	ridgelate	29	1	3107792	0
+diagnostic	-2	http	F	1	2	foldok	30	2	1817375	0
+diagnostic	-2	http	F	1	3	foldlate	31	3	1809709	0
+diagnostic	-2	http	F	1	4	denseok	32	4	3201417	0
+diagnostic	-2	http	F	1	5	denselate	33	5	3075417	0
+diagnostic	-2	http	F	1	6	knotok	34	6	665917	0
+diagnostic	-2	http	F	1	7	knotlate	35	6	435208	0
+diagnostic	-2	http	F	1	8	ridgeback	36	0	2535709	0
+diagnostic	-2	http	F	1	9	ridgeearly	37	1	2780959	0
+diagnostic	-2	http	F	1	10	foldback	38	3	2264666	0
+diagnostic	-2	http	F	1	11	foldearly	39	7	2089667	0
+diagnostic	-2	http	F	1	12	edgeok	40	8	941333	0
+diagnostic	-2	http	F	1	13	edgelate	41	8	768625	0
+diagnostic	-2	http	F	1	14	lextrap	42	9	771750	0
+diagnostic	-2	http	F	1	15	resetok	43	10	444667	0
+diagnostic	-2	http	F	1	16	tilefull	44	11	385958	0
+diagnostic	-2	http	F	1	17	knottwin	35	6	377958	0
+diagnostic	-2	http	F	1	18	knotrev	45	6	383334	0
+diagnostic	-2	http	F	1	19	knotright	46	6	374000	0
+diagnostic	-2	http	F	1	20	knotonly	47	6	367042	0
+diagnostic	-2	http	F	1	21	knotag	48	6	386584	0
+diagnostic	-2	http	F	1	22	knotbg	49	6	438208	0
+diagnostic	-2	http	F	1	23	knotshow	50	6	525459	0
+diagnostic	-2	http	F	1	24	knothide	51	6	419792	0
+diagnostic	-2	http	F	1	25	knotgroup	52	6	400958	0
+diagnostic	-2	http	F	1	26	knotthree	53	12	384958	0
+diagnostic	-2	http	F	1	27	flatsame	54	13	381166	0
+diagnostic	-2	http	F	1	28	guardwide	55	14	555250	0
+diagnostic	-1	http	S	0	0	knotdup	56	37	1477000	0
+diagnostic	-1	http	S	0	1	knotflip	57	37	1702875	0
+diagnostic	-1	http	S	0	2	knotempty	58	37	665833	0
+diagnostic	-1	http	S	0	3	ridgewin	59	37	29393083	0
+diagnostic	-1	http	S	0	4	ridgeinv	60	37	23491917	0
+diagnostic	-1	http	S	0	5	folddup	61	37	12678125	0
+diagnostic	-1	http	S	0	6	foldtail	62	37	11991750	0
+diagnostic	-1	http	S	1	0	knotdup	56	37	816834	0
+diagnostic	-1	http	S	1	1	knotflip	57	37	594042	0
+diagnostic	-1	http	S	1	2	knotempty	58	37	488667	0
+diagnostic	-1	http	S	1	3	ridgewin	59	37	24563292	0
+diagnostic	-1	http	S	1	4	ridgeinv	60	37	22769750	0
+diagnostic	-1	http	S	1	5	folddup	61	37	12584333	0
+diagnostic	-1	http	S	1	6	foldtail	62	37	12060500	0
+diagnostic	-1	http	X	0	0	knotdup	56	37	1232542	0
+diagnostic	-1	http	X	0	1	knotflip	57	37	665584	0
+diagnostic	-1	http	X	0	2	knotempty	58	37	506625	0
+diagnostic	-1	http	X	0	3	ridgewin	59	37	26538083	0
+diagnostic	-1	http	X	0	4	ridgeinv	60	37	25364042	0
+diagnostic	-1	http	X	0	5	folddup	61	37	13072334	0
+diagnostic	-1	http	X	0	6	foldtail	62	37	12078167	0
+diagnostic	-1	http	X	1	0	knotdup	56	37	650583	0
+diagnostic	-1	http	X	1	1	knotflip	57	37	414958	0
+diagnostic	-1	http	X	1	2	knotempty	58	37	365333	0
+diagnostic	-1	http	X	1	3	ridgewin	59	37	23023958	0
+diagnostic	-1	http	X	1	4	ridgeinv	60	37	23620125	0
+diagnostic	-1	http	X	1	5	folddup	61	37	14766125	0
+diagnostic	-1	http	X	1	6	foldtail	62	37	11469459	0
+diagnostic	-1	http	V	0	0	knotdup	56	37	1113333	0
+diagnostic	-1	http	V	0	1	knotflip	57	37	477458	0
+diagnostic	-1	http	V	0	2	knotempty	58	37	438000	0
+diagnostic	-1	http	V	0	3	ridgewin	59	37	26023792	0
+diagnostic	-1	http	V	0	4	ridgeinv	60	37	24109333	0
+diagnostic	-1	http	V	0	5	folddup	61	37	13710000	0
+diagnostic	-1	http	V	0	6	foldtail	62	37	12540417	0
+diagnostic	-1	http	V	1	0	knotdup	56	37	728667	0
+diagnostic	-1	http	V	1	1	knotflip	57	37	431833	0
+diagnostic	-1	http	V	1	2	knotempty	58	37	514417	0
+diagnostic	-1	http	V	1	3	ridgewin	59	37	22540750	0
+diagnostic	-1	http	V	1	4	ridgeinv	60	37	24575750	0
+diagnostic	-1	http	V	1	5	folddup	61	37	13094459	0
+diagnostic	-1	http	V	1	6	foldtail	62	37	11388208	0
+diagnostic	-1	http	F	0	0	knotdup	56	37	1165875	0
+diagnostic	-1	http	F	0	1	knotflip	57	37	536791	0
+diagnostic	-1	http	F	0	2	knotempty	58	37	386000	0
+diagnostic	-1	http	F	0	3	ridgewin	59	37	25713334	0
+diagnostic	-1	http	F	0	4	ridgeinv	60	37	25954791	0
+diagnostic	-1	http	F	0	5	folddup	61	37	13535667	0
+diagnostic	-1	http	F	0	6	foldtail	62	37	12136791	0
+diagnostic	-1	http	F	1	0	knotdup	56	37	660000	0
+diagnostic	-1	http	F	1	1	knotflip	57	37	475791	0
+diagnostic	-1	http	F	1	2	knotempty	58	37	377042	0
+diagnostic	-1	http	F	1	3	ridgewin	59	37	22822958	0
+diagnostic	-1	http	F	1	4	ridgeinv	60	37	22855333	0
+diagnostic	-1	http	F	1	5	folddup	61	37	13182625	0
+diagnostic	-1	http	F	1	6	foldtail	62	37	11419959	0
+diagnostic	-1	ids	F	0	0	knotdup	63	37	545750	541
+diagnostic	-1	ids	F	0	1	knotflip	64	37	104458	333
+diagnostic	-1	ids	F	0	2	knotempty	65	37	84125	167
+diagnostic	-1	ids	F	0	3	ridgewin	66	37	26017208	583
+diagnostic	-1	ids	F	0	4	ridgeinv	67	37	23468500	625
+diagnostic	-1	ids	F	0	5	folddup	68	37	12246042	1000
+diagnostic	-1	ids	F	0	6	foldtail	69	37	11259833	458
+diagnostic	-1	ids	F	1	0	knotdup	63	37	133417	1125
+diagnostic	-1	ids	F	1	1	knotflip	64	37	144000	209
+diagnostic	-1	ids	F	1	2	knotempty	65	37	94291	125
+diagnostic	-1	ids	F	1	3	ridgewin	66	37	22012416	458
+diagnostic	-1	ids	F	1	4	ridgeinv	67	37	21397833	500
+diagnostic	-1	ids	F	1	5	folddup	68	37	11227042	625
+diagnostic	-1	ids	F	1	6	foldtail	69	37	11076125	7292
+diagnostic	-1	ids	V	0	0	knotdup	63	37	427083	459
+diagnostic	-1	ids	V	0	1	knotflip	64	37	103584	250
+diagnostic	-1	ids	V	0	2	knotempty	65	37	78542	167
+diagnostic	-1	ids	V	0	3	ridgewin	66	37	25583167	1334
+diagnostic	-1	ids	V	0	4	ridgeinv	67	37	23671083	708
+diagnostic	-1	ids	V	0	5	folddup	68	37	12219375	916
+diagnostic	-1	ids	V	0	6	foldtail	69	37	10685500	1250
+diagnostic	-1	ids	V	1	0	knotdup	63	37	156625	167
+diagnostic	-1	ids	V	1	1	knotflip	64	37	76625	166
+diagnostic	-1	ids	V	1	2	knotempty	65	37	71125	917
+diagnostic	-1	ids	V	1	3	ridgewin	66	37	22397459	625
+diagnostic	-1	ids	V	1	4	ridgeinv	67	37	22673167	625
+diagnostic	-1	ids	V	1	5	folddup	68	37	11761875	1000
+diagnostic	-1	ids	V	1	6	foldtail	69	37	10623042	917
+diagnostic	-1	ids	X	0	0	knotdup	63	37	394375	958
+diagnostic	-1	ids	X	0	1	knotflip	64	37	122625	541
+diagnostic	-1	ids	X	0	2	knotempty	65	37	122167	166
+diagnostic	-1	ids	X	0	3	ridgewin	66	37	25934167	584
+diagnostic	-1	ids	X	0	4	ridgeinv	67	37	23162333	708
+diagnostic	-1	ids	X	0	5	folddup	68	37	13025375	666
+diagnostic	-1	ids	X	0	6	foldtail	69	37	10897958	1166
+diagnostic	-1	ids	X	1	0	knotdup	63	37	176208	208
+diagnostic	-1	ids	X	1	1	knotflip	64	37	79708	167
+diagnostic	-1	ids	X	1	2	knotempty	65	37	75875	125
+diagnostic	-1	ids	X	1	3	ridgewin	66	37	21983416	667
+diagnostic	-1	ids	X	1	4	ridgeinv	67	37	22394167	583
+diagnostic	-1	ids	X	1	5	folddup	68	37	11447375	583
+diagnostic	-1	ids	X	1	6	foldtail	69	37	10517917	417
+diagnostic	-1	ids	S	0	0	knotdup	63	37	378792	1083
+diagnostic	-1	ids	S	0	1	knotflip	64	37	148625	334
+diagnostic	-1	ids	S	0	2	knotempty	65	37	81500	209
+diagnostic	-1	ids	S	0	3	ridgewin	66	37	25277750	666
+diagnostic	-1	ids	S	0	4	ridgeinv	67	37	23534458	584
+diagnostic	-1	ids	S	0	5	folddup	68	37	13102500	1375
+diagnostic	-1	ids	S	0	6	foldtail	69	37	10956709	916
+diagnostic	-1	ids	S	1	0	knotdup	63	37	149042	209
+diagnostic	-1	ids	S	1	1	knotflip	64	37	102250	209
+diagnostic	-1	ids	S	1	2	knotempty	65	37	92708	209
+diagnostic	-1	ids	S	1	3	ridgewin	66	37	21481666	958
+diagnostic	-1	ids	S	1	4	ridgeinv	67	37	20894917	500
+diagnostic	-1	ids	S	1	5	folddup	68	37	11437916	375
+diagnostic	-1	ids	S	1	6	foldtail	69	37	11321250	1875
+timed	0	ids	F	0	0	ridgeok	0		1023333	709
+timed	0	ids	F	0	1	ridgelate	1		854666	833
+timed	0	ids	F	0	2	denselate	5		1149500	833
+timed	0	ids	F	0	3	foldok	2		560042	958
+timed	0	ids	F	0	4	denseok	4		817333	834
+timed	0	ids	F	0	5	foldlate	3		395875	375
+timed	0	ids	F	1	0	ridgeok	0		646292	1125
+timed	0	ids	F	1	1	ridgelate	1		616625	1125
+timed	0	ids	F	1	2	denselate	5		734166	1792
+timed	0	ids	F	1	3	foldok	2		391833	833
+timed	0	ids	F	1	4	denseok	4		760625	875
+timed	0	ids	F	1	5	foldlate	3		385584	500
+timed	0	ids	V	0	0	ridgeok	0		16184875	2542
+timed	0	ids	V	0	1	ridgelate	1		16304375	750
+timed	0	ids	V	0	2	denselate	5		10540625	959
+timed	0	ids	V	0	3	foldok	2		7926834	1041
+timed	0	ids	V	0	4	denseok	4		10227792	709
+timed	0	ids	V	0	5	foldlate	3		7807666	542
+timed	0	ids	V	1	0	ridgeok	0		12622541	584
+timed	0	ids	V	1	1	ridgelate	1		13926083	542
+timed	0	ids	V	1	2	denselate	5		9647583	833
+timed	0	ids	V	1	3	foldok	2		7521292	500
+timed	0	ids	V	1	4	denseok	4		9611292	1166
+timed	0	ids	V	1	5	foldlate	3		7461375	1292
+timed	0	ids	S	0	0	ridgeok	0		17473750	1041
+timed	0	ids	S	0	1	ridgelate	1		13449125	1000
+timed	0	ids	S	0	2	denselate	5		10303833	1125
+timed	0	ids	S	0	3	foldok	2		7618916	1000
+timed	0	ids	S	0	4	denseok	4		10306625	1250
+timed	0	ids	S	0	5	foldlate	3		7122709	1167
+timed	0	ids	S	1	0	ridgeok	0		12905584	1042
+timed	0	ids	S	1	1	ridgelate	1		12411709	1334
+timed	0	ids	S	1	2	denselate	5		10543417	1000
+timed	0	ids	S	1	3	foldok	2		7926125	542
+timed	0	ids	S	1	4	denseok	4		9735125	708
+timed	0	ids	S	1	5	foldlate	3		7712792	583
+timed	0	ids	X	0	0	ridgeok	0		922041	583
+timed	0	ids	X	0	1	ridgelate	1		16005125	1292
+timed	0	ids	X	0	2	denselate	5		10547667	1042
+timed	0	ids	X	0	3	foldok	2		511000	459
+timed	0	ids	X	0	4	denseok	4		769416	1084
+timed	0	ids	X	0	5	foldlate	3		8707875	750
+timed	0	ids	X	1	0	ridgeok	0		615375	416
+timed	0	ids	X	1	1	ridgelate	1		11931459	1625
+timed	0	ids	X	1	2	denselate	5		10157125	750
+timed	0	ids	X	1	3	foldok	2		372125	666
+timed	0	ids	X	1	4	denseok	4		643792	625
+timed	0	ids	X	1	5	foldlate	3		7705042	458
+timed	0	http	X	0	0	ridgeok	28		3601459	0
+timed	0	http	X	0	1	ridgelate	29		20254209	0
+timed	0	http	X	0	2	denselate	33		14705333	0
+timed	0	http	X	0	3	foldok	30		2497125	0
+timed	0	http	X	0	4	denseok	32		3171208	0
+timed	0	http	X	0	5	foldlate	31		11277792	0
+timed	0	http	X	1	0	ridgeok	28		4018625	0
+timed	0	http	X	1	1	ridgelate	29		15634084	0
+timed	0	http	X	1	2	denselate	33		13636250	0
+timed	0	http	X	1	3	foldok	30		2166500	0
+timed	0	http	X	1	4	denseok	32		5127667	0
+timed	0	http	X	1	5	foldlate	31		9780166	0
+timed	0	http	S	0	0	ridgeok	28		19531875	0
+timed	0	http	S	0	1	ridgelate	29		19556125	0
+timed	0	http	S	0	2	denselate	33		15394792	0
+timed	0	http	S	0	3	foldok	30		11178208	0
+timed	0	http	S	0	4	denseok	32		13440042	0
+timed	0	http	S	0	5	foldlate	31		11865042	0
+timed	0	http	S	1	0	ridgeok	28		15731917	0
+timed	0	http	S	1	1	ridgelate	29		16566541	0
+timed	0	http	S	1	2	denselate	33		14522541	0
+timed	0	http	S	1	3	foldok	30		9648250	0
+timed	0	http	S	1	4	denseok	32		16079208	0
+timed	0	http	S	1	5	foldlate	31		9389750	0
+timed	0	http	V	0	0	ridgeok	28		22608666	0
+timed	0	http	V	0	1	ridgelate	29		22177000	0
+timed	0	http	V	0	2	denselate	33		13262333	0
+timed	0	http	V	0	3	foldok	30		9168209	0
+timed	0	http	V	0	4	denseok	32		12698500	0
+timed	0	http	V	0	5	foldlate	31		10623417	0
+timed	0	http	V	1	0	ridgeok	28		16264542	0
+timed	0	http	V	1	1	ridgelate	29		16805500	0
+timed	0	http	V	1	2	denselate	33		13211625	0
+timed	0	http	V	1	3	foldok	30		10006625	0
+timed	0	http	V	1	4	denseok	32		13892042	0
+timed	0	http	V	1	5	foldlate	31		9718583	0
+timed	0	http	F	0	0	ridgeok	28		4148208	0
+timed	0	http	F	0	1	ridgelate	29		3962708	0
+timed	0	http	F	0	2	denselate	33		4068666	0
+timed	0	http	F	0	3	foldok	30		1984875	0
+timed	0	http	F	0	4	denseok	32		4024292	0
+timed	0	http	F	0	5	foldlate	31		1821750	0
+timed	0	http	F	1	0	ridgeok	28		3080625	0
+timed	0	http	F	1	1	ridgelate	29		2627167	0
+timed	0	http	F	1	2	denselate	33		3095542	0
+timed	0	http	F	1	3	foldok	30		1784250	0
+timed	0	http	F	1	4	denseok	32		3044083	0
+timed	0	http	F	1	5	foldlate	31		1813833	0
+timed	1	ids	X	0	0	foldlate	3		14077834	750
+timed	1	ids	X	0	1	denseok	4		1020542	958
+timed	1	ids	X	0	2	foldok	2		447875	375
+timed	1	ids	X	0	3	denselate	5		11264541	21583
+timed	1	ids	X	0	4	ridgelate	1		13965125	1375
+timed	1	ids	X	0	5	ridgeok	0		742416	458
+timed	1	ids	X	1	0	foldlate	3		7525500	1209
+timed	1	ids	X	1	1	denseok	4		811500	500
+timed	1	ids	X	1	2	foldok	2		355583	1125
+timed	1	ids	X	1	3	denselate	5		10384292	1125
+timed	1	ids	X	1	4	ridgelate	1		13693333	708
+timed	1	ids	X	1	5	ridgeok	0		651292	500
+timed	1	ids	S	0	0	foldlate	3		13313000	1292
+timed	1	ids	S	0	1	denseok	4		11486584	1375
+timed	1	ids	S	0	2	foldok	2		8125708	1709
+timed	1	ids	S	0	3	denselate	5		10803125	18167
+timed	1	ids	S	0	4	ridgelate	1		13781917	1708
+timed	1	ids	S	0	5	ridgeok	0		13271500	1000
+timed	1	ids	S	1	0	foldlate	3		7902875	917
+timed	1	ids	S	1	1	denseok	4		10029959	15833
+timed	1	ids	S	1	2	foldok	2		7874875	708
+timed	1	ids	S	1	3	denselate	5		9825375	1417
+timed	1	ids	S	1	4	ridgelate	1		12949125	834
+timed	1	ids	S	1	5	ridgeok	0		13430750	958
+timed	1	ids	V	0	0	foldlate	3		11434709	1250
+timed	1	ids	V	0	1	denseok	4		10813917	1750
+timed	1	ids	V	0	2	foldok	2		8326916	958
+timed	1	ids	V	0	3	denselate	5		10989041	917
+timed	1	ids	V	0	4	ridgelate	1		12709417	875
+timed	1	ids	V	0	5	ridgeok	0		11943667	1417
+timed	1	ids	V	1	0	foldlate	3		7453458	750
+timed	1	ids	V	1	1	denseok	4		9775542	541
+timed	1	ids	V	1	2	foldok	2		7258166	792
+timed	1	ids	V	1	3	denselate	5		9765792	1458
+timed	1	ids	V	1	4	ridgelate	1		12970583	833
+timed	1	ids	V	1	5	ridgeok	0		12506084	917
+timed	1	ids	F	0	0	foldlate	3		690333	542
+timed	1	ids	F	0	1	denseok	4		1083541	1792
+timed	1	ids	F	0	2	foldok	2		486375	458
+timed	1	ids	F	0	3	denselate	5		806917	458
+timed	1	ids	F	0	4	ridgelate	1		721792	917
+timed	1	ids	F	0	5	ridgeok	0		693791	583
+timed	1	ids	F	1	0	foldlate	3		382458	375
+timed	1	ids	F	1	1	denseok	4		718166	292
+timed	1	ids	F	1	2	foldok	2		330167	458
+timed	1	ids	F	1	3	denselate	5		727667	333
+timed	1	ids	F	1	4	ridgelate	1		556667	250
+timed	1	ids	F	1	5	ridgeok	0		541000	416
+timed	1	http	F	0	0	foldlate	31		3149166	0
+timed	1	http	F	0	1	denseok	32		5105083	0
+timed	1	http	F	0	2	foldok	30		1908209	0
+timed	1	http	F	0	3	denselate	33		3167167	0
+timed	1	http	F	0	4	ridgelate	29		2695375	0
+timed	1	http	F	0	5	ridgeok	28		2671584	0
+timed	1	http	F	1	0	foldlate	31		1726292	0
+timed	1	http	F	1	1	denseok	32		2862291	0
+timed	1	http	F	1	2	foldok	30		1766500	0
+timed	1	http	F	1	3	denselate	33		2994500	0
+timed	1	http	F	1	4	ridgelate	29		2617750	0
+timed	1	http	F	1	5	ridgeok	28		2812208	0
+timed	1	http	V	0	0	foldlate	31		15357416	0
+timed	1	http	V	0	1	denseok	32		14064583	0
+timed	1	http	V	0	2	foldok	30		10819792	0
+timed	1	http	V	0	3	denselate	33		12901709	0
+timed	1	http	V	0	4	ridgelate	29		17483542	0
+timed	1	http	V	0	5	ridgeok	28		17221292	0
+timed	1	http	V	1	0	foldlate	31		10305042	0
+timed	1	http	V	1	1	denseok	32		13904792	0
+timed	1	http	V	1	2	foldok	30		9543083	0
+timed	1	http	V	1	3	denselate	33		14535041	0
+timed	1	http	V	1	4	ridgelate	29		16312041	0
+timed	1	http	V	1	5	ridgeok	28		15934375	0
+timed	1	http	S	0	0	foldlate	31		12850917	0
+timed	1	http	S	0	1	denseok	32		16083291	0
+timed	1	http	S	0	2	foldok	30		11657458	0
+timed	1	http	S	0	3	denselate	33		14540833	0
+timed	1	http	S	0	4	ridgelate	29		16256292	0
+timed	1	http	S	0	5	ridgeok	28		16098416	0
+timed	1	http	S	1	0	foldlate	31		11269542	0
+timed	1	http	S	1	1	denseok	32		14239542	0
+timed	1	http	S	1	2	foldok	30		10820000	0
+timed	1	http	S	1	3	denselate	33		13855875	0
+timed	1	http	S	1	4	ridgelate	29		17981875	0
+timed	1	http	S	1	5	ridgeok	28		15550333	0
+timed	1	http	X	0	0	foldlate	31		13514875	0
+timed	1	http	X	0	1	denseok	32		4063708	0
+timed	1	http	X	0	2	foldok	30		1931000	0
+timed	1	http	X	0	3	denselate	33		14120500	0
+timed	1	http	X	0	4	ridgelate	29		16408875	0
+timed	1	http	X	0	5	ridgeok	28		4035125	0
+timed	1	http	X	1	0	foldlate	31		10358500	0
+timed	1	http	X	1	1	denseok	32		3586459	0
+timed	1	http	X	1	2	foldok	30		2319334	0
+timed	1	http	X	1	3	denselate	33		13135250	0
+timed	1	http	X	1	4	ridgelate	29		15432792	0
+timed	1	http	X	1	5	ridgeok	28		2821417	0
+timed	2	http	S	0	0	ridgelate	29		20713584	0
+timed	2	http	S	0	1	foldok	30		13122458	0
+timed	2	http	S	0	2	ridgeok	28		17256125	0
+timed	2	http	S	0	3	foldlate	31		9907208	0
+timed	2	http	S	0	4	denselate	33		13622542	0
+timed	2	http	S	0	5	denseok	32		13542833	0
+timed	2	http	S	1	0	ridgelate	29		16407458	0
+timed	2	http	S	1	1	foldok	30		11038000	0
+timed	2	http	S	1	2	ridgeok	28		17077417	0
+timed	2	http	S	1	3	foldlate	31		10201791	0
+timed	2	http	S	1	4	denselate	33		12973000	0
+timed	2	http	S	1	5	denseok	32		13849542	0
+timed	2	http	F	0	0	ridgelate	29		3547208	0
+timed	2	http	F	0	1	foldok	30		2382167	0
+timed	2	http	F	0	2	ridgeok	28		3806791	0
+timed	2	http	F	0	3	foldlate	31		1854958	0
+timed	2	http	F	0	4	denselate	33		4141166	0
+timed	2	http	F	0	5	denseok	32		3376833	0
+timed	2	http	F	1	0	ridgelate	29		3490750	0
+timed	2	http	F	1	1	foldok	30		1940583	0
+timed	2	http	F	1	2	ridgeok	28		2601666	0
+timed	2	http	F	1	3	foldlate	31		1793166	0
+timed	2	http	F	1	4	denselate	33		3043667	0
+timed	2	http	F	1	5	denseok	32		3282208	0
+timed	2	http	X	0	0	ridgelate	29		21493209	0
+timed	2	http	X	0	1	foldok	30		2074875	0
+timed	2	http	X	0	2	ridgeok	28		2946916	0
+timed	2	http	X	0	3	foldlate	31		9804458	0
+timed	2	http	X	0	4	denselate	33		15561416	0
+timed	2	http	X	0	5	denseok	32		3929208	0
+timed	2	http	X	1	0	ridgelate	29		16890875	0
+timed	2	http	X	1	1	foldok	30		1888291	0
+timed	2	http	X	1	2	ridgeok	28		2759125	0
+timed	2	http	X	1	3	foldlate	31		9904167	0
+timed	2	http	X	1	4	denselate	33		14106375	0
+timed	2	http	X	1	5	denseok	32		2995250	0
+timed	2	http	V	0	0	ridgelate	29		20877417	0
+timed	2	http	V	0	1	foldok	30		11221208	0
+timed	2	http	V	0	2	ridgeok	28		16904750	0
+timed	2	http	V	0	3	foldlate	31		10823709	0
+timed	2	http	V	0	4	denselate	33		14198334	0
+timed	2	http	V	0	5	denseok	32		13930208	0
+timed	2	http	V	1	0	ridgelate	29		17185791	0
+timed	2	http	V	1	1	foldok	30		9949750	0
+timed	2	http	V	1	2	ridgeok	28		15763042	0
+timed	2	http	V	1	3	foldlate	31		9453500	0
+timed	2	http	V	1	4	denselate	33		13175875	0
+timed	2	http	V	1	5	denseok	32		13924000	0
+timed	2	ids	V	0	0	ridgelate	1		16695917	1542
+timed	2	ids	V	0	1	foldok	2		8134917	2541
+timed	2	ids	V	0	2	ridgeok	0		14664250	1125
+timed	2	ids	V	0	3	foldlate	3		7672833	750
+timed	2	ids	V	0	4	denselate	5		10765416	584
+timed	2	ids	V	0	5	denseok	4		10437000	667
+timed	2	ids	V	1	0	ridgelate	1		12066375	2667
+timed	2	ids	V	1	1	foldok	2		8316291	583
+timed	2	ids	V	1	2	ridgeok	0		13462833	500
+timed	2	ids	V	1	3	foldlate	3		7249083	875
+timed	2	ids	V	1	4	denselate	5		9864000	958
+timed	2	ids	V	1	5	denseok	4		9624291	1042
+timed	2	ids	X	0	0	ridgelate	1		18031875	1417
+timed	2	ids	X	0	1	foldok	2		623958	333
+timed	2	ids	X	0	2	ridgeok	0		605500	334
+timed	2	ids	X	0	3	foldlate	3		7872708	667
+timed	2	ids	X	0	4	denselate	5		10159833	875
+timed	2	ids	X	0	5	denseok	4		752333	959
+timed	2	ids	X	1	0	ridgelate	1		14006417	958
+timed	2	ids	X	1	1	foldok	2		424666	333
+timed	2	ids	X	1	2	ridgeok	0		557292	791
+timed	2	ids	X	1	3	foldlate	3		7597334	1167
+timed	2	ids	X	1	4	denselate	5		10354959	541
+timed	2	ids	X	1	5	denseok	4		573083	500
+timed	2	ids	F	0	0	ridgelate	1		1169542	750
+timed	2	ids	F	0	1	foldok	2		476667	541
+timed	2	ids	F	0	2	ridgeok	0		641750	542
+timed	2	ids	F	0	3	foldlate	3		435750	459
+timed	2	ids	F	0	4	denselate	5		974417	792
+timed	2	ids	F	0	5	denseok	4		824083	667
+timed	2	ids	F	1	0	ridgelate	1		631875	500
+timed	2	ids	F	1	1	foldok	2		361750	375
+timed	2	ids	F	1	2	ridgeok	0		592875	500
+timed	2	ids	F	1	3	foldlate	3		351083	292
+timed	2	ids	F	1	4	denselate	5		741583	667
+timed	2	ids	F	1	5	denseok	4		705916	709
+timed	2	ids	S	0	0	ridgelate	1		18234792	1333
+timed	2	ids	S	0	1	foldok	2		9300208	875
+timed	2	ids	S	0	2	ridgeok	0		14093208	792
+timed	2	ids	S	0	3	foldlate	3		7448125	1416
+timed	2	ids	S	0	4	denselate	5		10521791	1000
+timed	2	ids	S	0	5	denseok	4		10086209	708
+timed	2	ids	S	1	0	ridgelate	1		12733875	1000
+timed	2	ids	S	1	1	foldok	2		7463792	1292
+timed	2	ids	S	1	2	ridgeok	0		12817208	667
+timed	2	ids	S	1	3	foldlate	3		7456417	833
+timed	2	ids	S	1	4	denselate	5		10144542	1042
+timed	2	ids	S	1	5	denseok	4		9805208	667
+timed	3	http	V	0	0	denseok	32		15821250	0
+timed	3	http	V	0	1	denselate	33		14315916	0
+timed	3	http	V	0	2	foldlate	31		12918958	0
+timed	3	http	V	0	3	ridgeok	28		17586250	0
+timed	3	http	V	0	4	foldok	30		10149334	0
+timed	3	http	V	0	5	ridgelate	29		17985875	0
+timed	3	http	V	1	0	denseok	32		14078584	0
+timed	3	http	V	1	1	denselate	33		12901792	0
+timed	3	http	V	1	2	foldlate	31		10831875	0
+timed	3	http	V	1	3	ridgeok	28		15317542	0
+timed	3	http	V	1	4	foldok	30		9797917	0
+timed	3	http	V	1	5	ridgelate	29		15959208	0
+timed	3	http	X	0	0	denseok	32		5265583	0
+timed	3	http	X	0	1	denselate	33		14490000	0
+timed	3	http	X	0	2	foldlate	31		12307792	0
+timed	3	http	X	0	3	ridgeok	28		3509625	0
+timed	3	http	X	0	4	foldok	30		2127666	0
+timed	3	http	X	0	5	ridgelate	29		17648917	0
+timed	3	http	X	1	0	denseok	32		2896500	0
+timed	3	http	X	1	1	denselate	33		13887250	0
+timed	3	http	X	1	2	foldlate	31		10629542	0
+timed	3	http	X	1	3	ridgeok	28		2842667	0
+timed	3	http	X	1	4	foldok	30		1800125	0
+timed	3	http	X	1	5	ridgelate	29		16170917	0
+timed	3	http	F	0	0	denseok	32		4328209	0
+timed	3	http	F	0	1	denselate	33		3187667	0
+timed	3	http	F	0	2	foldlate	31		2021875	0
+timed	3	http	F	0	3	ridgeok	28		3173125	0
+timed	3	http	F	0	4	foldok	30		1901625	0
+timed	3	http	F	0	5	ridgelate	29		2626083	0
+timed	3	http	F	1	0	denseok	32		2994958	0
+timed	3	http	F	1	1	denselate	33		2852500	0
+timed	3	http	F	1	2	foldlate	31		1818375	0
+timed	3	http	F	1	3	ridgeok	28		2926416	0
+timed	3	http	F	1	4	foldok	30		1736333	0
+timed	3	http	F	1	5	ridgelate	29		2456708	0
+timed	3	http	S	0	0	denseok	32		16322542	0
+timed	3	http	S	0	1	denselate	33		14375833	0
+timed	3	http	S	0	2	foldlate	31		14831292	0
+timed	3	http	S	0	3	ridgeok	28		17514584	0
+timed	3	http	S	0	4	foldok	30		9496500	0
+timed	3	http	S	0	5	ridgelate	29		15501625	0
+timed	3	http	S	1	0	denseok	32		13510667	0
+timed	3	http	S	1	1	denselate	33		14025500	0
+timed	3	http	S	1	2	foldlate	31		9556750	0
+timed	3	http	S	1	3	ridgeok	28		16980750	0
+timed	3	http	S	1	4	foldok	30		9168250	0
+timed	3	http	S	1	5	ridgelate	29		16408750	0
+timed	3	ids	S	0	0	denseok	4		12567875	1167
+timed	3	ids	S	0	1	denselate	5		10665833	1292
+timed	3	ids	S	0	2	foldlate	3		9625209	833
+timed	3	ids	S	0	3	ridgeok	0		14676875	875
+timed	3	ids	S	0	4	foldok	2		7794625	625
+timed	3	ids	S	0	5	ridgelate	1		13449333	917
+timed	3	ids	S	1	0	denseok	4		9739750	833
+timed	3	ids	S	1	1	denselate	5		9382334	1042
+timed	3	ids	S	1	2	foldlate	3		8046458	625
+timed	3	ids	S	1	3	ridgeok	0		12249208	792
+timed	3	ids	S	1	4	foldok	2		7329000	542
+timed	3	ids	S	1	5	ridgelate	1		13000042	1125
+timed	3	ids	F	0	0	denseok	4		1259500	1333
+timed	3	ids	F	0	1	denselate	5		901834	1042
+timed	3	ids	F	0	2	foldlate	3		491333	834
+timed	3	ids	F	0	3	ridgeok	0		706166	583
+timed	3	ids	F	0	4	foldok	2		409792	542
+timed	3	ids	F	0	5	ridgelate	1		658167	542
+timed	3	ids	F	1	0	denseok	4		719125	750
+timed	3	ids	F	1	1	denselate	5		869916	2042
+timed	3	ids	F	1	2	foldlate	3		419666	416
+timed	3	ids	F	1	3	ridgeok	0		642125	625
+timed	3	ids	F	1	4	foldok	2		347875	333
+timed	3	ids	F	1	5	ridgelate	1		607417	1208
+timed	3	ids	X	0	0	denseok	4		1150625	1625
+timed	3	ids	X	0	1	denselate	5		11470333	666
+timed	3	ids	X	0	2	foldlate	3		10354708	833
+timed	3	ids	X	0	3	ridgeok	0		686375	375
+timed	3	ids	X	0	4	foldok	2		351750	834
+timed	3	ids	X	0	5	ridgelate	1		13537375	3292
+timed	3	ids	X	1	0	denseok	4		647667	958
+timed	3	ids	X	1	1	denselate	5		10192000	750
+timed	3	ids	X	1	2	foldlate	3		8064667	916
+timed	3	ids	X	1	3	ridgeok	0		563416	459
+timed	3	ids	X	1	4	foldok	2		340042	417
+timed	3	ids	X	1	5	ridgelate	1		13016959	875
+timed	3	ids	V	0	0	denseok	4		12219708	1333
+timed	3	ids	V	0	1	denselate	5		10513125	1583
+timed	3	ids	V	0	2	foldlate	3		10300542	916
+timed	3	ids	V	0	3	ridgeok	0		13698833	2250
+timed	3	ids	V	0	4	foldok	2		8510792	750
+timed	3	ids	V	0	5	ridgelate	1		13449500	1042
+timed	3	ids	V	1	0	denseok	4		9689042	1000
+timed	3	ids	V	1	1	denselate	5		9431583	1041
+timed	3	ids	V	1	2	foldlate	3		7338000	833
+timed	3	ids	V	1	3	ridgeok	0		12669375	1917
+timed	3	ids	V	1	4	foldok	2		7277625	875
+timed	3	ids	V	1	5	ridgelate	1		12804750	1125
+timed	4	ids	X	0	0	foldok	2		789166	792
+timed	4	ids	X	0	1	foldlate	3		10753292	625
+timed	4	ids	X	0	2	ridgelate	1		13363208	583
+timed	4	ids	X	0	3	denseok	4		1023875	667
+timed	4	ids	X	0	4	ridgeok	0		646666	250
+timed	4	ids	X	0	5	denselate	5		10509042	917
+timed	4	ids	X	1	0	foldok	2		420958	1208
+timed	4	ids	X	1	1	foldlate	3		9776125	792
+timed	4	ids	X	1	2	ridgelate	1		12073583	666
+timed	4	ids	X	1	3	denseok	4		693292	333
+timed	4	ids	X	1	4	ridgeok	0		520125	334
+timed	4	ids	X	1	5	denselate	5		9658083	500
+timed	4	ids	S	0	0	foldok	2		11859250	833
+timed	4	ids	S	0	1	foldlate	3		12000459	750
+timed	4	ids	S	0	2	ridgelate	1		14548792	1166
+timed	4	ids	S	0	3	denseok	4		11036917	1041
+timed	4	ids	S	0	4	ridgeok	0		13504959	1167
+timed	4	ids	S	0	5	denselate	5		10331541	958
+timed	4	ids	S	1	0	foldok	2		8225834	1084
+timed	4	ids	S	1	1	foldlate	3		7615583	1083
+timed	4	ids	S	1	2	ridgelate	1		12500500	1125
+timed	4	ids	S	1	3	denseok	4		9983750	834
+timed	4	ids	S	1	4	ridgeok	0		12941791	791
+timed	4	ids	S	1	5	denselate	5		10106917	1209
+timed	4	ids	V	0	0	foldok	2		11730708	916
+timed	4	ids	V	0	1	foldlate	3		9631458	667
+timed	4	ids	V	0	2	ridgelate	1		13282208	2333
+timed	4	ids	V	0	3	denseok	4		11150834	1458
+timed	4	ids	V	0	4	ridgeok	0		13763833	875
+timed	4	ids	V	0	5	denselate	5		9970417	709
+timed	4	ids	V	1	0	foldok	2		7780958	792
+timed	4	ids	V	1	1	foldlate	3		8364333	1083
+timed	4	ids	V	1	2	ridgelate	1		13311583	875
+timed	4	ids	V	1	3	denseok	4		10824125	666
+timed	4	ids	V	1	4	ridgeok	0		13977708	708
+timed	4	ids	V	1	5	denselate	5		9772583	792
+timed	4	ids	F	0	0	foldok	2		753958	541
+timed	4	ids	F	0	1	foldlate	3		372500	458
+timed	4	ids	F	0	2	ridgelate	1		705625	750
+timed	4	ids	F	0	3	denseok	4		1058083	542
+timed	4	ids	F	0	4	ridgeok	0		660500	458
+timed	4	ids	F	0	5	denselate	5		874833	709
+timed	4	ids	F	1	0	foldok	2		421167	667
+timed	4	ids	F	1	1	foldlate	3		338750	833
+timed	4	ids	F	1	2	ridgelate	1		671000	750
+timed	4	ids	F	1	3	denseok	4		720542	1041
+timed	4	ids	F	1	4	ridgeok	0		650750	291
+timed	4	ids	F	1	5	denselate	5		663666	750
+timed	4	http	F	0	0	foldok	30		2842708	0
+timed	4	http	F	0	1	foldlate	31		2083833	0
+timed	4	http	F	0	2	ridgelate	29		3719500	0
+timed	4	http	F	0	3	denseok	32		5105250	0
+timed	4	http	F	0	4	ridgeok	28		2757125	0
+timed	4	http	F	0	5	denselate	33		2877541	0
+timed	4	http	F	1	0	foldok	30		1690083	0
+timed	4	http	F	1	1	foldlate	31		1684250	0
+timed	4	http	F	1	2	ridgelate	29		2591291	0
+timed	4	http	F	1	3	denseok	32		2976667	0
+timed	4	http	F	1	4	ridgeok	28		2538875	0
+timed	4	http	F	1	5	denselate	33		2895250	0
+timed	4	http	V	0	0	foldok	30		15317833	0
+timed	4	http	V	0	1	foldlate	31		10152791	0
+timed	4	http	V	0	2	ridgelate	29		16463250	0
+timed	4	http	V	0	3	denseok	32		15228875	0
+timed	4	http	V	0	4	ridgeok	28		17914625	0
+timed	4	http	V	0	5	denselate	33		13767042	0
+timed	4	http	V	1	0	foldok	30		11178125	0
+timed	4	http	V	1	1	foldlate	31		10057250	0
+timed	4	http	V	1	2	ridgelate	29		16656750	0
+timed	4	http	V	1	3	denseok	32		14136792	0
+timed	4	http	V	1	4	ridgeok	28		17420208	0
+timed	4	http	V	1	5	denselate	33		13654583	0
+timed	4	http	S	0	0	foldok	30		15493042	0
+timed	4	http	S	0	1	foldlate	31		13957625	0
+timed	4	http	S	0	2	ridgelate	29		16248834	0
+timed	4	http	S	0	3	denseok	32		14336166	0
+timed	4	http	S	0	4	ridgeok	28		16035167	0
+timed	4	http	S	0	5	denselate	33		14327750	0
+timed	4	http	S	1	0	foldok	30		9365666	0
+timed	4	http	S	1	1	foldlate	31		10395500	0
+timed	4	http	S	1	2	ridgelate	29		15370708	0
+timed	4	http	S	1	3	denseok	32		13805833	0
+timed	4	http	S	1	4	ridgeok	28		18709041	0
+timed	4	http	S	1	5	denselate	33		13488917	0
+timed	4	http	X	0	0	foldok	30		2607375	0
+timed	4	http	X	0	1	foldlate	31		14754125	0
+timed	4	http	X	0	2	ridgelate	29		18369250	0
+timed	4	http	X	0	3	denseok	32		4549083	0
+timed	4	http	X	0	4	ridgeok	28		2740208	0
+timed	4	http	X	0	5	denselate	33		13207625	0
+timed	4	http	X	1	0	foldok	30		1737958	0
+timed	4	http	X	1	1	foldlate	31		9728208	0
+timed	4	http	X	1	2	ridgelate	29		16966333	0
+timed	4	http	X	1	3	denseok	32		3576709	0
+timed	4	http	X	1	4	ridgeok	28		3155083	0
+timed	4	http	X	1	5	denselate	33		13452125	0
+timed	5	ids	F	0	0	denselate	5		1345959	625
+timed	5	ids	F	0	1	ridgeok	0		757875	500
+timed	5	ids	F	0	2	denseok	4		759208	541
+timed	5	ids	F	0	3	ridgelate	1		651875	834
+timed	5	ids	F	0	4	foldlate	3		497542	292
+timed	5	ids	F	0	5	foldok	2		335459	333
+timed	5	ids	F	1	0	denselate	5		676375	917
+timed	5	ids	F	1	1	ridgeok	0		616708	667
+timed	5	ids	F	1	2	denseok	4		770042	792
+timed	5	ids	F	1	3	ridgelate	1		630709	459
+timed	5	ids	F	1	4	foldlate	3		370250	291
+timed	5	ids	F	1	5	foldok	2		325250	208
+timed	5	ids	V	0	0	denselate	5		12214667	833
+timed	5	ids	V	0	1	ridgeok	0		15248875	1167
+timed	5	ids	V	0	2	denseok	4		10067083	917
+timed	5	ids	V	0	3	ridgelate	1		17527208	792
+timed	5	ids	V	0	4	foldlate	3		8165416	959
+timed	5	ids	V	0	5	foldok	2		7192459	750
+timed	5	ids	V	1	0	denselate	5		9822250	2459
+timed	5	ids	V	1	1	ridgeok	0		13422084	1375
+timed	5	ids	V	1	2	denseok	4		10112042	708
+timed	5	ids	V	1	3	ridgelate	1		14789459	1167
+timed	5	ids	V	1	4	foldlate	3		7696792	500
+timed	5	ids	V	1	5	foldok	2		7015958	1208
+timed	5	ids	S	0	0	denselate	5		12182500	1250
+timed	5	ids	S	0	1	ridgeok	0		17511750	875
+timed	5	ids	S	0	2	denseok	4		10664542	791
+timed	5	ids	S	0	3	ridgelate	1		12279875	667
+timed	5	ids	S	0	4	foldlate	3		8568292	625
+timed	5	ids	S	0	5	foldok	2		7055750	875
+timed	5	ids	S	1	0	denselate	5		9601417	1000
+timed	5	ids	S	1	1	ridgeok	0		12380000	834
+timed	5	ids	S	1	2	denseok	4		9930208	1875
+timed	5	ids	S	1	3	ridgelate	1		15239292	1125
+timed	5	ids	S	1	4	foldlate	3		8921958	1042
+timed	5	ids	S	1	5	foldok	2		7220166	1250
+timed	5	ids	X	0	0	denselate	5		12318792	2542
+timed	5	ids	X	0	1	ridgeok	0		784250	666
+timed	5	ids	X	0	2	denseok	4		797375	750
+timed	5	ids	X	0	3	ridgelate	1		16589416	1042
+timed	5	ids	X	0	4	foldlate	3		9000208	917
+timed	5	ids	X	0	5	foldok	2		441083	416
+timed	5	ids	X	1	0	denselate	5		10145333	833
+timed	5	ids	X	1	1	ridgeok	0		625167	500
+timed	5	ids	X	1	2	denseok	4		854583	833
+timed	5	ids	X	1	3	ridgelate	1		12120667	958
+timed	5	ids	X	1	4	foldlate	3		8509625	1542
+timed	5	ids	X	1	5	foldok	2		438000	500
+timed	5	http	X	0	0	denselate	33		15906708	0
+timed	5	http	X	0	1	ridgeok	28		3081750	0
+timed	5	http	X	0	2	denseok	32		3200750	0
+timed	5	http	X	0	3	ridgelate	29		19258292	0
+timed	5	http	X	0	4	foldlate	31		11447375	0
+timed	5	http	X	0	5	foldok	30		2407167	0
+timed	5	http	X	1	0	denselate	33		13933458	0
+timed	5	http	X	1	1	ridgeok	28		3222958	0
+timed	5	http	X	1	2	denseok	32		2916958	0
+timed	5	http	X	1	3	ridgelate	29		14823208	0
+timed	5	http	X	1	4	foldlate	31		10248125	0
+timed	5	http	X	1	5	foldok	30		1989458	0
+timed	5	http	S	0	0	denselate	33		15665792	0
+timed	5	http	S	0	1	ridgeok	28		18593708	0
+timed	5	http	S	0	2	denseok	32		14479875	0
+timed	5	http	S	0	3	ridgelate	29		16991042	0
+timed	5	http	S	0	4	foldlate	31		11539750	0
+timed	5	http	S	0	5	foldok	30		9583375	0
+timed	5	http	S	1	0	denselate	33		13894125	0
+timed	5	http	S	1	1	ridgeok	28		15654084	0
+timed	5	http	S	1	2	denseok	32		14046500	0
+timed	5	http	S	1	3	ridgelate	29		17248917	0
+timed	5	http	S	1	4	foldlate	31		9821417	0
+timed	5	http	S	1	5	foldok	30		10374458	0
+timed	5	http	V	0	0	denselate	33		17025791	0
+timed	5	http	V	0	1	ridgeok	28		18880458	0
+timed	5	http	V	0	2	denseok	32		15245500	0
+timed	5	http	V	0	3	ridgelate	29		17774041	0
+timed	5	http	V	0	4	foldlate	31		12381250	0
+timed	5	http	V	0	5	foldok	30		10804625	0
+timed	5	http	V	1	0	denselate	33		13927417	0
+timed	5	http	V	1	1	ridgeok	28		15699042	0
+timed	5	http	V	1	2	denseok	32		13955000	0
+timed	5	http	V	1	3	ridgelate	29		16226916	0
+timed	5	http	V	1	4	foldlate	31		9899959	0
+timed	5	http	V	1	5	foldok	30		9170083	0
+timed	5	http	F	0	0	denselate	33		4828958	0
+timed	5	http	F	0	1	ridgeok	28		3236166	0
+timed	5	http	F	0	2	denseok	32		3143250	0
+timed	5	http	F	0	3	ridgelate	29		2712583	0
+timed	5	http	F	0	4	foldlate	31		2157667	0
+timed	5	http	F	0	5	foldok	30		2006542	0
+timed	5	http	F	1	0	denselate	33		3050750	0
+timed	5	http	F	1	1	ridgeok	28		2596375	0
+timed	5	http	F	1	2	denseok	32		3049333	0
+timed	5	http	F	1	3	ridgelate	29		3193541	0
+timed	5	http	F	1	4	foldlate	31		1989084	0
+timed	5	http	F	1	5	foldok	30		1601333	0
+timed	6	http	V	0	0	ridgeok	28		21096250	0
+timed	6	http	V	0	1	ridgelate	29		21050792	0
+timed	6	http	V	0	2	denselate	33		15582834	0
+timed	6	http	V	0	3	foldok	30		9899750	0
+timed	6	http	V	0	4	denseok	32		14050000	0
+timed	6	http	V	0	5	foldlate	31		10046458	0
+timed	6	http	V	1	0	ridgeok	28		15920042	0
+timed	6	http	V	1	1	ridgelate	29		17032833	0
+timed	6	http	V	1	2	denselate	33		12870500	0
+timed	6	http	V	1	3	foldok	30		10712459	0
+timed	6	http	V	1	4	denseok	32		12935375	0
+timed	6	http	V	1	5	foldlate	31		9735375	0
+timed	6	http	X	0	0	ridgeok	28		4049334	0
+timed	6	http	X	0	1	ridgelate	29		21244375	0
+timed	6	http	X	0	2	denselate	33		15043375	0
+timed	6	http	X	0	3	foldok	30		1948333	0
+timed	6	http	X	0	4	denseok	32		3124250	0
+timed	6	http	X	0	5	foldlate	31		12138875	0
+timed	6	http	X	1	0	ridgeok	28		2835458	0
+timed	6	http	X	1	1	ridgelate	29		15838375	0
+timed	6	http	X	1	2	denselate	33		14460583	0
+timed	6	http	X	1	3	foldok	30		2811875	0
+timed	6	http	X	1	4	denseok	32		2875250	0
+timed	6	http	X	1	5	foldlate	31		10361291	0
+timed	6	http	F	0	0	ridgeok	28		4201041	0
+timed	6	http	F	0	1	ridgelate	29		3160375	0
+timed	6	http	F	0	2	denselate	33		4759375	0
+timed	6	http	F	0	3	foldok	30		2857750	0
+timed	6	http	F	0	4	denseok	32		3727542	0
+timed	6	http	F	0	5	foldlate	31		2318083	0
+timed	6	http	F	1	0	ridgeok	28		2791959	0
+timed	6	http	F	1	1	ridgelate	29		3567500	0
+timed	6	http	F	1	2	denselate	33		4339875	0
+timed	6	http	F	1	3	foldok	30		1832333	0
+timed	6	http	F	1	4	denseok	32		4194833	0
+timed	6	http	F	1	5	foldlate	31		2036875	0
+timed	6	http	S	0	0	ridgeok	28		21938292	0
+timed	6	http	S	0	1	ridgelate	29		19631209	0
+timed	6	http	S	0	2	denselate	33		13990667	0
+timed	6	http	S	0	3	foldok	30		10292500	0
+timed	6	http	S	0	4	denseok	32		14217416	0
+timed	6	http	S	0	5	foldlate	31		9510667	0
+timed	6	http	S	1	0	ridgeok	28		17076584	0
+timed	6	http	S	1	1	ridgelate	29		15793750	0
+timed	6	http	S	1	2	denselate	33		13317834	0
+timed	6	http	S	1	3	foldok	30		10811541	0
+timed	6	http	S	1	4	denseok	32		13844542	0
+timed	6	http	S	1	5	foldlate	31		9261250	0
+timed	6	ids	S	0	0	ridgeok	0		17306917	1042
+timed	6	ids	S	0	1	ridgelate	1		14327292	750
+timed	6	ids	S	0	2	denselate	5		9881792	1333
+timed	6	ids	S	0	3	foldok	2		8936042	708
+timed	6	ids	S	0	4	denseok	4		10346042	542
+timed	6	ids	S	0	5	foldlate	3		7690375	584
+timed	6	ids	S	1	0	ridgeok	0		14106000	500
+timed	6	ids	S	1	1	ridgelate	1		13641791	584
+timed	6	ids	S	1	2	denselate	5		9499083	1083
+timed	6	ids	S	1	3	foldok	2		8847833	916
+timed	6	ids	S	1	4	denseok	4		9349000	417
+timed	6	ids	S	1	5	foldlate	3		6943625	458
+timed	6	ids	F	0	0	ridgeok	0		995334	1209
+timed	6	ids	F	0	1	ridgelate	1		736583	458
+timed	6	ids	F	0	2	denselate	5		1007459	2375
+timed	6	ids	F	0	3	foldok	2		423041	1000
+timed	6	ids	F	0	4	denseok	4		838666	583
+timed	6	ids	F	0	5	foldlate	3		395583	541
+timed	6	ids	F	1	0	ridgeok	0		617875	375
+timed	6	ids	F	1	1	ridgelate	1		623541	1083
+timed	6	ids	F	1	2	denselate	5		811750	667
+timed	6	ids	F	1	3	foldok	2		375250	291
+timed	6	ids	F	1	4	denseok	4		691125	500
+timed	6	ids	F	1	5	foldlate	3		329916	792
+timed	6	ids	X	0	0	ridgeok	0		986875	666
+timed	6	ids	X	0	1	ridgelate	1		17438042	1333
+timed	6	ids	X	0	2	denselate	5		11020458	1042
+timed	6	ids	X	0	3	foldok	2		544375	292
+timed	6	ids	X	0	4	denseok	4		602584	417
+timed	6	ids	X	0	5	foldlate	3		9014833	1042
+timed	6	ids	X	1	0	ridgeok	0		672583	750
+timed	6	ids	X	1	1	ridgelate	1		12886958	3000
+timed	6	ids	X	1	2	denselate	5		10275792	584
+timed	6	ids	X	1	3	foldok	2		381292	292
+timed	6	ids	X	1	4	denseok	4		543916	708
+timed	6	ids	X	1	5	foldlate	3		9278041	834
+timed	6	ids	V	0	0	ridgeok	0		17288916	2208
+timed	6	ids	V	0	1	ridgelate	1		13899584	1458
+timed	6	ids	V	0	2	denselate	5		12732250	792
+timed	6	ids	V	0	3	foldok	2		9886875	1167
+timed	6	ids	V	0	4	denseok	4		10347875	1125
+timed	6	ids	V	0	5	foldlate	3		7263375	584
+timed	6	ids	V	1	0	ridgeok	0		13722458	1083
+timed	6	ids	V	1	1	ridgelate	1		14300875	541
+timed	6	ids	V	1	2	denselate	5		9547625	917
+timed	6	ids	V	1	3	foldok	2		7733750	708
+timed	6	ids	V	1	4	denseok	4		9425583	917
+timed	6	ids	V	1	5	foldlate	3		8719000	833
+timed	7	http	S	0	0	foldlate	31		14914250	0
+timed	7	http	S	0	1	denseok	32		15049208	0
+timed	7	http	S	0	2	foldok	30		11741250	0
+timed	7	http	S	0	3	denselate	33		14268875	0
+timed	7	http	S	0	4	ridgelate	29		17550917	0
+timed	7	http	S	0	5	ridgeok	28		18724459	0
+timed	7	http	S	1	0	foldlate	31		10564583	0
+timed	7	http	S	1	1	denseok	32		15859042	0
+timed	7	http	S	1	2	foldok	30		11600166	0
+timed	7	http	S	1	3	denselate	33		14723834	0
+timed	7	http	S	1	4	ridgelate	29		16067083	0
+timed	7	http	S	1	5	ridgeok	28		18960959	0
+timed	7	http	F	0	0	foldlate	31		2905750	0
+timed	7	http	F	0	1	denseok	32		4816917	0
+timed	7	http	F	0	2	foldok	30		2506125	0
+timed	7	http	F	0	3	denselate	33		3405625	0
+timed	7	http	F	0	4	ridgelate	29		2918417	0
+timed	7	http	F	0	5	ridgeok	28		2566291	0
+timed	7	http	F	1	0	foldlate	31		1835417	0
+timed	7	http	F	1	1	denseok	32		3476917	0
+timed	7	http	F	1	2	foldok	30		2088917	0
+timed	7	http	F	1	3	denselate	33		2942875	0
+timed	7	http	F	1	4	ridgelate	29		2585041	0
+timed	7	http	F	1	5	ridgeok	28		2589417	0
+timed	7	http	X	0	0	foldlate	31		15076791	0
+timed	7	http	X	0	1	denseok	32		4099583	0
+timed	7	http	X	0	2	foldok	30		1963000	0
+timed	7	http	X	0	3	denselate	33		14653834	0
+timed	7	http	X	0	4	ridgelate	29		21009584	0
+timed	7	http	X	0	5	ridgeok	28		3063834	0
+timed	7	http	X	1	0	foldlate	31		10694167	0
+timed	7	http	X	1	1	denseok	32		3123542	0
+timed	7	http	X	1	2	foldok	30		1722416	0
+timed	7	http	X	1	3	denselate	33		12363208	0
+timed	7	http	X	1	4	ridgelate	29		16462875	0
+timed	7	http	X	1	5	ridgeok	28		2194333	0
+timed	7	http	V	0	0	foldlate	31		15638166	0
+timed	7	http	V	0	1	denseok	32		14226583	0
+timed	7	http	V	0	2	foldok	30		12372458	0
+timed	7	http	V	0	3	denselate	33		15074000	0
+timed	7	http	V	0	4	ridgelate	29		17020625	0
+timed	7	http	V	0	5	ridgeok	28		16718083	0
+timed	7	http	V	1	0	foldlate	31		12111542	0
+timed	7	http	V	1	1	denseok	32		13299125	0
+timed	7	http	V	1	2	foldok	30		9714083	0
+timed	7	http	V	1	3	denselate	33		13299541	0
+timed	7	http	V	1	4	ridgelate	29		16061208	0
+timed	7	http	V	1	5	ridgeok	28		15420291	0
+timed	7	ids	V	0	0	foldlate	3		11781042	958
+timed	7	ids	V	0	1	denseok	4		10791542	1125
+timed	7	ids	V	0	2	foldok	2		10050667	1084
+timed	7	ids	V	0	3	denselate	5		10480084	958
+timed	7	ids	V	0	4	ridgelate	1		13595167	791
+timed	7	ids	V	0	5	ridgeok	0		12699666	1000
+timed	7	ids	V	1	0	foldlate	3		9566125	3833
+timed	7	ids	V	1	1	denseok	4		10419209	542
+timed	7	ids	V	1	2	foldok	2		8152292	709
+timed	7	ids	V	1	3	denselate	5		10295666	1125
+timed	7	ids	V	1	4	ridgelate	1		14759459	1291
+timed	7	ids	V	1	5	ridgeok	0		13237875	1125
+timed	7	ids	X	0	0	foldlate	3		12064083	875
+timed	7	ids	X	0	1	denseok	4		812708	1167
+timed	7	ids	X	0	2	foldok	2		444542	750
+timed	7	ids	X	0	3	denselate	5		11363333	750
+timed	7	ids	X	0	4	ridgelate	1		13367875	3417
+timed	7	ids	X	0	5	ridgeok	0		731792	875
+timed	7	ids	X	1	0	foldlate	3		8926708	708
+timed	7	ids	X	1	1	denseok	4		720125	625
+timed	7	ids	X	1	2	foldok	2		361208	291
+timed	7	ids	X	1	3	denselate	5		10121042	625
+timed	7	ids	X	1	4	ridgelate	1		14390833	750
+timed	7	ids	X	1	5	ridgeok	0		682708	834
+timed	7	ids	F	0	0	foldlate	3		706959	583
+timed	7	ids	F	0	1	denseok	4		979000	958
+timed	7	ids	F	0	2	foldok	2		383541	583
+timed	7	ids	F	0	3	denselate	5		798625	584
+timed	7	ids	F	0	4	ridgelate	1		737500	417
+timed	7	ids	F	0	5	ridgeok	0		705334	667
+timed	7	ids	F	1	0	foldlate	3		355083	875
+timed	7	ids	F	1	1	denseok	4		755250	1750
+timed	7	ids	F	1	2	foldok	2		383167	542
+timed	7	ids	F	1	3	denselate	5		722583	21084
+timed	7	ids	F	1	4	ridgelate	1		629875	834
+timed	7	ids	F	1	5	ridgeok	0		646791	500
+timed	7	ids	S	0	0	foldlate	3		11812834	625
+timed	7	ids	S	0	1	denseok	4		10681875	6000
+timed	7	ids	S	0	2	foldok	2		7991500	1250
+timed	7	ids	S	0	3	denselate	5		10401000	958
+timed	7	ids	S	0	4	ridgelate	1		14113625	667
+timed	7	ids	S	0	5	ridgeok	0		12755959	959
+timed	7	ids	S	1	0	foldlate	3		8594542	1083
+timed	7	ids	S	1	1	denseok	4		9795625	833
+timed	7	ids	S	1	2	foldok	2		7144583	583
+timed	7	ids	S	1	3	denselate	5		9976208	541
+timed	7	ids	S	1	4	ridgelate	1		13726959	708
+timed	7	ids	S	1	5	ridgeok	0		15050125	583
+timed	8	ids	F	0	0	ridgelate	1		1014541	417
+timed	8	ids	F	0	1	foldok	2		514833	875
+timed	8	ids	F	0	2	ridgeok	0		686542	500
+timed	8	ids	F	0	3	foldlate	3		384375	417
+timed	8	ids	F	0	4	denselate	5		951084	917
+timed	8	ids	F	0	5	denseok	4		898375	917
+timed	8	ids	F	1	0	ridgelate	1		670000	458
+timed	8	ids	F	1	1	foldok	2		342916	625
+timed	8	ids	F	1	2	ridgeok	0		608041	792
+timed	8	ids	F	1	3	foldlate	3		411875	416
+timed	8	ids	F	1	4	denselate	5		731041	875
+timed	8	ids	F	1	5	denseok	4		714000	917
+timed	8	ids	V	0	0	ridgelate	1		18863708	875
+timed	8	ids	V	0	1	foldok	2		9116458	792
+timed	8	ids	V	0	2	ridgeok	0		13167708	1125
+timed	8	ids	V	0	3	foldlate	3		8453916	625
+timed	8	ids	V	0	4	denselate	5		10012916	1459
+timed	8	ids	V	0	5	denseok	4		10555083	625
+timed	8	ids	V	1	0	ridgelate	1		13236875	917
+timed	8	ids	V	1	1	foldok	2		8260875	541
+timed	8	ids	V	1	2	ridgeok	0		14312375	1041
+timed	8	ids	V	1	3	foldlate	3		7069959	1541
+timed	8	ids	V	1	4	denselate	5		9949833	1125
+timed	8	ids	V	1	5	denseok	4		9658791	1000
+timed	8	ids	S	0	0	ridgelate	1		18741834	1458
+timed	8	ids	S	0	1	foldok	2		9029583	958
+timed	8	ids	S	0	2	ridgeok	0		13028583	1083
+timed	8	ids	S	0	3	foldlate	3		7913625	750
+timed	8	ids	S	0	4	denselate	5		10791375	1375
+timed	8	ids	S	0	5	denseok	4		10332542	875
+timed	8	ids	S	1	0	ridgelate	1		13315500	583
+timed	8	ids	S	1	1	foldok	2		7923625	1209
+timed	8	ids	S	1	2	ridgeok	0		13692500	875
+timed	8	ids	S	1	3	foldlate	3		7246250	709
+timed	8	ids	S	1	4	denselate	5		10011875	1084
+timed	8	ids	S	1	5	denseok	4		9757709	666
+timed	8	ids	X	0	0	ridgelate	1		18111083	1209
+timed	8	ids	X	0	1	foldok	2		576417	459
+timed	8	ids	X	0	2	ridgeok	0		617917	500
+timed	8	ids	X	0	3	foldlate	3		7765291	1083
+timed	8	ids	X	0	4	denselate	5		10565708	1417
+timed	8	ids	X	0	5	denseok	4		801375	542
+timed	8	ids	X	1	0	ridgelate	1		12637458	666
+timed	8	ids	X	1	1	foldok	2		418333	542
+timed	8	ids	X	1	2	ridgeok	0		513000	458
+timed	8	ids	X	1	3	foldlate	3		7509625	625
+timed	8	ids	X	1	4	denselate	5		10937250	1875
+timed	8	ids	X	1	5	denseok	4		600333	583
+timed	8	http	X	0	0	ridgelate	29		22387958	0
+timed	8	http	X	0	1	foldok	30		2036541	0
+timed	8	http	X	0	2	ridgeok	28		3688166	0
+timed	8	http	X	0	3	foldlate	31		10864625	0
+timed	8	http	X	0	4	denselate	33		15105125	0
+timed	8	http	X	0	5	denseok	32		3884416	0
+timed	8	http	X	1	0	ridgelate	29		15718583	0
+timed	8	http	X	1	1	foldok	30		2256292	0
+timed	8	http	X	1	2	ridgeok	28		3022750	0
+timed	8	http	X	1	3	foldlate	31		11224542	0
+timed	8	http	X	1	4	denselate	33		13119000	0
+timed	8	http	X	1	5	denseok	32		3304625	0
+timed	8	http	S	0	0	ridgelate	29		22480583	0
+timed	8	http	S	0	1	foldok	30		11865666	0
+timed	8	http	S	0	2	ridgeok	28		17750875	0
+timed	8	http	S	0	3	foldlate	31		10100917	0
+timed	8	http	S	0	4	denselate	33		14001583	0
+timed	8	http	S	0	5	denseok	32		12482083	0
+timed	8	http	S	1	0	ridgelate	29		15549917	0
+timed	8	http	S	1	1	foldok	30		10716458	0
+timed	8	http	S	1	2	ridgeok	28		16906708	0
+timed	8	http	S	1	3	foldlate	31		11067541	0
+timed	8	http	S	1	4	denselate	33		14227666	0
+timed	8	http	S	1	5	denseok	32		13739209	0
+timed	8	http	V	0	0	ridgelate	29		21532916	0
+timed	8	http	V	0	1	foldok	30		10720750	0
+timed	8	http	V	0	2	ridgeok	28		16022459	0
+timed	8	http	V	0	3	foldlate	31		10410291	0
+timed	8	http	V	0	4	denselate	33		15229000	0
+timed	8	http	V	0	5	denseok	32		13977417	0
+timed	8	http	V	1	0	ridgelate	29		19532583	0
+timed	8	http	V	1	1	foldok	30		11381667	0
+timed	8	http	V	1	2	ridgeok	28		17916083	0
+timed	8	http	V	1	3	foldlate	31		9466875	0
+timed	8	http	V	1	4	denselate	33		13011958	0
+timed	8	http	V	1	5	denseok	32		13394708	0
+timed	8	http	F	0	0	ridgelate	29		4852709	0
+timed	8	http	F	0	1	foldok	30		2110208	0
+timed	8	http	F	0	2	ridgeok	28		2827625	0
+timed	8	http	F	0	3	foldlate	31		2037542	0
+timed	8	http	F	0	4	denselate	33		4161500	0
+timed	8	http	F	0	5	denseok	32		2991375	0
+timed	8	http	F	1	0	ridgelate	29		2690000	0
+timed	8	http	F	1	1	foldok	30		1752167	0
+timed	8	http	F	1	2	ridgeok	28		2596167	0
+timed	8	http	F	1	3	foldlate	31		1685083	0
+timed	8	http	F	1	4	denselate	33		2877625	0
+timed	8	http	F	1	5	denseok	32		3031542	0
+timed	9	ids	X	0	0	denseok	4		1055209	750
+timed	9	ids	X	0	1	denselate	5		10930167	7000
+timed	9	ids	X	0	2	foldlate	3		10088750	541
+timed	9	ids	X	0	3	ridgeok	0		638625	875
+timed	9	ids	X	0	4	foldok	2		454041	458
+timed	9	ids	X	0	5	ridgelate	1		13543500	583
+timed	9	ids	X	1	0	denseok	4		580667	958
+timed	9	ids	X	1	1	denselate	5		10438000	1208
+timed	9	ids	X	1	2	foldlate	3		8291792	583
+timed	9	ids	X	1	3	ridgeok	0		642792	1084
+timed	9	ids	X	1	4	foldok	2		405042	541
+timed	9	ids	X	1	5	ridgelate	1		13000167	666
+timed	9	ids	S	0	0	denseok	4		12490667	667
+timed	9	ids	S	0	1	denselate	5		10241541	875
+timed	9	ids	S	0	2	foldlate	3		8829375	625
+timed	9	ids	S	0	3	ridgeok	0		12642500	1000
+timed	9	ids	S	0	4	foldok	2		9977958	2417
+timed	9	ids	S	0	5	ridgelate	1		17520917	2459
+timed	9	ids	S	1	0	denseok	4		9861416	541
+timed	9	ids	S	1	1	denselate	5		10180750	500
+timed	9	ids	S	1	2	foldlate	3		7277375	458
+timed	9	ids	S	1	3	ridgeok	0		13188750	792
+timed	9	ids	S	1	4	foldok	2		7577958	1375
+timed	9	ids	S	1	5	ridgelate	1		12756708	833
+timed	9	ids	V	0	0	denseok	4		12944125	750
+timed	9	ids	V	0	1	denselate	5		11010375	6125
+timed	9	ids	V	0	2	foldlate	3		9491375	1417
+timed	9	ids	V	0	3	ridgeok	0		13777083	3000
+timed	9	ids	V	0	4	foldok	2		7345375	709
+timed	9	ids	V	0	5	ridgelate	1		12867875	28417
+timed	9	ids	V	1	0	denseok	4		9828125	666
+timed	9	ids	V	1	1	denselate	5		9401833	834
+timed	9	ids	V	1	2	foldlate	3		8347958	791
+timed	9	ids	V	1	3	ridgeok	0		15287042	1167
+timed	9	ids	V	1	4	foldok	2		7291291	1000
+timed	9	ids	V	1	5	ridgelate	1		12740416	709
+timed	9	ids	F	0	0	denseok	4		1197333	625
+timed	9	ids	F	0	1	denselate	5		842000	708
+timed	9	ids	F	0	2	foldlate	3		560250	458
+timed	9	ids	F	0	3	ridgeok	0		690625	292
+timed	9	ids	F	0	4	foldok	2		352166	833
+timed	9	ids	F	0	5	ridgelate	1		701500	666
+timed	9	ids	F	1	0	denseok	4		697375	666
+timed	9	ids	F	1	1	denselate	5		900875	708
+timed	9	ids	F	1	2	foldlate	3		397834	459
+timed	9	ids	F	1	3	ridgeok	0		638542	541
+timed	9	ids	F	1	4	foldok	2		413792	375
+timed	9	ids	F	1	5	ridgelate	1		608417	375
+timed	9	http	F	0	0	denseok	32		4552750	0
+timed	9	http	F	0	1	denselate	33		3666875	0
+timed	9	http	F	0	2	foldlate	31		1958917	0
+timed	9	http	F	0	3	ridgeok	28		3667084	0
+timed	9	http	F	0	4	foldok	30		2304208	0
+timed	9	http	F	0	5	ridgelate	29		2797084	0
+timed	9	http	F	1	0	denseok	32		3313708	0
+timed	9	http	F	1	1	denselate	33		3310666	0
+timed	9	http	F	1	2	foldlate	31		1767208	0
+timed	9	http	F	1	3	ridgeok	28		2418875	0
+timed	9	http	F	1	4	foldok	30		1624250	0
+timed	9	http	F	1	5	ridgelate	29		2509250	0
+timed	9	http	V	0	0	denseok	32		15649750	0
+timed	9	http	V	0	1	denselate	33		13806708	0
+timed	9	http	V	0	2	foldlate	31		12106250	0
+timed	9	http	V	0	3	ridgeok	28		18311667	0
+timed	9	http	V	0	4	foldok	30		9981541	0
+timed	9	http	V	0	5	ridgelate	29		16116875	0
+timed	9	http	V	1	0	denseok	32		11935625	0
+timed	9	http	V	1	1	denselate	33		13757500	0
+timed	9	http	V	1	2	foldlate	31		9914834	0
+timed	9	http	V	1	3	ridgeok	28		16651042	0
+timed	9	http	V	1	4	foldok	30		12533667	0
+timed	9	http	V	1	5	ridgelate	29		15440208	0
+timed	9	http	S	0	0	denseok	32		15893917	0
+timed	9	http	S	0	1	denselate	33		13840042	0
+timed	9	http	S	0	2	foldlate	31		11847875	0
+timed	9	http	S	0	3	ridgeok	28		18472000	0
+timed	9	http	S	0	4	foldok	30		9432042	0
+timed	9	http	S	0	5	ridgelate	29		17895875	0
+timed	9	http	S	1	0	denseok	32		13857792	0
+timed	9	http	S	1	1	denselate	33		14326625	0
+timed	9	http	S	1	2	foldlate	31		12058459	0
+timed	9	http	S	1	3	ridgeok	28		15948959	0
+timed	9	http	S	1	4	foldok	30		10287958	0
+timed	9	http	S	1	5	ridgelate	29		15877167	0
+timed	9	http	X	0	0	denseok	32		5007792	0
+timed	9	http	X	0	1	denselate	33		14980417	0
+timed	9	http	X	0	2	foldlate	31		13817375	0
+timed	9	http	X	0	3	ridgeok	28		3824542	0
+timed	9	http	X	0	4	foldok	30		2044667	0
+timed	9	http	X	0	5	ridgelate	29		17525500	0
+timed	9	http	X	1	0	denseok	32		3582958	0
+timed	9	http	X	1	1	denselate	33		13754792	0
+timed	9	http	X	1	2	foldlate	31		9765792	0
+timed	9	http	X	1	3	ridgeok	28		2819875	0
+timed	9	http	X	1	4	foldok	30		1716750	0
+timed	9	http	X	1	5	ridgelate	29		14722750	0
+timed	10	http	S	0	0	foldok	30		16158375	0
+timed	10	http	S	0	1	foldlate	31		11197583	0
+timed	10	http	S	0	2	ridgelate	29		17174375	0
+timed	10	http	S	0	3	denseok	32		14742791	0
+timed	10	http	S	0	4	ridgeok	28		17696291	0
+timed	10	http	S	0	5	denselate	33		13482167	0
+timed	10	http	S	1	0	foldok	30		10832458	0
+timed	10	http	S	1	1	foldlate	31		9930250	0
+timed	10	http	S	1	2	ridgelate	29		15981875	0
+timed	10	http	S	1	3	denseok	32		13214459	0
+timed	10	http	S	1	4	ridgeok	28		16216250	0
+timed	10	http	S	1	5	denselate	33		13570541	0
+timed	10	http	F	0	0	foldok	30		3015500	0
+timed	10	http	F	0	1	foldlate	31		2204875	0
+timed	10	http	F	0	2	ridgelate	29		3964834	0
+timed	10	http	F	0	3	denseok	32		4017375	0
+timed	10	http	F	0	4	ridgeok	28		2690792	0
+timed	10	http	F	0	5	denselate	33		3044125	0
+timed	10	http	F	1	0	foldok	30		2122125	0
+timed	10	http	F	1	1	foldlate	31		1911541	0
+timed	10	http	F	1	2	ridgelate	29		2542542	0
+timed	10	http	F	1	3	denseok	32		3298375	0
+timed	10	http	F	1	4	ridgeok	28		2549375	0
+timed	10	http	F	1	5	denselate	33		2955959	0
+timed	10	http	X	0	0	foldok	30		3231916	0
+timed	10	http	X	0	1	foldlate	31		13710500	0
+timed	10	http	X	0	2	ridgelate	29		18198833	0
+timed	10	http	X	0	3	denseok	32		4004375	0
+timed	10	http	X	0	4	ridgeok	28		3714416	0
+timed	10	http	X	0	5	denselate	33		13072083	0
+timed	10	http	X	1	0	foldok	30		2175291	0
+timed	10	http	X	1	1	foldlate	31		10355750	0
+timed	10	http	X	1	2	ridgelate	29		16218584	0
+timed	10	http	X	1	3	denseok	32		2178000	0
+timed	10	http	X	1	4	ridgeok	28		1891041	0
+timed	10	http	X	1	5	denselate	33		13797417	0
+timed	10	http	V	0	0	foldok	30		14475000	0
+timed	10	http	V	0	1	foldlate	31		12789417	0
+timed	10	http	V	0	2	ridgelate	29		17107292	0
+timed	10	http	V	0	3	denseok	32		14314875	0
+timed	10	http	V	0	4	ridgeok	28		17928333	0
+timed	10	http	V	0	5	denselate	33		13688333	0
+timed	10	http	V	1	0	foldok	30		10290625	0
+timed	10	http	V	1	1	foldlate	31		10237834	0
+timed	10	http	V	1	2	ridgelate	29		16345542	0
+timed	10	http	V	1	3	denseok	32		13209958	0
+timed	10	http	V	1	4	ridgeok	28		16429959	0
+timed	10	http	V	1	5	denselate	33		13001708	0
+timed	10	ids	V	0	0	foldok	2		11614833	1083
+timed	10	ids	V	0	1	foldlate	3		10292459	1208
+timed	10	ids	V	0	2	ridgelate	1		12621583	1750
+timed	10	ids	V	0	3	denseok	4		10354750	5583
+timed	10	ids	V	0	4	ridgeok	0		13139917	750
+timed	10	ids	V	0	5	denselate	5		10282666	833
+timed	10	ids	V	1	0	foldok	2		7575125	500
+timed	10	ids	V	1	1	foldlate	3		7672084	1334
+timed	10	ids	V	1	2	ridgelate	1		12805584	791
+timed	10	ids	V	1	3	denseok	4		9799542	666
+timed	10	ids	V	1	4	ridgeok	0		13411834	2583
+timed	10	ids	V	1	5	denselate	5		9675292	667
+timed	10	ids	X	0	0	foldok	2		843750	500
+timed	10	ids	X	0	1	foldlate	3		13499250	792
+timed	10	ids	X	0	2	ridgelate	1		14720167	1292
+timed	10	ids	X	0	3	denseok	4		993208	917
+timed	10	ids	X	0	4	ridgeok	0		679083	708
+timed	10	ids	X	0	5	denselate	5		10115459	959
+timed	10	ids	X	1	0	foldok	2		465875	375
+timed	10	ids	X	1	1	foldlate	3		9664167	709
+timed	10	ids	X	1	2	ridgelate	1		12819000	917
+timed	10	ids	X	1	3	denseok	4		623459	1041
+timed	10	ids	X	1	4	ridgeok	0		565541	2708
+timed	10	ids	X	1	5	denselate	5		10109584	1208
+timed	10	ids	F	0	0	foldok	2		742542	2209
+timed	10	ids	F	0	1	foldlate	3		390000	417
+timed	10	ids	F	0	2	ridgelate	1		657875	458
+timed	10	ids	F	0	3	denseok	4		902041	959
+timed	10	ids	F	0	4	ridgeok	0		742084	875
+timed	10	ids	F	0	5	denselate	5		839917	958
+timed	10	ids	F	1	0	foldok	2		336875	625
+timed	10	ids	F	1	1	foldlate	3		394375	791
+timed	10	ids	F	1	2	ridgelate	1		643125	750
+timed	10	ids	F	1	3	denseok	4		696208	666
+timed	10	ids	F	1	4	ridgeok	0		639375	375
+timed	10	ids	F	1	5	denselate	5		718250	584
+timed	10	ids	S	0	0	foldok	2		11683458	583
+timed	10	ids	S	0	1	foldlate	3		7774791	1250
+timed	10	ids	S	0	2	ridgelate	1		13874583	1708
+timed	10	ids	S	0	3	denseok	4		10684000	584
+timed	10	ids	S	0	4	ridgeok	0		13394250	1292
+timed	10	ids	S	0	5	denselate	5		10396584	9875
+timed	10	ids	S	1	0	foldok	2		10859000	1125
+timed	10	ids	S	1	1	foldlate	3		7353292	625
+timed	10	ids	S	1	2	ridgelate	1		12640000	833
+timed	10	ids	S	1	3	denseok	4		9760875	625
+timed	10	ids	S	1	4	ridgeok	0		14277792	1041
+timed	10	ids	S	1	5	denselate	5		10414375	1542
+timed	11	http	V	0	0	denselate	33		15261667	0
+timed	11	http	V	0	1	ridgeok	28		19339125	0
+timed	11	http	V	0	2	denseok	32		13354500	0
+timed	11	http	V	0	3	ridgelate	29		17302708	0
+timed	11	http	V	0	4	foldlate	31		10933542	0
+timed	11	http	V	0	5	foldok	30		10045042	0
+timed	11	http	V	1	0	denselate	33		14290750	0
+timed	11	http	V	1	1	ridgeok	28		15985125	0
+timed	11	http	V	1	2	denseok	32		13057625	0
+timed	11	http	V	1	3	ridgelate	29		16022417	0
+timed	11	http	V	1	4	foldlate	31		9795125	0
+timed	11	http	V	1	5	foldok	30		10399208	0
+timed	11	http	X	0	0	denselate	33		14814584	0
+timed	11	http	X	0	1	ridgeok	28		3708125	0
+timed	11	http	X	0	2	denseok	32		3297417	0
+timed	11	http	X	0	3	ridgelate	29		17790917	0
+timed	11	http	X	0	4	foldlate	31		11515042	0
+timed	11	http	X	0	5	foldok	30		1830417	0
+timed	11	http	X	1	0	denselate	33		13058958	0
+timed	11	http	X	1	1	ridgeok	28		2709500	0
+timed	11	http	X	1	2	denseok	32		2922500	0
+timed	11	http	X	1	3	ridgelate	29		15248167	0
+timed	11	http	X	1	4	foldlate	31		11122708	0
+timed	11	http	X	1	5	foldok	30		2358500	0
+timed	11	http	F	0	0	denselate	33		4514416	0
+timed	11	http	F	0	1	ridgeok	28		3536250	0
+timed	11	http	F	0	2	denseok	32		3533167	0
+timed	11	http	F	0	3	ridgelate	29		3182458	0
+timed	11	http	F	0	4	foldlate	31		1993958	0
+timed	11	http	F	0	5	foldok	30		2335750	0
+timed	11	http	F	1	0	denselate	33		3292292	0
+timed	11	http	F	1	1	ridgeok	28		2916292	0
+timed	11	http	F	1	2	denseok	32		3073875	0
+timed	11	http	F	1	3	ridgelate	29		2785834	0
+timed	11	http	F	1	4	foldlate	31		2133041	0
+timed	11	http	F	1	5	foldok	30		1775084	0
+timed	11	http	S	0	0	denselate	33		16578750	0
+timed	11	http	S	0	1	ridgeok	28		25950584	0
+timed	11	http	S	0	2	denseok	32		14386917	0
+timed	11	http	S	0	3	ridgelate	29		22368500	0
+timed	11	http	S	0	4	foldlate	31		9767250	0
+timed	11	http	S	0	5	foldok	30		9936000	0
+timed	11	http	S	1	0	denselate	33		13326292	0
+timed	11	http	S	1	1	ridgeok	28		16839458	0
+timed	11	http	S	1	2	denseok	32		12758791	0
+timed	11	http	S	1	3	ridgelate	29		16825709	0
+timed	11	http	S	1	4	foldlate	31		10327625	0
+timed	11	http	S	1	5	foldok	30		9743375	0
+timed	11	ids	S	0	0	denselate	5		12705458	1208
+timed	11	ids	S	0	1	ridgeok	0		15751500	1417
+timed	11	ids	S	0	2	denseok	4		10640042	958
+timed	11	ids	S	0	3	ridgelate	1		16045625	1125
+timed	11	ids	S	0	4	foldlate	3		8873500	1458
+timed	11	ids	S	0	5	foldok	2		7288042	792
+timed	11	ids	S	1	0	denselate	5		9701500	666
+timed	11	ids	S	1	1	ridgeok	0		14828417	584
+timed	11	ids	S	1	2	denseok	4		10275958	667
+timed	11	ids	S	1	3	ridgelate	1		14493125	1250
+timed	11	ids	S	1	4	foldlate	3		8394208	1167
+timed	11	ids	S	1	5	foldok	2		7494083	1083
+timed	11	ids	F	0	0	denselate	5		1288709	708
+timed	11	ids	F	0	1	ridgeok	0		982958	750
+timed	11	ids	F	0	2	denseok	4		802625	792
+timed	11	ids	F	0	3	ridgelate	1		714167	1000
+timed	11	ids	F	0	4	foldlate	3		588333	459
+timed	11	ids	F	0	5	foldok	2		359333	458
+timed	11	ids	F	1	0	denselate	5		787708	625
+timed	11	ids	F	1	1	ridgeok	0		620500	1542
+timed	11	ids	F	1	2	denseok	4		768417	542
+timed	11	ids	F	1	3	ridgelate	1		623083	709
+timed	11	ids	F	1	4	foldlate	3		398750	833
+timed	11	ids	F	1	5	foldok	2		372333	458
+timed	11	ids	X	0	0	denselate	5		12398125	1583
+timed	11	ids	X	0	1	ridgeok	0		811333	667
+timed	11	ids	X	0	2	denseok	4		755292	583
+timed	11	ids	X	0	3	ridgelate	1		15589167	1041
+timed	11	ids	X	0	4	foldlate	3		7935958	834
+timed	11	ids	X	0	5	foldok	2		385708	458
+timed	11	ids	X	1	0	denselate	5		10957792	542
+timed	11	ids	X	1	1	ridgeok	0		575208	1083
+timed	11	ids	X	1	2	denseok	4		597292	625
+timed	11	ids	X	1	3	ridgelate	1		16554708	791
+timed	11	ids	X	1	4	foldlate	3		8077208	459
+timed	11	ids	X	1	5	foldok	2		369416	917
+timed	11	ids	V	0	0	denselate	5		12404125	3250
+timed	11	ids	V	0	1	ridgeok	0		14696333	750
+timed	11	ids	V	0	2	denseok	4		9769625	916
+timed	11	ids	V	0	3	ridgelate	1		13196875	875
+timed	11	ids	V	0	4	foldlate	3		7827000	834
+timed	11	ids	V	0	5	foldok	2		8964333	750
+timed	11	ids	V	1	0	denselate	5		10133958	2500
+timed	11	ids	V	1	1	ridgeok	0		16042417	834
+timed	11	ids	V	1	2	denseok	4		9929208	791
+timed	11	ids	V	1	3	ridgelate	1		12574000	1625
+timed	11	ids	V	1	4	foldlate	3		8130375	625
+timed	11	ids	V	1	5	foldok	2		8340500	666
+timed	12	http	F	0	0	ridgeok	28		3902708	0
+timed	12	http	F	0	1	ridgelate	29		3870042	0
+timed	12	http	F	0	2	denselate	33		3900625	0
+timed	12	http	F	0	3	foldok	30		1986375	0
+timed	12	http	F	0	4	denseok	32		3148292	0
+timed	12	http	F	0	5	foldlate	31		1781958	0
+timed	12	http	F	1	0	ridgeok	28		2678834	0
+timed	12	http	F	1	1	ridgelate	29		2527416	0
+timed	12	http	F	1	2	denselate	33		3467542	0
+timed	12	http	F	1	3	foldok	30		1771791	0
+timed	12	http	F	1	4	denseok	32		2876458	0
+timed	12	http	F	1	5	foldlate	31		1713750	0
+timed	12	http	V	0	0	ridgeok	28		21443333	0
+timed	12	http	V	0	1	ridgelate	29		16315166	0
+timed	12	http	V	0	2	denselate	33		14947916	0
+timed	12	http	V	0	3	foldok	30		11105083	0
+timed	12	http	V	0	4	denseok	32		12987125	0
+timed	12	http	V	0	5	foldlate	31		11332167	0
+timed	12	http	V	1	0	ridgeok	28		16243667	0
+timed	12	http	V	1	1	ridgelate	29		20633333	0
+timed	12	http	V	1	2	denselate	33		14735292	0
+timed	12	http	V	1	3	foldok	30		10524583	0
+timed	12	http	V	1	4	denseok	32		14103334	0
+timed	12	http	V	1	5	foldlate	31		10854667	0
+timed	12	http	S	0	0	ridgeok	28		27297833	0
+timed	12	http	S	0	1	ridgelate	29		17337042	0
+timed	12	http	S	0	2	denselate	33		14928791	0
+timed	12	http	S	0	3	foldok	30		11509667	0
+timed	12	http	S	0	4	denseok	32		14784917	0
+timed	12	http	S	0	5	foldlate	31		11161583	0
+timed	12	http	S	1	0	ridgeok	28		17828042	0
+timed	12	http	S	1	1	ridgelate	29		18235292	0
+timed	12	http	S	1	2	denselate	33		16161750	0
+timed	12	http	S	1	3	foldok	30		13501917	0
+timed	12	http	S	1	4	denseok	32		14511416	0
+timed	12	http	S	1	5	foldlate	31		9364417	0
+timed	12	http	X	0	0	ridgeok	28		4170708	0
+timed	12	http	X	0	1	ridgelate	29		26548375	0
+timed	12	http	X	0	2	denselate	33		17421750	0
+timed	12	http	X	0	3	foldok	30		2618292	0
+timed	12	http	X	0	4	denseok	32		2784250	0
+timed	12	http	X	0	5	foldlate	31		10693291	0
+timed	12	http	X	1	0	ridgeok	28		3813041	0
+timed	12	http	X	1	1	ridgelate	29		18552209	0
+timed	12	http	X	1	2	denselate	33		14158959	0
+timed	12	http	X	1	3	foldok	30		2319792	0
+timed	12	http	X	1	4	denseok	32		3368834	0
+timed	12	http	X	1	5	foldlate	31		10430167	0
+timed	12	ids	X	0	0	ridgeok	0		965292	584
+timed	12	ids	X	0	1	ridgelate	1		18938000	1333
+timed	12	ids	X	0	2	denselate	5		11282000	917
+timed	12	ids	X	0	3	foldok	2		494208	667
+timed	12	ids	X	0	4	denseok	4		671000	875
+timed	12	ids	X	0	5	foldlate	3		8828209	917
+timed	12	ids	X	1	0	ridgeok	0		588000	542
+timed	12	ids	X	1	1	ridgelate	1		13215125	3292
+timed	12	ids	X	1	2	denselate	5		10219834	500
+timed	12	ids	X	1	3	foldok	2		394709	375
+timed	12	ids	X	1	4	denseok	4		599917	1292
+timed	12	ids	X	1	5	foldlate	3		7834208	1000
+timed	12	ids	S	0	0	ridgeok	0		16743292	1250
+timed	12	ids	S	0	1	ridgelate	1		13726583	1000
+timed	12	ids	S	0	2	denselate	5		9910125	875
+timed	12	ids	S	0	3	foldok	2		8412583	12416
+timed	12	ids	S	0	4	denseok	4		10899375	709
+timed	12	ids	S	0	5	foldlate	3		9000959	1167
+timed	12	ids	S	1	0	ridgeok	0		12467500	833
+timed	12	ids	S	1	1	ridgelate	1		14329625	1250
+timed	12	ids	S	1	2	denselate	5		9958500	583
+timed	12	ids	S	1	3	foldok	2		7849459	375
+timed	12	ids	S	1	4	denseok	4		9587500	1125
+timed	12	ids	S	1	5	foldlate	3		7725291	750
+timed	12	ids	V	0	0	ridgeok	0		18045083	917
+timed	12	ids	V	0	1	ridgelate	1		13755500	4917
+timed	12	ids	V	0	2	denselate	5		10939792	500
+timed	12	ids	V	0	3	foldok	2		8730333	1041
+timed	12	ids	V	0	4	denseok	4		10270500	1166
+timed	12	ids	V	0	5	foldlate	3		7519208	416
+timed	12	ids	V	1	0	ridgeok	0		12657375	709
+timed	12	ids	V	1	1	ridgelate	1		12316417	1125
+timed	12	ids	V	1	2	denselate	5		9753834	3000
+timed	12	ids	V	1	3	foldok	2		7519375	750
+timed	12	ids	V	1	4	denseok	4		9528500	709
+timed	12	ids	V	1	5	foldlate	3		7299042	833
+timed	12	ids	F	0	0	ridgeok	0		997625	667
+timed	12	ids	F	0	1	ridgelate	1		691708	1167
+timed	12	ids	F	0	2	denselate	5		1012542	1250
+timed	12	ids	F	0	3	foldok	2		491375	459
+timed	12	ids	F	0	4	denseok	4		962208	1375
+timed	12	ids	F	0	5	foldlate	3		425917	833
+timed	12	ids	F	1	0	ridgeok	0		640958	625
+timed	12	ids	F	1	1	ridgelate	1		599916	583
+timed	12	ids	F	1	2	denselate	5		766167	1708
+timed	12	ids	F	1	3	foldok	2		382000	292
+timed	12	ids	F	1	4	denseok	4		681375	666
+timed	12	ids	F	1	5	foldlate	3		351792	333
+timed	13	http	X	0	0	foldlate	31		16045834	0
+timed	13	http	X	0	1	denseok	32		5063834	0
+timed	13	http	X	0	2	foldok	30		1997084	0
+timed	13	http	X	0	3	denselate	33		13891042	0
+timed	13	http	X	0	4	ridgelate	29		19277750	0
+timed	13	http	X	0	5	ridgeok	28		2906542	0
+timed	13	http	X	1	0	foldlate	31		11472166	0
+timed	13	http	X	1	1	denseok	32		3029458	0
+timed	13	http	X	1	2	foldok	30		1739500	0
+timed	13	http	X	1	3	denselate	33		14112292	0
+timed	13	http	X	1	4	ridgelate	29		14867125	0
+timed	13	http	X	1	5	ridgeok	28		2665833	0
+timed	13	http	S	0	0	foldlate	31		15680833	0
+timed	13	http	S	0	1	denseok	32		14867666	0
+timed	13	http	S	0	2	foldok	30		11860584	0
+timed	13	http	S	0	3	denselate	33		12510208	0
+timed	13	http	S	0	4	ridgelate	29		16738500	0
+timed	13	http	S	0	5	ridgeok	28		15907750	0
+timed	13	http	S	1	0	foldlate	31		10396875	0
+timed	13	http	S	1	1	denseok	32		13868625	0
+timed	13	http	S	1	2	foldok	30		9619583	0
+timed	13	http	S	1	3	denselate	33		13662083	0
+timed	13	http	S	1	4	ridgelate	29		16096958	0
+timed	13	http	S	1	5	ridgeok	28		16582750	0
+timed	13	http	V	0	0	foldlate	31		14933458	0
+timed	13	http	V	0	1	denseok	32		14367541	0
+timed	13	http	V	0	2	foldok	30		10824125	0
+timed	13	http	V	0	3	denselate	33		13584708	0
+timed	13	http	V	0	4	ridgelate	29		18100000	0
+timed	13	http	V	0	5	ridgeok	28		17525541	0
+timed	13	http	V	1	0	foldlate	31		10108166	0
+timed	13	http	V	1	1	denseok	32		13950042	0
+timed	13	http	V	1	2	foldok	30		9548083	0
+timed	13	http	V	1	3	denselate	33		13373000	0
+timed	13	http	V	1	4	ridgelate	29		15143166	0
+timed	13	http	V	1	5	ridgeok	28		17037750	0
+timed	13	http	F	0	0	foldlate	31		2792584	0
+timed	13	http	F	0	1	denseok	32		3842333	0
+timed	13	http	F	0	2	foldok	30		2246042	0
+timed	13	http	F	0	3	denselate	33		3114042	0
+timed	13	http	F	0	4	ridgelate	29		3499875	0
+timed	13	http	F	0	5	ridgeok	28		4081583	0
+timed	13	http	F	1	0	foldlate	31		1769583	0
+timed	13	http	F	1	1	denseok	32		2898333	0
+timed	13	http	F	1	2	foldok	30		1960708	0
+timed	13	http	F	1	3	denselate	33		3005250	0
+timed	13	http	F	1	4	ridgelate	29		2523833	0
+timed	13	http	F	1	5	ridgeok	28		2578042	0
+timed	13	ids	F	0	0	foldlate	3		671333	791
+timed	13	ids	F	0	1	denseok	4		998667	875
+timed	13	ids	F	0	2	foldok	2		532458	1625
+timed	13	ids	F	0	3	denselate	5		982833	541
+timed	13	ids	F	0	4	ridgelate	1		717250	875
+timed	13	ids	F	0	5	ridgeok	0		693375	959
+timed	13	ids	F	1	0	foldlate	3		404750	542
+timed	13	ids	F	1	1	denseok	4		729625	625
+timed	13	ids	F	1	2	foldok	2		340500	334
+timed	13	ids	F	1	3	denselate	5		691208	583
+timed	13	ids	F	1	4	ridgelate	1		681833	333
+timed	13	ids	F	1	5	ridgeok	0		554750	875
+timed	13	ids	V	0	0	foldlate	3		11216583	1125
+timed	13	ids	V	0	1	denseok	4		10932375	3958
+timed	13	ids	V	0	2	foldok	2		8221500	875
+timed	13	ids	V	0	3	denselate	5		10543083	583
+timed	13	ids	V	0	4	ridgelate	1		12314041	667
+timed	13	ids	V	0	5	ridgeok	0		12081000	750
+timed	13	ids	V	1	0	foldlate	3		7882708	3958
+timed	13	ids	V	1	1	denseok	4		9707250	958
+timed	13	ids	V	1	2	foldok	2		7490875	1000
+timed	13	ids	V	1	3	denselate	5		10425833	833
+timed	13	ids	V	1	4	ridgelate	1		12988708	917
+timed	13	ids	V	1	5	ridgeok	0		12944042	1250
+timed	13	ids	S	0	0	foldlate	3		11775708	1083
+timed	13	ids	S	0	1	denseok	4		11051792	1500
+timed	13	ids	S	0	2	foldok	2		9502250	1125
+timed	13	ids	S	0	3	denselate	5		11333167	1250
+timed	13	ids	S	0	4	ridgelate	1		13968000	2250
+timed	13	ids	S	0	5	ridgeok	0		12679542	583
+timed	13	ids	S	1	0	foldlate	3		7134375	1042
+timed	13	ids	S	1	1	denseok	4		9779542	1334
+timed	13	ids	S	1	2	foldok	2		8226375	750
+timed	13	ids	S	1	3	denselate	5		9820083	875
+timed	13	ids	S	1	4	ridgelate	1		12716083	750
+timed	13	ids	S	1	5	ridgeok	0		13027458	1417
+timed	13	ids	X	0	0	foldlate	3		10717667	1375
+timed	13	ids	X	0	1	denseok	4		1158375	792
+timed	13	ids	X	0	2	foldok	2		524833	1000
+timed	13	ids	X	0	3	denselate	5		11240000	709
+timed	13	ids	X	0	4	ridgelate	1		15997708	1209
+timed	13	ids	X	0	5	ridgeok	0		648583	1125
+timed	13	ids	X	1	0	foldlate	3		7851917	1208
+timed	13	ids	X	1	1	denseok	4		659833	625
+timed	13	ids	X	1	2	foldok	2		367166	917
+timed	13	ids	X	1	3	denselate	5		10098416	834
+timed	13	ids	X	1	4	ridgelate	1		13207541	5500
+timed	13	ids	X	1	5	ridgeok	0		591042	750
+timed	14	ids	S	0	0	ridgelate	1		17703500	834
+timed	14	ids	S	0	1	foldok	2		8620417	625
+timed	14	ids	S	0	2	ridgeok	0		14888459	791
+timed	14	ids	S	0	3	foldlate	3		7171334	1125
+timed	14	ids	S	0	4	denselate	5		10350042	1292
+timed	14	ids	S	0	5	denseok	4		10614958	834
+timed	14	ids	S	1	0	ridgelate	1		12213042	834
+timed	14	ids	S	1	1	foldok	2		7744041	584
+timed	14	ids	S	1	2	ridgeok	0		13073750	1583
+timed	14	ids	S	1	3	foldlate	3		7302500	709
+timed	14	ids	S	1	4	denselate	5		9815541	792
+timed	14	ids	S	1	5	denseok	4		9532750	958
+timed	14	ids	F	0	0	ridgelate	1		1066333	958
+timed	14	ids	F	0	1	foldok	2		514791	584
+timed	14	ids	F	0	2	ridgeok	0		681459	500
+timed	14	ids	F	0	3	foldlate	3		570583	666
+timed	14	ids	F	0	4	denselate	5		1048791	417
+timed	14	ids	F	0	5	denseok	4		817541	416
+timed	14	ids	F	1	0	ridgelate	1		708333	917
+timed	14	ids	F	1	1	foldok	2		427417	625
+timed	14	ids	F	1	2	ridgeok	0		646000	375
+timed	14	ids	F	1	3	foldlate	3		351334	500
+timed	14	ids	F	1	4	denselate	5		836750	1166
+timed	14	ids	F	1	5	denseok	4		745083	917
+timed	14	ids	X	0	0	ridgelate	1		19253541	1625
+timed	14	ids	X	0	1	foldok	2		530875	500
+timed	14	ids	X	0	2	ridgeok	0		613709	625
+timed	14	ids	X	0	3	foldlate	3		8142250	1166
+timed	14	ids	X	0	4	denselate	5		10818167	875
+timed	14	ids	X	0	5	denseok	4		762000	625
+timed	14	ids	X	1	0	ridgelate	1		13173291	958
+timed	14	ids	X	1	1	foldok	2		387667	875
+timed	14	ids	X	1	2	ridgeok	0		605833	834
+timed	14	ids	X	1	3	foldlate	3		7414416	1000
+timed	14	ids	X	1	4	denselate	5		10310500	9125
+timed	14	ids	X	1	5	denseok	4		644166	833
+timed	14	ids	V	0	0	ridgelate	1		16933542	1000
+timed	14	ids	V	0	1	foldok	2		9089000	875
+timed	14	ids	V	0	2	ridgeok	0		14094000	958
+timed	14	ids	V	0	3	foldlate	3		8087792	958
+timed	14	ids	V	0	4	denselate	5		10296583	1125
+timed	14	ids	V	0	5	denseok	4		10243375	1625
+timed	14	ids	V	1	0	ridgelate	1		12557250	792
+timed	14	ids	V	1	1	foldok	2		7428125	1125
+timed	14	ids	V	1	2	ridgeok	0		13237792	1125
+timed	14	ids	V	1	3	foldlate	3		7503375	1625
+timed	14	ids	V	1	4	denselate	5		10131833	1875
+timed	14	ids	V	1	5	denseok	4		9930667	1042
+timed	14	http	V	0	0	ridgelate	29		20618417	0
+timed	14	http	V	0	1	foldok	30		11480167	0
+timed	14	http	V	0	2	ridgeok	28		16734875	0
+timed	14	http	V	0	3	foldlate	31		10570667	0
+timed	14	http	V	0	4	denselate	33		14126334	0
+timed	14	http	V	0	5	denseok	32		13491125	0
+timed	14	http	V	1	0	ridgelate	29		15103291	0
+timed	14	http	V	1	1	foldok	30		11005958	0
+timed	14	http	V	1	2	ridgeok	28		15233542	0
+timed	14	http	V	1	3	foldlate	31		10734083	0
+timed	14	http	V	1	4	denselate	33		13392584	0
+timed	14	http	V	1	5	denseok	32		13400250	0
+timed	14	http	X	0	0	ridgelate	29		20948125	0
+timed	14	http	X	0	1	foldok	30		3125416	0
+timed	14	http	X	0	2	ridgeok	28		2684542	0
+timed	14	http	X	0	3	foldlate	31		11613125	0
+timed	14	http	X	0	4	denselate	33		14570416	0
+timed	14	http	X	0	5	denseok	32		3028875	0
+timed	14	http	X	1	0	ridgelate	29		16429459	0
+timed	14	http	X	1	1	foldok	30		2104084	0
+timed	14	http	X	1	2	ridgeok	28		2565209	0
+timed	14	http	X	1	3	foldlate	31		9541791	0
+timed	14	http	X	1	4	denselate	33		13070125	0
+timed	14	http	X	1	5	denseok	32		4153292	0
+timed	14	http	F	0	0	ridgelate	29		3845417	0
+timed	14	http	F	0	1	foldok	30		2165333	0
+timed	14	http	F	0	2	ridgeok	28		3123833	0
+timed	14	http	F	0	3	foldlate	31		2065708	0
+timed	14	http	F	0	4	denselate	33		4348458	0
+timed	14	http	F	0	5	denseok	32		3165666	0
+timed	14	http	F	1	0	ridgelate	29		2666167	0
+timed	14	http	F	1	1	foldok	30		1838541	0
+timed	14	http	F	1	2	ridgeok	28		2706875	0
+timed	14	http	F	1	3	foldlate	31		1783292	0
+timed	14	http	F	1	4	denselate	33		3029667	0
+timed	14	http	F	1	5	denseok	32		2922625	0
+timed	14	http	S	0	0	ridgelate	29		22712667	0
+timed	14	http	S	0	1	foldok	30		11412292	0
+timed	14	http	S	0	2	ridgeok	28		17280584	0
+timed	14	http	S	0	3	foldlate	31		11261250	0
+timed	14	http	S	0	4	denselate	33		13899125	0
+timed	14	http	S	0	5	denseok	32		14325959	0
+timed	14	http	S	1	0	ridgelate	29		17356375	0
+timed	14	http	S	1	1	foldok	30		9549000	0
+timed	14	http	S	1	2	ridgeok	28		16105833	0
+timed	14	http	S	1	3	foldlate	31		9990792	0
+timed	14	http	S	1	4	denselate	33		14000792	0
+timed	14	http	S	1	5	denseok	32		13166291	0
+timed	15	ids	V	0	0	denseok	4		12118208	1500
+timed	15	ids	V	0	1	denselate	5		10299917	2958
+timed	15	ids	V	0	2	foldlate	3		11117208	584
+timed	15	ids	V	0	3	ridgeok	0		13387041	2459
+timed	15	ids	V	0	4	foldok	2		7437584	458
+timed	15	ids	V	0	5	ridgelate	1		13193792	875
+timed	15	ids	V	1	0	denseok	4		9931500	1208
+timed	15	ids	V	1	1	denselate	5		9828625	917
+timed	15	ids	V	1	2	foldlate	3		8358458	1000
+timed	15	ids	V	1	3	ridgeok	0		13252750	834
+timed	15	ids	V	1	4	foldok	2		8201125	1167
+timed	15	ids	V	1	5	ridgelate	1		14357500	1083
+timed	15	ids	X	0	0	denseok	4		1193042	584
+timed	15	ids	X	0	1	denselate	5		12064250	2750
+timed	15	ids	X	0	2	foldlate	3		9652458	1208
+timed	15	ids	X	0	3	ridgeok	0		690333	1000
+timed	15	ids	X	0	4	foldok	2		345500	542
+timed	15	ids	X	0	5	ridgelate	1		14958500	1833
+timed	15	ids	X	1	0	denseok	4		660042	791
+timed	15	ids	X	1	1	denselate	5		10529709	1167
+timed	15	ids	X	1	2	foldlate	3		7831625	792
+timed	15	ids	X	1	3	ridgeok	0		637375	750
+timed	15	ids	X	1	4	foldok	2		373375	708
+timed	15	ids	X	1	5	ridgelate	1		12702500	833
+timed	15	ids	F	0	0	denseok	4		1226875	541
+timed	15	ids	F	0	1	denselate	5		963000	875
+timed	15	ids	F	0	2	foldlate	3		575291	458
+timed	15	ids	F	0	3	ridgeok	0		838292	1083
+timed	15	ids	F	0	4	foldok	2		457917	458
+timed	15	ids	F	0	5	ridgelate	1		687542	833
+timed	15	ids	F	1	0	denseok	4		846875	833
+timed	15	ids	F	1	1	denselate	5		682041	1250
+timed	15	ids	F	1	2	foldlate	3		415084	333
+timed	15	ids	F	1	3	ridgeok	0		591500	709
+timed	15	ids	F	1	4	foldok	2		331167	1583
+timed	15	ids	F	1	5	ridgelate	1		667500	583
+timed	15	ids	S	0	0	denseok	4		12337209	1125
+timed	15	ids	S	0	1	denselate	5		10946750	1125
+timed	15	ids	S	0	2	foldlate	3		11090792	1125
+timed	15	ids	S	0	3	ridgeok	0		13807375	1250
+timed	15	ids	S	0	4	foldok	2		7822583	791
+timed	15	ids	S	0	5	ridgelate	1		13704625	750
+timed	15	ids	S	1	0	denseok	4		9586958	916
+timed	15	ids	S	1	1	denselate	5		10458958	1167
+timed	15	ids	S	1	2	foldlate	3		7180875	625
+timed	15	ids	S	1	3	ridgeok	0		12968334	1125
+timed	15	ids	S	1	4	foldok	2		7096584	1542
+timed	15	ids	S	1	5	ridgelate	1		13665583	1333
+timed	15	http	S	0	0	denseok	32		15827416	0
+timed	15	http	S	0	1	denselate	33		13700750	0
+timed	15	http	S	0	2	foldlate	31		13536333	0
+timed	15	http	S	0	3	ridgeok	28		17595500	0
+timed	15	http	S	0	4	foldok	30		11092458	0
+timed	15	http	S	0	5	ridgelate	29		17367250	0
+timed	15	http	S	1	0	denseok	32		12752958	0
+timed	15	http	S	1	1	denselate	33		13864750	0
+timed	15	http	S	1	2	foldlate	31		11220417	0
+timed	15	http	S	1	3	ridgeok	28		14909167	0
+timed	15	http	S	1	4	foldok	30		9925542	0
+timed	15	http	S	1	5	ridgelate	29		16135583	0
+timed	15	http	F	0	0	denseok	32		3830000	0
+timed	15	http	F	0	1	denselate	33		3612709	0
+timed	15	http	F	0	2	foldlate	31		1788625	0
+timed	15	http	F	0	3	ridgeok	28		3028042	0
+timed	15	http	F	0	4	foldok	30		1763292	0
+timed	15	http	F	0	5	ridgelate	29		2678000	0
+timed	15	http	F	1	0	denseok	32		2935000	0
+timed	15	http	F	1	1	denselate	33		2877750	0
+timed	15	http	F	1	2	foldlate	31		1808917	0
+timed	15	http	F	1	3	ridgeok	28		2686458	0
+timed	15	http	F	1	4	foldok	30		1730459	0
+timed	15	http	F	1	5	ridgelate	29		2497042	0
+timed	15	http	X	0	0	denseok	32		3369958	0
+timed	15	http	X	0	1	denselate	33		14041875	0
+timed	15	http	X	0	2	foldlate	31		13982291	0
+timed	15	http	X	0	3	ridgeok	28		3912625	0
+timed	15	http	X	0	4	foldok	30		1898958	0
+timed	15	http	X	0	5	ridgelate	29		17408125	0
+timed	15	http	X	1	0	denseok	32		4152875	0
+timed	15	http	X	1	1	denselate	33		13679500	0
+timed	15	http	X	1	2	foldlate	31		9790125	0
+timed	15	http	X	1	3	ridgeok	28		2552042	0
+timed	15	http	X	1	4	foldok	30		2307125	0
+timed	15	http	X	1	5	ridgelate	29		15427709	0
+timed	15	http	V	0	0	denseok	32		15853208	0
+timed	15	http	V	0	1	denselate	33		14579375	0
+timed	15	http	V	0	2	foldlate	31		12535542	0
+timed	15	http	V	0	3	ridgeok	28		16742541	0
+timed	15	http	V	0	4	foldok	30		11402083	0
+timed	15	http	V	0	5	ridgelate	29		16322000	0
+timed	15	http	V	1	0	denseok	32		12868166	0
+timed	15	http	V	1	1	denselate	33		13295833	0
+timed	15	http	V	1	2	foldlate	31		10692500	0
+timed	15	http	V	1	3	ridgeok	28		16724916	0
+timed	15	http	V	1	4	foldok	30		9068875	0
+timed	15	http	V	1	5	ridgelate	29		15619125	0
+timed	16	http	X	0	0	foldok	30		2483542	0
+timed	16	http	X	0	1	foldlate	31		12929000	0
+timed	16	http	X	0	2	ridgelate	29		17121583	0
+timed	16	http	X	0	3	denseok	32		5486042	0
+timed	16	http	X	0	4	ridgeok	28		3640834	0
+timed	16	http	X	0	5	denselate	33		13865541	0
+timed	16	http	X	1	0	foldok	30		2437584	0
+timed	16	http	X	1	1	foldlate	31		10360917	0
+timed	16	http	X	1	2	ridgelate	29		17129958	0
+timed	16	http	X	1	3	denseok	32		3143333	0
+timed	16	http	X	1	4	ridgeok	28		2934292	0
+timed	16	http	X	1	5	denselate	33		14489708	0
+timed	16	http	S	0	0	foldok	30		12663583	0
+timed	16	http	S	0	1	foldlate	31		11802083	0
+timed	16	http	S	0	2	ridgelate	29		17031875	0
+timed	16	http	S	0	3	denseok	32		14242083	0
+timed	16	http	S	0	4	ridgeok	28		16766458	0
+timed	16	http	S	0	5	denselate	33		13699583	0
+timed	16	http	S	1	0	foldok	30		10342041	0
+timed	16	http	S	1	1	foldlate	31		9619334	0
+timed	16	http	S	1	2	ridgelate	29		16038375	0
+timed	16	http	S	1	3	denseok	32		14051542	0
+timed	16	http	S	1	4	ridgeok	28		16025167	0
+timed	16	http	S	1	5	denselate	33		13112583	0
+timed	16	http	V	0	0	foldok	30		13541334	0
+timed	16	http	V	0	1	foldlate	31		10600083	0
+timed	16	http	V	0	2	ridgelate	29		17094958	0
+timed	16	http	V	0	3	denseok	32		14559041	0
+timed	16	http	V	0	4	ridgeok	28		17001375	0
+timed	16	http	V	0	5	denselate	33		14752667	0
+timed	16	http	V	1	0	foldok	30		9722500	0
+timed	16	http	V	1	1	foldlate	31		10096167	0
+timed	16	http	V	1	2	ridgelate	29		15671000	0
+timed	16	http	V	1	3	denseok	32		13316084	0
+timed	16	http	V	1	4	ridgeok	28		15237417	0
+timed	16	http	V	1	5	denselate	33		13257208	0
+timed	16	http	F	0	0	foldok	30		2852541	0
+timed	16	http	F	0	1	foldlate	31		2459959	0
+timed	16	http	F	0	2	ridgelate	29		4040916	0
+timed	16	http	F	0	3	denseok	32		5026500	0
+timed	16	http	F	0	4	ridgeok	28		2636750	0
+timed	16	http	F	0	5	denselate	33		3042459	0
+timed	16	http	F	1	0	foldok	30		1771750	0
+timed	16	http	F	1	1	foldlate	31		1754083	0
+timed	16	http	F	1	2	ridgelate	29		2773417	0
+timed	16	http	F	1	3	denseok	32		2902166	0
+timed	16	http	F	1	4	ridgeok	28		2391750	0
+timed	16	http	F	1	5	denselate	33		2904709	0
+timed	16	ids	F	0	0	foldok	2		664917	625
+timed	16	ids	F	0	1	foldlate	3		406042	541
+timed	16	ids	F	0	2	ridgelate	1		713792	750
+timed	16	ids	F	0	3	denseok	4		954000	917
+timed	16	ids	F	0	4	ridgeok	0		683958	1625
+timed	16	ids	F	0	5	denselate	5		1055083	500
+timed	16	ids	F	1	0	foldok	2		559750	583
+timed	16	ids	F	1	1	foldlate	3		401625	541
+timed	16	ids	F	1	2	ridgelate	1		674125	708
+timed	16	ids	F	1	3	denseok	4		769042	458
+timed	16	ids	F	1	4	ridgeok	0		601625	417
+timed	16	ids	F	1	5	denselate	5		711042	292
+timed	16	ids	V	0	0	foldok	2		12756625	1209
+timed	16	ids	V	0	1	foldlate	3		9069083	1166
+timed	16	ids	V	0	2	ridgelate	1		13727833	1416
+timed	16	ids	V	0	3	denseok	4		10704541	1125
+timed	16	ids	V	0	4	ridgeok	0		13030084	958
+timed	16	ids	V	0	5	denselate	5		10222875	834
+timed	16	ids	V	1	0	foldok	2		7349583	1000
+timed	16	ids	V	1	1	foldlate	3		7345625	1125
+timed	16	ids	V	1	2	ridgelate	1		12555375	750
+timed	16	ids	V	1	3	denseok	4		9896833	1083
+timed	16	ids	V	1	4	ridgeok	0		12884792	1625
+timed	16	ids	V	1	5	denselate	5		9760667	792
+timed	16	ids	S	0	0	foldok	2		11246791	1041
+timed	16	ids	S	0	1	foldlate	3		8530833	625
+timed	16	ids	S	0	2	ridgelate	1		13283709	1042
+timed	16	ids	S	0	3	denseok	4		10416500	666
+timed	16	ids	S	0	4	ridgeok	0		13077250	1209
+timed	16	ids	S	0	5	denselate	5		10229083	2459
+timed	16	ids	S	1	0	foldok	2		8740042	1667
+timed	16	ids	S	1	1	foldlate	3		7289959	666
+timed	16	ids	S	1	2	ridgelate	1		12252584	792
+timed	16	ids	S	1	3	denseok	4		10203583	625
+timed	16	ids	S	1	4	ridgeok	0		13420208	708
+timed	16	ids	S	1	5	denselate	5		9722542	875
+timed	16	ids	X	0	0	foldok	2		729667	3541
+timed	16	ids	X	0	1	foldlate	3		11421417	1042
+timed	16	ids	X	0	2	ridgelate	1		13868792	416
+timed	16	ids	X	0	3	denseok	4		823041	1042
+timed	16	ids	X	0	4	ridgeok	0		632959	291
+timed	16	ids	X	0	5	denselate	5		10639000	3167
+timed	16	ids	X	1	0	foldok	2		418042	542
+timed	16	ids	X	1	1	foldlate	3		8245916	584
+timed	16	ids	X	1	2	ridgelate	1		13272875	958
+timed	16	ids	X	1	3	denseok	4		647125	417
+timed	16	ids	X	1	4	ridgeok	0		531584	292
+timed	16	ids	X	1	5	denselate	5		10171500	708
+timed	17	http	F	0	0	denselate	33		5803375	0
+timed	17	http	F	0	1	ridgeok	28		3261666	0
+timed	17	http	F	0	2	denseok	32		3226875	0
+timed	17	http	F	0	3	ridgelate	29		2678250	0
+timed	17	http	F	0	4	foldlate	31		1966167	0
+timed	17	http	F	0	5	foldok	30		1877833	0
+timed	17	http	F	1	0	denselate	33		3101375	0
+timed	17	http	F	1	1	ridgeok	28		2650417	0
+timed	17	http	F	1	2	denseok	32		3165750	0
+timed	17	http	F	1	3	ridgelate	29		2726708	0
+timed	17	http	F	1	4	foldlate	31		1763375	0
+timed	17	http	F	1	5	foldok	30		1582334	0
+timed	17	http	V	0	0	denselate	33		15664333	0
+timed	17	http	V	0	1	ridgeok	28		20520208	0
+timed	17	http	V	0	2	denseok	32		13749667	0
+timed	17	http	V	0	3	ridgelate	29		17285750	0
+timed	17	http	V	0	4	foldlate	31		10496584	0
+timed	17	http	V	0	5	foldok	30		9728625	0
+timed	17	http	V	1	0	denselate	33		14678958	0
+timed	17	http	V	1	1	ridgeok	28		16866083	0
+timed	17	http	V	1	2	denseok	32		13048208	0
+timed	17	http	V	1	3	ridgelate	29		16754000	0
+timed	17	http	V	1	4	foldlate	31		9249542	0
+timed	17	http	V	1	5	foldok	30		9634000	0
+timed	17	http	S	0	0	denselate	33		16485250	0
+timed	17	http	S	0	1	ridgeok	28		20092459	0
+timed	17	http	S	0	2	denseok	32		13869166	0
+timed	17	http	S	0	3	ridgelate	29		17089875	0
+timed	17	http	S	0	4	foldlate	31		9858167	0
+timed	17	http	S	0	5	foldok	30		9779250	0
+timed	17	http	S	1	0	denselate	33		12981250	0
+timed	17	http	S	1	1	ridgeok	28		15415542	0
+timed	17	http	S	1	2	denseok	32		14228750	0
+timed	17	http	S	1	3	ridgelate	29		16150917	0
+timed	17	http	S	1	4	foldlate	31		9436041	0
+timed	17	http	S	1	5	foldok	30		10295792	0
+timed	17	http	X	0	0	denselate	33		15738250	0
+timed	17	http	X	0	1	ridgeok	28		3120084	0
+timed	17	http	X	0	2	denseok	32		3812584	0
+timed	17	http	X	0	3	ridgelate	29		19516709	0
+timed	17	http	X	0	4	foldlate	31		10862208	0
+timed	17	http	X	0	5	foldok	30		2576375	0
+timed	17	http	X	1	0	denselate	33		13147708	0
+timed	17	http	X	1	1	ridgeok	28		3036042	0
+timed	17	http	X	1	2	denseok	32		2879083	0
+timed	17	http	X	1	3	ridgelate	29		15247875	0
+timed	17	http	X	1	4	foldlate	31		9662042	0
+timed	17	http	X	1	5	foldok	30		1786042	0
+timed	17	ids	X	0	0	denselate	5		12103792	2583
+timed	17	ids	X	0	1	ridgeok	0		731334	1250
+timed	17	ids	X	0	2	denseok	4		754750	2625
+timed	17	ids	X	0	3	ridgelate	1		16700417	792
+timed	17	ids	X	0	4	foldlate	3		8664916	750
+timed	17	ids	X	0	5	foldok	2		401333	584
+timed	17	ids	X	1	0	denselate	5		10514084	1166
+timed	17	ids	X	1	1	ridgeok	0		611667	3458
+timed	17	ids	X	1	2	denseok	4		615292	959
+timed	17	ids	X	1	3	ridgelate	1		13338250	959
+timed	17	ids	X	1	4	foldlate	3		7373917	750
+timed	17	ids	X	1	5	foldok	2		359250	542
+timed	17	ids	S	0	0	denselate	5		11784625	2292
+timed	17	ids	S	0	1	ridgeok	0		15964250	459
+timed	17	ids	S	0	2	denseok	4		10415459	3250
+timed	17	ids	S	0	3	ridgelate	1		13773125	958
+timed	17	ids	S	0	4	foldlate	3		7930875	750
+timed	17	ids	S	0	5	foldok	2		7389667	917
+timed	17	ids	S	1	0	denselate	5		10298583	750
+timed	17	ids	S	1	1	ridgeok	0		13759292	1542
+timed	17	ids	S	1	2	denseok	4		9601500	1167
+timed	17	ids	S	1	3	ridgelate	1		12663708	1041
+timed	17	ids	S	1	4	foldlate	3		7436291	1458
+timed	17	ids	S	1	5	foldok	2		7327333	875
+timed	17	ids	V	0	0	denselate	5		12118417	2083
+timed	17	ids	V	0	1	ridgeok	0		16480458	708
+timed	17	ids	V	0	2	denseok	4		10256292	875
+timed	17	ids	V	0	3	ridgelate	1		13978417	1625
+timed	17	ids	V	0	4	foldlate	3		7721375	709
+timed	17	ids	V	0	5	foldok	2		7393625	1000
+timed	17	ids	V	1	0	denselate	5		9896250	1250
+timed	17	ids	V	1	1	ridgeok	0		13115458	1042
+timed	17	ids	V	1	2	denseok	4		9894834	2417
+timed	17	ids	V	1	3	ridgelate	1		12474583	583
+timed	17	ids	V	1	4	foldlate	3		7944792	583
+timed	17	ids	V	1	5	foldok	2		7058625	917
+timed	17	ids	F	0	0	denselate	5		1231333	833
+timed	17	ids	F	0	1	ridgeok	0		775042	750
+timed	17	ids	F	0	2	denseok	4		888292	1542
+timed	17	ids	F	0	3	ridgelate	1		711333	1708
+timed	17	ids	F	0	4	foldlate	3		558875	375
+timed	17	ids	F	0	5	foldok	2		395166	500
+timed	17	ids	F	1	0	denselate	5		806375	750
+timed	17	ids	F	1	1	ridgeok	0		635125	459
+timed	17	ids	F	1	2	denseok	4		696375	542
+timed	17	ids	F	1	3	ridgelate	1		642500	667
+timed	17	ids	F	1	4	foldlate	3		369042	333
+timed	17	ids	F	1	5	foldok	2		338208	417
+timed	18	ids	V	0	0	ridgeok	0		17991458	667
+timed	18	ids	V	0	1	ridgelate	1		14967334	1375
+timed	18	ids	V	0	2	denselate	5		10627041	1041
+timed	18	ids	V	0	3	foldok	2		7232459	1166
+timed	18	ids	V	0	4	denseok	4		9899875	291
+timed	18	ids	V	0	5	foldlate	3		7498958	625
+timed	18	ids	V	1	0	ridgeok	0		12842000	1666
+timed	18	ids	V	1	1	ridgelate	1		13132208	708
+timed	18	ids	V	1	2	denselate	5		9898333	917
+timed	18	ids	V	1	3	foldok	2		8067791	1000
+timed	18	ids	V	1	4	denseok	4		9968750	1375
+timed	18	ids	V	1	5	foldlate	3		7450458	875
+timed	18	ids	X	0	0	ridgeok	0		1003750	2083
+timed	18	ids	X	0	1	ridgelate	1		16095125	1083
+timed	18	ids	X	0	2	denselate	5		12379791	833
+timed	18	ids	X	0	3	foldok	2		480541	875
+timed	18	ids	X	0	4	denseok	4		668458	1000
+timed	18	ids	X	0	5	foldlate	3		8064375	3417
+timed	18	ids	X	1	0	ridgeok	0		710166	667
+timed	18	ids	X	1	1	ridgelate	1		13279959	792
+timed	18	ids	X	1	2	denselate	5		10095542	958
+timed	18	ids	X	1	3	foldok	2		438667	542
+timed	18	ids	X	1	4	denseok	4		582083	709
+timed	18	ids	X	1	5	foldlate	3		8477416	1250
+timed	18	ids	F	0	0	ridgeok	0		1211292	667
+timed	18	ids	F	0	1	ridgelate	1		681166	458
+timed	18	ids	F	0	2	denselate	5		952958	1125
+timed	18	ids	F	0	3	foldok	2		491667	334
+timed	18	ids	F	0	4	denseok	4		803250	583
+timed	18	ids	F	0	5	foldlate	3		375667	375
+timed	18	ids	F	1	0	ridgeok	0		591875	917
+timed	18	ids	F	1	1	ridgelate	1		629209	667
+timed	18	ids	F	1	2	denselate	5		784416	500
+timed	18	ids	F	1	3	foldok	2		364125	375
+timed	18	ids	F	1	4	denseok	4		747459	750
+timed	18	ids	F	1	5	foldlate	3		389208	334
+timed	18	ids	S	0	0	ridgeok	0		19339125	1167
+timed	18	ids	S	0	1	ridgelate	1		13399584	1084
+timed	18	ids	S	0	2	denselate	5		10503875	1000
+timed	18	ids	S	0	3	foldok	2		8017917	666
+timed	18	ids	S	0	4	denseok	4		10233334	833
+timed	18	ids	S	0	5	foldlate	3		7269375	875
+timed	18	ids	S	1	0	ridgeok	0		12946375	1375
+timed	18	ids	S	1	1	ridgelate	1		13049708	1000
+timed	18	ids	S	1	2	denselate	5		10204666	750
+timed	18	ids	S	1	3	foldok	2		7477250	667
+timed	18	ids	S	1	4	denseok	4		9875875	1292
+timed	18	ids	S	1	5	foldlate	3		7638542	750
+timed	18	http	S	0	0	ridgeok	28		19748292	0
+timed	18	http	S	0	1	ridgelate	29		16093667	0
+timed	18	http	S	0	2	denselate	33		14410917	0
+timed	18	http	S	0	3	foldok	30		10338792	0
+timed	18	http	S	0	4	denseok	32		14065167	0
+timed	18	http	S	0	5	foldlate	31		10197416	0
+timed	18	http	S	1	0	ridgeok	28		17162709	0
+timed	18	http	S	1	1	ridgelate	29		16818375	0
+timed	18	http	S	1	2	denselate	33		14105000	0
+timed	18	http	S	1	3	foldok	30		9782542	0
+timed	18	http	S	1	4	denseok	32		13205834	0
+timed	18	http	S	1	5	foldlate	31		9257833	0
+timed	18	http	F	0	0	ridgeok	28		3769542	0
+timed	18	http	F	0	1	ridgelate	29		2864875	0
+timed	18	http	F	0	2	denselate	33		3787583	0
+timed	18	http	F	0	3	foldok	30		2067708	0
+timed	18	http	F	0	4	denseok	32		3462625	0
+timed	18	http	F	0	5	foldlate	31		1921708	0
+timed	18	http	F	1	0	ridgeok	28		2731292	0
+timed	18	http	F	1	1	ridgelate	29		2628834	0
+timed	18	http	F	1	2	denselate	33		3088542	0
+timed	18	http	F	1	3	foldok	30		1663083	0
+timed	18	http	F	1	4	denseok	32		2742791	0
+timed	18	http	F	1	5	foldlate	31		1807875	0
+timed	18	http	X	0	0	ridgeok	28		4437958	0
+timed	18	http	X	0	1	ridgelate	29		22100834	0
+timed	18	http	X	0	2	denselate	33		13931000	0
+timed	18	http	X	0	3	foldok	30		2295000	0
+timed	18	http	X	0	4	denseok	32		2833625	0
+timed	18	http	X	0	5	foldlate	31		9659708	0
+timed	18	http	X	1	0	ridgeok	28		3986542	0
+timed	18	http	X	1	1	ridgelate	29		16204625	0
+timed	18	http	X	1	2	denselate	33		14490875	0
+timed	18	http	X	1	3	foldok	30		1810541	0
+timed	18	http	X	1	4	denseok	32		3397791	0
+timed	18	http	X	1	5	foldlate	31		9316375	0
+timed	18	http	V	0	0	ridgeok	28		20913333	0
+timed	18	http	V	0	1	ridgelate	29		17073000	0
+timed	18	http	V	0	2	denselate	33		13839750	0
+timed	18	http	V	0	3	foldok	30		10838667	0
+timed	18	http	V	0	4	denseok	32		14127000	0
+timed	18	http	V	0	5	foldlate	31		10579541	0
+timed	18	http	V	1	0	ridgeok	28		15834542	0
+timed	18	http	V	1	1	ridgelate	29		17249083	0
+timed	18	http	V	1	2	denselate	33		13870750	0
+timed	18	http	V	1	3	foldok	30		10160250	0
+timed	18	http	V	1	4	denseok	32		14288792	0
+timed	18	http	V	1	5	foldlate	31		9503708	0
+timed	19	ids	S	0	0	foldlate	3		10816083	917
+timed	19	ids	S	0	1	denseok	4		11495750	1542
+timed	19	ids	S	0	2	foldok	2		8846750	1958
+timed	19	ids	S	0	3	denselate	5		10396500	1125
+timed	19	ids	S	0	4	ridgelate	1		12831917	667
+timed	19	ids	S	0	5	ridgeok	0		14227666	5083
+timed	19	ids	S	1	0	foldlate	3		7984625	1041
+timed	19	ids	S	1	1	denseok	4		10155667	958
+timed	19	ids	S	1	2	foldok	2		7409167	1083
+timed	19	ids	S	1	3	denselate	5		9852000	1167
+timed	19	ids	S	1	4	ridgelate	1		12197208	709
+timed	19	ids	S	1	5	ridgeok	0		12988708	1417
+timed	19	ids	F	0	0	foldlate	3		722084	625
+timed	19	ids	F	0	1	denseok	4		1010625	1041
+timed	19	ids	F	0	2	foldok	2		409042	4042
+timed	19	ids	F	0	3	denselate	5		810791	583
+timed	19	ids	F	0	4	ridgelate	1		757625	625
+timed	19	ids	F	0	5	ridgeok	0		631458	750
+timed	19	ids	F	1	0	foldlate	3		365041	583
+timed	19	ids	F	1	1	denseok	4		740792	1083
+timed	19	ids	F	1	2	foldok	2		358584	292
+timed	19	ids	F	1	3	denselate	5		741917	750
+timed	19	ids	F	1	4	ridgelate	1		765916	708
+timed	19	ids	F	1	5	ridgeok	0		570625	875
+timed	19	ids	X	0	0	foldlate	3		13356625	625
+timed	19	ids	X	0	1	denseok	4		873083	1334
+timed	19	ids	X	0	2	foldok	2		455584	875
+timed	19	ids	X	0	3	denselate	5		10888583	1000
+timed	19	ids	X	0	4	ridgelate	1		14801292	542
+timed	19	ids	X	0	5	ridgeok	0		629333	750
+timed	19	ids	X	1	0	foldlate	3		7609709	542
+timed	19	ids	X	1	1	denseok	4		650000	583
+timed	19	ids	X	1	2	foldok	2		367917	375
+timed	19	ids	X	1	3	denselate	5		9930667	1084
+timed	19	ids	X	1	4	ridgelate	1		13046875	875
+timed	19	ids	X	1	5	ridgeok	0		602209	500
+timed	19	ids	V	0	0	foldlate	3		11077125	833
+timed	19	ids	V	0	1	denseok	4		10689541	375
+timed	19	ids	V	0	2	foldok	2		9488458	583
+timed	19	ids	V	0	3	denselate	5		10684625	3875
+timed	19	ids	V	0	4	ridgelate	1		12997208	750
+timed	19	ids	V	0	5	ridgeok	0		13340875	2000
+timed	19	ids	V	1	0	foldlate	3		7381583	1458
+timed	19	ids	V	1	1	denseok	4		10174666	625
+timed	19	ids	V	1	2	foldok	2		7893834	583
+timed	19	ids	V	1	3	denselate	5		10040417	791
+timed	19	ids	V	1	4	ridgelate	1		13183334	417
+timed	19	ids	V	1	5	ridgeok	0		12643209	1500
+timed	19	http	V	0	0	foldlate	31		15775500	0
+timed	19	http	V	0	1	denseok	32		15839708	0
+timed	19	http	V	0	2	foldok	30		10931083	0
+timed	19	http	V	0	3	denselate	33		15421708	0
+timed	19	http	V	0	4	ridgelate	29		17517042	0
+timed	19	http	V	0	5	ridgeok	28		17056125	0
+timed	19	http	V	1	0	foldlate	31		10448250	0
+timed	19	http	V	1	1	denseok	32		13424875	0
+timed	19	http	V	1	2	foldok	30		10172459	0
+timed	19	http	V	1	3	denselate	33		14263167	0
+timed	19	http	V	1	4	ridgelate	29		15262792	0
+timed	19	http	V	1	5	ridgeok	28		17336500	0
+timed	19	http	X	0	0	foldlate	31		13173166	0
+timed	19	http	X	0	1	denseok	32		4107333	0
+timed	19	http	X	0	2	foldok	30		2651166	0
+timed	19	http	X	0	3	denselate	33		13711125	0
+timed	19	http	X	0	4	ridgelate	29		17132917	0
+timed	19	http	X	0	5	ridgeok	28		3052000	0
+timed	19	http	X	1	0	foldlate	31		9959584	0
+timed	19	http	X	1	1	denseok	32		3164292	0
+timed	19	http	X	1	2	foldok	30		1946666	0
+timed	19	http	X	1	3	denselate	33		13195375	0
+timed	19	http	X	1	4	ridgelate	29		16294667	0
+timed	19	http	X	1	5	ridgeok	28		3655542	0
+timed	19	http	F	0	0	foldlate	31		2438000	0
+timed	19	http	F	0	1	denseok	32		4587916	0
+timed	19	http	F	0	2	foldok	30		2106125	0
+timed	19	http	F	0	3	denselate	33		3375958	0
+timed	19	http	F	0	4	ridgelate	29		3540083	0
+timed	19	http	F	0	5	ridgeok	28		2470834	0
+timed	19	http	F	1	0	foldlate	31		1715500	0
+timed	19	http	F	1	1	denseok	32		3110542	0
+timed	19	http	F	1	2	foldok	30		1655708	0
+timed	19	http	F	1	3	denselate	33		2938500	0
+timed	19	http	F	1	4	ridgelate	29		2831792	0
+timed	19	http	F	1	5	ridgeok	28		2733250	0
+timed	19	http	S	0	0	foldlate	31		15770750	0
+timed	19	http	S	0	1	denseok	32		16366959	0
+timed	19	http	S	0	2	foldok	30		11328417	0
+timed	19	http	S	0	3	denselate	33		13273667	0
+timed	19	http	S	0	4	ridgelate	29		16965416	0
+timed	19	http	S	0	5	ridgeok	28		17092375	0
+timed	19	http	S	1	0	foldlate	31		10368542	0
+timed	19	http	S	1	1	denseok	32		13706000	0
+timed	19	http	S	1	2	foldok	30		9475833	0
+timed	19	http	S	1	3	denselate	33		13110584	0
+timed	19	http	S	1	4	ridgelate	29		16425250	0
+timed	19	http	S	1	5	ridgeok	28		15345167	0
+timed	20	http	F	0	0	ridgelate	29		3886291	0
+timed	20	http	F	0	1	foldok	30		2317667	0
+timed	20	http	F	0	2	ridgeok	28		2697875	0
+timed	20	http	F	0	3	foldlate	31		1932084	0
+timed	20	http	F	0	4	denselate	33		3822333	0
+timed	20	http	F	0	5	denseok	32		3513792	0
+timed	20	http	F	1	0	ridgelate	29		2541416	0
+timed	20	http	F	1	1	foldok	30		1685541	0
+timed	20	http	F	1	2	ridgeok	28		2499000	0
+timed	20	http	F	1	3	foldlate	31		1796542	0
+timed	20	http	F	1	4	denselate	33		3054500	0
+timed	20	http	F	1	5	denseok	32		2882292	0
+timed	20	http	V	0	0	ridgelate	29		20524458	0
+timed	20	http	V	0	1	foldok	30		11268042	0
+timed	20	http	V	0	2	ridgeok	28		16707875	0
+timed	20	http	V	0	3	foldlate	31		10813667	0
+timed	20	http	V	0	4	denselate	33		14038667	0
+timed	20	http	V	0	5	denseok	32		13044167	0
+timed	20	http	V	1	0	ridgelate	29		16588791	0
+timed	20	http	V	1	1	foldok	30		9190000	0
+timed	20	http	V	1	2	ridgeok	28		15302458	0
+timed	20	http	V	1	3	foldlate	31		9928208	0
+timed	20	http	V	1	4	denselate	33		13101500	0
+timed	20	http	V	1	5	denseok	32		13956000	0
+timed	20	http	S	0	0	ridgelate	29		19255625	0
+timed	20	http	S	0	1	foldok	30		10666625	0
+timed	20	http	S	0	2	ridgeok	28		17175666	0
+timed	20	http	S	0	3	foldlate	31		10243625	0
+timed	20	http	S	0	4	denselate	33		14110917	0
+timed	20	http	S	0	5	denseok	32		14116625	0
+timed	20	http	S	1	0	ridgelate	29		16275792	0
+timed	20	http	S	1	1	foldok	30		9655375	0
+timed	20	http	S	1	2	ridgeok	28		15690667	0
+timed	20	http	S	1	3	foldlate	31		12844375	0
+timed	20	http	S	1	4	denselate	33		13563459	0
+timed	20	http	S	1	5	denseok	32		13073458	0
+timed	20	http	X	0	0	ridgelate	29		20689042	0
+timed	20	http	X	0	1	foldok	30		1895292	0
+timed	20	http	X	0	2	ridgeok	28		3191542	0
+timed	20	http	X	0	3	foldlate	31		11550541	0
+timed	20	http	X	0	4	denselate	33		14122792	0
+timed	20	http	X	0	5	denseok	32		4116041	0
+timed	20	http	X	1	0	ridgelate	29		17244958	0
+timed	20	http	X	1	1	foldok	30		2963625	0
+timed	20	http	X	1	2	ridgeok	28		3242583	0
+timed	20	http	X	1	3	foldlate	31		9793583	0
+timed	20	http	X	1	4	denselate	33		12899833	0
+timed	20	http	X	1	5	denseok	32		2891250	0
+timed	20	ids	X	0	0	ridgelate	1		17932416	959
+timed	20	ids	X	0	1	foldok	2		577709	625
+timed	20	ids	X	0	2	ridgeok	0		597167	958
+timed	20	ids	X	0	3	foldlate	3		9168250	875
+timed	20	ids	X	0	4	denselate	5		10903417	875
+timed	20	ids	X	0	5	denseok	4		689041	541
+timed	20	ids	X	1	0	ridgelate	1		12734959	1500
+timed	20	ids	X	1	1	foldok	2		421875	542
+timed	20	ids	X	1	2	ridgeok	0		522708	959
+timed	20	ids	X	1	3	foldlate	3		8027041	834
+timed	20	ids	X	1	4	denselate	5		10210750	750
+timed	20	ids	X	1	5	denseok	4		571416	1334
+timed	20	ids	S	0	0	ridgelate	1		16733792	1084
+timed	20	ids	S	0	1	foldok	2		9578292	875
+timed	20	ids	S	0	2	ridgeok	0		14482542	667
+timed	20	ids	S	0	3	foldlate	3		7194208	583
+timed	20	ids	S	0	4	denselate	5		10234000	834
+timed	20	ids	S	0	5	denseok	4		10127291	2250
+timed	20	ids	S	1	0	ridgelate	1		12920250	1125
+timed	20	ids	S	1	1	foldok	2		7383125	625
+timed	20	ids	S	1	2	ridgeok	0		12558334	1166
+timed	20	ids	S	1	3	foldlate	3		7411917	458
+timed	20	ids	S	1	4	denselate	5		9876083	1458
+timed	20	ids	S	1	5	denseok	4		9931458	1334
+timed	20	ids	V	0	0	ridgelate	1		18365750	958
+timed	20	ids	V	0	1	foldok	2		8407250	958
+timed	20	ids	V	0	2	ridgeok	0		12750208	2083
+timed	20	ids	V	0	3	foldlate	3		7820333	792
+timed	20	ids	V	0	4	denselate	5		11228541	708
+timed	20	ids	V	0	5	denseok	4		9908292	750
+timed	20	ids	V	1	0	ridgelate	1		12719084	916
+timed	20	ids	V	1	1	foldok	2		7326250	833
+timed	20	ids	V	1	2	ridgeok	0		13703625	625
+timed	20	ids	V	1	3	foldlate	3		7428041	1250
+timed	20	ids	V	1	4	denselate	5		10050000	708
+timed	20	ids	V	1	5	denseok	4		9815291	23375
+timed	20	ids	F	0	0	ridgelate	1		960875	4209
+timed	20	ids	F	0	1	foldok	2		580750	458
+timed	20	ids	F	0	2	ridgeok	0		687208	458
+timed	20	ids	F	0	3	foldlate	3		531917	750
+timed	20	ids	F	0	4	denselate	5		1023166	5292
+timed	20	ids	F	0	5	denseok	4		972333	958
+timed	20	ids	F	1	0	ridgelate	1		677417	375
+timed	20	ids	F	1	1	foldok	2		346417	334
+timed	20	ids	F	1	2	ridgeok	0		593208	458
+timed	20	ids	F	1	3	foldlate	3		363125	291
+timed	20	ids	F	1	4	denselate	5		734625	375
+timed	20	ids	F	1	5	denseok	4		710208	542
+timed	21	http	X	0	0	denseok	32		4736625	0
+timed	21	http	X	0	1	denselate	33		14867791	0
+timed	21	http	X	0	2	foldlate	31		11931250	0
+timed	21	http	X	0	3	ridgeok	28		3372041	0
+timed	21	http	X	0	4	foldok	30		2358417	0
+timed	21	http	X	0	5	ridgelate	29		18026167	0
+timed	21	http	X	1	0	denseok	32		3143875	0
+timed	21	http	X	1	1	denselate	33		13646000	0
+timed	21	http	X	1	2	foldlate	31		10404583	0
+timed	21	http	X	1	3	ridgeok	28		3311584	0
+timed	21	http	X	1	4	foldok	30		1880125	0
+timed	21	http	X	1	5	ridgelate	29		15122959	0
+timed	21	http	S	0	0	denseok	32		16510416	0
+timed	21	http	S	0	1	denselate	33		14361375	0
+timed	21	http	S	0	2	foldlate	31		14125459	0
+timed	21	http	S	0	3	ridgeok	28		16889792	0
+timed	21	http	S	0	4	foldok	30		10480958	0
+timed	21	http	S	0	5	ridgelate	29		16418833	0
+timed	21	http	S	1	0	denseok	32		14414209	0
+timed	21	http	S	1	1	denselate	33		14045792	0
+timed	21	http	S	1	2	foldlate	31		10046458	0
+timed	21	http	S	1	3	ridgeok	28		16026959	0
+timed	21	http	S	1	4	foldok	30		9512083	0
+timed	21	http	S	1	5	ridgelate	29		17785875	0
+timed	21	http	V	0	0	denseok	32		15271583	0
+timed	21	http	V	0	1	denselate	33		13608291	0
+timed	21	http	V	0	2	foldlate	31		12470166	0
+timed	21	http	V	0	3	ridgeok	28		18018541	0
+timed	21	http	V	0	4	foldok	30		10123792	0
+timed	21	http	V	0	5	ridgelate	29		18284500	0
+timed	21	http	V	1	0	denseok	32		13417917	0
+timed	21	http	V	1	1	denselate	33		13617708	0
+timed	21	http	V	1	2	foldlate	31		9920167	0
+timed	21	http	V	1	3	ridgeok	28		15691083	0
+timed	21	http	V	1	4	foldok	30		10106667	0
+timed	21	http	V	1	5	ridgelate	29		17344792	0
+timed	21	http	F	0	0	denseok	32		4191709	0
+timed	21	http	F	0	1	denselate	33		3934916	0
+timed	21	http	F	0	2	foldlate	31		1879584	0
+timed	21	http	F	0	3	ridgeok	28		3020250	0
+timed	21	http	F	0	4	foldok	30		1829834	0
+timed	21	http	F	0	5	ridgelate	29		2626333	0
+timed	21	http	F	1	0	denseok	32		3323916	0
+timed	21	http	F	1	1	denselate	33		3398667	0
+timed	21	http	F	1	2	foldlate	31		1741834	0
+timed	21	http	F	1	3	ridgeok	28		2456084	0
+timed	21	http	F	1	4	foldok	30		1728959	0
+timed	21	http	F	1	5	ridgelate	29		2610291	0
+timed	21	ids	F	0	0	denseok	4		1229917	584
+timed	21	ids	F	0	1	denselate	5		833458	750
+timed	21	ids	F	0	2	foldlate	3		464459	834
+timed	21	ids	F	0	3	ridgeok	0		853791	2167
+timed	21	ids	F	0	4	foldok	2		511208	1167
+timed	21	ids	F	0	5	ridgelate	1		743500	958
+timed	21	ids	F	1	0	denseok	4		967333	1083
+timed	21	ids	F	1	1	denselate	5		834667	584
+timed	21	ids	F	1	2	foldlate	3		482250	750
+timed	21	ids	F	1	3	ridgeok	0		617500	833
+timed	21	ids	F	1	4	foldok	2		400000	417
+timed	21	ids	F	1	5	ridgelate	1		579334	417
+timed	21	ids	V	0	0	denseok	4		12496875	1292
+timed	21	ids	V	0	1	denselate	5		11275667	959
+timed	21	ids	V	0	2	foldlate	3		10034000	1750
+timed	21	ids	V	0	3	ridgeok	0		14735833	1000
+timed	21	ids	V	0	4	foldok	2		7980792	1208
+timed	21	ids	V	0	5	ridgelate	1		12702584	917
+timed	21	ids	V	1	0	denseok	4		9806500	917
+timed	21	ids	V	1	1	denselate	5		9688000	541
+timed	21	ids	V	1	2	foldlate	3		8349416	1042
+timed	21	ids	V	1	3	ridgeok	0		13365208	792
+timed	21	ids	V	1	4	foldok	2		7340583	708
+timed	21	ids	V	1	5	ridgelate	1		12968000	792
+timed	21	ids	S	0	0	denseok	4		12915833	1542
+timed	21	ids	S	0	1	denselate	5		10307750	1375
+timed	21	ids	S	0	2	foldlate	3		9305542	416
+timed	21	ids	S	0	3	ridgeok	0		13524083	1000
+timed	21	ids	S	0	4	foldok	2		8277333	750
+timed	21	ids	S	0	5	ridgelate	1		13239833	500
+timed	21	ids	S	1	0	denseok	4		10322791	958
+timed	21	ids	S	1	1	denselate	5		10109500	709
+timed	21	ids	S	1	2	foldlate	3		7843250	1000
+timed	21	ids	S	1	3	ridgeok	0		12669458	750
+timed	21	ids	S	1	4	foldok	2		8109417	500
+timed	21	ids	S	1	5	ridgelate	1		12940000	916
+timed	21	ids	X	0	0	denseok	4		1118709	833
+timed	21	ids	X	0	1	denselate	5		10793292	4041
+timed	21	ids	X	0	2	foldlate	3		9119542	958
+timed	21	ids	X	0	3	ridgeok	0		672458	750
+timed	21	ids	X	0	4	foldok	2		347292	959
+timed	21	ids	X	0	5	ridgelate	1		14072667	958
+timed	21	ids	X	1	0	denseok	4		602417	375
+timed	21	ids	X	1	1	denselate	5		9911708	1125
+timed	21	ids	X	1	2	foldlate	3		8789875	1959
+timed	21	ids	X	1	3	ridgeok	0		599416	583
+timed	21	ids	X	1	4	foldok	2		380209	333
+timed	21	ids	X	1	5	ridgelate	1		12733833	1000
+timed	22	ids	S	0	0	foldok	2		11722375	959
+timed	22	ids	S	0	1	foldlate	3		8458875	833
+timed	22	ids	S	0	2	ridgelate	1		15338959	959
+timed	22	ids	S	0	3	denseok	4		10475625	917
+timed	22	ids	S	0	4	ridgeok	0		14050417	1375
+timed	22	ids	S	0	5	denselate	5		10212792	750
+timed	22	ids	S	1	0	foldok	2		7452000	875
+timed	22	ids	S	1	1	foldlate	3		7436167	625
+timed	22	ids	S	1	2	ridgelate	1		12640500	917
+timed	22	ids	S	1	3	denseok	4		10240041	1375
+timed	22	ids	S	1	4	ridgeok	0		13597917	2958
+timed	22	ids	S	1	5	denselate	5		9858208	709
+timed	22	ids	F	0	0	foldok	2		685000	708
+timed	22	ids	F	0	1	foldlate	3		564041	500
+timed	22	ids	F	0	2	ridgelate	1		738709	708
+timed	22	ids	F	0	3	denseok	4		1007458	7250
+timed	22	ids	F	0	4	ridgeok	0		814875	625
+timed	22	ids	F	0	5	denselate	5		852125	1083
+timed	22	ids	F	1	0	foldok	2		406833	584
+timed	22	ids	F	1	1	foldlate	3		370375	458
+timed	22	ids	F	1	2	ridgelate	1		595834	458
+timed	22	ids	F	1	3	denseok	4		749000	875
+timed	22	ids	F	1	4	ridgeok	0		619959	625
+timed	22	ids	F	1	5	denselate	5		743583	500
+timed	22	ids	X	0	0	foldok	2		682209	500
+timed	22	ids	X	0	1	foldlate	3		11646500	1000
+timed	22	ids	X	0	2	ridgelate	1		14589000	1625
+timed	22	ids	X	0	3	denseok	4		984416	1125
+timed	22	ids	X	0	4	ridgeok	0		656083	750
+timed	22	ids	X	0	5	denselate	5		10276667	417
+timed	22	ids	X	1	0	foldok	2		394958	375
+timed	22	ids	X	1	1	foldlate	3		8494417	1375
+timed	22	ids	X	1	2	ridgelate	1		13035125	2083
+timed	22	ids	X	1	3	denseok	4		664792	917
+timed	22	ids	X	1	4	ridgeok	0		635625	875
+timed	22	ids	X	1	5	denselate	5		10223250	750
+timed	22	ids	V	0	0	foldok	2		11439834	1333
+timed	22	ids	V	0	1	foldlate	3		8076000	1084
+timed	22	ids	V	0	2	ridgelate	1		15165375	875
+timed	22	ids	V	0	3	denseok	4		10346375	1125
+timed	22	ids	V	0	4	ridgeok	0		14227375	792
+timed	22	ids	V	0	5	denselate	5		10179500	667
+timed	22	ids	V	1	0	foldok	2		7253250	666
+timed	22	ids	V	1	1	foldlate	3		7960666	583
+timed	22	ids	V	1	2	ridgelate	1		12819291	1083
+timed	22	ids	V	1	3	denseok	4		10123875	1583
+timed	22	ids	V	1	4	ridgeok	0		13521542	875
+timed	22	ids	V	1	5	denselate	5		9661042	4875
+timed	22	http	V	0	0	foldok	30		13719208	0
+timed	22	http	V	0	1	foldlate	31		10277458	0
+timed	22	http	V	0	2	ridgelate	29		17235709	0
+timed	22	http	V	0	3	denseok	32		14484250	0
+timed	22	http	V	0	4	ridgeok	28		17025583	0
+timed	22	http	V	0	5	denselate	33		14232792	0
+timed	22	http	V	1	0	foldok	30		11391917	0
+timed	22	http	V	1	1	foldlate	31		9170291	0
+timed	22	http	V	1	2	ridgelate	29		16104542	0
+timed	22	http	V	1	3	denseok	32		13729958	0
+timed	22	http	V	1	4	ridgeok	28		17464208	0
+timed	22	http	V	1	5	denselate	33		13546334	0
+timed	22	http	X	0	0	foldok	30		2419000	0
+timed	22	http	X	0	1	foldlate	31		12680125	0
+timed	22	http	X	0	2	ridgelate	29		16623041	0
+timed	22	http	X	0	3	denseok	32		4235375	0
+timed	22	http	X	0	4	ridgeok	28		3056542	0
+timed	22	http	X	0	5	denselate	33		14460083	0
+timed	22	http	X	1	0	foldok	30		1905291	0
+timed	22	http	X	1	1	foldlate	31		10292625	0
+timed	22	http	X	1	2	ridgelate	29		15535209	0
+timed	22	http	X	1	3	denseok	32		3134458	0
+timed	22	http	X	1	4	ridgeok	28		3713166	0
+timed	22	http	X	1	5	denselate	33		12593166	0
+timed	22	http	F	0	0	foldok	30		2756208	0
+timed	22	http	F	0	1	foldlate	31		2065375	0
+timed	22	http	F	0	2	ridgelate	29		3023875	0
+timed	22	http	F	0	3	denseok	32		4413042	0
+timed	22	http	F	0	4	ridgeok	28		2770750	0
+timed	22	http	F	0	5	denselate	33		3082000	0
+timed	22	http	F	1	0	foldok	30		1948834	0
+timed	22	http	F	1	1	foldlate	31		1775542	0
+timed	22	http	F	1	2	ridgelate	29		2910666	0
+timed	22	http	F	1	3	denseok	32		3029959	0
+timed	22	http	F	1	4	ridgeok	28		2496625	0
+timed	22	http	F	1	5	denselate	33		3048958	0
+timed	22	http	S	0	0	foldok	30		15571375	0
+timed	22	http	S	0	1	foldlate	31		10202542	0
+timed	22	http	S	0	2	ridgelate	29		18722375	0
+timed	22	http	S	0	3	denseok	32		13839625	0
+timed	22	http	S	0	4	ridgeok	28		17593542	0
+timed	22	http	S	0	5	denselate	33		14261542	0
+timed	22	http	S	1	0	foldok	30		9833417	0
+timed	22	http	S	1	1	foldlate	31		9306917	0
+timed	22	http	S	1	2	ridgelate	29		16180167	0
+timed	22	http	S	1	3	denseok	32		12643083	0
+timed	22	http	S	1	4	ridgeok	28		14994542	0
+timed	22	http	S	1	5	denselate	33		12901458	0
+timed	23	ids	V	0	0	denselate	5		12259417	750
+timed	23	ids	V	0	1	ridgeok	0		16175416	750
+timed	23	ids	V	0	2	denseok	4		10443583	792
+timed	23	ids	V	0	3	ridgelate	1		13052625	708
+timed	23	ids	V	0	4	foldlate	3		8187625	875
+timed	23	ids	V	0	5	foldok	2		7321541	500
+timed	23	ids	V	1	0	denselate	5		10364125	542
+timed	23	ids	V	1	1	ridgeok	0		13287250	708
+timed	23	ids	V	1	2	denseok	4		9886417	1333
+timed	23	ids	V	1	3	ridgelate	1		12987708	709
+timed	23	ids	V	1	4	foldlate	3		7493416	834
+timed	23	ids	V	1	5	foldok	2		7465125	584
+timed	23	ids	X	0	0	denselate	5		12170250	5708
+timed	23	ids	X	0	1	ridgeok	0		787000	1166
+timed	23	ids	X	0	2	denseok	4		667292	1083
+timed	23	ids	X	0	3	ridgelate	1		14575959	833
+timed	23	ids	X	0	4	foldlate	3		8577959	10875
+timed	23	ids	X	0	5	foldok	2		446042	541
+timed	23	ids	X	1	0	denselate	5		10420583	5208
+timed	23	ids	X	1	1	ridgeok	0		687542	666
+timed	23	ids	X	1	2	denseok	4		633708	1000
+timed	23	ids	X	1	3	ridgelate	1		13774250	625
+timed	23	ids	X	1	4	foldlate	3		7894167	750
+timed	23	ids	X	1	5	foldok	2		414042	667
+timed	23	ids	F	0	0	denselate	5		1423000	542
+timed	23	ids	F	0	1	ridgeok	0		766875	584
+timed	23	ids	F	0	2	denseok	4		787041	1250
+timed	23	ids	F	0	3	ridgelate	1		700416	417
+timed	23	ids	F	0	4	foldlate	3		426208	875
+timed	23	ids	F	0	5	foldok	2		424291	1000
+timed	23	ids	F	1	0	denselate	5		858792	584
+timed	23	ids	F	1	1	ridgeok	0		569125	333
+timed	23	ids	F	1	2	denseok	4		667875	1042
+timed	23	ids	F	1	3	ridgelate	1		648875	417
+timed	23	ids	F	1	4	foldlate	3		335750	791
+timed	23	ids	F	1	5	foldok	2		399125	375
+timed	23	ids	S	0	0	denselate	5		12336625	750
+timed	23	ids	S	0	1	ridgeok	0		17797792	1708
+timed	23	ids	S	0	2	denseok	4		10644292	1542
+timed	23	ids	S	0	3	ridgelate	1		12377875	2875
+timed	23	ids	S	0	4	foldlate	3		8308291	1250
+timed	23	ids	S	0	5	foldok	2		7496750	958
+timed	23	ids	S	1	0	denselate	5		10228375	792
+timed	23	ids	S	1	1	ridgeok	0		12779750	666
+timed	23	ids	S	1	2	denseok	4		9917625	917
+timed	23	ids	S	1	3	ridgelate	1		13415042	667
+timed	23	ids	S	1	4	foldlate	3		7661875	1042
+timed	23	ids	S	1	5	foldok	2		7304125	667
+timed	23	http	S	0	0	denselate	33		15033083	0
+timed	23	http	S	0	1	ridgeok	28		19046958	0
+timed	23	http	S	0	2	denseok	32		13897875	0
+timed	23	http	S	0	3	ridgelate	29		16413792	0
+timed	23	http	S	0	4	foldlate	31		11127208	0
+timed	23	http	S	0	5	foldok	30		9491417	0
+timed	23	http	S	1	0	denselate	33		13641583	0
+timed	23	http	S	1	1	ridgeok	28		15727709	0
+timed	23	http	S	1	2	denseok	32		13936375	0
+timed	23	http	S	1	3	ridgelate	29		15982292	0
+timed	23	http	S	1	4	foldlate	31		10529417	0
+timed	23	http	S	1	5	foldok	30		10145792	0
+timed	23	http	F	0	0	denselate	33		6147666	0
+timed	23	http	F	0	1	ridgeok	28		3763250	0
+timed	23	http	F	0	2	denseok	32		4082167	0
+timed	23	http	F	0	3	ridgelate	29		3024959	0
+timed	23	http	F	0	4	foldlate	31		1941166	0
+timed	23	http	F	0	5	foldok	30		2285666	0
+timed	23	http	F	1	0	denselate	33		3175625	0
+timed	23	http	F	1	1	ridgeok	28		2826917	0
+timed	23	http	F	1	2	denseok	32		3176500	0
+timed	23	http	F	1	3	ridgelate	29		3119584	0
+timed	23	http	F	1	4	foldlate	31		1708333	0
+timed	23	http	F	1	5	foldok	30		1672542	0
+timed	23	http	X	0	0	denselate	33		15796709	0
+timed	23	http	X	0	1	ridgeok	28		3936083	0
+timed	23	http	X	0	2	denseok	32		3824875	0
+timed	23	http	X	0	3	ridgelate	29		20439375	0
+timed	23	http	X	0	4	foldlate	31		9739709	0
+timed	23	http	X	0	5	foldok	30		2105083	0
+timed	23	http	X	1	0	denselate	33		13550917	0
+timed	23	http	X	1	1	ridgeok	28		2619333	0
+timed	23	http	X	1	2	denseok	32		4027583	0
+timed	23	http	X	1	3	ridgelate	29		16216166	0
+timed	23	http	X	1	4	foldlate	31		10488125	0
+timed	23	http	X	1	5	foldok	30		2085958	0
+timed	23	http	V	0	0	denselate	33		15093250	0
+timed	23	http	V	0	1	ridgeok	28		19939416	0
+timed	23	http	V	0	2	denseok	32		13976375	0
+timed	23	http	V	0	3	ridgelate	29		17260958	0
+timed	23	http	V	0	4	foldlate	31		10385792	0
+timed	23	http	V	0	5	foldok	30		10396125	0
+timed	23	http	V	1	0	denselate	33		13659542	0
+timed	23	http	V	1	1	ridgeok	28		17957417	0
+timed	23	http	V	1	2	denseok	32		14526791	0
+timed	23	http	V	1	3	ridgelate	29		16586583	0
+timed	23	http	V	1	4	foldlate	31		9454250	0
+timed	23	http	V	1	5	foldok	30		9955791	0

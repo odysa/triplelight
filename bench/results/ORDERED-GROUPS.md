@@ -171,3 +171,18 @@ initial Apache Jena cancellations and the retries that completed all
 640 reference checks. The [replay](ordered-pages-words-01/METHOD.md)
 covers 128,000 timed calls and 12,800 diagnostics. Both changes remain
 experimental.
+
+## What if a hidden order key changes the sequence?
+
+The [order and recovery study](ordered-groups-05/README.md) first
+checks the pairs reached by the join. On three cases with safe order
+the check saves 5.13% to 5.75% in Rust compared with packed sorting.
+HTTP takes 2.77% to 11.06% longer. A crossing discovered late costs up
+to 17.76 times as much as packed sorting across the four estimates.
+
+On a second graph, retaining the matched pairs avoids the expensive
+restart. Packing them directly as weighted keys is at least as fast on
+the four primary estimates. This experiment reduces pushes by 53.28%
+on six cases while repeated HTTP takes 0.39% more time than the
+unweighted control. Both studies preserve all losses and diagnostic
+calls. Neither changes the default.

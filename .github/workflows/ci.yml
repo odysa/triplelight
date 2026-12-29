@@ -737,6 +737,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Replay order checks, weighted packing and recovery after crossings
+        working-directory: bench/results/ordered-groups-05
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Replay transfer of reachability words into ordered pages
         working-directory: bench/results/ordered-pages-words-01
         run: |

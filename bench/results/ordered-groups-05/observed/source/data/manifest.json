@@ -1,0 +1,24 @@
+{
+  "body_bytes": 18386812,
+  "cases": 36,
+  "categories": {
+    "admit": 12,
+    "capacity": 1,
+    "cross": 11,
+    "exposed": 1,
+    "page": 7,
+    "visible": 4
+  },
+  "diagnostics_sha256": "10dc4ca0e1845ae550bb5d93193bcdf1b1fab98236a378a1c188a9f5587730ec",
+  "expected_sha256": "25c38215b5119fc91cefcc00d4a0457a8fd750c0eafb5077e67aaad61863b696",
+  "graph_bytes": 1288093,
+  "graph_sha256": "ae97eee3bb4512ad934b36bb1cf0c79da49fde07dd7cc4633c732e7da1d55646",
+  "requests_sha256": "1d5f638e71d84e9a16a3ff5edb8eef1df0bc2ea881d04a947439260871371732",
+  "rows": 140370,
+  "scale": "observed",
+  "timed_body_bytes": 11771472,
+  "timed_cases": 6,
+  "timed_rows": 89856,
+  "timed_sha256": "98651526aaa7921cf10e1669b81bf92f6e7d8afbc3efbf4591677fccfab5e762",
+  "triples": 25047
+}
