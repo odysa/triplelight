@@ -1,0 +1,41 @@
+{
+  "action_losses": 13397,
+  "answers": 12,
+  "block_losses": 8917,
+  "capacity": 4,
+  "comparison": 28,
+  "complete_graph_export": true,
+  "cpu_after_pct": [
+    100.0,
+    79.6
+  ],
+  "cpu_before_pct": [
+    100.0,
+    77.0
+  ],
+  "diagnostic_calls": 240,
+  "diagnostic_sessions": 10,
+  "dispatch_failures": 0,
+  "format": "ordered-bands-v1",
+  "marker_errors": 0,
+  "missing_calls": 0,
+  "ordered_jena_cases": 12,
+  "pins": {
+    "diagnostic": "e2bd4908dd10808a2eae906ea9ad13199912702411de83ee328c79f01440f559",
+    "plan": "ae8167298a5c52312939728d235f9bcebd73338e6e384b9d46873025b7981460",
+    "timed": "3d2e2213565b63df994cc112d8f63e8f9281aed9028964d8caa91cafc9a532f8"
+  },
+  "query_failures": 0,
+  "scatter": 16,
+  "sham_marker_differences": 0,
+  "shared_boot": true,
+  "shared_build": true,
+  "shared_store": true,
+  "store_bytes": 680486,
+  "timed_body_bytes": 28230310800,
+  "timed_calls": 14400,
+  "timed_rows": 215492400,
+  "timed_sessions": 600,
+  "timeouts": 0,
+  "triples": 73976
+}

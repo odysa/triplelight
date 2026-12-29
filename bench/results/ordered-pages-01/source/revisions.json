@@ -1,0 +1,57 @@
+{
+  "commit": "a32935266b2dd45a19705d61f82cba5309238ea2",
+  "helpers": {
+    "bench/vldb/passes.rs": "3d439571ee89683908fbdf5a49b679b417b483c442665da3b1f6e815bbab05d4",
+    "examples/embedded_bench.rs": "4095f61f0f0ddd0fd4a494892c376c222b2f831c5c01309486512adccdd666ff"
+  },
+  "history/intake01.patch.gz": {
+    "bytes": 116665,
+    "count": 613,
+    "files": {
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project.rs": "6ba3890e38c5686b84f0824f4ab9ec67eae625ecbffc901eb539673019bd15c5",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs": "b22428db10086e049bbca660c3ddf1d84fb76f59fed5cdc6cd5269502968d8fe",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs": "322bef7865fc2c8261a51545a418704fed8de68f7d5bb5da2ebe2f69769d6aa6",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask/page.rs": "e8cbdd5efb763acc57a8808dbfc13b01b02e0d83c3ef1b0b8cb03cdd4bc71a19",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs": "40c9cb7d04a251c42cb1af6884c500edb57ec3c215b9c87b3c981b9dffd364a8",
+      "crates/triplelight-exec/src/sequence/ordered.rs": "57de96d44d8007ef0f0b2392f9dd494e9b7f7f9675f87e35ca593f77cdb31cd4",
+      "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs": "f7989ed662983bdc0305952bc34f6cfd31ba1d14900943d8c53ea50ff4ca92ff"
+    },
+    "patch": "7ff99269ab009c95843511cac337b6d4dbd5055b0ed21db3e31f7eb96d5bf69a",
+    "source": "48d96c0ef5da3b2f023af6b81063bf7c67d6eca31994e9bd27c5282d04c13104",
+    "tree": "07a7034877c7458edd159a862912ccc1b393052d"
+  },
+  "history/intake02.patch.gz": {
+    "bytes": 116750,
+    "count": 613,
+    "files": {
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project.rs": "6ba3890e38c5686b84f0824f4ab9ec67eae625ecbffc901eb539673019bd15c5",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs": "b22428db10086e049bbca660c3ddf1d84fb76f59fed5cdc6cd5269502968d8fe",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs": "322bef7865fc2c8261a51545a418704fed8de68f7d5bb5da2ebe2f69769d6aa6",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask/page.rs": "e8cbdd5efb763acc57a8808dbfc13b01b02e0d83c3ef1b0b8cb03cdd4bc71a19",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs": "e5f2af75d3db4ec669e887e26bf6132e7219b41feb84c8d45d899df5521f3b04",
+      "crates/triplelight-exec/src/sequence/ordered.rs": "57de96d44d8007ef0f0b2392f9dd494e9b7f7f9675f87e35ca593f77cdb31cd4",
+      "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs": "f7989ed662983bdc0305952bc34f6cfd31ba1d14900943d8c53ea50ff4ca92ff"
+    },
+    "patch": "8db475f01e1018da93915a2b21953d556447dbd6d57390fc89bec8a7993aa723",
+    "source": "5ad5e197661db763e409724523da341c7df09b1b68c7206c466ce3ab3ba4615c",
+    "tree": "f4d9ca55f8e5cd5b9ee939e177490951b8b19836"
+  },
+  "rank-pages.patch.gz": {
+    "bytes": 117227,
+    "count": 613,
+    "files": {
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project.rs": "6ba3890e38c5686b84f0824f4ab9ec67eae625ecbffc901eb539673019bd15c5",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs": "5c990af4e06dfd1e20fcba18b862c69ef3c78bab2e5767419737d9338cd0ff18",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs": "f51ac02974264f6933628e7873b5a5e53f31e99ca94bbd055743d17c5a789e46",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask/page.rs": "a1b5e55efe68987b8b70cd83fae54bbdb032402b2f1f5f7f8c03bd57a337794d",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs": "45bba2d83bd414e60bb9a9e2f55080309e44c8d3718b26e4d490e71904c3adf3",
+      "crates/triplelight-exec/src/sequence/ordered.rs": "57de96d44d8007ef0f0b2392f9dd494e9b7f7f9675f87e35ca593f77cdb31cd4",
+      "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs": "f7989ed662983bdc0305952bc34f6cfd31ba1d14900943d8c53ea50ff4ca92ff"
+    },
+    "patch": "3e17d83ff8c5e559b3a96e38f98f6fde769ce010a273b7896699f5543aa42976",
+    "source": "d4d3315e38f6a952d1f92543bec2aa905241165a429187f143b9ced1119f5c83",
+    "tree": "b4b269f9409fd2d58715c234fe8b7dea38f7fe9d"
+  },
+  "source": "010c3b7d58d8e8a446a8cfc7b369e5eb8f803ad71f13395ef7faf239ed2d4d17",
+  "tree": "3a5ba839e708ac9701dbf78977c2f8cae34792a5"
+}

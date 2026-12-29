@@ -1,0 +1,45 @@
+{
+  "commit": "f81b2a0388d8c4965bda80ebb66141f4fbb8d17a",
+  "tree": "f4d6a85ea4bc38643b013dc68a36c1ef1a2dfd2a",
+  "source": "010c3b7d58d8e8a446a8cfc7b369e5eb8f803ad71f13395ef7faf239ed2d4d17",
+  "helpers": {
+    "bench/vldb/passes.rs": "3d439571ee89683908fbdf5a49b679b417b483c442665da3b1f6e815bbab05d4",
+    "examples/embedded_bench.rs": "4095f61f0f0ddd0fd4a494892c376c222b2f831c5c01309486512adccdd666ff"
+  },
+  "history/first.patch.gz": {
+    "tree": "b047f7304484db9cd8d874f84047a27d418f0bde",
+    "source": "6db58fdea3aa40b0e187415992b0eb4cabcfff2ba1576428d6ac637ef24d2ee8",
+    "files": {
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project.rs": "6ba3890e38c5686b84f0824f4ab9ec67eae625ecbffc901eb539673019bd15c5",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs": "f7a2ff9b4c885ef77801480f3f4d71ce66c80337196211c6f77400d7e25453b1",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs": "3fee61c0870ffca467494cb0ae2b93622a81abea05f81ba7e4476365494b946d",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs": "5358e4c72d0250d3bff2bb1a68176f314a19c12676fbf8b4cc5108ac76f3e5b2",
+      "crates/triplelight-exec/src/sequence/ordered.rs": "f56113a38eb92a262525dd27b1bd557430255e13883129e1091862e7525d49c9",
+      "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs": "4d4f45ad6d614387f264a9c28095de9cfb1b01cc2cb1cf78b624cac9eefa3b6a"
+    },
+    "patch": "a7d7ba914de93547fb8dadc6104f568cffb0f10fa353c4d47666c2fdecd94bbc",
+    "bytes": 85897
+  },
+  "bands.patch.gz": {
+    "tree": "5fd19d11f55a9dfdaaf3664d939852829b8bbb7e",
+    "source": "820985381ec4b28083853dfeb2c59b39c21542928d1bdb21955c075c3b27426f",
+    "files": {
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project.rs": "6ba3890e38c5686b84f0824f4ab9ec67eae625ecbffc901eb539673019bd15c5",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs": "f7a2ff9b4c885ef77801480f3f4d71ce66c80337196211c6f77400d7e25453b1",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs": "1e699d461fceb889461b3cf11a0bf5f48356ff4838049682ee8eeaa63c4c8799",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs": "5358e4c72d0250d3bff2bb1a68176f314a19c12676fbf8b4cc5108ac76f3e5b2",
+      "crates/triplelight-exec/src/sequence/ordered.rs": "f56113a38eb92a262525dd27b1bd557430255e13883129e1091862e7525d49c9",
+      "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs": "4d4f45ad6d614387f264a9c28095de9cfb1b01cc2cb1cf78b624cac9eefa3b6a"
+    },
+    "patch": "f232524f97fbf311bad4d60c51fdb7655b2d38b85f42094d0b5a2c3636627660",
+    "bytes": 85918
+  },
+  "guarded_source": "d50d6dbe60138a683aa094c9d18c912db45c33bc0508e15cb09034f69f550da7",
+  "changed_from_guarded": [
+    "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs",
+    "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs",
+    "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs",
+    "crates/triplelight-exec/src/sequence/ordered.rs",
+    "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs"
+  ]
+}

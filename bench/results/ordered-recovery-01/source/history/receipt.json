@@ -1,0 +1,39 @@
+{
+  "binary": {
+    "embedded_bench": "d853c2240b50ff231da7e96a5b29059db7f1c6f03b411b5863be97b673ec66f0",
+    "triplelight": "d95f8d52a310712ac85e3712ccb440c26dcaf9ef3bdf14ccefa5ed1c3055eadd"
+  },
+  "command_sha256": "cb5859367488192567d2cc54454faf2ec68a552d7c5d2a5ea7f175ff8d7902b8",
+  "kit": {
+    "README.md": "4664be8945d06ce22c672b1e0039f2b12164f502a903fd97b842cd39ae676495",
+    "SHA256SUMS": "e3039d0683c1d51c4519754b12605dab4c7f1a2b2945c6d06c6249d939655f72",
+    "arq.py": "e672bcea570318b691af7b9d12c27fd05b08dd11d72fe7f87176d04e386445b1",
+    "arq.sh": "fe6910ec92b2de18a17d13e6466dae962a0e0de64e40eadf4bca443bd7362535",
+    "grade.py": "e1cd6993e948b6421d4fa71cac65df350f50d88ad8a0e879a37c93f127236f5d",
+    "intent.json": "d070ec5823b9bff4363741715f297173f6dcd46b0bc51bf437f6149377111cbf",
+    "panel.py": "7fb7a0e416715f90b5e47330a2f6b9fec83111d5b081281a6da7cab520158c0a",
+    "reference.py": "288fdf86eccc1b3059cf83677c1217d4261fe5dc590e5205bfefd83a2e221a17",
+    "run.sh": "56544684ecff8b0929cc4077a050243866965f33e3ada137604063f67f10aeea",
+    "scores.py": "b57aa117fc1ea50879039a00239f3c3f9a5193b756711e1debf40c632be1bec6",
+    "tests.py": "fb5b6f7cdf782e7d2362b5fda3e5631dec9d651852d3a9fe0d5843b6c022034e",
+    "trial.py": "b5eddb256528f867ae0c4b9d1a4d61e78d05e135e724bb703425a15de56d0299"
+  },
+  "pins": {
+    "diagnostic": "7faeaefa40abdb4f67fcfdae36e51a522bcb1111d6e723e5e9dede7c3660dc82",
+    "plan": "207abaf61cb23123f5992a3d63793f048b1f62691d02dfb0f8ed7c4efbb281e5",
+    "report": "6d1997cfb5a87e1af0dbe69aed97ca44b9960a97b6816000519b479ad4038748",
+    "timed": "17bd8dc151d30a842c933807bebcb01b2b50bc513e9a1bb67c9906f98b8e8b07"
+  },
+  "plan": {
+    "bin/embedded_bench": "d853c2240b50ff231da7e96a5b29059db7f1c6f03b411b5863be97b673ec66f0",
+    "bin/triplelight": "d95f8d52a310712ac85e3712ccb440c26dcaf9ef3bdf14ccefa5ed1c3055eadd",
+    "binding.json": "4644bec03164b6a77dea5b31ee169114170bb144551ff943335ab26d05cf5dc6",
+    "build.log": "8bb18e298aedb08a338be22c472dc753feee5bb3afe688427b412db96cdfa96c",
+    "errors.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "intent.json": "d070ec5823b9bff4363741715f297173f6dcd46b0bc51bf437f6149377111cbf",
+    "source.zip": "02f354834c45a78d2c80f067c985bd7be8c5a9ac61c6749ba071f72e5dc94093",
+    "sources.json": "39ee0b111390ceaa2953e7e723f34f41d11a0772613680ee96369350998e8367"
+  },
+  "source": "a5212af797b8097f63066fa6e9b0a007bec42067774f1a9faa409d33f1359c77",
+  "study": "rank-recovery-339-v1"
+}

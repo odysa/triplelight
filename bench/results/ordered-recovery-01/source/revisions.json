@@ -1,0 +1,29 @@
+{
+  "commit": "a32935266b2dd45a19705d61f82cba5309238ea2",
+  "helpers": {
+    "bench/vldb/passes.rs": "3d439571ee89683908fbdf5a49b679b417b483c442665da3b1f6e815bbab05d4",
+    "examples/embedded_bench.rs": "4095f61f0f0ddd0fd4a494892c376c222b2f831c5c01309486512adccdd666ff"
+  },
+  "recovery.patch.gz": {
+    "bytes": 136399,
+    "count": 614,
+    "files": {
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project.rs": "6ba3890e38c5686b84f0824f4ab9ec67eae625ecbffc901eb539673019bd15c5",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs": "42ae7e8bcec8b5c716c53eb7c8116eaae1260e62a14a0ac7901d8e69da57d4fe",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs": "0034c70ce98c1ed54669397f0d42245074e8179b4c32c90b5d9d89f9ced783ae",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask/page.rs": "472b49d4b9cd1dc6197593973cea51104333b9d9613f90fb3cd39e8b8bac12c4",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask/page/recover.rs": "81cd66c586c3bf5eb5e476c5f380652852e3d2b90873f5401fa7a453a8a9d09b",
+      "crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs": "a709f1bb2eb93c498427c596d96ac4a7cd495be42945c078c14fb7811f2100d7",
+      "crates/triplelight-exec/src/sequence/ordered.rs": "e4de4825aa5c6fd0194196741b034802e373bc88e058665b67deffd9a2711eae",
+      "crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs": "fe8a94ea3176ea8c77ec672ffd33d95a321b9b0eec122f358be8226b7f9c011f"
+    },
+    "patch": "b8aebd825945bb6c503ca01c94ff01b3d877140ddfa46fa2faec5ac3c26adf6f",
+    "source": "a5212af797b8097f63066fa6e9b0a007bec42067774f1a9faa409d33f1359c77",
+    "tree": "2a458a7a232414eb62ddea3db292ab7d81fa30ab"
+  },
+  "source": "010c3b7d58d8e8a446a8cfc7b369e5eb8f803ad71f13395ef7faf239ed2d4d17",
+  "test_fixture": {
+    "bench/results/runtime-accounting/stream/scope-plan.tsv": "54fa31f7c138d3e8c1e87dcee2b0ddec6c07169b3fc2028b0aef12f5103c0fa6"
+  },
+  "tree": "3a5ba839e708ac9701dbf78977c2f8cae34792a5"
+}

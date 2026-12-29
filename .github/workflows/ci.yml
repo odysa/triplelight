@@ -402,6 +402,9 @@ jobs:
           cd bench/results/shared-scan-rentals-01
           sha256sum -c SHA256SUMS
           bash replay.sh
+      - name: Check ordered bands, rank pages and grouping when a mask fills
+        working-directory: bench/results/ordered-recovery-01
+        run: bash verify.sh
       - name: Replay ordered dependency reviews and check reported regressions
         run: |
           cd bench/results
