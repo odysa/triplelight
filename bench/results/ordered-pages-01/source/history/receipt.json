@@ -1,0 +1,37 @@
+{
+  "binary": {
+    "embedded_bench": "f858f2fa70daaafa160c629b0c31146bbf0ed416c180866b4c2ef7352f9b4e17",
+    "triplelight": "733a415666866aa21996d092e05b7dcf965b2908d19aa648d7eb1b2097394c42"
+  },
+  "command_sha256": "cb5859367488192567d2cc54454faf2ec68a552d7c5d2a5ea7f175ff8d7902b8",
+  "kit": {
+    "README.md": "c41eb750b80e6ac7e31e0ee091d4388d49c929c247b0781101b1ddd44dec5461",
+    "SHA256SUMS": "c630030eb578b55841afb3f7893801dee3f1be82c9edf92056ffc13693de9582",
+    "grade.py": "d89f44d0b2ed93932543a44f4e90cce1cd47322017554212e1c6239cb14dac34",
+    "intent.json": "80b2d794ffa90d3fd2ab8215b8e2320a1276d926205565f05e6644369853bd3c",
+    "panel.py": "ec3c787cd364a4a19b05a4cd22ed7d226600860fa99082763a63807e54520f0c",
+    "reference.py": "9de0c850d553a98f436a09f718b04d0e0a97880d692d5ccaa2d4fd0081377a2e",
+    "run.sh": "76435547c8e1036b3495e7bbbb9ab83daff2e8c9f977f917135d4192bf7cc7ae",
+    "scores.py": "aec90f7e090ef8793b59f1afb1625cbd19766f5d5c8fca017734eb2f53f273f8",
+    "tests.py": "3f1b3a3810ebf98491c3030fd269a88726e016b62924c0f48c873a27570d221a",
+    "trial.py": "6888e943853d002f22b96b6360119da70f4f72745f6b25a1b548afc340d8c838"
+  },
+  "pins": {
+    "diagnostic": "04a88b78480745cf23bb4a540f8ca47ee5bb30dbdfa01a04a1b63b5ba5fd773f",
+    "plan": "a81c816e9344c7ac03d2cd75a03bb97fcd38a54ad4bd6816cb8a22b910df10ab",
+    "report": "a3de2f59e5d2df5dd272ebad60cdd8bc203df22d91cabbd86a09d5c0e1ed3dc8",
+    "timed": "76e64d9a4d67d1bfecc2becc47c01ed114df16cbe82e35cd5ffb61cbb4bc64b7"
+  },
+  "plan": {
+    "bin/embedded_bench": "f858f2fa70daaafa160c629b0c31146bbf0ed416c180866b4c2ef7352f9b4e17",
+    "bin/triplelight": "733a415666866aa21996d092e05b7dcf965b2908d19aa648d7eb1b2097394c42",
+    "binding.json": "7845a8bd93470100ede33c592adab23f030582ab2fe80e8d9091619d2cda73c2",
+    "build.log": "206d85936484e03b107edef460dbd98ffa76a54704b680730870e0d2fb5f500e",
+    "errors.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "intent.json": "80b2d794ffa90d3fd2ab8215b8e2320a1276d926205565f05e6644369853bd3c",
+    "source.zip": "fbd1adbe92797aedd84b1ef9e3edadce0f4f110b1c03b09ad0185e68514a2396",
+    "sources.json": "a02201e7bb554d4e612ce0ec20249aa6aa57504b3e884a0f3e49fe1270205339"
+  },
+  "source": "d4d3315e38f6a952d1f92543bec2aa905241165a429187f143b9ced1119f5c83",
+  "study": "rankpages-338-v1"
+}

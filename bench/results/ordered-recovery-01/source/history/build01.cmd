@@ -1,0 +1,1 @@
+CARGO_TARGET_DIR="$R/target" CARGO_BUILD_JOBS=3 CARGO_NET_OFFLINE=true CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2 RAYON_NUM_THREADS=1 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 cargo +1.100.0 build --release --locked --features server --bin triplelight --example embedded_bench

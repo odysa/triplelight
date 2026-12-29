@@ -1,0 +1,107 @@
+{
+  "binary": {
+    "embedded_bench": "5019a76c2e1732c4e19f91ed6f37654c404abc9dd25dd604597f585de0002a96",
+    "triplelight": "7f857069ebc91db04d040dec305007f1be5e756f9054aef785081b66e6aaca8f"
+  },
+  "normalized_rows": {
+    "calls": "462e92fdeb80ef994c01bdf8df0ef06e37103dbb47e3bfade9a1e0a53a95d3f8",
+    "markers": "0b7ea4fbda706f86b499a1d0bd300da444ad9763cbe6495c9d137dd2ca93e55a",
+    "receipts": "5beed6bdb6848ef7e7ef44bf981955645f9d558c3b29955447aac8cd8851e715",
+    "references": "7dc2c4a4d43345d27895c77607ec07e83453a1eea3c93b4157c3010ff7874e9d",
+    "sessions": "661a1f1d207160d5dc6bcfa6709947f6e322adfcb86ebabb683b1ff4fb7e7616"
+  },
+  "original_driver": {
+    "README.md": "a42f09d436afe21a16ee44967e7ca8494d90f95292b73ec6c3d924a9e87bcc04",
+    "grade.py": "f98e3e6790383ab0208bcbabeaab36003590789fe72dd15c0712a749d4667c60",
+    "intent.json": "d30f495a15d81aa3ea7354785ceec772ea8a7058df26471d808c3c68214116fc",
+    "panel.py": "d0e7aadd5fffa715936807431f8bd0f37aec90425c4f0c3eecb3a6b012ca1a4b",
+    "scores.py": "2e02ccd212ce33f94091a3338faedfa8dc881ce3607377879051173facafd497",
+    "test.py": "330350b1c5eb65657f8506e89047ed8c63d52a736b26ac1044e49489e37d2448",
+    "trial.py": "4b6932961e583e6126bdbfc1f11363480f463e1ab76d15ac2e7367cb3a25dedc"
+  },
+  "phases": {
+    "diagnostic": "e2bd4908dd10808a2eae906ea9ad13199912702411de83ee328c79f01440f559",
+    "plan": "ae8167298a5c52312939728d235f9bcebd73338e6e384b9d46873025b7981460",
+    "report": "6b044738f66bf1a210482928dba4e102ba2cda7dd24b15dbe8f49ef216c2ca25",
+    "timed": "3d2e2213565b63df994cc112d8f63e8f9281aed9028964d8caa91cafc9a532f8"
+  },
+  "recorded": {
+    "all_contrast_losses": 13397,
+    "body_bytes": 28230310800,
+    "diagnostic_capacity_D": 4,
+    "diagnostic_comparison_order_D": 28,
+    "diagnostic_responses": 240,
+    "diagnostic_scatter": 16,
+    "responses": 14400,
+    "rows": 215492400,
+    "sham_packed_counter_differences": 0,
+    "slower_block_totals": 8917,
+    "workers": 600
+  },
+  "report": {
+    "actions": {
+      "rows": 28800,
+      "sha256": "4b6786268ccbb8f2d40b9208b4b78320f1712f75d89ddccd4f25ea27a85b8b80"
+    },
+    "block_losses": {
+      "rows": 8917,
+      "sha256": "13ab739fd2e89ca221ff1cb6d51dd18aa8230dd82a539a6c7170a81c7ef7b4d8"
+    },
+    "blocks": {
+      "rows": 21600,
+      "sha256": "e2298bc73f1b9492f5c23fe07a59892de4b50bf4a94ba4d778c33285b35b0c34"
+    },
+    "calibration": {
+      "rows": 252,
+      "sha256": "32d6933468676ff4e29d2bd59304d79f3848c929d36e9bbe9c5acb3fb86b2301"
+    },
+    "diagnostic": {
+      "rows": 240,
+      "sha256": "8442e07e5d1bb194162bc50c9da029c9f7ccbdd109c18e3d6d222eb3fb22fc87"
+    },
+    "diagnostic_workers": {
+      "rows": 10,
+      "sha256": "62cdf227796bfd2c0cdcb40b355e3802fc2201bf1a2d49db2308f61cea5e5beb"
+    },
+    "interaction": {
+      "rows": 280,
+      "sha256": "382390237d945b9e8a0677cc67867200d1c4b6dccc596b249f65e7bcdc061023"
+    },
+    "key_latency": {
+      "rows": 240,
+      "sha256": "20836ce27aca4e2787f931d4ab2c38d2b461cdad568ff2f91ad2aacca4960a24"
+    },
+    "keys": {
+      "rows": 480,
+      "sha256": "f6085754773a6fff9648d0f8f47651723ad9eb846e267e690c9b4b4b19b591f8"
+    },
+    "latency": {
+      "rows": 180,
+      "sha256": "3bfafc224091041763f6e915b741dab5cc2b990270d6c41ca7b19ca4dbfb00cd"
+    },
+    "losses": {
+      "rows": 13397,
+      "sha256": "259022afdc3487228a5b28a2fc1bc4d5008b37509cdfea1f9fc957991013b1b5"
+    },
+    "ratios": {
+      "rows": 360,
+      "sha256": "521b95348d22db3ea3e8288eb24074096473bb7d501f28df87be34c3afee93b8"
+    },
+    "routes": {
+      "rows": 112,
+      "sha256": "45e9bfea765ddc78bebb1a7ec4a563d6ee43abbac46f14ece57d9a69e5675eac"
+    },
+    "timed": {
+      "rows": 14400,
+      "sha256": "aa48cba8f35a7b93922b7043d5715034b2248fe9d2cc51495b2aad644c02d318"
+    },
+    "worker_ratios": {
+      "rows": 20,
+      "sha256": "ce693ed56afb039fee734a533152fd56c5cc03f84bffaf7083f1f0ca0585ef39"
+    },
+    "workers": {
+      "rows": 600,
+      "sha256": "5da13543d946930decc420dc3f506f8c07477930777e9901a51ae1958c6b1fcd"
+    }
+  }
+}

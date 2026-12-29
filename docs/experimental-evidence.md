@@ -360,6 +360,12 @@ checks are separate from the earlier timings. Neither mode changes the default.
 
 ## Reachability and grouped counts
 
+- [When an ordered page exceeds one word](../bench/results/ordered-recovery-01/README.md)
+  follows three trials from sorting tied prefixes to indexing endpoint
+  groups. On twelve deliberately wide pages, median first-pass HTTP
+  time dropped from 28.04 to 1.28 ms. All 164 slower comparisons against
+  the earlier rank selector were narrow pages. Two launches of identical
+  code differed by 18.96% at first-pass HTTP p99.
 - [How much randomness does a plan need?](../bench/results/crj-price-lattice-01/README.md)
   uses a chain of minimum cuts to certify the smallest uniform draw in
   all 20 archived games. In the meeting game for query 143, three plans
