@@ -1,0 +1,26 @@
+memo width, projected rows, rows calling on pass three, latest call pass
+1 2 0 1
+2 9 0 1
+3 34 0 2
+4 125 0 2
+5 461 2 3
+6 1715 15 3
+7 6434 72 3
+8 24309 284 3
+all projections 33089
+early eviction 5816
+full 502
+late 1376
+ordinary without swap of x 25395
+tiny CLOCK pairs 38800
+policy, bound witnesses, family checks, worked and pass-count examples
+CLOCK 713 560 27
+FIFO 713 560 27
+LRU 713 560 27
+memo width, (1), (1,1), (1,2), sixteen ones, minimum one
+3 0 1 1 1 1
+5 0 1 2 2 2
+8 0 1 2 2 2
+10 0 1 2 3 3
+18 0 1 2 5 5
+22 0 1 2 5 6

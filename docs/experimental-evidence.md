@@ -539,6 +539,30 @@ sidecar and do not change the production planner.
 
 ## Skipping PSO blocks during merge joins
 
+### When can one omission cost several later misses?
+
+A filter can leave a block out of a scan, then send more work to a
+downstream cache. Two results separate the effects of capacity and
+routing. Both start cold with a serial scan of distinct blocks. A fixed
+ordered subset of the full scan is then read repeatedly.
+
+- [Changing memo width](../bench/results/merge-cache-width-01/README.md)
+  gives the exact maximum net loss in a two-level model. With 16 one-slot
+  shards the worst loss rises from two shared misses at width eight to
+  five at width 18. A single omission contributes at most two net misses
+  in this two-level model.
+- [Changing routes](../bench/results/merge-cache-routing-01/README.md)
+  explains why the same intuition can fail deeper in a hierarchy. If
+  downstream partitions only split, a saved read pays for any later miss
+  at each stable cache. The route test also handles partitions that merge.
+  With unrestricted supplies of distinct keys, the first unsafe merge
+  into a cache of capacity q admits q + 1 extra target misses on one
+  pass after a single omission.
+
+The model counts misses at a specified cache. Concurrent traffic,
+pre-existing contents, repeated keys in the first scan and wall-clock
+latency need separate evidence.
+
 ### Can two more MiB change the cost of a skipped read?
 
 - [Three cache sizes](../bench/results/merge-capacity-01/README.md)
