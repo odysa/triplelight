@@ -1,0 +1,36 @@
+{
+  "constants": {
+    "rank_coefficient": 741,
+    "total_error_coefficient": "27617/32768"
+  },
+  "flow": {
+    "band_bounds": 5600,
+    "cover_rows_before_pricing": 6745,
+    "networks_before_pricing": 136,
+    "optimal_covers": 2330,
+    "payment_comparisons": 7715,
+    "positive_band_pairs": 2292,
+    "scalar_prices": 1068,
+    "selected_cap_budgets": 30934
+  },
+  "holes": {
+    "completed_covers": 9168,
+    "shrunk_covers": 4911
+  },
+  "knots": {
+    "central_caps": 280,
+    "pointwise_tangents": 10160,
+    "positive_intervals": 2726,
+    "rare_row_gap_minus_allowance": 2,
+    "repeated_knots": 290,
+    "strict_inflations": 516,
+    "weighted_caps": 2540
+  },
+  "relative": {
+    "moment_laws": 576,
+    "positive_selected_excesses": 640,
+    "raw_quadrature": "5",
+    "scalar_tests": 5760,
+    "target_upper_bound": "17/6"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "counterexample_23_vertices": {
+    "minimal_covers": [
+      [
+        21,
+        36
+      ],
+      [
+        27,
+        28
+      ],
+      [
+        40,
+        40
+      ]
+    ],
+    "ratios_at_2_3_4_slots": [
+      "8/7",
+      "25/21",
+      "8/7"
+    ]
+  },
+  "formula_checks": {
+    "conflict_clauses": 4510,
+    "legal_slot_allocations": 15378,
+    "marginals": 1418,
+    "nested_cap_costs": 2190,
+    "price_checks": 1593,
+    "separated_games": 189,
+    "tested_endpoints": 840,
+    "tight_conflict_draws": 2368,
+    "uniform_laws_missing_one_split": 35
+  },
+  "missing_delay_counterexample": {
+    "required": 17,
+    "vertices_scanned_before_crossing": 1
+  },
+  "one_switch_g_1": [
+    {
+      "all_true": false,
+      "certified_lower_bound_V1_over_V": "201326592/139497785",
+      "requests": 11,
+      "scale": 8192,
+      "selection_covers": 1538,
+      "vertices": 10951,
+      "width": 10,
+      "xi": "213/8192"
+    },
+    {
+      "all_true": true,
+      "certified_lower_bound_V1_over_V": "12582912/10833233",
+      "requests": 11,
+      "scale": 8192,
+      "selection_covers": 1538,
+      "vertices": 10989,
+      "width": 10,
+      "xi": "375/2048"
+    }
+  ],
+  "tie_failure_reproduced": true,
+  "two_group_topology_only": [
+    {
+      "all_true": false,
+      "requests": 12,
+      "scale": 16,
+      "selection_covers": 40,
+      "vertices": 92,
+      "width": 4
+    },
+    {
+      "all_true": true,
+      "requests": 12,
+      "scale": 16,
+      "selection_covers": 40,
+      "vertices": 112,
+      "width": 4
+    }
+  ]
+}
