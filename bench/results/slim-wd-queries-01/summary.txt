@@ -1,0 +1,20 @@
+Derived COUNT influence across eight API, start and pass combinations
+Six blocks per combination and 280 statements give 13,440 calls per arm.
+S is stock V5. O is the compact reader and image. Times are integer request ns.
+
+Subset                          S                 O               O − S
+All 280             108,424,408,488   115,400,377,985       6,975,969,497
+Local label 165     102,815,388,361   109,784,736,710       6,969,348,349
+Other 279             5,609,020,127     5,615,641,275           6,621,148
+
+Label 165 has the largest positive delta, 6969348349 ns across 48 calls
+per arm. It accounts for 99.905% of the net increase.
+The recorded exposure 'none' means no written direct predicate–object pattern.
+This pooled decomposition combines different API clocks for influence analysis.
+The chart instead gives each of six paired block ratios equal weight per cell.
+
+Replay from the results directory with Python 3.12 or 3.14
+python3.12 -IBS -Werror overview.py --check
+python3.12 -IBS -Werror overview.py > regenerated.svg
+python3.12 -IBS -Werror overview.py --summary > regenerated.txt
+cmp overview.svg regenerated.svg && cmp summary.txt regenerated.txt

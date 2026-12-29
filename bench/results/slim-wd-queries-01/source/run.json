@@ -1,0 +1,111 @@
+{
+  "controls": {
+    "cache_mib": 1024,
+    "http_limit_mib": 32,
+    "ready_timeout": 320,
+    "request_timeout": 62,
+    "threads": 4,
+    "worker_timeout": 900
+  },
+  "diagnostic": {
+    "final": "7508b9babea75c8c5199893399ef2817ee0500ae7ce95f32a5efc19f55f1adf2",
+    "frozen": "851f1b7556385e69294a625eb1a009cc83c2cd809bfa923106c91c531210b1de",
+    "kit": {
+      "cacheguard.py": "3fec337955a1766fe861b07a94db2d756a34cc7ada113a4562d2e2f22b603e29",
+      "canary.txt": "8977877f4ca43687a2eabe690ab7ee4fdb025b87c7bb9087139403aea868baa6",
+      "enforce.py": "c0d50fa3fc6b1b919c24538bb91544aa15e38419eae1025335d1c98640459a37",
+      "slimcold.py": "aace442e39496fc6ebdf72293871247d38c55fef1260ee3f7c708b66d36e0dbb",
+      "trial.py": "b60dbdb99165b9c79532f5c37cb24bbba2fd774130ab37f7003051f9bab82406",
+      "wire.py": "f48c2a7cbc97be64d1a2122f032d7b5dc90ca0e05fe9cda934a2181d1304409e"
+    },
+    "plan": "5a2dcaffa27869b963db3d10d5bf0da3a4d298391fbaf9f94734c46068913890",
+    "protocol": {
+      "controller.py": "db67e026f0d024e41684878a34fc993e15d45c4b09dfc1d1490d8cfa38e89271",
+      "diagnostics.py": "c78fe7ad34841412cef832d264b207ca2bd8f5ca613c410a7e55eebc0ce8f8ce",
+      "grade.py": "e00696e2ca81b062d6d400418c5b527fe4701e7924455bacb5a56670fe153091",
+      "independent.py": "3e0e7f92935aa804ffafd26a2233e3f6d933bca79014c53519902c94b085fa32",
+      "protocol.py": "97f6cc6751de59a2b5fd8a1779cc0c1c6033c3ae3038c246622ddaa21e54413c"
+    },
+    "seed": 340001,
+    "slots": 2528,
+    "source": {
+      "binaries": {
+        "patch": {
+          "embedded": "4d40df72c2b4523d17f0ec5e189831ce43db3b64b3cad64a405f2612d4c3871b",
+          "http": "c9bd904399e8d1540096c0d9f770848d54696842390dc3cba0008999c72b3012"
+        }
+      },
+      "enrollment337": "1df1a1fdd9afb684f0baccab9de785a70067ff06263b9611a2b8f0311811b4f9"
+    },
+    "summary": "28fe73661b389d8f7fad39599c502263e22075cd3eaf8cc9c06f0b2930e92b69",
+    "version": "slimprotocol-lease-diag-339-v1",
+    "workers": 8
+  },
+  "graph": "derived-55-v1",
+  "guard": "landlock-write-v1",
+  "images": {
+    "offsets": {
+      "MANIFEST": "686504cf97aa5212a6538c64480500d9fa061bd51b515883f9e198372986169b",
+      "dictionary.unified": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+      "osp": "8bb6401b4c0a07ca42e7f4b77d4773fc34f955bccd73b5c1fc6cf2b87cff9da4",
+      "pos": "7225814a2df058e79f5d66848a567124d2b36abc209a20ec77a2e5d6c4686cd9",
+      "pso": "f60e2d96e9955eba5308cf64b9c1b8c673c6942c54648d09b22609c4bd3af5df",
+      "spo": "b28d5a0a2840167d90f9de6d906dac6f937de2360cc6aba6b151a8fc60ae18f4"
+    },
+    "stock": {
+      "MANIFEST": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+      "dictionary.unified": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+      "osp": "fce6e216f16ec708d72de68d4411ee4aef69851e62a4b54a51d245cd0a9fd721",
+      "pos": "9273b825aad517ac5a0a81d9a6d2d7c41f305d1ec2f0d27ad802a14117fce476",
+      "pso": "b6c0e858f4df29fcf4a2f0e84b11cc853936e1ad10a2f449a261de5fcbd4de95",
+      "spo": "1036247d079fa818b128cc45df0f753b096a3927790d35acd4428f385b41ffe1"
+    }
+  },
+  "memory_B": 12884901888,
+  "policy": {
+    "memory_mib": 1024,
+    "optimizer_statistics": false,
+    "spill": true,
+    "timeout_s": 60
+  },
+  "swap_B": 0,
+  "timed": {
+    "final": "467023e93a30b6886a2c859a14215ff732b5411dde6b9b30a7c896582454bdb9",
+    "frozen": "506eb46a7fe884e132b2888702d3612673bd11f19d198df2b8e0d5fa97062b44",
+    "kit": {
+      "cacheguard.py": "3fec337955a1766fe861b07a94db2d756a34cc7ada113a4562d2e2f22b603e29",
+      "canary.txt": "8977877f4ca43687a2eabe690ab7ee4fdb025b87c7bb9087139403aea868baa6",
+      "enforce.py": "c0d50fa3fc6b1b919c24538bb91544aa15e38419eae1025335d1c98640459a37",
+      "slimcold.py": "dded5a03c2583411616ad83e178060ce4f6f7eefddf04233b9ddeeff1c8b1afd",
+      "trial.py": "9525989276376c2af294aeef37a65b641dda41c375238ffaa2a723a907790d94"
+    },
+    "plan": "77cf473ed2bad31730d1b56eed858ab6e21202ad0509aa6387be8ea049c56b1c",
+    "protocol": {
+      "controller.py": "7e9effd2f6eacbe778e3c0b2534636bbe85fb348d255bee4e81f87680fc9a024",
+      "grade.py": "8a2db1158fd6e264a995a9b4d41155531504a1274c6e53421a75afa4f60de4bd",
+      "metrics.py": "92621e872f6a688536c8e6cbfe4aa7eb90a43a8798978fbc493d4a871479a815",
+      "protocol.py": "a43e39865caf0fba611123a8d2b5f6c147b2acb8f72182992bf36ae595de2d42"
+    },
+    "slots": 45504,
+    "source": {
+      "binaries": {
+        "patch": {
+          "embedded": "a334cdfd0b391b74b8ef01776b9c6a27d40cf0c1a8f3d9a3f5faf903d25d5bed",
+          "http": "fe1cc62b43784645ef7f109da2bb20535f5efe42b4c33c1804e8eb3f8529b1b5"
+        },
+        "stock": {
+          "embedded": "2e368a958ea0f7436c002970ac4d3ae29124a8e52ade414b0e00380e0708849f",
+          "http": "39776d32bc6be5d8a35fba13b70a107adfc6ab4663d788e657b190a53188fc2c"
+        }
+      },
+      "clean_release": "c960d7083bf13f46d4cb292c91c244f23379ebbaa657e8b696941a41c0c69523",
+      "nostats_example": "e2d8f05187cb4dd610cc076fa8b6e657ecee54bcd62ae34c22652ea01813a399",
+      "rev05_diff": "72c9a01a758120be09409cd45fb9e5398b5087a7cf6a4cfb326f4b759d4aa04a",
+      "rev05_sealed": "beeec1fc4e75649d23f3ab38929fba479716e6c52d7df6096e26106eec5da8a8"
+    },
+    "summary": "018f589fa38cffad251605595af5ac7f9cffa35a64ff11e7099c3239d50a1cdc",
+    "version": "slimprotocol-lease-nostats-337-v1",
+    "workers": 144
+  },
+  "triples": 1253567798
+}

@@ -1,0 +1,9 @@
+suite	block	arm	api	requested	enabled	start_pages	service_exit	worker_exit	sigterm	worker_ok	timeout	errors	events
+mini	0	offsets	embedded	0	0	0	0	0	0	1	0	0	72
+mini	0	offsets	http	0	0	0	0	-15	1	1	0	0	72
+mini	0	reuse	embedded	1	1	0	0	0	0	1	0	0	72
+mini	0	reuse	http	1	1	0	0	-15	1	1	0	0	72
+counts	0	offsets	embedded	0	0	0	0	0	0	1	0	0	560
+counts	0	offsets	http	0	0	0	0	-15	1	1	0	0	560
+counts	0	reuse	embedded	1	1	0	0	0	0	1	0	0	560
+counts	0	reuse	http	1	1	0	0	-15	1	1	0	0	560

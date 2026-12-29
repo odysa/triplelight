@@ -448,6 +448,13 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+- [Compact directories on WDBench](../bench/results/slim-wd-queries-01/README.md)
+  cut cold readiness time by 34.6–35.4% for Rust terms and HTTP with
+  statistics off. Request time rose in 15 of 16 comparisons. The
+  [chart](../bench/results/slim-wd-queries-01/overview.svg) keeps 36 original
+  queries separate from 280 derived counts. The default startup failed
+  before any queries ran. A separate read-only registration verified
+  all 45,504 calls.
 - [Compact frame directories](../bench/results/slim-directories-01/README.md)
   saved 385,256,902 bytes across four index orders on the mapped WDBench
   graph. Storage fell from 21.1011 to 20.7937 logical bytes per triple.

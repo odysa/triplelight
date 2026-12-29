@@ -1,0 +1,92 @@
+{
+  "child": {
+    "active_request": false,
+    "completed": 0,
+    "elapsed_ns": 11323587727,
+    "exit": -9,
+    "inblock": 2476672,
+    "major_faults": 0,
+    "minor_faults": 1265742,
+    "oublock": 0,
+    "peak_rss_bytes": 12843577344,
+    "peak_rss_kib": 12542556,
+    "raw_wait_status": 9,
+    "signals_sent": [
+      "SIGTERM"
+    ],
+    "stage": "ready",
+    "stderr_bytes": 0,
+    "stdout_bytes": 0,
+    "sys_s": 41.86934,
+    "timeout": false,
+    "user_s": 26.268236
+  },
+  "controller": {
+    "audit_exit": 1,
+    "completed": 0,
+    "planned": 288,
+    "protected_ns": 20070799089,
+    "received": [
+      15
+    ],
+    "service_exit": 1,
+    "supervisor_exit": 1,
+    "supervisor_signals": [],
+    "supervisor_stop": null
+  },
+  "disk": {
+    "exit_sample": {
+      "allocated_B": 602112,
+      "files": 99,
+      "logical_B": 262536,
+      "used_B": 602112
+    },
+    "final_sample": {
+      "allocated_B": 622592,
+      "files": 100,
+      "logical_B": 282238,
+      "used_B": 622592
+    },
+    "free_at_launch_B": 53656526848,
+    "minimum_sampled_free_B": 53655916544,
+    "prior": {
+      "allocated_B": 16384,
+      "files": 1,
+      "logical_B": 12506,
+      "used_B": 16384
+    }
+  },
+  "engine": {
+    "access": "owned",
+    "api": "embedded",
+    "binary": "clean_embedded",
+    "cache_mib": 1024,
+    "executable_metadata_matched": true,
+    "experimental_flags": [],
+    "mode": "stock",
+    "phase": "cold",
+    "staged_queries": 36,
+    "statistics_required": true,
+    "threads": 4
+  },
+  "guard": {
+    "accepted_transport": false,
+    "access_ok": false,
+    "eviction_rounds": 1,
+    "page_size": 4096,
+    "post_interrupted": true,
+    "post_residency": null,
+    "stats_saved": null
+  },
+  "protection": {
+    "abi": 4,
+    "canary": true,
+    "idle_events": 0,
+    "inherited": true,
+    "mode": "landlock-write-v1",
+    "no_new_privs": 1,
+    "prelaunch_events": 0,
+    "protected_files": 12,
+    "supervisor_matches": 0
+  }
+}

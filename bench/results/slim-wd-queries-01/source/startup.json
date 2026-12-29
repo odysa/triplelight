@@ -1,0 +1,51 @@
+{
+  "audit": "09de680836b2d2421e392599601f62b2a7e736ab1940796f68b851abec5c40d6",
+  "binaries": {
+    "patch": {
+      "embedded": "debed1e71f88892744c82226b3f44d2def23c4c3c32135114312d5a3ab02218b",
+      "http": "fe1cc62b43784645ef7f109da2bb20535f5efe42b4c33c1804e8eb3f8529b1b5"
+    },
+    "stock": {
+      "embedded": "54ef0e31c96643683994c9e0e0b1f747d7e1cfb1b03379225d179530752b2d9f",
+      "http": "39776d32bc6be5d8a35fba13b70a107adfc6ab4663d788e657b190a53188fc2c"
+    }
+  },
+  "cohorts": {
+    "counts": {
+      "nonzero_services": 0,
+      "not_started": 40320,
+      "observed_workers": 0,
+      "planned": 40320,
+      "planned_workers": 72,
+      "started": 0,
+      "statuses": {
+        "blocked": 40320
+      },
+      "verified": 0,
+      "verified_arms": 0,
+      "worker_timeouts": 0
+    },
+    "mini": {
+      "nonzero_services": 1,
+      "not_started": 4896,
+      "observed_workers": 1,
+      "planned": 5184,
+      "planned_workers": 72,
+      "started": 1,
+      "statuses": {
+        "blocked": 4896,
+        "skipped": 288
+      },
+      "verified": 0,
+      "verified_arms": 0,
+      "worker_timeouts": 0
+    }
+  },
+  "completed": 0,
+  "exit": -9,
+  "launched": "stock/embedded",
+  "plan": "18795a2a1436076e442766a35f495f305620f883f102e5bbe83cbf326e9bb56e",
+  "planned": 45504,
+  "ready": false,
+  "version": "slimprotocol-lease-336-v1"
+}

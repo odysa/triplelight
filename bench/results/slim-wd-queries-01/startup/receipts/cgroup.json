@@ -1,0 +1,150 @@
+{
+  "after_wait": {
+    "child_present": false,
+    "controller_present": true,
+    "cpu.stat": {
+      "burst_usec": 0,
+      "core_sched.force_idle_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "system_usec": 50477905,
+      "throttled_usec": 0,
+      "usage_usec": 76889002,
+      "user_usec": 26411096
+    },
+    "memory.current": 21020672,
+    "memory.events": {
+      "high": 0,
+      "low": 0,
+      "max": 702,
+      "oom": 3,
+      "oom_group_kill": 0,
+      "oom_kill": 1
+    },
+    "memory.max": 12884901888,
+    "memory.oom.group": 0,
+    "memory.peak": 12884901888,
+    "memory.stat": {
+      "active_file": 32768,
+      "anon": 17178624,
+      "file": 77824,
+      "file_dirty": 0,
+      "file_mapped": 16384,
+      "inactive_file": 32768
+    },
+    "memory.swap.max": 0,
+    "process_count": 1
+  },
+  "child_present": {
+    "child_present": true,
+    "controller_present": true,
+    "cpu.stat": {
+      "burst_usec": 0,
+      "core_sched.force_idle_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "system_usec": 8319411,
+      "throttled_usec": 0,
+      "usage_usec": 8663484,
+      "user_usec": 344073
+    },
+    "memory.current": 18595840,
+    "memory.events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory.max": 12884901888,
+    "memory.oom.group": 0,
+    "memory.peak": 18857984,
+    "memory.stat": {
+      "active_file": 0,
+      "anon": 17666048,
+      "file": 368640,
+      "file_dirty": 12288,
+      "file_mapped": 0,
+      "inactive_file": 356352
+    },
+    "memory.swap.max": 0,
+    "process_count": 2
+  },
+  "entry": {
+    "child_present": false,
+    "controller_present": true,
+    "cpu.stat": {
+      "burst_usec": 0,
+      "core_sched.force_idle_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "system_usec": 33012,
+      "throttled_usec": 0,
+      "usage_usec": 134050,
+      "user_usec": 101038
+    },
+    "memory.current": 17272832,
+    "memory.events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory.max": 12884901888,
+    "memory.oom.group": 0,
+    "memory.peak": 18571264,
+    "memory.stat": {
+      "active_file": 0,
+      "anon": 16818176,
+      "file": 4096,
+      "file_dirty": 0,
+      "file_mapped": 0,
+      "inactive_file": 4096
+    },
+    "memory.swap.max": 0,
+    "process_count": 1
+  },
+  "pre_eviction": {
+    "child_present": false,
+    "controller_present": true,
+    "cpu.stat": {
+      "burst_usec": 0,
+      "core_sched.force_idle_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "system_usec": 51010,
+      "throttled_usec": 0,
+      "usage_usec": 241049,
+      "user_usec": 190039
+    },
+    "memory.current": 18059264,
+    "memory.events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory.max": 12884901888,
+    "memory.oom.group": 0,
+    "memory.peak": 18571264,
+    "memory.stat": {
+      "active_file": 0,
+      "anon": 17063936,
+      "file": 356352,
+      "file_dirty": 323584,
+      "file_mapped": 0,
+      "inactive_file": 331776
+    },
+    "memory.swap.max": 0,
+    "process_count": 1
+  }
+}

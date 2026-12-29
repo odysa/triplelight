@@ -1,0 +1,9 @@
+suite	block	api	phase	pairs	with_pair	with_eligible	with_hit	shape_changes	hit_less	hit_same	hit_more	nohit_less	nohit_same	nohit_more	hits_less	hits_same	hits_more	calls_less	calls_same	calls_more	decrease_B	increase_B	decrease_calls	increase_calls
+mini	0	embedded	fresh	36	31	19	18	0	2	15	1	0	18	0	17	35	2	2	33	1	4561	1403	3	1
+mini	0	embedded	repeat	36	31	19	19	0	4	13	2	0	17	0	16	39	20	4	30	2	13710	6470	10	18
+mini	0	http	fresh	36	31	19	18	0	3	15	0	0	18	0	19	35	0	3	33	0	7367	0	5	0
+mini	0	http	repeat	36	31	19	19	0	4	13	2	0	17	0	16	39	20	4	30	2	13710	6470	10	18
+counts	0	embedded	fresh	280	165	86	86	0	0	86	0	0	194	0	0	86	0	0	280	0	0	0	0	0
+counts	0	embedded	repeat	280	165	86	86	0	0	86	0	0	194	0	0	172	0	0	280	0	0	0	0	0
+counts	0	http	fresh	280	165	86	86	0	0	86	0	0	194	0	0	86	0	0	280	0	0	0	0	0
+counts	0	http	repeat	280	165	86	86	0	0	86	0	0	194	0	0	172	0	0	280	0	0	0	0	0

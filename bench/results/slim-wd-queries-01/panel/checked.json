@@ -1,0 +1,34 @@
+{
+  "diagnostic": {
+    "controls": {
+      "counts": {
+        "negative_slots": 448,
+        "short_eligible": 36,
+        "short_slots": 364
+      },
+      "mini": {
+        "negative_slots": 16,
+        "short_eligible": 16,
+        "short_slots": 68
+      }
+    },
+    "counts": {
+      "answer_rows": 2240,
+      "responses": 2240
+    },
+    "mini": {
+      "answer_rows": 138064,
+      "responses": 288
+    }
+  },
+  "timing": {
+    "counts": {
+      "answer_rows": 40320,
+      "responses": 40320
+    },
+    "mini": {
+      "answer_rows": 2485152,
+      "responses": 5184
+    }
+  }
+}

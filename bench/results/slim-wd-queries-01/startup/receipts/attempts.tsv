@@ -1,0 +1,5 @@
+api	condition	launched	stage	wait_exit	ready	active_request	fresh_skipped	repeat_skipped	completed	worker_timeout	request_timeouts	accepted
+embedded	cold	1	ready	-9	0	0	36	36	0	0	0	0
+embedded	reopen	0	preflight	absent	0	0	36	36	0	0	0	0
+http	cold	0	preflight	absent	0	0	36	36	0	0	0	0
+http	reopen	0	preflight	absent	0	0	36	36	0	0	0	0
