@@ -921,6 +921,16 @@ jobs:
           (cd theory && python3 -IBS -Werror verify.py) | cmp - theory/report.json
       - name: Check dependency query variants and bounds on the cost of rewrites
         run: bash bench/results/dependency-history-01/check.sh
+      - name: Verify the exact miss surplus for arbitrary memo widths and unequal capacities
+        working-directory: bench/results/merge-cache-width-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Check cache routing criteria and replay a one-deletion cascade
+        working-directory: bench/results/merge-cache-routing-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
       - name: Verify the response to a two MiB cache change and retain the held-out counterexample
         working-directory: bench/results/merge-capacity-01
         run: |

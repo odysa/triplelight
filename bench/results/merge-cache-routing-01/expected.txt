@@ -1,0 +1,10 @@
+sharp memo cases 1014
+unit split, negative control, prefix, third pass, adjacency and capacity examples passed
+two levels 1215 unsafe 483
+three-branch merge 864 unsafe 474 memo witnesses 160
+three binary levels 16320 safe 1912 first failures at levels 2 and 3 12528 1880 brute cross-checks 2304
+deeper catalogues 17280 unsafe 17280 last-level witnesses 2088
+variable histories 2895 safe 1033 last-level witnesses 275
+successive merges, additive threshold and 121-bit capacities passed
+ordered stable 2968 configurations 22832 controls 22136 saturated 179104 pairs 1404 violations outside saturation
+memo ordered and reordered continuations 20460 each
