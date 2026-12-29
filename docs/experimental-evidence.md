@@ -440,6 +440,19 @@ checks are separate from the earlier timings. Neither mode changes the default.
 
 ### Which vertices can connect two path steps?
 
+For a two-edge pattern with fixed predicates and three distinct,
+unbound variables, multiply the two directional degrees at each
+possible pivot and sum the products to count bindings. On 1.25
+billion mapped Wikidata triples, a [1.30 MB summary](../bench/results/pivot-counts-01/moments/README.md)
+settled the 100,000-row test for 13 of 32 eligible whole queries.
+A separate [exact count experiment](../bench/results/pivot-counts-01/README.md)
+matched the HDT reference for 308 fragments in all 36 batches.
+Deferring products at pivots wider than 16 features cut median build
+time from 178.1 to 145.0 seconds. The file grew from 12.04 to
+125.54 MiB and the median cold batch rose from 2.38 to 6.72 seconds.
+Both cutoffs (16 and 64) slowed every paired cold and reopened batch.
+These costs cover statistics built over an existing snapshot.
+
 [Projection before a paired search](reachability-projection.md) filters
 each ordered traversal without changing the first useful hits. Across
 384 predicates the two projected readers used the same 32,436 events.

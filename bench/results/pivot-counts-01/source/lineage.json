@@ -1,0 +1,39 @@
+{
+  "additions": "b6e009c6bbf3c3f1ef97d66ca79f4c3d5b21862cdd1321d9bb44eb2dc1bd15ef",
+  "archive": "db1f74d5d73c3858252e398d8d404e1611b00d1a1164512554a654a526599d1f",
+  "base": "c70db09a0247c7dffbc7c144d10b157cda04bc6e",
+  "cargo_lock": "a458d6b3515f7a5609b2824b2881637392b36939f8796003b29a35b3e7d83c5c",
+  "combined": "c504c6bba77f6a61b7791cee7b0c441fab626e4d638747f81d6757ed7b0171f3",
+  "cutoffs": {
+    "E": 0,
+    "H": 16,
+    "T": 64
+  },
+  "exact_delta": "4510d15260c0a9652a4075414010b565fa59df203f5f3c699fb1f1a94ff2be64",
+  "exact_patch": "d11c4e1d8b3503fa33e4c7be6b391d73edc13b819d5d976efc912c8e62e23d65",
+  "measured_patch": "acee97d00673b7d2c645be2a9b761b9f5b1c9b21420c9a61694709e6e261469c",
+  "moments_patch": "f2b0b3aa1dbbf28f717fcfbaa9e1c05b48d9a9babed92ec502cb07e39fa8bc9c",
+  "release": {
+    "build_exit": 0,
+    "cargo": "1.100.0",
+    "example_bytes": 1806608,
+    "example_sha256": "6e779d0677eae61f1b3ea6209234acaf3e05a861a360b638fa06acb412240653",
+    "failed": 0,
+    "ignored": 0,
+    "lint_exit": 0,
+    "passed": 16,
+    "profile": "release",
+    "rustc": "1.100.0",
+    "test_exit": 0
+  },
+  "schedule": [
+    "EHT",
+    "HTE",
+    "TEH",
+    "THE",
+    "HET",
+    "ETH"
+  ],
+  "stock": "f0f7df35b37fb916e8a0bae497b898bc5837f289b7f34579c706b36225ede92d",
+  "trace_delta": "da86486f5337f2259b8a893284492141f76a9d3b979a1951d781ff90a274fb57"
+}
