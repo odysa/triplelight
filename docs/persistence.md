@@ -171,7 +171,7 @@ Leave `TL_ADAPTIVE` and `TL_SHARED_POS` unset for the default writer. For a sepa
 snapshot, select an [experimental block encoding](experimental-block-encodings.md) with
 `TL_ADAPTIVE=all`, `TL_ADAPTIVE=stratified` or `TL_ADAPTIVE=lag`. These select `RDFIDX06`, `RDFIDX17` and
 `RDFIDX18`, respectively. Readers use the format stored in each file. The
-[writer selection](../crates/triplelight-storage/src/disk_index/version.rs) leaves
+[writer selection](../crates/triplelight-storage/src/disk_index/version/mod.rs) leaves
 graph-first quad indexes unchanged.
 
 For the default graph, the external builder can scatter OSP rows into POS order with
@@ -181,6 +181,55 @@ the snapshot. See [shared permutation storage](shared-permutation-storage.md) an
 [build and verification evidence](experimental-evidence.md#storage-and-construction).
 A successful `verify` checks internal consistency. Comparing with the source graph and
 checking SPARQL answers require independent tests.
+
+## Experimental compact V5 directories
+
+An eligible build uses the external V5 writer with at most 2^29 dictionary
+terms and exactly SPO, PSO, POS and OSP. The input may already be ordered
+or require sorting. A named graph, including an empty one, or RDF 1.2
+terms disable compact directories. So do the shared and transposed POS
+options above. Adaptive codecs keep their own formats. Unknown values of
+`TL_SLIM_V5` leave the writer unchanged.
+
+| Writer value | POS magic | POS directory |
+|---|---|---|
+| `literal` | `TLSDIR01` | 17 bytes per full frame, including its three fence IDs and checksum |
+| `repeat` | `TLSDIR02` | Save eight bytes whenever a fence repeats the preceding predicate and object |
+| `offsets` | `TLSDIR03` | As for `repeat`, with two boundary counts per repeated run |
+
+SPO, PSO and OSP use the literal encoding for all three settings. A short
+final frame adds two length bytes. The V5 frame payload is unchanged.
+The file header carries the directory length in place of the usual
+block size. Reopen the snapshot with a reader that recognizes its magic.
+No writer setting is needed on reopen. Older binaries cannot open it.
+
+`TL_SLIM_READ` selects a validation strategy when a compact file opens.
+All modes use the same files and decoded rows. Leave it unset to run the
+original scalar checks. Ordinary files ignore this setting.
+
+| Value | Checks after checksum, decoding and fence validation |
+|---|---|
+| `fold` | Combine strict tuple order and ID-domain checks in one pass. |
+| `group` | Also specialize for one or two constant leading columns, checking every interior value against the claimed prefix. |
+| `cuts` | Keep the scalar row checks. Verify each claimed POS cut against the adjacent rows in the ordered frame. |
+| `both` | Use grouped validation and the POS cut check together. |
+
+A failed fast check falls back to the exact scalar check or partition
+search. Only a verified frame may supply a cached endpoint. The separate
+`TL_SLIM_RANGES=1` option permits reuse of verified POS endpoints within
+the same cache epoch. The read strategies add no per-frame storage and
+do not require range reuse. These experiments remain opt-in.
+
+A missing or unknown read strategy uses scalar validation. Range reuse
+requires the offsets layout. A packed predicate probe or word stream can
+read a compact frame directly only when its upper fence and the preceding
+fence have the same leading pair and the same final ID tag. In that case,
+strict order between the fences confines the final IDs to one legal
+interval, and no boundary count is assigned to that frame. Otherwise
+the regular frame reader checks every ID and any boundary counts. This
+rule also applies to the first frame, which has no preceding fence.
+The [process tests](../tests/cli/slim.rs) check format selection, reopening,
+payload identity and query answers.
 
 ## Opening and verifying
 

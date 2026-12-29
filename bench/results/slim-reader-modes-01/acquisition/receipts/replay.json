@@ -1,0 +1,36 @@
+{
+  "pairs_sha256": "7349c92788ee770e882239a297bc72c07fd8fe728c1c0c05ae1f5c9d01cd941d",
+  "rounding": [
+    {
+      "linux": 0.9440534242834271,
+      "path": [
+        "counts/cold/http/repeat",
+        "both/scalar",
+        "order_splits",
+        "later"
+      ],
+      "portable": 0.944053424283427
+    },
+    {
+      "linux": 1.0457121193095875,
+      "path": [
+        "counts/cold/http/repeat",
+        "both/group",
+        "order_splits",
+        "later"
+      ],
+      "portable": 1.0457121193095877
+    },
+    {
+      "linux": 0.9630275593101939,
+      "path": [
+        "mini/reopen/http/fresh",
+        "fold/scalar",
+        "by_leading_api",
+        "http"
+      ],
+      "portable": 0.963027559310194
+    }
+  ],
+  "summary_sha256": "2593a3582d188b67556cfbdb91d59d0f38a1d940b4c38ca715991a65acebb0e3"
+}

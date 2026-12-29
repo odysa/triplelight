@@ -101,10 +101,10 @@ impl Probe for Cursor<'_, 3> {
     }
 }
 
-impl Hint<3> {
+impl Hint<'_, 3> {
     pub(super) fn at_fence(&self) -> Option<usize> {
-        let (block, rows) = self.rows.as_ref()?;
-        (self.offset + 1 == rows.len()).then_some(*block)
+        let (block, rows) = self.held()?;
+        (self.offset + 1 == rows.len()).then_some(block)
     }
 
     pub(super) fn next_in_frame(
@@ -112,18 +112,18 @@ impl Hint<3> {
         prefix: &[TermId; 2],
         last: TermId,
     ) -> Option<Option<TermId>> {
-        let (_, rows) = self.rows.as_ref()?;
+        let (_, rows) = self.held()?;
         let at = self.offset;
         if rows.get(at)? != &[prefix[0], prefix[1], last] {
             return None;
         }
-        let row = rows.get(at + 1)?;
+        let row = *rows.get(at + 1)?;
         self.offset = at + 1;
         Some((row[..2] == *prefix).then_some(row[2]))
     }
 
     pub(super) fn in_frame(&self, prefix: &[TermId; 2], key: TermId) -> Option<bool> {
-        let (_, rows) = self.rows.as_ref()?;
+        let (_, rows) = self.held()?;
         let target = [prefix[0], prefix[1], key];
         if target < *rows.first()? || target > *rows.last()? {
             return None;

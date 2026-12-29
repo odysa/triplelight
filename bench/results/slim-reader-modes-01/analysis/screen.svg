@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="988" viewBox="0 0 1280 988" role="img" aria-labelledby="title desc">
+<title id="title">Compact readers compared with stock</title><desc id="desc">The earlier compact reader is slower in all eight COUNT settings. Grouped checks and endpoint cuts narrow that gap. Only the COUNT reopen HTTP repeat meets the stability rule against stock. Every plotted value has a text column.</desc>
+<rect width="1280" height="988" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="30" y="45" font-size="32" fill="#172845" font-weight="700" text-anchor="start">Compact readers compared with stock</text>
+<text x="30" y="77" font-size="19" fill="#495c74" font-weight="400" text-anchor="start">Change in query time per cell     /     Left of zero is faster     /     Eight paired blocks</text>
+<rect x="32.50" y="104.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<text x="58" y="116" font-size="18" fill="#80396d" font-weight="700" text-anchor="start">O   Earlier compact</text>
+<circle cx="307.00" cy="110" r="5.6" fill="#00635c"/>
+<text x="327" y="116" font-size="18" fill="#00635c" font-weight="700" text-anchor="start">B   Grouped checks + cuts</text>
+<text x="671" y="116" font-size="18" fill="#495c74" font-weight="700" text-anchor="start">S   Stock</text>
+<text x="865" y="116" font-size="18" fill="#495c74" font-weight="700" text-anchor="start">D   Scalar checks in the candidate binary</text>
+<text x="30" y="161" font-size="17" fill="#172845" font-weight="700" text-anchor="start">Launch</text>
+<text x="141" y="161" font-size="17" fill="#172845" font-weight="700" text-anchor="start">API</text>
+<text x="239" y="161" font-size="17" fill="#172845" font-weight="700" text-anchor="start">Pass</text>
+<text x="346" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">-4%</text>
+<text x="418" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">-2%</text>
+<text x="490" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">0%</text>
+<text x="562" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">+2%</text>
+<text x="634" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">+4%</text>
+<text x="706" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">+6%</text>
+<text x="778" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">+8%</text>
+<text x="850" y="161" font-size="16" fill="#495c74" font-weight="600" text-anchor="middle">+10%</text>
+<text x="951" y="161" font-size="18" fill="#80396d" font-weight="700" text-anchor="end">O/S</text>
+<text x="1045" y="161" font-size="18" fill="#00635c" font-weight="700" text-anchor="end">B/S</text>
+<text x="1140" y="161" font-size="18" fill="#172845" font-weight="700" text-anchor="end">B/O</text>
+<text x="1235" y="161" font-size="18" fill="#172845" font-weight="700" text-anchor="end">B/D</text>
+<rect x="16" y="176" width="1248" height="34" fill="#e9eff6"/>
+<text x="30" y="200" font-size="18" fill="#172845" font-weight="700" text-anchor="start">COUNT   /   280 transformed requests</text>
+<rect x="16" y="249" width="1248" height="38" fill="#f6f8fb"/>
+<rect x="16" y="325" width="1248" height="38" fill="#f6f8fb"/>
+<rect x="16" y="401" width="1248" height="38" fill="#f6f8fb"/>
+<rect x="16" y="477" width="1248" height="38" fill="#f6f8fb"/>
+<path d="M346 211v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M418 211v304" stroke="#687c91" stroke-width="1" stroke-dasharray="4 4"/>
+<path d="M490 211v304" stroke="#172845" stroke-width="1.6"/>
+<path d="M562 211v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M634 211v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M706 211v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M778 211v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M850 211v304" stroke="#d1dae4" stroke-width="1"/>
+<text x="30" y="236" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="236" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="236" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M764.40 230H550.23" stroke="#97aabd" stroke-width="3"/>
+<rect x="758.90" y="224.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="550.23" cy="230" r="5.6" fill="#00635c"/>
+<text x="951" y="236" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+7.62%</text>
+<text x="1045" y="236" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">+1.67%</text>
+<text x="1140" y="236" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-5.53%</text>
+<text x="1143" y="234" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="236" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-5.61%</text>
+<text x="1238" y="234" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="274" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="274" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="274" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M723.49 268H472.09" stroke="#97aabd" stroke-width="3"/>
+<rect x="717.99" y="262.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="472.09" cy="268" r="5.6" fill="#00635c"/>
+<text x="951" y="274" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+6.49%</text>
+<text x="1045" y="274" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.50%</text>
+<text x="1140" y="274" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.56%</text>
+<text x="1143" y="272" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="274" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-8.06%</text>
+<text x="1238" y="272" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="312" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="312" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="312" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M747.66 306H502.84" stroke="#97aabd" stroke-width="3"/>
+<rect x="742.16" y="300.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="502.84" cy="306" r="5.6" fill="#00635c"/>
+<text x="951" y="312" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+7.16%</text>
+<text x="1045" y="312" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">+0.36%</text>
+<text x="1140" y="312" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.35%</text>
+<text x="1143" y="310" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="312" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-5.78%</text>
+<text x="1238" y="310" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="350" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="350" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="350" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M834.45 344H578.12" stroke="#97aabd" stroke-width="3"/>
+<rect x="828.95" y="338.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="578.12" cy="344" r="5.6" fill="#00635c"/>
+<text x="951" y="350" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+9.57%</text>
+<text x="1045" y="350" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">+2.45%</text>
+<text x="1140" y="350" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.50%</text>
+<text x="1143" y="348" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="350" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.30%</text>
+<text x="1238" y="348" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="388" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="388" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="388" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M764.02 382H500.50" stroke="#97aabd" stroke-width="3"/>
+<rect x="758.52" y="376.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="500.50" cy="382" r="5.6" fill="#00635c"/>
+<text x="951" y="388" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+7.61%</text>
+<text x="1045" y="388" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">+0.29%</text>
+<text x="1140" y="388" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.80%</text>
+<text x="1143" y="386" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="388" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-9.15%</text>
+<text x="1238" y="386" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="426" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="426" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="426" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M806.73 420H541.36" stroke="#97aabd" stroke-width="3"/>
+<rect x="801.23" y="414.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="541.36" cy="420" r="5.6" fill="#00635c"/>
+<text x="951" y="426" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+8.80%</text>
+<text x="1045" y="426" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">+1.43%</text>
+<text x="1140" y="426" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.78%</text>
+<text x="1143" y="424" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="426" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-7.55%</text>
+<text x="1238" y="424" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="464" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="464" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="464" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M831.68 458H480.14" stroke="#97aabd" stroke-width="3"/>
+<rect x="826.18" y="452.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="480.14" cy="458" r="5.6" fill="#00635c"/>
+<text x="951" y="464" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+9.49%</text>
+<text x="1045" y="464" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.27%</text>
+<text x="1140" y="464" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-8.92%</text>
+<text x="1143" y="462" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="464" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-6.11%</text>
+<text x="1238" y="462" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="502" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="502" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="502" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M754.11 496H370.84" stroke="#97aabd" stroke-width="3"/>
+<rect x="748.61" y="490.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="370.84" cy="496" r="5.6" fill="#00635c"/>
+<text x="951" y="502" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+7.34%</text>
+<text x="1045" y="502" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-3.31%</text>
+<text x="1048" y="500" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1140" y="502" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-9.92%</text>
+<text x="1143" y="500" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="502" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-7.82%</text>
+<text x="1238" y="500" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<rect x="16" y="533" width="1248" height="34" fill="#e9eff6"/>
+<text x="30" y="557" font-size="18" fill="#172845" font-weight="700" text-anchor="start">Mini   /   36 original requests</text>
+<rect x="16" y="606" width="1248" height="38" fill="#f6f8fb"/>
+<rect x="16" y="682" width="1248" height="38" fill="#f6f8fb"/>
+<rect x="16" y="758" width="1248" height="38" fill="#f6f8fb"/>
+<rect x="16" y="834" width="1248" height="38" fill="#f6f8fb"/>
+<path d="M346 568v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M418 568v304" stroke="#687c91" stroke-width="1" stroke-dasharray="4 4"/>
+<path d="M490 568v304" stroke="#172845" stroke-width="1.6"/>
+<path d="M562 568v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M634 568v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M706 568v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M778 568v304" stroke="#d1dae4" stroke-width="1"/>
+<path d="M850 568v304" stroke="#d1dae4" stroke-width="1"/>
+<text x="30" y="593" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="593" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="593" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M465.02 587H421.00" stroke="#97aabd" stroke-width="3"/>
+<rect x="459.52" y="581.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="421.00" cy="587" r="5.6" fill="#00635c"/>
+<text x="951" y="593" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">-0.69%</text>
+<text x="1045" y="593" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-1.92%</text>
+<text x="1140" y="593" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-1.23%</text>
+<text x="1235" y="593" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-0.75%</text>
+<text x="30" y="631" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="631" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="631" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M547.72 625H402.94" stroke="#97aabd" stroke-width="3"/>
+<rect x="542.22" y="619.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="402.94" cy="625" r="5.6" fill="#00635c"/>
+<text x="951" y="631" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+1.60%</text>
+<text x="1045" y="631" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-2.42%</text>
+<text x="1140" y="631" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-3.96%</text>
+<text x="1143" y="629" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="631" font-size="17" fill="#172845" font-weight="400" text-anchor="end">+0.29%</text>
+<text x="30" y="669" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="669" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="669" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M583.93 663H482.38" stroke="#97aabd" stroke-width="3"/>
+<rect x="578.43" y="657.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="482.38" cy="663" r="5.6" fill="#00635c"/>
+<text x="951" y="669" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+2.61%</text>
+<text x="1045" y="669" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.21%</text>
+<text x="1140" y="669" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-2.75%</text>
+<text x="1235" y="669" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-2.10%</text>
+<text x="30" y="707" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Cold</text>
+<text x="141" y="707" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="707" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M609.56 701H468.16" stroke="#97aabd" stroke-width="3"/>
+<rect x="604.06" y="695.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="468.16" cy="701" r="5.6" fill="#00635c"/>
+<text x="951" y="707" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+3.32%</text>
+<text x="1045" y="707" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.61%</text>
+<text x="1140" y="707" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-3.80%</text>
+<text x="1143" y="705" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="707" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-2.66%</text>
+<text x="1238" y="705" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="745" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="745" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="745" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M557.45 739H461.43" stroke="#97aabd" stroke-width="3"/>
+<rect x="551.95" y="733.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="461.43" cy="739" r="5.6" fill="#00635c"/>
+<text x="951" y="745" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+1.87%</text>
+<text x="1045" y="745" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.79%</text>
+<text x="1140" y="745" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-2.62%</text>
+<text x="1235" y="745" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-2.81%</text>
+<text x="1238" y="743" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="783" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="783" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Rust</text>
+<text x="239" y="783" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M669.91 777H482.23" stroke="#97aabd" stroke-width="3"/>
+<rect x="664.41" y="771.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="482.23" cy="777" r="5.6" fill="#00635c"/>
+<text x="951" y="783" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+5.00%</text>
+<text x="1045" y="783" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.22%</text>
+<text x="1140" y="783" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-4.97%</text>
+<text x="1143" y="781" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="1235" y="783" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-2.16%</text>
+<text x="30" y="821" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="821" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="821" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Fresh</text>
+<path d="M533.38 815H479.61" stroke="#97aabd" stroke-width="3"/>
+<rect x="527.88" y="809.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="479.61" cy="815" r="5.6" fill="#00635c"/>
+<text x="951" y="821" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">+1.21%</text>
+<text x="1045" y="821" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">-0.29%</text>
+<text x="1140" y="821" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-1.48%</text>
+<text x="1235" y="821" font-size="17" fill="#172845" font-weight="400" text-anchor="end">-4.06%</text>
+<text x="1238" y="819" font-size="19" fill="#172845" font-weight="700" text-anchor="start">*</text>
+<text x="30" y="859" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Reopen</text>
+<text x="141" y="859" font-size="17" fill="#172845" font-weight="400" text-anchor="start">HTTP</text>
+<text x="239" y="859" font-size="17" fill="#172845" font-weight="400" text-anchor="start">Repeat</text>
+<path d="M473.69 853H579.26" stroke="#97aabd" stroke-width="3"/>
+<rect x="468.19" y="847.5" width="11" height="11" fill="white" stroke="#80396d" stroke-width="2.5"/>
+<circle cx="579.26" cy="853" r="5.6" fill="#00635c"/>
+<text x="951" y="859" font-size="17" fill="#80396d" font-weight="400" text-anchor="end">-0.45%</text>
+<text x="1045" y="859" font-size="17" fill="#00635c" font-weight="600" text-anchor="end">+2.48%</text>
+<text x="1140" y="859" font-size="17" fill="#172845" font-weight="400" text-anchor="end">+2.95%</text>
+<text x="1235" y="859" font-size="17" fill="#172845" font-weight="400" text-anchor="end">+2.28%</text>
+<rect x="16" y="900" width="1248" height="1" fill="#c5d1de"/>
+<text x="30" y="933" font-size="17" fill="#172845" font-weight="600" text-anchor="start">*   B beats the named control by more than 2% overall and remains faster in every prespecified split and pair deletion.</text>
+<text x="30" y="962" font-size="17" fill="#495c74" font-weight="400" text-anchor="start">Markers use stock as the baseline. The dashed line marks −2%. Startup is separate. See the tables for losses and sensitivity.</text>
+</g>
+</svg>

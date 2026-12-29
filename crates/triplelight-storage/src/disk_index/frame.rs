@@ -139,7 +139,7 @@ impl Lane {
 
 struct Packed<'a> {
     index: &'a DiskIndex<3>,
-    ordinary: Hint<3>,
+    ordinary: Hint<'a, 3>,
     bytes: [u8; CAP + 8],
     lane: Option<Lane>,
     access: FrameAccess,
@@ -161,7 +161,7 @@ pub(crate) fn frame_probe<'g>(
     }
     Box::new(Packed {
         index,
-        ordinary: Hint::retained(),
+        ordinary: index.retained_hint(),
         bytes: [0; CAP + 8],
         lane: None,
         access,
@@ -193,7 +193,9 @@ impl DiskIndex<3> {
         let Some(&last) = self.last_keys.get(i) else {
             return Ok(None);
         };
-        if i == 0 || (i as u64 + 1) * BLOCK_ROWS > self.rows {
+        if i == 0 || (i as u64 + 1) * BLOCK_ROWS > self.rows
+            || !self.validation.allows_packed(i, &self.last_keys)
+        {
             return Ok(None);
         }
         let previous = self.last_keys[i - 1];

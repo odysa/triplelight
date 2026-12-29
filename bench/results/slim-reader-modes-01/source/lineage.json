@@ -1,0 +1,301 @@
+{
+  "measured": {
+    "kit": {
+      "input.patch": "72c9a01a758120be09409cd45fb9e5398b5087a7cf6a4cfb326f4b759d4aa04a",
+      "read-only.patch": "40363dbf7ceeab9e9900c82ec85120733813a7b85e799b210bd4f30799bb5241",
+      "slimfast.patch": "8f8ec4099cb4f3c5ddcbe0cfa8fb41b36ac1bf92626b8b133f8308c1b83f6aca",
+      "delta.sha": "8f69dc3c028de691e85a5fac1ffb18830643ae387434c0e7e84bf6faf28bd22e",
+      "fast.sha": "84b5d81e3d453f71bdbd20f2c8cf0a364446fd4d614870c898fea1d6511f6065"
+    },
+    "revision_base": "4e5f3b3b7d0338440f83c8d9bd400ecc7e965207",
+    "inventories": {
+      "original-example": {
+        "tree": "319c82615d90891a3f382b1acd7a2ce9558c7469",
+        "files": 738,
+        "sha256": "26c0a25c38d934613c09be43f13009258ce1e024db6cf9948184fb29ad59f21c"
+      },
+      "owned": {
+        "tree": "7325e94fef2f0abbcd054bc466a29e3f72b40c4f",
+        "files": 738,
+        "sha256": "dbfd1da6a5122a304f8181c6fb88f08d82adbe3751e19b7234dff67fac08cdcc"
+      }
+    }
+  },
+  "guarded": {
+    "base": "b840fb9610c4c8e338247feb3867924a025bf6fc",
+    "diff": "cb7cbbf5f7f110538cff34a5637b729b954c8977534eb8bc35ba536706f6e6f5",
+    "manifest": "abcb2467d9d8238f4f484699c2843365e05ace3f83240ea9233ce7289498b32d"
+  },
+  "changed": {
+    "crates/triplelight-storage/src/disk_index/frame.rs": {
+      "measured": "7cedf7eb492bfc8fdca8bb5bebcb62ee9bc45857491ac2276c96ea3f66e7dd1a",
+      "guarded": "eae2e1466d5fb08d41cb5d632ad452cac29ea985a711a0ded6dd90ceb2c69795",
+      "lines": [
+        328,
+        330
+      ],
+      "edits": [
+        [
+          195,
+          1,
+          195,
+          3
+        ]
+      ],
+      "common": "5c59b3d3ef270804a6695ba7917e2a0f6319ee3ac9d767fdb718bafd3fa0f36f"
+    },
+    "crates/triplelight-storage/src/disk_index/mod.rs": {
+      "measured": "78c8084d3dcec98980a257625e54c15b202d62089e3a56a94751bf51faf5f714",
+      "guarded": "78c8084d3dcec98980a257625e54c15b202d62089e3a56a94751bf51faf5f714",
+      "lines": [
+        1928,
+        1928
+      ],
+      "edits": [],
+      "common": "78c8084d3dcec98980a257625e54c15b202d62089e3a56a94751bf51faf5f714"
+    },
+    "crates/triplelight-storage/src/disk_index/reader.rs": {
+      "measured": "d6249cca9edb0419e3ebcb6740c91af91c1ccffd11fd2c9d7291b7e84d2a8725",
+      "guarded": "8645ad05666287cbd1195808ed7ca869527ec41291051ae05728a0d5a779be49",
+      "lines": [
+        834,
+        835
+      ],
+      "edits": [
+        [
+          633,
+          0,
+          633,
+          1
+        ]
+      ],
+      "common": "d6249cca9edb0419e3ebcb6740c91af91c1ccffd11fd2c9d7291b7e84d2a8725"
+    },
+    "crates/triplelight-storage/src/disk_index/tail.rs": {
+      "measured": "064397dc5f9ebd72a2f7f771190d45b8a5970f923c8598f8f5b09dc9660f7a9f",
+      "guarded": "064397dc5f9ebd72a2f7f771190d45b8a5970f923c8598f8f5b09dc9660f7a9f",
+      "lines": [
+        327,
+        327
+      ],
+      "edits": [],
+      "common": "064397dc5f9ebd72a2f7f771190d45b8a5970f923c8598f8f5b09dc9660f7a9f"
+    },
+    "crates/triplelight-storage/src/disk_index/version/directory.rs": {
+      "measured": "aa499ba59803d4daca32e55c1d49ecc47d2009f472994935d107a0c3f41a2a2c",
+      "guarded": "5f1a824a8c61e9ad11201f7102ed8e7285b883eb484e84e23113f5ab9735340f",
+      "lines": [
+        240,
+        234
+      ],
+      "edits": [
+        [
+          102,
+          8,
+          102,
+          2
+        ]
+      ],
+      "common": "fa623aaa2de065f3fa661cc5fa3f74bea5e031a0c6fc13422d6bff52ac218d28"
+    },
+    "crates/triplelight-storage/src/disk_index/version/mod.rs": {
+      "measured": "05c0914afa74a21f6720e030e1007b2dda95d1f46ff1e90f7c506d50bb17754c",
+      "guarded": "05c0914afa74a21f6720e030e1007b2dda95d1f46ff1e90f7c506d50bb17754c",
+      "lines": [
+        87,
+        87
+      ],
+      "edits": [],
+      "common": "05c0914afa74a21f6720e030e1007b2dda95d1f46ff1e90f7c506d50bb17754c"
+    },
+    "crates/triplelight-storage/src/disk_index/version/slim.rs": {
+      "measured": "4f5c2cc7ca821561eedb287d840cd9abc6f567744de0b2c60c879df7aa7f3f15",
+      "guarded": "ff776662765dba6b076e8824162c3b964352648ea59cb017d25d54ad2acbce03",
+      "lines": [
+        565,
+        599
+      ],
+      "edits": [
+        [
+          21,
+          1,
+          21,
+          1
+        ],
+        [
+          23,
+          0,
+          23,
+          16
+        ],
+        [
+          163,
+          1,
+          179,
+          1
+        ],
+        [
+          166,
+          1,
+          182,
+          1
+        ],
+        [
+          287,
+          1,
+          303,
+          1
+        ],
+        [
+          343,
+          0,
+          359,
+          18
+        ]
+      ],
+      "common": "920f8f2f2e436c5298ec5a14615617792e8f62ab5bb243a587326cfe6a4996ec"
+    },
+    "crates/triplelight-storage/src/disk_index/version/slim/tests.rs": {
+      "measured": "0d69f0226aa15897053284ed589df5b306b66bc34d78a57a67d6b61ac3238dcc",
+      "guarded": "285d0a4aa77a36cdfe01d40e7bb5f998c27cc360fe40583bc3a62716dbbf3e51",
+      "lines": [
+        421,
+        555
+      ],
+      "edits": [
+        [
+          421,
+          0,
+          421,
+          134
+        ]
+      ],
+      "common": "0d69f0226aa15897053284ed589df5b306b66bc34d78a57a67d6b61ac3238dcc"
+    },
+    "crates/triplelight-storage/src/external_build/mod.rs": {
+      "measured": "a979243c1f9e93d46d3263ca03948012cc50e645eff6b6f6e35c278431bd88af",
+      "guarded": "a979243c1f9e93d46d3263ca03948012cc50e645eff6b6f6e35c278431bd88af",
+      "lines": [
+        1145,
+        1145
+      ],
+      "edits": [],
+      "common": "a979243c1f9e93d46d3263ca03948012cc50e645eff6b6f6e35c278431bd88af"
+    },
+    "crates/triplelight-storage/src/external_build/permutation.rs": {
+      "measured": "a379bdd19a1c7b570c36a6e38c7014ee9e75f2f417c0c6b9bce0a2874c6c42e0",
+      "guarded": "a379bdd19a1c7b570c36a6e38c7014ee9e75f2f417c0c6b9bce0a2874c6c42e0",
+      "lines": [
+        414,
+        414
+      ],
+      "edits": [],
+      "common": "a379bdd19a1c7b570c36a6e38c7014ee9e75f2f417c0c6b9bce0a2874c6c42e0"
+    },
+    "docs/persistence.md": {
+      "measured": "f0af35b52f34f9a5f573d4db223d7affbba3f8d07434268fb07016f9f41758de",
+      "guarded": "650bcbde2b799f6bd8af33338d4f92b38acab53b66c0aadd35bb29161d6b3527",
+      "lines": [
+        279,
+        302
+      ],
+      "edits": [
+        [
+          186,
+          6,
+          186,
+          18
+        ],
+        [
+          210,
+          0,
+          222,
+          11
+        ]
+      ],
+      "common": "f5b5cbeb2c51baeb2810f2e8b38885abf87037b7aa95b564a8b6a42c38521137"
+    },
+    "tests/cli/main.rs": {
+      "measured": "9db210dd62e30fb6a1dda6d8b948099d82908b5f7d8932644483f385e3597584",
+      "guarded": "ef1ad23d0c9dfa1ef02c76fd669b2d289ab13f4f28b6dcfc8a0a100171fff614",
+      "lines": [
+        28,
+        30
+      ],
+      "edits": [
+        [
+          4,
+          0,
+          4,
+          2
+        ]
+      ],
+      "common": "9db210dd62e30fb6a1dda6d8b948099d82908b5f7d8932644483f385e3597584"
+    },
+    "tests/cli/slim.rs": {
+      "measured": null,
+      "guarded": "b75efc693ef4e8b5b501ee93ef87261005b7a4e1bb48b059e30c2da95a3947e8",
+      "lines": [
+        0,
+        225
+      ],
+      "edits": [
+        [
+          0,
+          0,
+          0,
+          225
+        ]
+      ],
+      "common": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "checks": {
+    "initial_format": {
+      "exit": 1,
+      "log_sha256": "1f24184595adb7cab2aed9ab4ba298921c8bb982ec65089e811764cc4fc5b60a"
+    },
+    "local": {
+      "files": 47,
+      "stages_zero": 21,
+      "modes": 5,
+      "disk_per_mode": [
+        157,
+        0,
+        3
+      ],
+      "w3c_per_mode": {
+        "pass": 352,
+        "fail": 1
+      },
+      "w3c_failure": "cast/cast-decimal",
+      "manifest": "4c7d24f6030e92f2f6481f509603175c930d23de5a4b2a8cd0dd926a8bd721a3"
+    },
+    "guard_development": {
+      "first": {
+        "exit": 101,
+        "passed": 11,
+        "failed": 3,
+        "log_sha256": "813c6d081cd000baa0587c5d3070ca4c864a858e0728f87b35bacf9a5230483c"
+      },
+      "second": {
+        "exit": 0,
+        "passed": 15,
+        "failed": 0,
+        "log_sha256": "da0ff637ef8c2905bd15149bdb66083bcc0851e71bfd3460f75b2000195afe41"
+      },
+      "selector01": {
+        "exit": 101,
+        "passed": 2,
+        "failed": 1,
+        "log_sha256": "834486c49048d631bc29fa34a5d8bd8c317861a2f0ea0e67e163a4e649efabae"
+      },
+      "selector02": {
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "log_sha256": "1f56d2845dd7d230a33b55ae5d47242550714912b847e0fb4d707d87da534715"
+      }
+    }
+  }
+}

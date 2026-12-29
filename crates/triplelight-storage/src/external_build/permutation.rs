@@ -1,7 +1,7 @@
 //! Scratch storage and sorting for the external builder's index permutations.
 use super::bad;
 use crate::{
-    disk_index::{self, DiskIndex, write_index_seekable},
+    disk_index::{self, Directory, DiskIndex},
     fixed_sort::FixedSort,
     model::{Perm, TermId},
 };
@@ -18,10 +18,12 @@ const COMPACT_MASK: u64 = (((1 << TAG_BITS) - 1) << 60) | (PAYLOADS - 1);
 
 /// The base dictionary assigns consecutive ordinals under tags 1 through 4.
 /// Three bits retain these tags, leaving 29 for the ordinal. Big-endian order
-/// and equality are unchanged. Only the raw scratch file and sort runs use this layout.
+/// and equality are unchanged. A compact scratch run also qualifies its fences
+/// for the optional V5 directory codec.
 #[derive(Clone, Copy)]
 pub(super) struct TripleLayout {
     compact: bool,
+    directory: Option<Directory>,
     ordered: u8,
     previous: [u64; 3],
 }
@@ -29,8 +31,14 @@ impl TripleLayout {
     pub(super) fn for_terms(count: u64) -> Self {
         Self {
             compact: count <= PAYLOADS,
+            directory: None,
             ordered: crate::ALL_ORDERS,
             previous: [0; 3],
+        }
+    }
+    pub(super) fn select_directory(&mut self) {
+        if self.compact {
+            self.directory = Directory::requested();
         }
     }
     fn is_ordered(&self, perm: Perm) -> bool {
@@ -82,9 +90,10 @@ impl TripleLayout {
         run_budget: usize,
     ) -> io::Result<[u8; 32]> {
         if self.compact {
-            build_index::<3, 12>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm))
+            let directory = self.directory.map(|d| d.for_order(perm == Perm::Pos));
+            build_index::<3, 12>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm), directory)
         } else {
-            build_index::<3, 24>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm))
+            build_index::<3, 24>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm), None)
         }
     }
 }
@@ -99,7 +108,7 @@ pub(super) fn build_quad(
     run_budget: usize,
 ) -> io::Result<[u8; 32]> {
     let [a, b, c] = perm.order();
-    build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1], false)
+    build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1], false, None)
 }
 
 /// The smallest run that keeps the same number of spills. Preserve room for
@@ -123,6 +132,7 @@ fn build_index<const N: usize, const W: usize>(
     run_budget: usize,
     order: [usize; N],
     ordered: bool,
+    directory: Option<Directory>,
 ) -> io::Result<[u8; 32]>
 where
     disk_index::Width<N>: disk_index::SupportedWidth<N>,
@@ -153,19 +163,20 @@ where
     });
     let path = dir.join(name);
     if ordered {
-        return write_index::<N, W>(&path, records);
+        return write_index::<N, W>(&path, directory, records);
     }
     let mut sorter = FixedSort::<W>::new(scratch, balanced_budget::<W>(count, run_budget))?;
     for record in records {
         sorter.push(record?)?;
     }
-    write_index::<N, W>(&path, sorter.finish_stream()?)
+    write_index::<N, W>(&path, directory, sorter.finish_stream()?)
 }
 
 /// Both paths deduplicate equal neighbors and enforce strict order in the
 /// seekable index encoder, including when scratch data has been damaged.
 fn write_index<const N: usize, const W: usize>(
     path: &Path,
+    directory: Option<Directory>,
     stream: impl Iterator<Item = io::Result<[u8; W]>>,
 ) -> io::Result<[u8; 32]>
 where
@@ -179,7 +190,7 @@ where
             .create_new(true)
             .open(path)?,
     );
-    write_index_seekable(&mut output, rows)?;
+    disk_index::write_dictionary_order(&mut output, rows, directory)?;
     output.flush()?;
     output.get_ref().sync_all()?;
     drop(output);
