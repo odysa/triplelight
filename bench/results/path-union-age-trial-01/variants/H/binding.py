@@ -1,0 +1,14 @@
+"""Immutable candidate identity for this copy of the study."""
+
+BASE = "56228c321436fb82d59cb467b9b6cee4ba511db8"
+TRIAL = "H"
+PAIR = "G" + TRIAL
+INVENTORIES = {
+    "G": "7628b2fcebde0aa3302e526d4ffce29438de482818f35405cd24ab22125149c4",
+    TRIAL: "049cdb9b7013e4a9c5d06a9f26e56c2eeae868303fdcfc921f0d99576659f849",
+}
+CUMULATIVE = {
+    "G": "b83a972320baef770f550afc66a49647ddc8f3b0c6a1736bed497874cd3ebd60",
+    TRIAL: "51745395c6e4b8f7baa4e238ac61b32d1a249858c42acb97607c11662fb8be54",
+}
+DELTA = "1095e890fcc1e0c31354c02aedcd8f07853a90657b0845fa9c1e726ec1a65cdb"

@@ -397,6 +397,71 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           bash verify.sh
+      - name: Reconstruct the two bit stacks and compare return probes and budget refusals
+        working-directory: bench/results/path-union-gabow-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Verify the two archived sparse traversals and their admission boundaries
+        working-directory: bench/results/path-union-gabow-source-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Verify the relationship between path probes and membership on ordered graph families
+        working-directory: bench/results/path-union-gabow-proof-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check archived age and aligned-prefix search patches
+        working-directory: bench/results/path-union-age-source-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Recover the frozen prefix and rank-skipping trials
+        working-directory: bench/results/path-union-age-trial-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Replay the original probe counts, memory refusals and timing losses
+        working-directory: bench/results/path-union-age-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check strict graph parsing, Jena answers and rejection records
+        working-directory: bench/results/path-union-strict-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Reconstruct the paired HTTP and Rust trials with valid HTTPS identifiers
+        working-directory: bench/results/path-union-https-trial-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Recheck independent answers, legal subsets and all HTTPS timing contrasts
+        working-directory: bench/results/path-union-https-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check both reversible search patches and their registered HTTPS experiments
+        working-directory: bench/results/path-union-probes-trial-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Replay matched search and exhaustion results including every loss
+        working-directory: bench/results/path-union-probes-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check ordered search certificates and deterministic and randomized bounds
+        working-directory: bench/results/path-union-certificate-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Match every successful HTTPS path call to Jena and preserve the original three timeouts
+        working-directory: bench/results/path-union-https-jena-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Check WDBench return paths, independent answers and source history
         working-directory: bench/results/path-union-wd-01
         run: |

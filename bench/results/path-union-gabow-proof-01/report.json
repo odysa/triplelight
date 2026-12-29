@@ -1,0 +1,328 @@
+{
+  "access": {
+    "asymptotic_separation": {
+      "formula_examples": [
+        {
+          "G": [
+            1450,
+            1450
+          ],
+          "K": [
+            866410,
+            866410
+          ],
+          "b": 599,
+          "k": 1,
+          "n": 1024
+        },
+        {
+          "G": [
+            1687,
+            2712
+          ],
+          "K": [
+            980170,
+            1959678
+          ],
+          "b": 362,
+          "k": 2,
+          "n": 1024
+        },
+        {
+          "G": [
+            1785,
+            3835
+          ],
+          "K": [
+            1010795,
+            3030865
+          ],
+          "b": 264,
+          "k": 3,
+          "n": 1024
+        },
+        {
+          "G": [
+            1840,
+            4915
+          ],
+          "K": [
+            1023775,
+            4092655
+          ],
+          "b": 209,
+          "k": 4,
+          "n": 1024
+        },
+        {
+          "G": [
+            1876,
+            5976
+          ],
+          "K": [
+            1030633,
+            5149761
+          ],
+          "b": 173,
+          "k": 5,
+          "n": 1024
+        },
+        {
+          "G": [
+            1902,
+            7027
+          ],
+          "K": [
+            1034780,
+            6204295
+          ],
+          "b": 147,
+          "k": 6,
+          "n": 1024
+        },
+        {
+          "G": [
+            1920,
+            8070
+          ],
+          "K": [
+            1037255,
+            7255415
+          ],
+          "b": 129,
+          "k": 7,
+          "n": 1024
+        },
+        {
+          "G": [
+            1935,
+            9110
+          ],
+          "K": [
+            1039070,
+            8306190
+          ],
+          "b": 114,
+          "k": 8,
+          "n": 1024
+        }
+      ],
+      "simulated": 272
+    },
+    "directional_union_calls": [
+      {
+        "forward": 5,
+        "labels": "ABCD",
+        "reverse": 4,
+        "t": 1
+      },
+      {
+        "forward": 4,
+        "labels": "DCBA",
+        "reverse": 5,
+        "t": 1
+      },
+      {
+        "forward": 6,
+        "labels": "interleaved",
+        "reverse": 4,
+        "t": 1
+      },
+      {
+        "forward": 159,
+        "labels": "ABCD",
+        "reverse": 32,
+        "t": 8
+      },
+      {
+        "forward": 32,
+        "labels": "DCBA",
+        "reverse": 159,
+        "t": 8
+      },
+      {
+        "forward": 160,
+        "labels": "interleaved",
+        "reverse": 151,
+        "t": 8
+      },
+      {
+        "forward": 2175,
+        "labels": "ABCD",
+        "reverse": 128,
+        "t": 32
+      },
+      {
+        "forward": 128,
+        "labels": "DCBA",
+        "reverse": 2175,
+        "t": 32
+      },
+      {
+        "forward": 2176,
+        "labels": "interleaved",
+        "reverse": 2143,
+        "t": 32
+      }
+    ],
+    "distinguishability": {
+      "bare_alternatives": 204,
+      "bare_forward": 2,
+      "bare_reverse": 2,
+      "guarded_alternatives": 204,
+      "guarded_forward": 1,
+      "guarded_reverse": 1
+    },
+    "fan_arm_calls": {
+      "32": {
+        "G": [
+          154,
+          183
+        ],
+        "K": [
+          1026,
+          620
+        ]
+      },
+      "128": {
+        "G": [
+          634,
+          759
+        ],
+        "K": [
+          16386,
+          8636
+        ]
+      },
+      "512": {
+        "G": [
+          2554,
+          3063
+        ],
+        "K": [
+          262146,
+          132860
+        ]
+      },
+      "1024": {
+        "G": [
+          5114,
+          6135
+        ],
+        "K": [
+          1048578,
+          527868
+        ]
+      }
+    },
+    "paired_extrema": 32
+  },
+  "algorithm": {
+    "aborts": {
+      "cancellation_sites": 37,
+      "read_failures": 6,
+      "refusals": 3
+    },
+    "allocation": [
+      {
+        "G_full": 68,
+        "G_initial": 68,
+        "K": 32,
+        "c": 1,
+        "n": 1
+      },
+      {
+        "G_full": 572,
+        "G_initial": 572,
+        "K": 914,
+        "c": 64,
+        "n": 64
+      },
+      {
+        "G_full": 564760,
+        "G_initial": 44576,
+        "K": 936194,
+        "c": 65535,
+        "n": 65535
+      },
+      {
+        "G_full": 564768,
+        "G_initial": 44576,
+        "K": null,
+        "c": 65536,
+        "n": 65536
+      },
+      {
+        "G_full": 56908,
+        "G_initial": 56908,
+        "K": 51260,
+        "c": 1,
+        "n": 179616
+      },
+      {
+        "G_full": 600868,
+        "G_initial": 80684,
+        "K": 968736,
+        "c": 65535,
+        "n": 179616
+      },
+      {
+        "G_full": 1547844,
+        "G_initial": 115012,
+        "K": null,
+        "c": 179616,
+        "n": 179616
+      }
+    ],
+    "examples": {
+      "G_probes": 11,
+      "K_probes": 12,
+      "mutants": {
+        "path-only": {
+          "broken": [
+            0,
+            1
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ]
+        },
+        "skip-root": {
+          "broken": [],
+          "correct": [
+            0
+          ]
+        },
+        "slot-resume": {
+          "broken": [],
+          "correct": [
+            0,
+            2,
+            3
+          ]
+        }
+      },
+      "restored_order": [
+        2,
+        1
+      ],
+      "same_union_calls": 7
+    },
+    "exhaustive": {
+      "induced_through_four": 66067,
+      "strict_reductions": 11752,
+      "two_arms_through_two": 261
+    },
+    "limits": {
+      "active": 65536,
+      "insufficient": 65535,
+      "max_bucket": 64,
+      "page_growths": 1,
+      "ring_peak": 2105480
+    },
+    "patterns": 1093,
+    "seeded": 256
+  }
+}

@@ -1,0 +1,17 @@
+profile	job	api	arm	case	status	verdict	http_code	error_sha256	native_ns	wall_ns
+stress	001	http	W	cap65535	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	7751875	7988125
+stress	001	http	W	cap65536	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	2223750	2878750
+stress	001	http	W	wide40960	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	1362625	1416167
+stress	001	http	W	wide64	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	999458	1040209
+stress	002	http	U	cap65535	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	5484792	5591333
+stress	002	http	U	cap65536	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	1929709	2024250
+stress	002	http	U	wide40960	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	1257667	1337000
+stress	002	http	U	wide64	memory_limit	memory_limit	503	966cd29293c2baf2eed0195eadca8678e49d28100da3bd3d0c437289f7d105b2	798000	841334
+stress	007	ids	U	cap65535	memory_limit	memory_limit	-	-	1339208	1445917
+stress	007	ids	U	cap65536	memory_limit	memory_limit	-	-	307500	346125
+stress	007	ids	U	wide40960	memory_limit	memory_limit	-	-	471000	522583
+stress	007	ids	U	wide64	memory_limit	memory_limit	-	-	330458	360958
+stress	008	ids	W	cap65535	memory_limit	memory_limit	-	-	1395417	1491917
+stress	008	ids	W	cap65536	memory_limit	memory_limit	-	-	336750	365583
+stress	008	ids	W	wide40960	memory_limit	memory_limit	-	-	421458	453917
+stress	008	ids	W	wide64	memory_limit	memory_limit	-	-	293958	312334

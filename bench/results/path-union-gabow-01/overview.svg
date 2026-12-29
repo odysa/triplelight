@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="632" viewBox="0 0 1080 632" role="img" aria-labelledby="title description">
+<title id="title">Sparse path search on two synthetic workloads</title>
+<desc id="description">Request duration of paged Gabow G compared with sparse lowlink K. Negative changes favor G. Each line gives one interface and pass, with slower case counts.</desc>
+<rect width="1080" height="632" fill="#fff"/>
+<g font-family="Arial, Helvetica, sans-serif" font-variant-numeric="tabular-nums">
+<path d="M36 24 L61 24" stroke="#006d89" stroke-width="5"/>
+<text x="74" y="29" font-size="13" font-weight="700" fill="#006d89" text-anchor="start">TRIPLELIGHT    /    POSITIVE PATH DIAGONAL</text>
+<text x="1042" y="29" font-size="12" font-weight="700" fill="#425a70" text-anchor="end">LOCAL macOS    /    EIGHT PAIRED BLOCKS</text>
+<text x="36" y="68" font-size="30" font-weight="700" fill="#162d44" text-anchor="start">Sparse path search on two synthetic workloads</text>
+<text x="36" y="98" font-size="17" font-weight="400" fill="#425a70" text-anchor="start">Change in native request time for paged Gabow (G) relative to sparse lowlink (K). Negative values favor G.</text>
+<text x="42" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="start">Interface</text>
+<text x="156" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="start">Pass</text>
+<text x="300" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="middle">-90%</text>
+<text x="450" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="middle">-60%</text>
+<text x="600" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="middle">-30%</text>
+<text x="750" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="middle">0%</text>
+<text x="800" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="middle">+10%</text>
+<text x="908" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="end">Change</text>
+<text x="1040" y="136" font-size="14" font-weight="700" fill="#425a70" text-anchor="end">G slower</text>
+<rect x="32" y="150" width="1016" height="31" rx="4" fill="#eaf0f5"/>
+<text x="42" y="171" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">Ordinary queries</text>
+<text x="1040" y="171" font-size="16" font-weight="700" fill="#162d44" text-anchor="end">23 / 44</text>
+<path d="M300 183 L300 334" stroke="#d9e3eb" stroke-width="1"/>
+<path d="M450 183 L450 334" stroke="#d9e3eb" stroke-width="1"/>
+<path d="M600 183 L600 334" stroke="#d9e3eb" stroke-width="1"/>
+<path d="M750 183 L750 334" stroke="#94a4b4" stroke-width="1.5"/>
+<path d="M800 183 L800 334" stroke="#d9e3eb" stroke-width="1"/>
+<text x="42" y="208" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">Rust IDs</text>
+<text x="156" y="208" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">First</text>
+<path d="M768.96 203 L750 203" stroke="#af4417" stroke-width="8"/>
+<circle cx="768.96" cy="203" r="6" fill="#af4417"/>
+<text x="908" y="208" font-size="17" font-weight="700" fill="#af4417" text-anchor="end">+3.8%</text>
+<text x="1040" y="208" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">6 / 11</text>
+<text x="42" y="245" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">Rust IDs</text>
+<text x="156" y="245" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">Repeat</text>
+<path d="M761.58 240 L750 240" stroke="#af4417" stroke-width="8"/>
+<circle cx="761.58" cy="240" r="6" fill="#af4417"/>
+<text x="908" y="245" font-size="17" font-weight="700" fill="#af4417" text-anchor="end">+2.3%</text>
+<text x="1040" y="245" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">6 / 11</text>
+<text x="42" y="282" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">HTTP</text>
+<text x="156" y="282" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">First</text>
+<path d="M783.22 277 L750 277" stroke="#af4417" stroke-width="8"/>
+<circle cx="783.22" cy="277" r="6" fill="#af4417"/>
+<text x="908" y="282" font-size="17" font-weight="700" fill="#af4417" text-anchor="end">+6.6%</text>
+<text x="1040" y="282" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">8 / 11</text>
+<text x="42" y="319" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">HTTP</text>
+<text x="156" y="319" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">Repeat</text>
+<path d="M732.01 314 L750 314" stroke="#006d89" stroke-width="8"/>
+<circle cx="732.01" cy="314" r="6" fill="#006d89"/>
+<text x="908" y="319" font-size="17" font-weight="700" fill="#006d89" text-anchor="end">-3.6%</text>
+<text x="1040" y="319" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">3 / 11</text>
+<rect x="32" y="348" width="1016" height="31" rx="4" fill="#eaf0f5"/>
+<text x="42" y="369" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">Fan challenge</text>
+<text x="1040" y="369" font-size="16" font-weight="700" fill="#162d44" text-anchor="end">1 / 32</text>
+<path d="M300 381 L300 532" stroke="#d9e3eb" stroke-width="1"/>
+<path d="M450 381 L450 532" stroke="#d9e3eb" stroke-width="1"/>
+<path d="M600 381 L600 532" stroke="#d9e3eb" stroke-width="1"/>
+<path d="M750 381 L750 532" stroke="#94a4b4" stroke-width="1.5"/>
+<path d="M800 381 L800 532" stroke="#d9e3eb" stroke-width="1"/>
+<text x="42" y="406" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">Rust IDs</text>
+<text x="156" y="406" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">First</text>
+<path d="M311.19 401 L750 401" stroke="#006d89" stroke-width="8"/>
+<circle cx="311.19" cy="401" r="6" fill="#006d89"/>
+<text x="908" y="406" font-size="17" font-weight="700" fill="#006d89" text-anchor="end">-87.8%</text>
+<text x="1040" y="406" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">0 / 8</text>
+<text x="42" y="443" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">Rust IDs</text>
+<text x="156" y="443" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">Repeat</text>
+<path d="M306.69 438 L750 438" stroke="#006d89" stroke-width="8"/>
+<circle cx="306.69" cy="438" r="6" fill="#006d89"/>
+<text x="908" y="443" font-size="17" font-weight="700" fill="#006d89" text-anchor="end">-88.7%</text>
+<text x="1040" y="443" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">0 / 8</text>
+<text x="42" y="480" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">HTTP</text>
+<text x="156" y="480" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">First</text>
+<path d="M327.92 475 L750 475" stroke="#006d89" stroke-width="8"/>
+<circle cx="327.92" cy="475" r="6" fill="#006d89"/>
+<text x="908" y="480" font-size="17" font-weight="700" fill="#006d89" text-anchor="end">-84.4%</text>
+<text x="1040" y="480" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">1 / 8</text>
+<text x="42" y="517" font-size="16" font-weight="700" fill="#162d44" text-anchor="start">HTTP</text>
+<text x="156" y="517" font-size="16" font-weight="400" fill="#425a70" text-anchor="start">Repeat</text>
+<path d="M324.23 512 L750 512" stroke="#006d89" stroke-width="8"/>
+<circle cx="324.23" cy="512" r="6" fill="#006d89"/>
+<text x="908" y="517" font-size="17" font-weight="700" fill="#006d89" text-anchor="end">-85.2%</text>
+<text x="1040" y="517" font-size="16" font-weight="400" fill="#162d44" text-anchor="end">0 / 8</text>
+<path d="M36 550 L1044 550" stroke="#bccbd9" stroke-width="1"/>
+<text x="36" y="577" font-size="14" font-weight="400" fill="#425a70" text-anchor="start">Change uses the geometric mean of eight paired ratios of summed request times. Slower cases use the same comparison per query.</text>
+<text x="36" y="604" font-size="14" font-weight="400" fill="#425a70" text-anchor="start">First and repeat share a worker. OS caches were not flushed. Background activity makes these timings exploratory.</text>
+</g>
+</svg>

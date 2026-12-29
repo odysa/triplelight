@@ -1,0 +1,14 @@
+deslop-please: indexing workspace...
+error[field-leak]: `Fresh::words` is known outside `Fresh`: 5 places in 1 module
+  --> crates/triplelight-exec/src/path/cycles/union/membership/fresh.rs:128:1
+  = note: crates/triplelight-exec/src/path/cycles/union/membership/fresh.rs:128:1: `triplelight_exec::path::cycles::union::membership::fresh::Buckets::new`
+  = note: crates/triplelight-exec/src/path/cycles/union/membership/fresh.rs:148:1: `triplelight_exec::path::cycles::union::membership::fresh::Buckets::propagate`
+  = note: crates/triplelight-exec/src/path/cycles/union/membership/fresh.rs:216:1: `triplelight_exec::path::cycles::union::membership::fresh::Buckets::first`
+  = note: crates/triplelight-exec/src/path/cycles/union/membership/fresh.rs:222:1: `triplelight_exec::path::cycles::union::membership::fresh::Buckets::exclude`
+  = note: crates/triplelight-exec/src/path/cycles/union/membership/fresh.rs:229:1: `triplelight_exec::path::cycles::union::membership::fresh::Buckets::finish`
+    triplelight_exec::path::cycles::union::membership::fresh::Fresh
+      words ◀━━━ 5  triplelight_exec::path::cycles::union::membership::fresh
+      kept: n
+
+deslop-please: 1 error, well done!
+deslop: new structure findings (fix them from first principles, see AGENTS.md)

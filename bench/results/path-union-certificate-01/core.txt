@@ -1,0 +1,6 @@
+rank prefix and exhaustion checks on 512 graphs and directed examples passed
+outside targets in either arm order, union steps 21, optimum 27, probes 42
+minimum certificates, cold and with one given observation 883
+minimum certificates with known union supports 529
+row and demand cases with all legal evictions 1870
+all checks passed

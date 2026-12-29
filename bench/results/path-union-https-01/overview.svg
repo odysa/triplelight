@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="684" viewBox="0 0 1152 684" role="img" aria-labelledby="title desc">
+<title id="title">Three independent HTTPS crossovers</title>
+<desc id="desc">Left, reference time divided by tested time on a challenging synthetic graph. Right, percent change in ordinary query time. Each row compares only its named pair.</desc>
+<rect width="1152" height="684" rx="12" fill="#f6f9fc"/>
+<g font-family="system-ui, sans-serif">
+<text x="24" y="34" font-size="24" font-weight="740" fill="#14334d" text-anchor="start">HTTPS synthetic paths</text>
+<text x="1128" y="34" font-size="16" font-weight="490" fill="#14334d" text-anchor="end">Reference / candidate   ·   eight paired blocks per row</text>
+<text x="460" y="77" font-size="19" font-weight="690" fill="#14334d" text-anchor="middle">Fan or nested time ratio</text>
+<text x="909" y="77" font-size="19" font-weight="690" fill="#14334d" text-anchor="middle">Ordinary time change</text>
+<text x="24" y="111" font-size="15" font-weight="660" fill="#14334d" text-anchor="start">Pair</text>
+<text x="118" y="111" font-size="15" font-weight="660" fill="#14334d" text-anchor="start">Interface</text>
+<text x="650" y="111" font-size="15" font-weight="660" fill="#14334d" text-anchor="middle">Losses</text>
+<text x="1088" y="111" font-size="15" font-weight="660" fill="#14334d" text-anchor="middle">Losses</text>
+<text x="297" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">1×</text>
+<text x="373" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">5×</text>
+<text x="468" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">10×</text>
+<text x="544" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">14×</text>
+<text x="722" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">-8%</text>
+<text x="782" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">-4%</text>
+<text x="842" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">0%</text>
+<text x="902" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">4%</text>
+<text x="962" y="111" font-size="14" font-weight="500" fill="#14334d" text-anchor="middle">8%</text>
+<rect x="12" y="123" width="1128" height="154" fill="#ffffff" rx="2"/>
+<rect x="297" y="132" width="1" height="136" fill="#6b8190" rx="2"/>
+<rect x="373" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="468" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="544" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="722" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="782" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="842" y="132" width="1" height="136" fill="#617888" rx="2"/>
+<rect x="902" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="962" y="132" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<text x="58" y="192" font-size="20" font-weight="720" fill="#14334d" text-anchor="middle">K / G</text>
+<text x="58" y="215" font-size="15" font-weight="500" fill="#14334d" text-anchor="middle">fan</text>
+<text x="118" y="152" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">Rust IDs  first</text>
+<rect x="297" y="139" width="138.58" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="152" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">8.29×</text>
+<rect x="840.25" y="139" width="1.75" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="152" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-0.12%</text>
+<text x="650" y="152" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/8</text>
+<text x="1088" y="152" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">4/11</text>
+<text x="118" y="187" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">Rust IDs  repeat</text>
+<rect x="297" y="174" width="147.28" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="187" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">8.75×</text>
+<rect x="842.00" y="174" width="35.32" height="16" fill="#b6470d" rx="2"/>
+<text x="1043" y="187" font-size="16" font-weight="660" fill="#b6470d" text-anchor="end">+2.35%</text>
+<text x="650" y="187" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/8</text>
+<text x="1088" y="187" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">8/11</text>
+<text x="118" y="222" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">HTTP  first</text>
+<rect x="297" y="209" width="107.27" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="222" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">6.65×</text>
+<rect x="784.33" y="209" width="57.67" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="222" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-3.84%</text>
+<text x="650" y="222" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/8</text>
+<text x="1088" y="222" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">5/11</text>
+<text x="118" y="257" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">HTTP  repeat</text>
+<rect x="297" y="244" width="114.35" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="257" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">7.02×</text>
+<rect x="823.70" y="244" width="18.30" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="257" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-1.22%</text>
+<text x="650" y="257" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/8</text>
+<text x="1088" y="257" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">8/11</text>
+<rect x="12" y="287" width="1128" height="154" fill="#eaf1f7" rx="2"/>
+<rect x="297" y="296" width="1" height="136" fill="#6b8190" rx="2"/>
+<rect x="373" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="468" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="544" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="722" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="782" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="842" y="296" width="1" height="136" fill="#617888" rx="2"/>
+<rect x="902" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="962" y="296" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<text x="58" y="356" font-size="20" font-weight="720" fill="#14334d" text-anchor="middle">G / H</text>
+<text x="58" y="379" font-size="15" font-weight="500" fill="#14334d" text-anchor="middle">nested</text>
+<text x="118" y="316" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">Rust IDs  first</text>
+<rect x="297" y="303" width="152.71" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="316" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">9.04×</text>
+<rect x="831.42" y="303" width="10.58" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="316" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-0.71%</text>
+<text x="650" y="316" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">3/18</text>
+<text x="1088" y="316" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">5/11</text>
+<text x="118" y="351" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">Rust IDs  repeat</text>
+<rect x="297" y="338" width="159.07" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="351" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">9.37×</text>
+<rect x="836.81" y="338" width="5.19" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="351" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-0.35%</text>
+<text x="650" y="351" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">2/18</text>
+<text x="1088" y="351" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">6/11</text>
+<text x="118" y="386" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">HTTP  first</text>
+<rect x="297" y="373" width="112.16" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="386" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">6.90×</text>
+<rect x="842.00" y="373" width="65.59" height="16" fill="#b6470d" rx="2"/>
+<text x="1043" y="386" font-size="16" font-weight="660" fill="#b6470d" text-anchor="end">+4.37%</text>
+<text x="650" y="386" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">2/18</text>
+<text x="1088" y="386" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">8/11</text>
+<text x="118" y="421" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">HTTP  repeat</text>
+<rect x="297" y="408" width="121.24" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="421" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">7.38×</text>
+<rect x="842.00" y="408" width="14.13" height="16" fill="#b6470d" rx="2"/>
+<text x="1043" y="421" font-size="16" font-weight="660" fill="#b6470d" text-anchor="end">+0.94%</text>
+<text x="650" y="421" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">2/18</text>
+<text x="1088" y="421" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">6/11</text>
+<rect x="12" y="451" width="1128" height="154" fill="#ffffff" rx="2"/>
+<rect x="297" y="460" width="1" height="136" fill="#6b8190" rx="2"/>
+<rect x="373" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="468" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="544" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="722" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="782" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="842" y="460" width="1" height="136" fill="#617888" rx="2"/>
+<rect x="902" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<rect x="962" y="460" width="1" height="136" fill="#d7e3ec" rx="2"/>
+<text x="58" y="520" font-size="20" font-weight="720" fill="#14334d" text-anchor="middle">G / E</text>
+<text x="58" y="543" font-size="15" font-weight="500" fill="#14334d" text-anchor="middle">nested</text>
+<text x="118" y="480" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">Rust IDs  first</text>
+<rect x="297" y="467" width="225.85" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="480" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">12.89×</text>
+<rect x="842.00" y="467" width="25.40" height="16" fill="#b6470d" rx="2"/>
+<text x="1043" y="480" font-size="16" font-weight="660" fill="#b6470d" text-anchor="end">+1.69%</text>
+<text x="650" y="480" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/18</text>
+<text x="1088" y="480" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">5/11</text>
+<text x="118" y="515" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">Rust IDs  repeat</text>
+<rect x="297" y="502" width="241.53" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="515" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">13.71×</text>
+<rect x="842.00" y="502" width="76.76" height="16" fill="#b6470d" rx="2"/>
+<text x="1043" y="515" font-size="16" font-weight="660" fill="#b6470d" text-anchor="end">+5.12%</text>
+<text x="650" y="515" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/18</text>
+<text x="1088" y="515" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">8/11</text>
+<text x="118" y="550" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">HTTP  first</text>
+<rect x="297" y="537" width="158.23" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="550" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">9.33×</text>
+<rect x="841.64" y="537" width="0.36" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="550" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-0.02%</text>
+<text x="650" y="550" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/18</text>
+<text x="1088" y="550" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">6/11</text>
+<text x="118" y="585" font-size="15" font-weight="510" fill="#14334d" text-anchor="start">HTTP  repeat</text>
+<rect x="297" y="572" width="173.10" height="16" fill="#14688b" rx="2"/>
+<text x="606" y="585" font-size="16" font-weight="660" fill="#14334d" text-anchor="end">10.11×</text>
+<rect x="743.85" y="572" width="98.15" height="16" fill="#006985" rx="2"/>
+<text x="1043" y="585" font-size="16" font-weight="660" fill="#006985" text-anchor="end">-6.54%</text>
+<text x="650" y="585" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">0/18</text>
+<text x="1088" y="585" font-size="15" font-weight="590" fill="#14334d" text-anchor="middle">3/11</text>
+<text x="24" y="643" font-size="15" font-weight="490" fill="#14334d" text-anchor="start">Blue favors the candidate. Orange marks a slowdown. Losses count queries with longer candidate time.</text>
+<text x="24" y="666" font-size="15" font-weight="490" fill="#14334d" text-anchor="start">Each pair ran separately. Compare within a row. The left and right scales use different units.</text>
+</g>
+</svg>

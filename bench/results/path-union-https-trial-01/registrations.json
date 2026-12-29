@@ -1,0 +1,47 @@
+{
+  "GE": {
+    "plan": {
+      "nested": "2be9faaffe0ea0fae55c0e193402bc915c86d539604034773220cdc523ae103c",
+      "ordinary": "d5f7f80ea0f24223e4b047e0d7704443a4b05dcd6d887733b2b805c181f87ae8",
+      "stress": "e0df9821d0ee9aeac93d2b76455ad816931bad76a178e094df7b31ee6045067b"
+    },
+    "portable": {
+      "nested": "3af5f408750278a6f3647de4f42685f6180b5c87a01479c5f52ef84bf7bd27fe",
+      "ordinary": "96aec0cdf4cb5d39e691af437f5cbbb69865a366709ae1fcbeac6aacb3c76e3c",
+      "stress": "ba2c8cef87240ff374c3b0088ab65973802f92891c5fb5e068cae7c882fb75f5"
+    },
+    "receipt": "efcb1402ee88d76c080a8280c4b217be69d964626aa0fc6e87a5cbf0b355e0bb",
+    "report": "da445b4f166839e9d7651f56d0e7e8576384e39d4c7636b7bea2dabd1a4e3f8d",
+    "seal": "700efc106e269d365c26ec46b177a66dc045aec77dcb5cbdfc0a8df575d8fb1a"
+  },
+  "GH": {
+    "plan": {
+      "nested": "f3981bc8bfbe5fa79a40061ac80351f82eb669becd385023b4770cf7b5d00320",
+      "ordinary": "a67048c864d26975fcebc4545dac6e2475b1a3882a73f2d9b20cdd257d20f805",
+      "stress": "d810a92750504f6af7090fdb2fabfe011147c8eed74b11be8effbb6fe46088c7"
+    },
+    "portable": {
+      "nested": "5f57cc55e11f736d98b644befb18de80890e7be2778abd29998522ce1f1d20d5",
+      "ordinary": "70c6e0ad6153315ff480b521f9ea535510e9bc6d2955872fbaca6ea68f0f9974",
+      "stress": "439e1f5d05925253bfb83676eeac9f64ddfa33a46d59f711bf84197de0113536"
+    },
+    "receipt": "1985a33b2423cf3a476f764c3bbb5e91b417606ca0b1e34b7c1905af590361e3",
+    "report": "8d0519bb9292fd05138473ce69a7dc778701340a28c2a48517fb77c5dddafa59",
+    "seal": "08324fffe90e015fc38618bdb06a66567c68ff0e5f54085775f3c2a1957e0755"
+  },
+  "KG": {
+    "plan": {
+      "fan": "46c66647e64ac9c971d4d67aad076fe26e06ae19defbc2ccb84adb30e69379e3",
+      "ordinary": "3688d52ea4be06a9018a1cc79773d843b4ec75257bd9ff3650932dcb00b3924a",
+      "stress": "e24de6e63b0a0106686bf49fa71ccecd8bf212cf836108949697d45710ed2908"
+    },
+    "portable": {
+      "fan": "c759312782c149e1a1d836ccc94041e59b17e70041019d92e9dc132c6e506df1",
+      "ordinary": "faa2da84d03b2c6c63c4cab47683a298ba218873c2c3a34a2bdb23e27f91cb23",
+      "stress": "38d8d3c60695ab649f9413adb428476e2953f33e24fd23730b042fd6ab5fda27"
+    },
+    "receipt": "aeb4e62a2c0f164865bf57aa93d330731abcdd115f3dea006d8097ed2c0dcc92",
+    "report": "b8c31ce1f632c771055646aaca454e16d536b7cb0a2d28bbc33331294f53e818",
+    "seal": "d63af78d6804d499034fbb2bb8881257aa1337709b6a72ed9c69235b7373019d"
+  }
+}
