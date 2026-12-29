@@ -360,6 +360,11 @@ checks are separate from the earlier timings. Neither mode changes the default.
 
 ## Reachability and grouped counts
 
+- [How many reachability plans must a planner retain?](../bench/results/crj-price-support-01/README.md)
+  separates the number of distinct plans from the precision of a random
+  draw. It proves sharp loss bounds for both restrictions. At small budgets,
+  searching beyond the support of the recorded optimum improved 88 of 180
+  finite comparisons. Only 22 values are certified over all plans.
 - [Competitive reachability joins](optimizer.md#competitive-reachability-joins) were tested
   on [15 selected stress queries](../bench/results/crj-interfaces-1/README.md). A combined
   opt-in policy raised completion from 40/60 to 56/60 on each of Rust IDs, owned terms and HTTP.

@@ -1,0 +1,314 @@
+{
+  "exact": [
+    {
+      "choices": 4,
+      "example": {
+        "floor": [
+          "23627/363",
+          "2177/33"
+        ],
+        "law": [
+          "23627/382832",
+          "359205/382832"
+        ],
+        "price": [
+          "1/16",
+          "15/16"
+        ],
+        "ratio": "23947/23927",
+        "rows": [
+          [
+            "2177/33",
+            "2177/33"
+          ],
+          [
+            "23627/363",
+            "71905/1089"
+          ]
+        ]
+      },
+      "positive_probabilities": 2,
+      "width": 2
+    },
+    {
+      "choices": 8,
+      "positive_probabilities": 3,
+      "width": 3
+    },
+    {
+      "choices": 16,
+      "positive_probabilities": 4,
+      "width": 4
+    },
+    {
+      "choices": 32,
+      "positive_probabilities": 5,
+      "width": 5
+    },
+    {
+      "choices": 64,
+      "positive_probabilities": 6,
+      "width": 6
+    },
+    {
+      "choices": 128,
+      "positive_probabilities": 7,
+      "width": 7
+    },
+    {
+      "choices": 256,
+      "positive_probabilities": 8,
+      "width": 8
+    },
+    {
+      "choices": 512,
+      "positive_probabilities": 9,
+      "width": 9
+    }
+  ],
+  "graphs": {
+    "completion_caps": 7614,
+    "disjoint_searches": 54,
+    "negative_tree": 9,
+    "positive_product": 9,
+    "positive_tree": 9,
+    "possible_meetings": 8184,
+    "shortcut_prefixes": 54
+  },
+  "largest_graph": 1245,
+  "physical": {
+    "11": {
+      "direct": {
+        "corners": 4,
+        "deterministic": "1",
+        "first_weight": "1",
+        "nodes": 62,
+        "rows": [
+          [
+            98,
+            174
+          ]
+        ],
+        "support_indices": [
+          0
+        ],
+        "value": "1"
+      },
+      "false": {
+        "corners": 4,
+        "deterministic": "1",
+        "first_weight": "1",
+        "nodes": 34,
+        "rows": [
+          [
+            30,
+            30
+          ]
+        ],
+        "support_indices": [
+          0
+        ],
+        "value": "1"
+      },
+      "meet_ascending": {
+        "corners": 1600,
+        "deterministic": "1",
+        "first_weight": "1",
+        "nodes": 62,
+        "rows": [
+          [
+            96,
+            165
+          ]
+        ],
+        "support_indices": [
+          0
+        ],
+        "value": "1"
+      },
+      "meet_descending": {
+        "corners": 1600,
+        "deterministic": "165/164",
+        "first_weight": "41/65",
+        "nodes": 62,
+        "rows": [
+          [
+            96,
+            165
+          ],
+          [
+            97,
+            164
+          ]
+        ],
+        "support_indices": [
+          0,
+          1
+        ],
+        "value": "261/260"
+      }
+    },
+    "101": {
+      "direct": {
+        "corners": 4,
+        "deterministic": "1",
+        "first_weight": "1",
+        "nodes": 159,
+        "rows": [
+          [
+            150,
+            238
+          ]
+        ],
+        "support_indices": [
+          0
+        ],
+        "value": "1"
+      },
+      "false": {
+        "corners": 4,
+        "deterministic": "1",
+        "first_weight": "1",
+        "nodes": 125,
+        "rows": [
+          [
+            70,
+            70
+          ]
+        ],
+        "support_indices": [
+          0
+        ],
+        "value": "1"
+      },
+      "meet_ascending": {
+        "corners": 2116,
+        "deterministic": "1",
+        "first_weight": "1",
+        "nodes": 159,
+        "rows": [
+          [
+            148,
+            229
+          ]
+        ],
+        "support_indices": [
+          0
+        ],
+        "value": "1"
+      },
+      "meet_descending": {
+        "corners": 2116,
+        "deterministic": "229/228",
+        "first_weight": "57/94",
+        "nodes": 159,
+        "rows": [
+          [
+            148,
+            229
+          ],
+          [
+            149,
+            228
+          ]
+        ],
+        "support_indices": [
+          0,
+          1
+        ],
+        "value": "377/376"
+      }
+    },
+    "1001": {
+      "direct": {
+        "corners": 4,
+        "deterministic": "331/330",
+        "first_weight": "8580/8719",
+        "nodes": 1065,
+        "rows": [
+          [
+            556,
+            662
+          ],
+          [
+            660,
+            660
+          ]
+        ],
+        "support_indices": [
+          0,
+          1
+        ],
+        "value": "8745/8719"
+      },
+      "false": {
+        "corners": 4,
+        "deterministic": "156/155",
+        "first_weight": "117/427",
+        "nodes": 1025,
+        "rows": [
+          [
+            465,
+            476
+          ],
+          [
+            468,
+            468
+          ]
+        ],
+        "support_indices": [
+          0,
+          1
+        ],
+        "value": "429/427"
+      },
+      "meet_ascending": {
+        "corners": 2704,
+        "deterministic": "653/651",
+        "first_weight": "63147/64255",
+        "nodes": 1065,
+        "rows": [
+          [
+            554,
+            653
+          ],
+          [
+            651,
+            651
+          ]
+        ],
+        "support_indices": [
+          0,
+          1
+        ],
+        "value": "64449/64255"
+      },
+      "meet_descending": {
+        "corners": 2704,
+        "deterministic": "326/325",
+        "first_weight": "31200/31429",
+        "nodes": 1065,
+        "rows": [
+          [
+            554,
+            653
+          ],
+          [
+            555,
+            652
+          ],
+          [
+            650,
+            650
+          ]
+        ],
+        "support_indices": [
+          1,
+          2
+        ],
+        "value": "31525/31429"
+      }
+    }
+  },
+  "resource_events_after_undelayed_crossing": 884
+}

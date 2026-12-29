@@ -1,0 +1,124 @@
+{
+  "by_budget": [
+    {
+      "M": 1,
+      "max_visible_excess": "10609/195134",
+      "visible_beats_support": 2
+    },
+    {
+      "M": 2,
+      "max_visible_excess": "10609/195134",
+      "visible_beats_support": 7
+    },
+    {
+      "M": 4,
+      "max_visible_excess": "3319459/174113878",
+      "visible_beats_support": 9
+    },
+    {
+      "M": 8,
+      "max_visible_excess": "63345/5463752",
+      "visible_beats_support": 9
+    },
+    {
+      "M": 16,
+      "max_visible_excess": "1064771/407700140",
+      "visible_beats_support": 14
+    },
+    {
+      "M": 32,
+      "max_visible_excess": "372455/261836192",
+      "visible_beats_support": 13
+    },
+    {
+      "M": 64,
+      "max_visible_excess": "19673/21855008",
+      "visible_beats_support": 11
+    },
+    {
+      "M": 128,
+      "max_visible_excess": "19673/21855008",
+      "visible_beats_support": 12
+    },
+    {
+      "M": 256,
+      "max_visible_excess": "81061/349680128",
+      "visible_beats_support": 11
+    }
+  ],
+  "counts": {
+    "bounded_fair_bits_impossible": 18,
+    "budgets_checked": 180,
+    "games": 20,
+    "games_improved": 14,
+    "global_lower_attained": 22,
+    "indirect_plateau_caps": 94,
+    "nearest_optimal_on_support": 144,
+    "pairs_beat_support": 35,
+    "positive_premium_count_vectors": 1471528,
+    "primitive_directions_excluded": 58584,
+    "vectors_after_projection": 12426,
+    "visible_beats_both": 69,
+    "visible_beats_support": 88,
+    "visible_ticket_denominator_equals_necessary": 10
+  },
+  "initial_budget_exhaustions": [
+    [
+      "c2rpqs/143",
+      "meeting",
+      8
+    ],
+    [
+      "c2rpqs/143",
+      "meeting",
+      16
+    ],
+    [
+      "c2rpqs/143",
+      "meeting",
+      32
+    ],
+    [
+      "c2rpqs/143",
+      "meeting",
+      64
+    ],
+    [
+      "c2rpqs/143",
+      "meeting",
+      128
+    ],
+    [
+      "c2rpqs/143",
+      "meeting",
+      256
+    ],
+    [
+      "c2rpqs/143",
+      "paired",
+      16
+    ]
+  ],
+  "nonunit_global_matches": [
+    [
+      "c2rpqs/126",
+      "paired",
+      128
+    ],
+    [
+      "c2rpqs/126",
+      "paired",
+      256
+    ],
+    [
+      "c2rpqs/127",
+      "meeting",
+      32
+    ],
+    [
+      "c2rpqs/127",
+      "paired",
+      32
+    ]
+  ]
+}

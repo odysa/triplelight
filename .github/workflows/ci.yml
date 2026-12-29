@@ -197,6 +197,82 @@ jobs:
           python3 -B -m unittest docs.vldb.cardinality.test_volume_anchor docs.vldb.cardinality.test_volume_correlation docs.vldb.cardinality.test_volume_images
           sha256sum -c bench/results/wd-cardinality-paths/correlated/SHA256SUMS
           cargo test --locked --test query --features rdf-12 paths::
+      - name: Replay WDBench full coverage against both Jena graphs
+        run: |
+          w=bench/vldb/wdbench
+          s=bench/results/vldb-wave68
+          r=bench/results/vldb-wave75
+          cargo test --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned
+          python3 -B -m unittest discover -s "$w" -p test_protocol.py
+          cargo build --locked --features server,async --bin triplelight
+          cargo build --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned --bin wdbench-ids
+          export WDBENCH_HTTP="${CARGO_TARGET_DIR:-target}/debug/triplelight"
+          export WDBENCH_IDS="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-ids"
+          export WDBENCH_OWNED="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-owned"
+          python3 -B -W error bench/vldb/path-reducers/suite.py selftest
+          python3 -B -W error bench/vldb/path-reducers/suite.py run "$WDBENCH_HTTP" off chain group power all
+          python3 -IB -W error "$w/probe_chain.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          python3 -IB -W error "$w/probe_concave.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          t=bench/results/crj-ticks-01
+          python3 -IB -W error "$w/probe_plateau.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          python3 -IB -W error "$w/probe_rollback.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
+          python3 -B -W error -m unittest discover -s "$w" -p test_probe_plateau.py
+          python3 -IB -W error "$w/plateau/check.py"
+          ledger_dir=crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred
+          plateau="$t/plateau"
+          node --single-threaded "$plateau/saturation.mjs" | cmp - "$plateau/saturation.json"
+          node --single-threaded "$plateau/saturation.mjs" --trace | cmp - "$plateau/saturation.tsv"
+          python3 -IB -W error "$plateau/saturation_oracle.py" | cmp - "$plateau/saturation_oracle.json"
+          cmp "$plateau/saturation.tsv" "$ledger_dir/saturation.tsv"
+          python3 -IB -W error "$t/check.py"
+          node --single-threaded "$t/replay.mjs" | cmp - "$t/replay.json"
+          python3 -IB -W error "$t/fan.py" | cmp - "$t/fan.txt"
+          python3 -IB -W error "$t/compact.py" | cmp - crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred/compact.txt
+          python3 -B -m unittest discover -s "$w" -p 'test_owned*.py'
+          PYTHONPATH="$w" python3 -B -c 'from owned_lexical import selection; from pathlib import Path; selection(Path("bench/results/crj-fresh1/summary.json").read_bytes())'
+          (cd "$r" && sha256sum -c SHA256SUMS)
+          python3 -B "$w/test_latency.py"
+          for label in original derived sweep7-ids sweep7-http; do
+            python3 -B "$w/counts.py" check "$r/$label.json" "$r/$label-counts.json"
+          done
+          python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
+          python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
+          cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
+      - name: Check native reachability schedules and classifiers
+        run: |
+          for price in calibrated0 endpoint calibrated concave saturated plateau4 plateau2; do
+            for proof in paired meeting; do
+              TL_CRJ="$price-$proof" cargo test --locked --features server,async --test query bound_pair_filters_preserve
+            done
+          done
+          TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
+          for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online fan-rescan fan-rescan-all; do
+            TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
+          done
+          for policy in fan-prefix fan-rescan fan-rescan-all; do
+            TL_CRJ=sink4 TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
+          done
+          python3 -B -m unittest discover -s bench/vldb/crj -p 'test_fan_prefix*.py'
+          for build in depot1 depot2 rescan1; do
+            python3 -B -m bench.vldb.crj.fan_prefix_ledger "$build" > "$RUNNER_TEMP/crj-$build.json"
+          done
+          TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
+          TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
+          cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
+      - name: Verify native minimum-cover and matching-first schedules
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_cover_ledger.py
+          python3 -B bench/vldb/crj/cover_ledger.py bench/results/crj-native-cover > "$RUNNER_TEMP/native-cover.json"
+          cmp bench/results/crj-native-cover/review.json "$RUNNER_TEMP/native-cover.json"
+      - name: Structure-gate wrapper fixture
+        run: bash ci/test_deslop.sh
+  evidence:
+    name: Reachability proofs and benchmark receipts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - name: Check symbolic path projections and disjoint delivery limits
         run: |
           r=bench/results/wd-path-projections
@@ -291,88 +367,6 @@ jobs:
         run: |
           d=bench/results/crj-interfaces-1
           python3 -B bench/vldb/wdbench/owned_report.py "$d/http.json.gz" "$d/ids.json.gz" "$d/owned.json.gz" --verify "$d/report.json"
-      - name: Replay WDBench full coverage against both Jena graphs
-        run: |
-          w=bench/vldb/wdbench
-          s=bench/results/vldb-wave68
-          r=bench/results/vldb-wave75
-          cargo test --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned
-          python3 -B -m unittest discover -s "$w" -p test_protocol.py
-          cargo build --locked --features server,async --bin triplelight
-          cargo build --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned --bin wdbench-ids
-          export WDBENCH_HTTP="${CARGO_TARGET_DIR:-target}/debug/triplelight"
-          export WDBENCH_IDS="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-ids"
-          export WDBENCH_OWNED="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-owned"
-          python3 -B -W error bench/vldb/path-reducers/suite.py selftest
-          python3 -B -W error bench/vldb/path-reducers/suite.py run "$WDBENCH_HTTP" off chain group power all
-          python3 -IB -W error "$w/probe_chain.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
-          python3 -IB -W error "$w/probe_concave.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
-          t=bench/results/crj-ticks-01
-          python3 -IB -W error "$w/probe_plateau.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
-          python3 -IB -W error "$w/probe_rollback.py" "$WDBENCH_HTTP" "$WDBENCH_IDS"
-          python3 -B -W error -m unittest discover -s "$w" -p test_probe_plateau.py
-          python3 -IB -W error "$w/plateau/check.py"
-          ledger_dir=crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred
-          plateau="$t/plateau"
-          node --single-threaded "$plateau/saturation.mjs" | cmp - "$plateau/saturation.json"
-          node --single-threaded "$plateau/saturation.mjs" --trace | cmp - "$plateau/saturation.tsv"
-          python3 -IB -W error "$plateau/saturation_oracle.py" | cmp - "$plateau/saturation_oracle.json"
-          cmp "$plateau/saturation.tsv" "$ledger_dir/saturation.tsv"
-          python3 -IB -W error "$t/check.py"
-          node --single-threaded "$t/replay.mjs" | cmp - "$t/replay.json"
-          python3 -IB -W error "$t/fan.py" | cmp - "$t/fan.txt"
-          python3 -IB -W error "$t/compact.py" | cmp - crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred/compact.txt
-          python3 -B -m unittest discover -s "$w" -p 'test_owned*.py'
-          PYTHONPATH="$w" python3 -B -c 'from owned_lexical import selection; from pathlib import Path; selection(Path("bench/results/crj-fresh1/summary.json").read_bytes())'
-          (cd "$r" && sha256sum -c SHA256SUMS)
-          python3 -B "$w/test_latency.py"
-          for label in original derived sweep7-ids sweep7-http; do
-            python3 -B "$w/counts.py" check "$r/$label.json" "$r/$label-counts.json"
-          done
-          python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
-          python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
-          cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
-      - name: Check native reachability schedules and classifiers
-        run: |
-          for price in calibrated0 endpoint calibrated concave saturated plateau4 plateau2; do
-            for proof in paired meeting; do
-              TL_CRJ="$price-$proof" cargo test --locked --features server,async --test query bound_pair_filters_preserve
-            done
-          done
-          TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
-          for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online fan-rescan fan-rescan-all; do
-            TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
-          done
-          for policy in fan-prefix fan-rescan fan-rescan-all; do
-            TL_CRJ=sink4 TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
-          done
-          python3 -B -m unittest discover -s bench/vldb/crj -p 'test_fan_prefix*.py'
-          for build in depot1 depot2 rescan1; do
-            python3 -B -m bench.vldb.crj.fan_prefix_ledger "$build" > "$RUNNER_TEMP/crj-$build.json"
-          done
-          TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
-          TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
-          cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
-          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
-      - name: Verify native minimum-cover and matching-first schedules
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/crj -p test_cover_ledger.py
-          python3 -B bench/vldb/crj/cover_ledger.py bench/results/crj-native-cover > "$RUNNER_TEMP/native-cover.json"
-          cmp bench/results/crj-native-cover/review.json "$RUNNER_TEMP/native-cover.json"
-      - name: Rebuild guarded projections using the offline Cargo test harness
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/crj/guard_oracle -t .
-          python3 -B -m bench.vldb.crj.guard_oracle --verify bench/results/crj-guard-oracle/synthetic.json
-          python3 -B -m bench.vldb.crj.guard_oracle.bridge bench/results/crj-guard-shared --rebuild
-          python3 -B -m bench.vldb.crj.guard_oracle.antichain bench/results/crj-guard-minimal --action rebuild
-      - name: Structure-gate wrapper fixture
-        run: bash ci/test_deslop.sh
-  evidence:
-    name: Reachability proofs and benchmark receipts
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
       - name: Check all 37212 direction-policy outcomes and regenerate the WDBench comparison
         run: bash bench/results/wd-directions-01/check.sh
       - name: Replay seven rotations on the ten WDBench path queries
@@ -743,6 +737,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify reachability plan counts and finite draw guarantees
+        working-directory: bench/results/crj-price-support-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Verify compact directories, six-file recovery and query controls
         working-directory: bench/results/slim-directories-01
         run: |
@@ -847,6 +846,12 @@ jobs:
           cmp bench/results/crj-frontiers/review.json "$RUNNER_TEMP/crj-frontiers.json"
           TL_CRJ_FRAME=carry TL_CRJ_FRONTIER=adaptive cargo test --locked -p triplelight-exec --lib path::crj::
           cargo test --locked -p triplelight-exec --features crj-expanded-trace --lib path::crj::telemetry::
+      - name: Rebuild guarded projections using the offline Cargo test harness
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj/guard_oracle -t .
+          python3 -B -m bench.vldb.crj.guard_oracle --verify bench/results/crj-guard-oracle/synthetic.json
+          python3 -B -m bench.vldb.crj.guard_oracle.bridge bench/results/crj-guard-shared --rebuild
+          python3 -B -m bench.vldb.crj.guard_oracle.antichain bench/results/crj-guard-minimal --action rebuild
       - name: Verify open sequences and independent HDT receipts
         run: |
           for policy in witness overlap count pivot lazy compact chain cover recover reciprocal orbit; do

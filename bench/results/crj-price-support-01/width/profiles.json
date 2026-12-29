@@ -1,0 +1,108 @@
+{
+  "high": [
+    {
+      "L": 100,
+      "checked_kinks": 6,
+      "loss_floor": "1/1600",
+      "m": 2,
+      "value": "320877/34142",
+      "width": 50000
+    },
+    {
+      "L": 102,
+      "checked_kinks": 18,
+      "loss_floor": "17/60000",
+      "m": 3,
+      "value": "24720/2581",
+      "width": 52020
+    },
+    {
+      "L": 100,
+      "checked_kinks": 60,
+      "loss_floor": "1/10000",
+      "m": 5,
+      "value": "320877/34192",
+      "width": 50000
+    },
+    {
+      "L": 105,
+      "checked_kinks": 126,
+      "loss_floor": "3/56000",
+      "m": 7,
+      "value": "314184/31909",
+      "width": 55125
+    },
+    {
+      "L": 600,
+      "checked_kinks": 396,
+      "loss_floor": "1/9600",
+      "m": 12,
+      "value": "16430739/294094",
+      "width": 1800000
+    },
+    {
+      "L": 34000,
+      "checked_kinks": 816,
+      "loss_floor": "1/340",
+      "m": 17,
+      "value": "109247967081/34562026",
+      "width": 5780000000
+    }
+  ],
+  "tree": [
+    {
+      "K": 1,
+      "checked_kinks": 1,
+      "m": 2,
+      "minimum_helper_penalty": "712961/9018",
+      "norm": "5/27",
+      "positions": 6,
+      "width": 25
+    },
+    {
+      "K": 1,
+      "checked_kinks": 3,
+      "m": 5,
+      "minimum_helper_penalty": "317254/4509",
+      "norm": "1/10",
+      "positions": 13,
+      "width": 61
+    },
+    {
+      "K": 2,
+      "checked_kinks": 3,
+      "m": 3,
+      "minimum_helper_penalty": "105870637/1346688",
+      "norm": "5/24",
+      "positions": 17,
+      "width": 36901
+    },
+    {
+      "K": 3,
+      "checked_kinks": 7,
+      "m": 4,
+      "minimum_helper_penalty": "1559926031/22231040",
+      "norm": "323179/1374100",
+      "positions": 30,
+      "width": 50380849
+    },
+    {
+      "K": 4,
+      "checked_kinks": 10,
+      "m": 5,
+      "minimum_helper_penalty": "18121859785/258564096",
+      "norm": "43/240",
+      "positions": 49,
+      "width": 64487485501
+    },
+    {
+      "K": 5,
+      "checked_kinks": 17,
+      "m": 6,
+      "minimum_helper_penalty": "45460760992931/683988221952",
+      "norm": "67888323026859607/352703688658709850",
+      "positions": 70,
+      "width": 79242222182473
+    }
+  ]
+}
