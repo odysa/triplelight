@@ -1,0 +1,7 @@
+phase	panel	contrasts	individual_counts	individual_exact	both_exact	delta_exact	sign_exact	max_abs_error
+before	active	36	72	72	36	36	36	0
+before	bypass	36	72	72	36	36	36	0
+before	heldout	36	72	72	36	36	36	0
+after	active	36	72	72	36	36	36	0
+after	bypass	36	72	72	36	36	36	0
+after	heldout	36	72	72	36	36	36	0

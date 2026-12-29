@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" role="img" aria-labelledby="title desc">
+<title id="title">How a fence on the preceding query changes PSO cache misses</title>
+<desc id="desc">Changes in shared PSO misses at 162, 163 and 164 MiB, in that order. Feature7 first target, forecast, −1,121, +192, +2,134. Feature7 first target, before timing, −1,121, +192, +2,134. Feature7 first target, after timing, −1,121, +192, +2,134. Feature7 repeat, forecast, −1,442, +473, +68. Feature7 repeat, before timing, −1,442, +473, +68. Feature7 repeat, after timing, −1,442, +473, +68. Feature3 first target, forecast, −1,120, +193, +2,134. Feature3 first target, before timing, −1,120, +193, +2,134. Feature3 first target, after timing, −1,120, +193, +2,134. Feature3 repeat, forecast, −1,794, −1,873, −2,000. Feature3 repeat, before timing, −1,794, −1,873, −2,000. Feature3 repeat, after timing, −1,794, −1,873, −2,000.</desc>
+<rect width="1200" height="860" fill="white"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="32" y="43" font-size="30" font-weight="700" fill="#132e43" text-anchor="start">How a fence on the preceding query changes PSO cache misses</text>
+<text x="33" y="76" font-size="18" font-weight="400" fill="#425768" text-anchor="start">Shared misses after types4 with its fence enabled minus disabled (FO − OO). The next two requests keep it off.</text>
+<line x1="34" y1="109" x2="72" y2="109" stroke="#23668a" stroke-width="11"/>
+<text x="84" y="115" font-size="17" font-weight="700" fill="#23668a" text-anchor="start">Forecast</text>
+<circle cx="224" cy="109" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<text x="240" y="115" font-size="17" font-weight="700" fill="#a34008" text-anchor="start">Before timing</text>
+<path d="M421 101l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="438" y="115" font-size="17" font-weight="700" fill="#593891" text-anchor="start">After timing</text>
+<text x="1166" y="115" font-size="17" font-weight="400" fill="#425768" text-anchor="end">Negative values mean fewer misses</text>
+<rect x="20" y="135" width="1160" height="38" fill="#ebf0f4"/>
+<text x="34" y="160" font-size="16" font-weight="700" fill="#425768" text-anchor="start">Call</text>
+<text x="172" y="160" font-size="16" font-weight="700" fill="#425768" text-anchor="end">MiB</text>
+<text x="242.0" y="160" font-size="16" font-weight="400" fill="#425768" text-anchor="middle">−2,000</text>
+<text x="360.0" y="160" font-size="16" font-weight="400" fill="#425768" text-anchor="middle">−1,000</text>
+<text x="478.0" y="160" font-size="16" font-weight="400" fill="#425768" text-anchor="middle">0</text>
+<text x="596.0" y="160" font-size="16" font-weight="400" fill="#425768" text-anchor="middle">+1,000</text>
+<text x="714.0" y="160" font-size="16" font-weight="400" fill="#425768" text-anchor="middle">+2,000</text>
+<text x="898" y="160" font-size="16" font-weight="700" fill="#23668a" text-anchor="end">Forecast</text>
+<text x="1030" y="160" font-size="16" font-weight="700" fill="#a34008" text-anchor="end">Before</text>
+<text x="1164" y="160" font-size="16" font-weight="700" fill="#593891" text-anchor="end">After</text>
+<rect x="20" y="179" width="1160" height="38" fill="#f5f7f9"/>
+<text x="33" y="205" font-size="19" font-weight="700" fill="#132e43" text-anchor="start">Active  ·  Feature7</text>
+<line x1="242.0" y1="217" x2="242.0" y2="473" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="360.0" y1="217" x2="360.0" y2="473" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="478.0" y1="217" x2="478.0" y2="473" stroke="#899ca9" stroke-width="2"/>
+<line x1="596.0" y1="217" x2="596.0" y2="473" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="714.0" y1="217" x2="714.0" y2="473" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="29" y1="345" x2="1171" y2="345" stroke="#c7d3dd" stroke-width="1"/>
+<text x="33" y="245" font-size="17" font-weight="700" fill="#132e43" text-anchor="start">First target</text>
+<text x="172" y="245" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">162</text>
+<line x1="478.0" y1="239" x2="345.72" y2="239" stroke="#23668a" stroke-width="10"/>
+<circle cx="345.72" cy="231" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M345.72 239l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="245" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">−1,121</text>
+<text x="1030" y="245" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">−1,121</text>
+<text x="1164" y="245" font-size="19" font-weight="700" fill="#593891" text-anchor="end">−1,121</text>
+<text x="172" y="287" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">163</text>
+<line x1="478.0" y1="281" x2="500.66" y2="281" stroke="#23668a" stroke-width="10"/>
+<circle cx="500.66" cy="273" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M500.66 281l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="287" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">+192</text>
+<text x="1030" y="287" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">+192</text>
+<text x="1164" y="287" font-size="19" font-weight="700" fill="#593891" text-anchor="end">+192</text>
+<text x="172" y="329" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">164</text>
+<line x1="478.0" y1="323" x2="729.81" y2="323" stroke="#23668a" stroke-width="10"/>
+<circle cx="729.81" cy="315" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M729.81 323l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="329" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">+2,134</text>
+<text x="1030" y="329" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">+2,134</text>
+<text x="1164" y="329" font-size="19" font-weight="700" fill="#593891" text-anchor="end">+2,134</text>
+<text x="33" y="375" font-size="17" font-weight="700" fill="#132e43" text-anchor="start">Repeat</text>
+<text x="172" y="375" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">162</text>
+<line x1="478.0" y1="369" x2="307.84" y2="369" stroke="#23668a" stroke-width="10"/>
+<circle cx="307.84" cy="361" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M307.84 369l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="375" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">−1,442</text>
+<text x="1030" y="375" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">−1,442</text>
+<text x="1164" y="375" font-size="19" font-weight="700" fill="#593891" text-anchor="end">−1,442</text>
+<text x="172" y="417" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">163</text>
+<line x1="478.0" y1="411" x2="533.81" y2="411" stroke="#23668a" stroke-width="10"/>
+<circle cx="533.81" cy="403" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M533.81 411l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="417" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">+473</text>
+<text x="1030" y="417" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">+473</text>
+<text x="1164" y="417" font-size="19" font-weight="700" fill="#593891" text-anchor="end">+473</text>
+<text x="172" y="459" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">164</text>
+<line x1="478.0" y1="453" x2="486.02" y2="453" stroke="#23668a" stroke-width="10"/>
+<circle cx="486.02" cy="445" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M486.02 453l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="459" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">+68</text>
+<text x="1030" y="459" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">+68</text>
+<text x="1164" y="459" font-size="19" font-weight="700" fill="#593891" text-anchor="end">+68</text>
+<rect x="20" y="481" width="1160" height="38" fill="#f5f7f9"/>
+<text x="33" y="507" font-size="19" font-weight="700" fill="#132e43" text-anchor="start">Held out  ·  Feature3</text>
+<line x1="242.0" y1="519" x2="242.0" y2="775" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="360.0" y1="519" x2="360.0" y2="775" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="478.0" y1="519" x2="478.0" y2="775" stroke="#899ca9" stroke-width="2"/>
+<line x1="596.0" y1="519" x2="596.0" y2="775" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="714.0" y1="519" x2="714.0" y2="775" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="29" y1="647" x2="1171" y2="647" stroke="#c7d3dd" stroke-width="1"/>
+<text x="33" y="547" font-size="17" font-weight="700" fill="#132e43" text-anchor="start">First target</text>
+<text x="172" y="547" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">162</text>
+<line x1="478.0" y1="541" x2="345.84" y2="541" stroke="#23668a" stroke-width="10"/>
+<circle cx="345.84" cy="533" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M345.84 541l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="547" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">−1,120</text>
+<text x="1030" y="547" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">−1,120</text>
+<text x="1164" y="547" font-size="19" font-weight="700" fill="#593891" text-anchor="end">−1,120</text>
+<text x="172" y="589" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">163</text>
+<line x1="478.0" y1="583" x2="500.77" y2="583" stroke="#23668a" stroke-width="10"/>
+<circle cx="500.77" cy="575" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M500.77 583l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="589" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">+193</text>
+<text x="1030" y="589" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">+193</text>
+<text x="1164" y="589" font-size="19" font-weight="700" fill="#593891" text-anchor="end">+193</text>
+<text x="172" y="631" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">164</text>
+<line x1="478.0" y1="625" x2="729.81" y2="625" stroke="#23668a" stroke-width="10"/>
+<circle cx="729.81" cy="617" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M729.81 625l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="631" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">+2,134</text>
+<text x="1030" y="631" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">+2,134</text>
+<text x="1164" y="631" font-size="19" font-weight="700" fill="#593891" text-anchor="end">+2,134</text>
+<text x="33" y="677" font-size="17" font-weight="700" fill="#132e43" text-anchor="start">Repeat</text>
+<text x="172" y="677" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">162</text>
+<line x1="478.0" y1="671" x2="266.31" y2="671" stroke="#23668a" stroke-width="10"/>
+<circle cx="266.31" cy="663" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M266.31 671l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="677" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">−1,794</text>
+<text x="1030" y="677" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">−1,794</text>
+<text x="1164" y="677" font-size="19" font-weight="700" fill="#593891" text-anchor="end">−1,794</text>
+<text x="172" y="719" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">163</text>
+<line x1="478.0" y1="713" x2="256.99" y2="713" stroke="#23668a" stroke-width="10"/>
+<circle cx="256.99" cy="705" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M256.99 713l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="719" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">−1,873</text>
+<text x="1030" y="719" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">−1,873</text>
+<text x="1164" y="719" font-size="19" font-weight="700" fill="#593891" text-anchor="end">−1,873</text>
+<text x="172" y="761" font-size="18" font-weight="400" fill="#132e43" text-anchor="end">164</text>
+<line x1="478.0" y1="755" x2="242.0" y2="755" stroke="#23668a" stroke-width="10"/>
+<circle cx="242.0" cy="747" r="6.5" fill="#a34008" stroke="white" stroke-width="1.5"/>
+<path d="M242.0 755l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="898" y="761" font-size="19" font-weight="700" fill="#23668a" text-anchor="end">−2,000</text>
+<text x="1030" y="761" font-size="19" font-weight="700" fill="#a34008" text-anchor="end">−2,000</text>
+<text x="1164" y="761" font-size="19" font-weight="700" fill="#593891" text-anchor="end">−2,000</text>
+<line x1="21" y1="781" x2="1179" y2="781" stroke="#c7d3dd" stroke-width="1"/>
+<text x="33" y="809" font-size="17" font-weight="400" fill="#425768" text-anchor="start">MiB is the total snapshot cache budget. The markers are offset vertically to show both sweeps.</text>
+<text x="33" y="836" font-size="17" font-weight="400" fill="#425768" text-anchor="start">The text columns give the exact differences. The bypass control had zero difference at each budget.</text>
+</g></svg>

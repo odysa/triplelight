@@ -1,0 +1,17 @@
+study	mode	case	before	timed	after	matched	rows_compared
+merge-request-01	http	feature7	8	96	8	112	224
+merge-request-01	http	types3	8	96	8	112	1120
+merge-request-01	http	types4	8	96	8	112	1120
+merge-request-01	ids	feature7	8	96	8	112	224
+merge-request-01	ids	types3	8	96	8	112	1120
+merge-request-01	ids	types4	8	96	8	112	1120
+merge-request-01	owned	feature7	8	96	8	112	224
+merge-request-01	owned	types3	8	96	8	112	1120
+merge-request-01	owned	types4	8	96	8	112	1120
+merge-crossover-01	ids	feature7	108	576	108	792	1584
+merge-crossover-01	ids	types3	12	64	12	88	880
+merge-crossover-01	ids	types4	24	128	24	176	1760
+merge-capacity-01	ids	feature3	12	192	12	216	648
+merge-capacity-01	ids	feature7	24	384	24	432	864
+merge-capacity-01	ids	types3	6	96	6	108	1080
+merge-capacity-01	ids	types4	12	192	12	216	2160

@@ -1,0 +1,15 @@
+Projected rows by target length 9 45 165 495 1287 3003 6435 12870 total 24309
+Rows with 0, 1, 2 or 3 passes reaching shared 255 10442 13328 284
+Columns give omitted targets 1 through 8 in each group
+k  one pass         two or more passes
+1  1 1 1 1 1 1 0 0  2 2 2 2 2 1 0 0
+2  0 1 1 1 1 1 0 0  1 1 2 2 1 1 0 0
+3  0 1 1 1 1 1 0 0  1 1 1 2 1 1 0 0
+4  0 1 1 1 1 1 0 0  1 1 1 1 1 1 0 0
+5  0 0 0 0 1 1 0 0  1 1 1 1 1 1 0 0
+6  0 0 0 0 0 1 0 0  1 1 1 1 1 1 0 0
+7  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0
+8  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0
+Matching upper and lower bounds for both groups
+Concrete layouts including capacity 174
+Combined surplus after 1, 2 and 3 passes in delayed example -1 1 2

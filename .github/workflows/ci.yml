@@ -921,6 +921,32 @@ jobs:
           (cd theory && python3 -IBS -Werror verify.py) | cmp - theory/report.json
       - name: Check dependency query variants and bounds on the cost of rewrites
         run: bash bench/results/dependency-history-01/check.sh
+      - name: Verify the response to a two MiB cache change and retain the held-out counterexample
+        working-directory: bench/results/merge-capacity-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests --crossover ../merge-crossover-01
+          python3 -IBS -Werror acquire/tests.py
+      - name: Recompute block transfers and test the capacity forecast on held-out subjects
+        working-directory: bench/results/merge-capacity-model-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py
+      - name: Verify cache miss bounds for contained scans and replay counterexamples
+        working-directory: bench/results/merge-cache-deletions-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Bound the exact miss surplus for eight memo entries and replay every attaining layout
+        working-directory: bench/results/merge-cache-eight-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check typed RDF sequences against Apache Jena across 3036 archive assignments
+        working-directory: bench/results/merge-jena-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Check merge policy activation and retain refused filters across all three interfaces
         working-directory: bench/results/merge-request-01
         run: |

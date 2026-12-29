@@ -1,0 +1,52 @@
+{
+  "manifest": "7538e3defd359a7c9dc78e382b3536abbe1be6f6cec4062a710ae41c4824d578",
+  "parent": {
+    "geometry": "e7d2a40849e63cd248c7aa39ed0b85bd21fc086270ceb69db2b23677c506b6ca"
+  },
+  "pinned203": "7bc6f1896f04d2d980551ec427b5b969452e065c5dad9e9ceaabd4a94005aa0d",
+  "sample_sha256": "c867dd817ecbbf89ffd035e36c6cd2477b2daf45add20112560048e85730cc98",
+  "stamps": {
+    "MANIFEST": [
+      0,
+      0,
+      170,
+      0,
+      0
+    ],
+    "dictionary.unified": [
+      0,
+      0,
+      151002516,
+      0,
+      0
+    ],
+    "osp": [
+      0,
+      0,
+      279297104,
+      0,
+      0
+    ],
+    "pos": [
+      0,
+      0,
+      282759342,
+      0,
+      0
+    ],
+    "pso": [
+      0,
+      0,
+      294742414,
+      0,
+      0
+    ],
+    "spo": [
+      0,
+      0,
+      441746649,
+      0,
+      0
+    ]
+  }
+}
