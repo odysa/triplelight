@@ -374,6 +374,17 @@ jobs:
           cd bench/results/subscription-prices-01
           sha256sum -c SHA256SUMS
           sh replay.sh --search
+      - name: Verify retention bounds from joint cache checks
+        run: |
+          cd bench/results/subscription-mixed-01
+          echo "18de14662cab07e0bf35552b16f0a4e3a7eb466d392749c546d895b0a617493a  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror replay.py --search
+          python3 -IBS -Werror joint/replay.py --pin 9e07d6ef3ec8f0c1f86b14ba7d5d9a2de12b028ca2846700652594113bce37e4
+          cd ../subscription-family-01
+          echo "d1e33a47708bad937f3772e211996fb5899c0bee29c70f26f467bbadf2f13262  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          sh replay.sh
       - name: Replay WDBench guard coverage and refusal transitions
         run: |
           cd bench/results/wdbench-guard-coverage-01

@@ -1,0 +1,10 @@
+Dimension 2 normals 7 absolute determinants [0, 1, 2, 4]
+Dimension 3 normals 16 absolute determinants [0, 1, 2, 3, 4, 6, 8]
+K 6 dimension 2 scaled by 2 maxima at d=1.. 4 [0, 0, 0, 1]
+K 28 dimension 3 scaled by 2 maxima at d=1.. 8 [0, 0, 0, 0, 0, 0, 0, 1]
+K 64 dimension 3 scaled by 2 maxima at d=1.. 8 [0, 0, 0, 0, 0, 0, 0, 1]
+K 32 dimension 3 scaled by 3 maxima at d=1.. 8 [0, 0, 2, 0, 0, 2, 0, 0]
+Contiguous K 3 two gaps scaled by four, d=1..4 [0, 0, 0, 2]
+Contiguous K 4 two gaps scaled by four, d=1..4 [0, 0, 0, 2]
+Contiguous K 64 two gaps scaled by four, d=1..4 [0, 0, 0, 2]
+Physical ties checked at m=3..16. Geometry only.

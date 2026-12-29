@@ -1,0 +1,6 @@
+Independent slot-set optimum 95
+Corrupted inputs rejected 16
+Two failed candidate points and one fifth-only point checked
+Signed table checks 9750
+Grouped versus expanded prices 204
+Partial padding and independent local checks at three and five blocks
