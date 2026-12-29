@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">Predicted and observed change in shared PSO misses on feature7</title>
+<desc id="desc">The two sweeps coincide with the prediction in each row. The preceding fence decreases misses at 128 MiB, increases them at 256 MiB and at 384 MiB increases them only without a warm-up.</desc>
+<rect width="1200" height="620" fill="white"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="33" y="44" text-anchor="start" font-size="31" font-weight="700" fill="#132e43">How skipping blocks changes the next query’s cache misses</text>
+<text x="34" y="76" text-anchor="start" font-size="18" font-weight="400" fill="#425768">Shared PSO misses on feature7 after types4 with the fence enabled minus disabled. The target always disables it.</text>
+<line x1="35" y1="109" x2="73" y2="109" stroke="#23668a" stroke-width="12"/>
+<text x="85" y="115" text-anchor="start" font-size="17" font-weight="700" fill="#23668a">Forecast</text>
+<circle cx="217" cy="109" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<text x="232" y="115" text-anchor="start" font-size="17" font-weight="700" fill="#ad470b">First sweep</text>
+<path d="M392 101l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="407" y="115" text-anchor="start" font-size="17" font-weight="700" fill="#593891">Second sweep</text>
+<text x="1166" y="115" text-anchor="end" font-size="17" font-weight="400" fill="#425768">Positive values mean more misses</text>
+<rect x="20" y="133" width="1160" height="40" rx="4" fill="#eff4f7"/>
+<text x="36" y="159" text-anchor="start" font-size="16" font-weight="700" fill="#425768">Total MiB</text>
+<text x="204.0" y="159" text-anchor="middle" font-size="16" font-weight="400" fill="#425768">−1,000</text>
+<text x="369.0" y="159" text-anchor="middle" font-size="16" font-weight="400" fill="#425768">0</text>
+<text x="534.0" y="159" text-anchor="middle" font-size="16" font-weight="400" fill="#425768">+1,000</text>
+<text x="699.0" y="159" text-anchor="middle" font-size="16" font-weight="400" fill="#425768">+2,000</text>
+<text x="879" y="159" text-anchor="end" font-size="16" font-weight="700" fill="#23668a">Forecast</text>
+<text x="1014" y="159" text-anchor="end" font-size="16" font-weight="700" fill="#ad470b">First</text>
+<text x="1160" y="159" text-anchor="end" font-size="16" font-weight="700" fill="#593891">Second</text>
+<text x="35" y="201" text-anchor="start" font-size="18" font-weight="700" fill="#132e43">No warm-up</text>
+<line x1="204.0" y1="212" x2="204.0" y2="349" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="369.0" y1="212" x2="369.0" y2="349" stroke="#92a2ae" stroke-width="2"/>
+<line x1="534.0" y1="212" x2="534.0" y2="349" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="699.0" y1="212" x2="699.0" y2="349" stroke="#dbe3ea" stroke-width="1"/>
+<text x="109" y="240" text-anchor="end" font-size="20" font-weight="400" fill="#132e43">128</text>
+<line x1="369.0" y1="233" x2="227.9" y2="233" stroke="#23668a" stroke-width="13"/>
+<circle cx="227.9" cy="225" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<path d="M227.9 233l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="879" y="240" text-anchor="end" font-size="20" font-weight="700" fill="#23668a">−855</text>
+<text x="1014" y="240" text-anchor="end" font-size="20" font-weight="700" fill="#ad470b">−855</text>
+<text x="1160" y="240" text-anchor="end" font-size="20" font-weight="700" fill="#593891">−855</text>
+<text x="109" y="287" text-anchor="end" font-size="20" font-weight="400" fill="#132e43">256</text>
+<line x1="369.0" y1="280" x2="757.2" y2="280" stroke="#23668a" stroke-width="13"/>
+<circle cx="757.2" cy="272" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<path d="M757.2 280l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="879" y="287" text-anchor="end" font-size="20" font-weight="700" fill="#23668a">+2,353</text>
+<text x="1014" y="287" text-anchor="end" font-size="20" font-weight="700" fill="#ad470b">+2,353</text>
+<text x="1160" y="287" text-anchor="end" font-size="20" font-weight="700" fill="#593891">+2,353</text>
+<text x="109" y="334" text-anchor="end" font-size="20" font-weight="400" fill="#132e43">384</text>
+<line x1="369.0" y1="327" x2="757.1" y2="327" stroke="#23668a" stroke-width="13"/>
+<circle cx="757.1" cy="319" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<path d="M757.1 327l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="879" y="334" text-anchor="end" font-size="20" font-weight="700" fill="#23668a">+2,352</text>
+<text x="1014" y="334" text-anchor="end" font-size="20" font-weight="700" fill="#ad470b">+2,352</text>
+<text x="1160" y="334" text-anchor="end" font-size="20" font-weight="700" fill="#593891">+2,352</text>
+<line x1="22" y1="358" x2="1178" y2="358" stroke="#c7d3dd" stroke-width="1"/>
+<text x="35" y="391" text-anchor="start" font-size="18" font-weight="700" fill="#132e43">One feature7 warm-up before types4</text>
+<line x1="204.0" y1="402" x2="204.0" y2="539" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="369.0" y1="402" x2="369.0" y2="539" stroke="#92a2ae" stroke-width="2"/>
+<line x1="534.0" y1="402" x2="534.0" y2="539" stroke="#dbe3ea" stroke-width="1"/>
+<line x1="699.0" y1="402" x2="699.0" y2="539" stroke="#dbe3ea" stroke-width="1"/>
+<text x="109" y="430" text-anchor="end" font-size="20" font-weight="400" fill="#132e43">128</text>
+<line x1="369.0" y1="423" x2="248.7" y2="423" stroke="#23668a" stroke-width="13"/>
+<circle cx="248.7" cy="415" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<path d="M248.7 423l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="879" y="430" text-anchor="end" font-size="20" font-weight="700" fill="#23668a">−729</text>
+<text x="1014" y="430" text-anchor="end" font-size="20" font-weight="700" fill="#ad470b">−729</text>
+<text x="1160" y="430" text-anchor="end" font-size="20" font-weight="700" fill="#593891">−729</text>
+<text x="109" y="477" text-anchor="end" font-size="20" font-weight="400" fill="#132e43">256</text>
+<line x1="369.0" y1="470" x2="757.1" y2="470" stroke="#23668a" stroke-width="13"/>
+<circle cx="757.1" cy="462" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<path d="M757.1 470l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="879" y="477" text-anchor="end" font-size="20" font-weight="700" fill="#23668a">+2,352</text>
+<text x="1014" y="477" text-anchor="end" font-size="20" font-weight="700" fill="#ad470b">+2,352</text>
+<text x="1160" y="477" text-anchor="end" font-size="20" font-weight="700" fill="#593891">+2,352</text>
+<text x="109" y="524" text-anchor="end" font-size="20" font-weight="400" fill="#132e43">384</text>
+<line x1="369.0" y1="509" x2="369.0" y2="525" stroke="#23668a" stroke-width="4"/>
+<circle cx="369.0" cy="509" r="6" fill="#ad470b" stroke="white" stroke-width="1.5"/>
+<path d="M369.0 517l8 8 -8 8 -8 -8z" fill="#593891" stroke="white" stroke-width="1.5"/>
+<text x="879" y="524" text-anchor="end" font-size="20" font-weight="700" fill="#23668a">0</text>
+<text x="1014" y="524" text-anchor="end" font-size="20" font-weight="700" fill="#ad470b">0</text>
+<text x="1160" y="524" text-anchor="end" font-size="20" font-weight="700" fill="#593891">0</text>
+<line x1="22" y1="548" x2="1178" y2="548" stroke="#c7d3dd" stroke-width="1"/>
+<text x="35" y="576" text-anchor="start" font-size="17" font-weight="400" fill="#425768">Only the prior policy changes (FO − OO). Total MiB is the cache budget across the snapshot.</text>
+<text x="35" y="601" text-anchor="start" font-size="17" font-weight="400" fill="#425768">The markers are separated vertically for readability. Both sweeps match the forecast at every capacity.</text>
+</g></svg>

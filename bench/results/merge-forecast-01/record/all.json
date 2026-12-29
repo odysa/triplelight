@@ -1,0 +1,133 @@
+{
+  "columns": [
+    "cache_mb",
+    "phase",
+    "panel",
+    "role",
+    "metric",
+    "field",
+    "predicted",
+    "observed",
+    "observed_minus_predicted"
+  ],
+  "coverage": "capacity_join",
+  "errors": [],
+  "excluded_metric": "pso_bytes",
+  "input_sha256": "1495a4aed3474271513788733509f988610855e7a3eebb5872fdf805279913ae",
+  "n_errors": 0,
+  "predictions_sha256": "0585513b8e1ea7a740a950ef2a4bb07d7c5b7d2a61f69f53bed64c226175bfe7",
+  "stats": {
+    "pso_evictions_raw_arm": {
+      "cells": 288,
+      "exact": 288,
+      "max_abs": 0,
+      "sign_equal": 288,
+      "sum_abs": 0
+    },
+    "pso_evictions_raw_contrast": {
+      "cells": 432,
+      "exact": 432,
+      "max_abs": 0,
+      "sign_equal": 432,
+      "sum_abs": 0
+    },
+    "pso_evictions_sum_arm": {
+      "cells": 72,
+      "exact": 72,
+      "max_abs": 0,
+      "sign_equal": 72,
+      "sum_abs": 0
+    },
+    "pso_evictions_sum_contrast": {
+      "cells": 108,
+      "exact": 108,
+      "max_abs": 0,
+      "sign_equal": 108,
+      "sum_abs": 0
+    },
+    "pso_hits_raw_arm": {
+      "cells": 288,
+      "exact": 288,
+      "max_abs": 0,
+      "sign_equal": 288,
+      "sum_abs": 0
+    },
+    "pso_hits_raw_contrast": {
+      "cells": 432,
+      "exact": 432,
+      "max_abs": 0,
+      "sign_equal": 432,
+      "sum_abs": 0
+    },
+    "pso_hits_sum_arm": {
+      "cells": 72,
+      "exact": 72,
+      "max_abs": 0,
+      "sign_equal": 72,
+      "sum_abs": 0
+    },
+    "pso_hits_sum_contrast": {
+      "cells": 108,
+      "exact": 108,
+      "max_abs": 0,
+      "sign_equal": 108,
+      "sum_abs": 0
+    },
+    "pso_misses_raw_arm": {
+      "cells": 288,
+      "exact": 288,
+      "max_abs": 0,
+      "sign_equal": 288,
+      "sum_abs": 0
+    },
+    "pso_misses_raw_contrast": {
+      "cells": 432,
+      "exact": 432,
+      "max_abs": 0,
+      "sign_equal": 432,
+      "sum_abs": 0
+    },
+    "pso_misses_sum_arm": {
+      "cells": 72,
+      "exact": 72,
+      "max_abs": 0,
+      "sign_equal": 72,
+      "sum_abs": 0
+    },
+    "pso_misses_sum_contrast": {
+      "cells": 108,
+      "exact": 108,
+      "max_abs": 0,
+      "sign_equal": 108,
+      "sum_abs": 0
+    },
+    "pso_reads_raw_arm": {
+      "cells": 288,
+      "exact": 288,
+      "max_abs": 0,
+      "sign_equal": 288,
+      "sum_abs": 0
+    },
+    "pso_reads_raw_contrast": {
+      "cells": 432,
+      "exact": 432,
+      "max_abs": 0,
+      "sign_equal": 432,
+      "sum_abs": 0
+    },
+    "pso_reads_sum_arm": {
+      "cells": 72,
+      "exact": 72,
+      "max_abs": 0,
+      "sign_equal": 72,
+      "sum_abs": 0
+    },
+    "pso_reads_sum_contrast": {
+      "cells": 108,
+      "exact": 108,
+      "max_abs": 0,
+      "sign_equal": 108,
+      "sum_abs": 0
+    }
+  }
+}

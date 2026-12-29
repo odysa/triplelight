@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 678" role="img" aria-labelledby="t d">
+<title id="t">Time with a fence request divided by explicit off</title>
+<desc id="d">A small reduction on the admitted query, a larger slowdown on the declined query and a reduction even in the no-merge control. Ranges omit one of six mirror pairs at a time.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="system-ui, sans-serif" fill="#18293e">
+<text x="24.0" y="31" font-size="23" font-weight="700" text-anchor="start">Does requesting the PSO fence filter pay?</text>
+<text x="24.0" y="55" font-size="15" font-weight="450" text-anchor="start">F/O compares elapsed query times in the same binary. Below 1 favors the fence request.</text>
+<text x="26.0" y="88" font-size="14" font-weight="650" text-anchor="start">API</text>
+<text x="153.0" y="88" font-size="14" font-weight="650" text-anchor="start">Pass</text>
+<text x="840.0" y="88" font-size="14" font-weight="650" text-anchor="start">F/O</text>
+<text x="913.0" y="88" font-size="14" font-weight="650" text-anchor="start">Losses</text>
+<text x="268.0" y="88" font-size="13" font-weight="650" text-anchor="middle">0.95</text>
+<text x="371.0" y="88" font-size="13" font-weight="650" text-anchor="middle">1.00</text>
+<text x="474.0" y="88" font-size="13" font-weight="650" text-anchor="middle">1.05</text>
+<text x="577.0" y="88" font-size="13" font-weight="650" text-anchor="middle">1.10</text>
+<text x="680.0" y="88" font-size="13" font-weight="650" text-anchor="middle">1.15</text>
+<text x="783.0" y="88" font-size="13" font-weight="650" text-anchor="middle">1.20</text>
+<rect x="14" y="96" width="982" height="170" rx="7" fill="#f3f6fa"/>
+<text x="26.0" y="116" font-size="15" font-weight="660" text-anchor="start">types4    /    6 admitted   ·   2,352 of 3,443 logical block visits skipped</text>
+<line x1="268.00" x2="268.00" y1="124" y2="259" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="371.00" x2="371.00" y1="124" y2="259" stroke="#51657d" stroke-width="1.6"/>
+<line x1="474.00" x2="474.00" y1="124" y2="259" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="577.00" x2="577.00" y1="124" y2="259" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="680.00" x2="680.00" y1="124" y2="259" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="783.00" x2="783.00" y1="124" y2="259" stroke="#d4dfeb" stroke-width="1"/>
+<text x="26.0" y="140" font-size="14" font-weight="540" text-anchor="start">Rust IDs</text>
+<text x="153.0" y="140" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="322.59" x2="332.28" y1="135" y2="135" stroke="#007761" stroke-width="3"/>
+<line x1="322.59" x2="322.59" y1="131" y2="139" stroke="#007761" stroke-width="1.5"/>
+<line x1="332.28" x2="332.28" y1="131" y2="139" stroke="#007761" stroke-width="1.5"/>
+<circle cx="325.05" cy="135" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="140" font-size="14" font-weight="570" text-anchor="start">0.9777</text>
+<text x="925.0" y="140" font-size="14" font-weight="450" text-anchor="start">0/12</text>
+<text x="26.0" y="162" font-size="14" font-weight="540" text-anchor="start">Rust IDs</text>
+<text x="153.0" y="162" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="326.28" x2="333.36" y1="157" y2="157" stroke="#007761" stroke-width="3"/>
+<line x1="326.28" x2="326.28" y1="153" y2="161" stroke="#007761" stroke-width="1.5"/>
+<line x1="333.36" x2="333.36" y1="153" y2="161" stroke="#007761" stroke-width="1.5"/>
+<circle cx="330.52" cy="157" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="162" font-size="14" font-weight="570" text-anchor="start">0.9803</text>
+<text x="925.0" y="162" font-size="14" font-weight="450" text-anchor="start">1/12</text>
+<text x="26.0" y="184" font-size="14" font-weight="540" text-anchor="start">Rust owned</text>
+<text x="153.0" y="184" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="317.62" x2="326.43" y1="179" y2="179" stroke="#007761" stroke-width="3"/>
+<line x1="317.62" x2="317.62" y1="175" y2="183" stroke="#007761" stroke-width="1.5"/>
+<line x1="326.43" x2="326.43" y1="175" y2="183" stroke="#007761" stroke-width="1.5"/>
+<circle cx="322.65" cy="179" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="184" font-size="14" font-weight="570" text-anchor="start">0.9765</text>
+<text x="925.0" y="184" font-size="14" font-weight="450" text-anchor="start">1/12</text>
+<text x="26.0" y="206" font-size="14" font-weight="540" text-anchor="start">Rust owned</text>
+<text x="153.0" y="206" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="308.89" x2="330.12" y1="201" y2="201" stroke="#007761" stroke-width="3"/>
+<line x1="308.89" x2="308.89" y1="197" y2="205" stroke="#007761" stroke-width="1.5"/>
+<line x1="330.12" x2="330.12" y1="197" y2="205" stroke="#007761" stroke-width="1.5"/>
+<circle cx="324.32" cy="201" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="206" font-size="14" font-weight="570" text-anchor="start">0.9773</text>
+<text x="925.0" y="206" font-size="14" font-weight="450" text-anchor="start">2/12</text>
+<text x="26.0" y="228" font-size="14" font-weight="540" text-anchor="start">HTTP</text>
+<text x="153.0" y="228" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="309.73" x2="318.90" y1="223" y2="223" stroke="#007761" stroke-width="3"/>
+<line x1="309.73" x2="309.73" y1="219" y2="227" stroke="#007761" stroke-width="1.5"/>
+<line x1="318.90" x2="318.90" y1="219" y2="227" stroke="#007761" stroke-width="1.5"/>
+<circle cx="314.29" cy="223" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="228" font-size="14" font-weight="570" text-anchor="start">0.9725</text>
+<text x="925.0" y="228" font-size="14" font-weight="450" text-anchor="start">0/12</text>
+<text x="26.0" y="250" font-size="14" font-weight="540" text-anchor="start">HTTP</text>
+<text x="153.0" y="250" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="317.44" x2="332.09" y1="245" y2="245" stroke="#007761" stroke-width="3"/>
+<line x1="317.44" x2="317.44" y1="241" y2="249" stroke="#007761" stroke-width="1.5"/>
+<line x1="332.09" x2="332.09" y1="241" y2="249" stroke="#007761" stroke-width="1.5"/>
+<circle cx="324.34" cy="245" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="250" font-size="14" font-weight="570" text-anchor="start">0.9773</text>
+<text x="925.0" y="250" font-size="14" font-weight="450" text-anchor="start">3/12</text>
+<rect x="14" y="272" width="982" height="170" rx="7" fill="#f3f6fa"/>
+<text x="26.0" y="292" font-size="15" font-weight="660" text-anchor="start">feature7    /    6 declined   ·   every candidate block selected</text>
+<line x1="268.00" x2="268.00" y1="300" y2="435" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="371.00" x2="371.00" y1="300" y2="435" stroke="#51657d" stroke-width="1.6"/>
+<line x1="474.00" x2="474.00" y1="300" y2="435" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="577.00" x2="577.00" y1="300" y2="435" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="680.00" x2="680.00" y1="300" y2="435" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="783.00" x2="783.00" y1="300" y2="435" stroke="#d4dfeb" stroke-width="1"/>
+<text x="26.0" y="316" font-size="14" font-weight="540" text-anchor="start">Rust IDs</text>
+<text x="153.0" y="316" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="465.04" x2="607.72" y1="311" y2="311" stroke="#b44514" stroke-width="3"/>
+<line x1="465.04" x2="465.04" y1="307" y2="315" stroke="#b44514" stroke-width="1.5"/>
+<line x1="607.72" x2="607.72" y1="307" y2="315" stroke="#b44514" stroke-width="1.5"/>
+<circle cx="517.95" cy="311" r="5" stroke="white" stroke-width="1" fill="#b44514"/>
+<text x="840.0" y="316" font-size="14" font-weight="570" text-anchor="start">1.0713</text>
+<text x="925.0" y="316" font-size="14" font-weight="450" text-anchor="start">8/12</text>
+<text x="26.0" y="338" font-size="14" font-weight="540" text-anchor="start">Rust IDs</text>
+<text x="153.0" y="338" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="550.08" x2="731.78" y1="333" y2="333" stroke="#b44514" stroke-width="3"/>
+<line x1="550.08" x2="550.08" y1="329" y2="337" stroke="#b44514" stroke-width="1.5"/>
+<line x1="731.78" x2="731.78" y1="329" y2="337" stroke="#b44514" stroke-width="1.5"/>
+<circle cx="643.61" cy="333" r="5" stroke="white" stroke-width="1" fill="#b44514"/>
+<text x="840.0" y="338" font-size="14" font-weight="570" text-anchor="start">1.1323</text>
+<text x="925.0" y="338" font-size="14" font-weight="450" text-anchor="start">9/12</text>
+<text x="26.0" y="360" font-size="14" font-weight="540" text-anchor="start">Rust owned</text>
+<text x="153.0" y="360" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="475.32" x2="681.79" y1="355" y2="355" stroke="#b44514" stroke-width="3"/>
+<line x1="475.32" x2="475.32" y1="351" y2="359" stroke="#b44514" stroke-width="1.5"/>
+<line x1="681.79" x2="681.79" y1="351" y2="359" stroke="#b44514" stroke-width="1.5"/>
+<circle cx="575.00" cy="355" r="5" stroke="white" stroke-width="1" fill="#b44514"/>
+<text x="840.0" y="360" font-size="14" font-weight="570" text-anchor="start">1.0990</text>
+<text x="925.0" y="360" font-size="14" font-weight="450" text-anchor="start">7/12</text>
+<text x="26.0" y="382" font-size="14" font-weight="540" text-anchor="start">Rust owned</text>
+<text x="153.0" y="382" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="587.13" x2="753.58" y1="377" y2="377" stroke="#b44514" stroke-width="3"/>
+<line x1="587.13" x2="587.13" y1="373" y2="381" stroke="#b44514" stroke-width="1.5"/>
+<line x1="753.58" x2="753.58" y1="373" y2="381" stroke="#b44514" stroke-width="1.5"/>
+<circle cx="671.16" cy="377" r="5" stroke="white" stroke-width="1" fill="#b44514"/>
+<text x="840.0" y="382" font-size="14" font-weight="570" text-anchor="start">1.1457</text>
+<text x="925.0" y="382" font-size="14" font-weight="450" text-anchor="start">9/12</text>
+<text x="26.0" y="404" font-size="14" font-weight="540" text-anchor="start">HTTP</text>
+<text x="153.0" y="404" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="598.83" x2="781.13" y1="399" y2="399" stroke="#b44514" stroke-width="3"/>
+<line x1="598.83" x2="598.83" y1="395" y2="403" stroke="#b44514" stroke-width="1.5"/>
+<line x1="781.13" x2="781.13" y1="395" y2="403" stroke="#b44514" stroke-width="1.5"/>
+<circle cx="684.16" cy="399" r="5" stroke="white" stroke-width="1" fill="#b44514"/>
+<text x="840.0" y="404" font-size="14" font-weight="570" text-anchor="start">1.1520</text>
+<text x="925.0" y="404" font-size="14" font-weight="450" text-anchor="start">10/12</text>
+<text x="26.0" y="426" font-size="14" font-weight="540" text-anchor="start">HTTP</text>
+<text x="153.0" y="426" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="587.85" x2="780.37" y1="421" y2="421" stroke="#b44514" stroke-width="3"/>
+<line x1="587.85" x2="587.85" y1="417" y2="425" stroke="#b44514" stroke-width="1.5"/>
+<line x1="780.37" x2="780.37" y1="417" y2="425" stroke="#b44514" stroke-width="1.5"/>
+<circle cx="689.37" cy="421" r="5" stroke="white" stroke-width="1" fill="#b44514"/>
+<text x="840.0" y="426" font-size="14" font-weight="570" text-anchor="start">1.1546</text>
+<text x="925.0" y="426" font-size="14" font-weight="450" text-anchor="start">8/12</text>
+<rect x="14" y="448" width="982" height="170" rx="7" fill="#f3f6fa"/>
+<text x="26.0" y="468" font-size="15" font-weight="660" text-anchor="start">types3    /    No PSO merge   ·   threshold missed</text>
+<line x1="268.00" x2="268.00" y1="476" y2="611" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="371.00" x2="371.00" y1="476" y2="611" stroke="#51657d" stroke-width="1.6"/>
+<line x1="474.00" x2="474.00" y1="476" y2="611" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="577.00" x2="577.00" y1="476" y2="611" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="680.00" x2="680.00" y1="476" y2="611" stroke="#d4dfeb" stroke-width="1"/>
+<line x1="783.00" x2="783.00" y1="476" y2="611" stroke="#d4dfeb" stroke-width="1"/>
+<text x="26.0" y="492" font-size="14" font-weight="540" text-anchor="start">Rust IDs</text>
+<text x="153.0" y="492" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="335.92" x2="359.25" y1="487" y2="487" stroke="#007761" stroke-width="3"/>
+<line x1="335.92" x2="335.92" y1="483" y2="491" stroke="#007761" stroke-width="1.5"/>
+<line x1="359.25" x2="359.25" y1="483" y2="491" stroke="#007761" stroke-width="1.5"/>
+<circle cx="347.46" cy="487" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="492" font-size="14" font-weight="570" text-anchor="start">0.9886</text>
+<text x="925.0" y="492" font-size="14" font-weight="450" text-anchor="start">4/12</text>
+<text x="26.0" y="514" font-size="14" font-weight="540" text-anchor="start">Rust IDs</text>
+<text x="153.0" y="514" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="296.49" x2="334.97" y1="509" y2="509" stroke="#007761" stroke-width="3"/>
+<line x1="296.49" x2="296.49" y1="505" y2="513" stroke="#007761" stroke-width="1.5"/>
+<line x1="334.97" x2="334.97" y1="505" y2="513" stroke="#007761" stroke-width="1.5"/>
+<circle cx="311.94" cy="509" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="514" font-size="14" font-weight="570" text-anchor="start">0.9713</text>
+<text x="925.0" y="514" font-size="14" font-weight="450" text-anchor="start">2/12</text>
+<text x="26.0" y="536" font-size="14" font-weight="540" text-anchor="start">Rust owned</text>
+<text x="153.0" y="536" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="348.48" x2="369.06" y1="531" y2="531" stroke="#007761" stroke-width="3"/>
+<line x1="348.48" x2="348.48" y1="527" y2="535" stroke="#007761" stroke-width="1.5"/>
+<line x1="369.06" x2="369.06" y1="527" y2="535" stroke="#007761" stroke-width="1.5"/>
+<circle cx="358.06" cy="531" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="536" font-size="14" font-weight="570" text-anchor="start">0.9937</text>
+<text x="925.0" y="536" font-size="14" font-weight="450" text-anchor="start">6/12</text>
+<text x="26.0" y="558" font-size="14" font-weight="540" text-anchor="start">Rust owned</text>
+<text x="153.0" y="558" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="312.51" x2="335.96" y1="553" y2="553" stroke="#007761" stroke-width="3"/>
+<line x1="312.51" x2="312.51" y1="549" y2="557" stroke="#007761" stroke-width="1.5"/>
+<line x1="335.96" x2="335.96" y1="549" y2="557" stroke="#007761" stroke-width="1.5"/>
+<circle cx="325.28" cy="553" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="558" font-size="14" font-weight="570" text-anchor="start">0.9778</text>
+<text x="925.0" y="558" font-size="14" font-weight="450" text-anchor="start">3/12</text>
+<text x="26.0" y="580" font-size="14" font-weight="540" text-anchor="start">HTTP</text>
+<text x="153.0" y="580" font-size="14" font-weight="450" text-anchor="start">First</text>
+<line x1="342.14" x2="364.97" y1="575" y2="575" stroke="#007761" stroke-width="3"/>
+<line x1="342.14" x2="342.14" y1="571" y2="579" stroke="#007761" stroke-width="1.5"/>
+<line x1="364.97" x2="364.97" y1="571" y2="579" stroke="#007761" stroke-width="1.5"/>
+<circle cx="353.09" cy="575" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="580" font-size="14" font-weight="570" text-anchor="start">0.9913</text>
+<text x="925.0" y="580" font-size="14" font-weight="450" text-anchor="start">4/12</text>
+<text x="26.0" y="602" font-size="14" font-weight="540" text-anchor="start">HTTP</text>
+<text x="153.0" y="602" font-size="14" font-weight="450" text-anchor="start">Repeat</text>
+<line x1="336.70" x2="352.27" y1="597" y2="597" stroke="#007761" stroke-width="3"/>
+<line x1="336.70" x2="336.70" y1="593" y2="601" stroke="#007761" stroke-width="1.5"/>
+<line x1="352.27" x2="352.27" y1="593" y2="601" stroke="#007761" stroke-width="1.5"/>
+<circle cx="344.62" cy="597" r="5" stroke="white" stroke-width="1" fill="#007761"/>
+<text x="840.0" y="602" font-size="14" font-weight="570" text-anchor="start">0.9872</text>
+<text x="925.0" y="602" font-size="14" font-weight="450" text-anchor="start">4/12</text>
+<text x="24.0" y="643" font-size="14" font-weight="450" text-anchor="start">Dots show geometric means of 12 matched blocks. Lines omit each mirrored pair in turn.</text>
+<text x="24.0" y="664" font-size="14" font-weight="450" text-anchor="start">Losses count slower F calls. Route labels come from separate before and after diagnostics.</text>
+</g>
+</svg>

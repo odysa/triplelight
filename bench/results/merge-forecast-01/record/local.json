@@ -1,0 +1,89 @@
+{
+  "inputs": [
+    {
+      "label": "counters",
+      "sha256": "1495a4aed3474271513788733509f988610855e7a3eebb5872fdf805279913ae"
+    },
+    {
+      "label": "diag128",
+      "sha256": "d40c15a5e4bf48d12a0f9e11496914c8d88a9e2047d6b04db6722e15e0b9fe47"
+    },
+    {
+      "label": "diag256",
+      "sha256": "e8346968d74860644a90b97a6d7ac005ea78a2d94e3b9de4cfe92a1ef1b17994"
+    },
+    {
+      "label": "diag384",
+      "sha256": "5981bc421d731254ad41951f7f04c96061134607b87f0bac411b92b3ec91cfcd"
+    }
+  ],
+  "original_inputs_sha256": "b7187d96974c15678ab8b06879f61af1c3d7bd3914e94702fd0a66b02c853d4f",
+  "original_registration_sha256": "2b3dd8f949f129dcdaba22419032bbdf39312c0bfec3038d1b5891d4ffc901f7",
+  "preflight_text": {
+    "confirmed-3.12.log": "180 predicted cells, both diagnostic sweeps. No engine observations.\n",
+    "confirmed-3.14.log": "180 predicted cells, both diagnostic sweeps. No engine observations.\n",
+    "test-3.12.log": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.071s\n\nOK\n",
+    "test-3.14.log": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.056s\n\nOK\n",
+    "utc": "Tue Dec 29 17:50:21 UTC 2026\n"
+  },
+  "registration": [
+    {
+      "label": "utc",
+      "sha256": "40c75ed4f49e592638d890ec2231ee34d92d8dc9a6b846b6d46f42727f97d7fd"
+    },
+    {
+      "label": "confirmed-3.12.log",
+      "sha256": "7d2424763ee90c40a9dbf88d6ffe7198e9706b1ea5bf6dfafe165468c5656479"
+    },
+    {
+      "label": "confirmed-3.14.log",
+      "sha256": "7d2424763ee90c40a9dbf88d6ffe7198e9706b1ea5bf6dfafe165468c5656479"
+    },
+    {
+      "label": "test-3.12.log",
+      "sha256": "bb316c7043f91838b0d7f3837cc759bc00c2edf9029f2eb64aa89243bf50c5ef"
+    },
+    {
+      "label": "test-3.14.log",
+      "sha256": "a42fda04e991dba320a50128306f62c7964aa532354e5f2fc83223e8f9aff126"
+    },
+    {
+      "label": "forecast_manifest",
+      "sha256": "b1f83e30431f674a063fcebb973c1fb7f2451e499529885d6e7eb9529d7712dd"
+    },
+    {
+      "label": "predictions",
+      "sha256": "0585513b8e1ea7a740a950ef2a4bb07d7c5b7d2a61f69f53bed64c226175bfe7"
+    },
+    {
+      "label": "design_manifest",
+      "sha256": "0a5720d8c44753f91b5b6a1c92e095958b735f847ba973d0792000a16a3bdb7f"
+    },
+    {
+      "label": "placement",
+      "sha256": "e7d2a40849e63cd248c7aa39ed0b85bd21fc086270ceb69db2b23677c506b6ca"
+    },
+    {
+      "label": "build_manifest",
+      "sha256": "508902762bd7f66ff1eedc4787e12391b4fc3e2353a4e353431d0a2b17dbbc4b"
+    },
+    {
+      "label": "plan_256",
+      "sha256": "ab30550f35368e53cbdb4aa3df16e1e10688f6d134d61429e066ac5336d26414"
+    },
+    {
+      "label": "plan_128",
+      "sha256": "47ca5f3b7cdce48b4e0dbba4ebb80985b92a6f1e021944f8663560a59ca9c656"
+    },
+    {
+      "label": "plan_384",
+      "sha256": "9581ba19200cfa5d8ab9c797fd5a8400e43a5bba00a0c9ddde810bdef271b6ca"
+    },
+    {
+      "label": "coordinator",
+      "sha256": "c67711512f2fbabd9fc7debb7ee95e63f1ec94a3a481f3cd14b47f4819a838da"
+    }
+  ],
+  "reported_first_start_utc": "2026-12-29T17:52:57Z",
+  "scored_sha256": "9f024d8937ab240a398dcf720a239d4c462a1e4c7ea0bbe810fb8c83911c1ed0"
+}

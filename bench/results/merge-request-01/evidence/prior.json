@@ -1,0 +1,374 @@
+[
+  {
+    "calls": [
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      }
+    ],
+    "digest": "49f19cb055a52a626c36fe4789526eae7394faf87444123fdec245b60fc93527",
+    "study": "pilot",
+    "valid": true
+  },
+  {
+    "calls": [
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q1",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q1",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "overlap",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "overlap",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "split",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "split",
+        "declined": 0,
+        "issues": [],
+        "mode": "ids",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q4",
+        "declined": 0,
+        "issues": [
+          "reference_terms_or_multiplicity",
+          "invalid_reference_control"
+        ],
+        "mode": "ids",
+        "reference": "terms_or_multiplicity",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q4",
+        "declined": 0,
+        "issues": [
+          "reference_terms_or_multiplicity",
+          "invalid_reference_control"
+        ],
+        "mode": "ids",
+        "reference": "terms_or_multiplicity",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q1",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q1",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "overlap",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "overlap",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "split",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "split",
+        "declined": 0,
+        "issues": [],
+        "mode": "owned",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q4",
+        "declined": 0,
+        "issues": [
+          "reference_terms_or_multiplicity",
+          "invalid_reference_control"
+        ],
+        "mode": "owned",
+        "reference": "terms_or_multiplicity",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q4",
+        "declined": 0,
+        "issues": [
+          "reference_terms_or_multiplicity",
+          "invalid_reference_control"
+        ],
+        "mode": "owned",
+        "reference": "terms_or_multiplicity",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q3",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q1",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q1",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "overlap",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "overlap",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "split",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "split",
+        "declined": 0,
+        "issues": [],
+        "mode": "http",
+        "reference": "exact",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "off",
+        "case": "q4",
+        "declined": 0,
+        "issues": [
+          "reference_terms_or_multiplicity",
+          "invalid_reference_control"
+        ],
+        "mode": "http",
+        "reference": "terms_or_multiplicity",
+        "verdict": "no_pso_merge"
+      },
+      {
+        "accepted": 0,
+        "arm": "fence",
+        "case": "q4",
+        "declined": 0,
+        "issues": [
+          "reference_terms_or_multiplicity",
+          "invalid_reference_control"
+        ],
+        "mode": "http",
+        "reference": "terms_or_multiplicity",
+        "verdict": "no_pso_merge"
+      }
+    ],
+    "digest": "953692b124bfcc7bcd7c1b28c764f25ae82e121fcbfc248a59b03912b2fee8ff",
+    "study": "expanded",
+    "valid": false
+  }
+]

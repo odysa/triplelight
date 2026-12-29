@@ -921,6 +921,27 @@ jobs:
           (cd theory && python3 -IBS -Werror verify.py) | cmp - theory/report.json
       - name: Check dependency query variants and bounds on the cost of rewrites
         run: bash bench/results/dependency-history-01/check.sh
+      - name: Check merge policy activation and retain refused filters across all three interfaces
+        working-directory: bench/results/merge-request-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests
+      - name: Rebuild the exploratory split by the preceding request
+        working-directory: bench/results/merge-predecessor-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests
+      - name: Verify the crossed merge policies on 1056 calls and preserve each latency loss
+        working-directory: bench/results/merge-crossover-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests
+          python3 -IBS -Werror acquire/tests.py
+      - name: Score predicted PSO transfers and the sign change at low capacity
+        working-directory: bench/results/merge-forecast-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py
       - name: Verify two PSO merge studies and their Rust ID and HTTP figures
         run: bash bench/results/merge-sip-01/check.sh
       - name: Replay six PSO placements with matched Rust and HTTP answers
