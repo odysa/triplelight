@@ -737,6 +737,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Replay transfer of reachability words into ordered pages
+        working-directory: bench/results/ordered-pages-words-01
+        run: |
+          for kit in . source; do
+            (cd "$kit" && sha256sum -c SHA256SUMS)
+          done
+          python3 -IBS -Werror replay.py --require-source
+          python3 -IBS -Werror tests.py
+          python3 -IBS -Werror tables.py --check
+          (cd source && python3 -IBS -Werror verify.py && python3 -IBS -Werror tests.py)
       - name: Replay tied-key ordering, independent answers and visibility proofs
         working-directory: bench/results/ordered-groups-04
         run: |
