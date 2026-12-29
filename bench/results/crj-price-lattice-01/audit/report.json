@@ -1,0 +1,290 @@
+{
+  "paid_rank_counts": {
+    "1": 16,
+    "2": 2,
+    "0": 2
+  },
+  "coordinates_not_enough": 10,
+  "all_caps": 35504,
+  "forced_rules": 196,
+  "all_records": [
+    {
+      "record": [
+        "c2rpqs/123",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "1987/3442"
+      ],
+      "target_den": 3442,
+      "slot_period": 3442,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 23
+    },
+    {
+      "record": [
+        "c2rpqs/123",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "1987/3442"
+      ],
+      "target_den": 3442,
+      "slot_period": 3442,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 23
+    },
+    {
+      "record": [
+        "c2rpqs/124",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "1548/2269"
+      ],
+      "target_den": 2269,
+      "slot_period": 2269,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 12
+    },
+    {
+      "record": [
+        "c2rpqs/124",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "1548/2269"
+      ],
+      "target_den": 2269,
+      "slot_period": 2269,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 12
+    },
+    {
+      "record": [
+        "c2rpqs/125",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "975/7634"
+      ],
+      "target_den": 3817,
+      "slot_period": 7634,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 99
+    },
+    {
+      "record": [
+        "c2rpqs/125",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "14648/174231"
+      ],
+      "target_den": 58077,
+      "slot_period": 174231,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 99
+    },
+    {
+      "record": [
+        "c2rpqs/126",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "762/2185"
+      ],
+      "target_den": 2185,
+      "slot_period": 2185,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 21
+    },
+    {
+      "record": [
+        "c2rpqs/126",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "317/4506"
+      ],
+      "target_den": 4506,
+      "slot_period": 4506,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 21
+    },
+    {
+      "record": [
+        "c2rpqs/127",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "24124/40401"
+      ],
+      "target_den": 13467,
+      "slot_period": 40401,
+      "support": 2,
+      "forced_rules": 8,
+      "all_caps": 21
+    },
+    {
+      "record": [
+        "c2rpqs/127",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "24124/40401"
+      ],
+      "target_den": 13467,
+      "slot_period": 40401,
+      "support": 2,
+      "forced_rules": 8,
+      "all_caps": 21
+    },
+    {
+      "record": [
+        "c2rpqs/129",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "19877/245346"
+      ],
+      "target_den": 81782,
+      "slot_period": 245346,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 98
+    },
+    {
+      "record": [
+        "c2rpqs/129",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "18311/164011"
+      ],
+      "target_den": 164011,
+      "slot_period": 164011,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 98
+    },
+    {
+      "record": [
+        "c2rpqs/132",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "975/7634"
+      ],
+      "target_den": 3817,
+      "slot_period": 7634,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 99
+    },
+    {
+      "record": [
+        "c2rpqs/132",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "14648/174231"
+      ],
+      "target_den": 58077,
+      "slot_period": 174231,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 99
+    },
+    {
+      "record": [
+        "c2rpqs/133",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "1643/94594"
+      ],
+      "target_den": 47297,
+      "slot_period": 94594,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 107
+    },
+    {
+      "record": [
+        "c2rpqs/133",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "18829/22064"
+      ],
+      "target_den": 1379,
+      "slot_period": 22064,
+      "support": 2,
+      "forced_rules": 10,
+      "all_caps": 107
+    },
+    {
+      "record": [
+        "c2rpqs/143",
+        "meeting"
+      ],
+      "paid_component_probabilities": [
+        "34414053575/60679682819",
+        "44162871/509913301"
+      ],
+      "target_den": 8668526117,
+      "slot_period": 60679682819,
+      "support": 3,
+      "forced_rules": 10,
+      "all_caps": 16096
+    },
+    {
+      "record": [
+        "c2rpqs/143",
+        "paired"
+      ],
+      "paid_component_probabilities": [
+        "45838714/48386723",
+        "28715864/48386723"
+      ],
+      "target_den": 48386723,
+      "slot_period": 48386723,
+      "support": 3,
+      "forced_rules": 10,
+      "all_caps": 16096
+    },
+    {
+      "record": [
+        "c2rpqs/234",
+        "meeting"
+      ],
+      "paid_component_probabilities": [],
+      "target_den": 1,
+      "slot_period": 1,
+      "support": 1,
+      "forced_rules": 10,
+      "all_caps": 1176
+    },
+    {
+      "record": [
+        "c2rpqs/234",
+        "paired"
+      ],
+      "paid_component_probabilities": [],
+      "target_den": 1,
+      "slot_period": 1,
+      "support": 1,
+      "forced_rules": 10,
+      "all_caps": 1176
+    }
+  ]
+}

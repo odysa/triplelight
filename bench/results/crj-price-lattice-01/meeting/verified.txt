@@ -1,0 +1,7 @@
+forbidden (44270, 55982, 474607) cut deficits {16: 1422310, 18: 491591, 19: 255585, 22: 5327}
+value 20745032991/17337052234 weights (26265629244, 5255381649, 29158671926) slots 60679682819
+paid caps (1, 2, 16096) all-cap breakpoints 470 last cap 16096
+mean times 10^25, floor 29848624453877619642476008
+h 6 minimum unaligned mass 276857239/32634451264
+h 7 minimum unaligned mass 43801177/65268902528
+four pieces {0: Fraction(765, 256), 1: Fraction(3057, 1024), 2: Fraction(383, 128)} threshold 7766999400832

@@ -1,0 +1,137 @@
+{
+  "graphs": {
+    "no": 5536,
+    "sparse_templates": 104,
+    "yes": 2900
+  },
+  "physical": [
+    {
+      "covers": 49152,
+      "deliveries": 290304,
+      "exposed": [
+        [
+          58080,
+          101640,
+          130684,
+          145200
+        ],
+        [
+          58080,
+          101644,
+          130680,
+          145200
+        ],
+        [
+          58080,
+          101646,
+          130678,
+          145200
+        ]
+      ],
+      "floors": [
+        57984,
+        101474,
+        130466,
+        144960
+      ],
+      "minimum": 2,
+      "pairs": 17,
+      "residual_profiles": [
+        {
+          "free": 3,
+          "paid_changing": 1,
+          "plans": 6,
+          "price": [
+            3,
+            2
+          ]
+        },
+        {
+          "free": 2,
+          "paid_changing": 0,
+          "plans": 3,
+          "price": [
+            1,
+            1
+          ]
+        },
+        {
+          "free": 3,
+          "paid_changing": 1,
+          "plans": 6,
+          "price": [
+            5,
+            6
+          ]
+        }
+      ],
+      "target": 2,
+      "value": "605/604",
+      "vertices": 58188
+    },
+    {
+      "covers": 49152,
+      "deliveries": 290304,
+      "exposed": [
+        [
+          58080,
+          101638,
+          130686,
+          145200
+        ],
+        [
+          58080,
+          101642,
+          130682,
+          145200
+        ],
+        [
+          58080,
+          101644,
+          130680,
+          145200
+        ]
+      ],
+      "floors": [
+        57984,
+        101474,
+        130466,
+        144960
+      ],
+      "minimum": 1,
+      "pairs": 17,
+      "residual_profiles": [
+        {
+          "free": 3,
+          "paid_changing": 1,
+          "plans": 6,
+          "price": [
+            3,
+            2
+          ]
+        },
+        {
+          "free": 2,
+          "paid_changing": 0,
+          "plans": 3,
+          "price": [
+            1,
+            1
+          ]
+        },
+        {
+          "free": 3,
+          "paid_changing": 1,
+          "plans": 6,
+          "price": [
+            5,
+            6
+          ]
+        }
+      ],
+      "target": 4,
+      "value": "605/604",
+      "vertices": 58188
+    }
+  ]
+}

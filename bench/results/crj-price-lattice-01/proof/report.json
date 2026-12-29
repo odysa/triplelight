@@ -1,0 +1,67 @@
+{
+  "arithmetic": {
+    "factor": "97/95",
+    "fewest_draws": 2,
+    "lattice_period": 1,
+    "target": [
+      97,
+      388
+    ]
+  },
+  "boundaries": {
+    "hidden_pending": true,
+    "saturated": [
+      [
+        5,
+        6
+      ],
+      [
+        5,
+        7
+      ],
+      [
+        5,
+        8
+      ]
+    ]
+  },
+  "nonlinear": {
+    "all_rank": 3,
+    "chain_rank": 2,
+    "graphs": 64,
+    "with_triangle": 23
+  },
+  "periods": {
+    "rank_two_games": 80,
+    "stronger": 36,
+    "targets": 320
+  },
+  "prices": {
+    "bad_heights": 8671,
+    "chain_points": 2260,
+    "feasible": 67062,
+    "improved": 394,
+    "instances": 240,
+    "nonlinear_faces": 97,
+    "optima": 2443,
+    "prefixes": 203366,
+    "prices": 960,
+    "schedules": 7664,
+    "two_draw_faces": 939,
+    "variable": 14
+  },
+  "residual": {
+    "cuts": 10200,
+    "graphs": 320,
+    "projections": 919
+  },
+  "witness": {
+    "feasible_choices": 2473,
+    "formulas": 63,
+    "one_draw": 23,
+    "rooted_period_one": [
+      true,
+      false
+    ]
+  }
+}

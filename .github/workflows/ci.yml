@@ -273,6 +273,21 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Check residual cut lattices, uniform draws and fair bits
+        working-directory: bench/results/crj-price-lattice-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check fixed-slot feasibility under unpriced reuse constraints
+        working-directory: bench/results/crj-price-free-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Check exact precision bounds, oriented paths and fixed slot examples
+        working-directory: bench/results/crj-price-precision-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Check symbolic path projections and disjoint delivery limits
         run: |
           r=bench/results/wd-path-projections

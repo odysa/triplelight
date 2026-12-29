@@ -1,0 +1,16 @@
+{
+  "faces": {
+    "branches": 31,
+    "closed_sets": 5024,
+    "compatible_two_varying": 439,
+    "draw_counts": 840,
+    "faces": 280,
+    "max_depth": 2,
+    "monotone_steps": 1627
+  },
+  "groups": {
+    "orders": 64,
+    "repeated_trades": 100,
+    "schedule_sets": 256
+  }
+}

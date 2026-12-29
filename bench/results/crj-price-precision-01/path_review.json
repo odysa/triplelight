@@ -1,0 +1,24 @@
+{
+  "checks": {
+    "affine_obstructions": 14,
+    "bfs": 4,
+    "excluded_windows": 4,
+    "guards": 55,
+    "progressions": 9,
+    "rejected_wrong_links": 5,
+    "switch_exceptions": 77,
+    "toy_masks": 2728,
+    "witnesses": 29
+  },
+  "first_excluded": {
+    "B": 3552460342,
+    "J": 5849,
+    "q": 17383,
+    "slots": 504124383,
+    "t": 24331839,
+    "u": 4160
+  },
+  "integral_exception": [
+    12
+  ]
+}

@@ -1,0 +1,10 @@
+D=3 B=6 L_D=8/3 lower=18 two-level slots=21
+D=3 B=9 L_D=8/3 lower=27 two-level slots=30
+D=3 B=12 L_D=8/3 lower=36 two-level slots=39
+D=5 B=10 L_D=18/5 lower=50 two-level slots=5555
+D=5 B=15 L_D=18/5 lower=75 two-level slots=9040
+D=5 B=20 L_D=18/5 lower=100 two-level slots=42105
+D=7 B=14 L_D=24/7 lower=98 two-level slots=1351455
+D=7 B=21 L_D=24/7 lower=147 two-level slots=30018142
+D=7 B=28 L_D=24/7 lower=196 two-level slots=41644841
+Unique uniform counts in 126 congruence systems

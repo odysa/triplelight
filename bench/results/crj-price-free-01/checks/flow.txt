@@ -1,0 +1,5 @@
+flow endpoint vertices 389 roots 48 demands 101 B 1650 floors (350, 600, 750, 800) tested prices 7
+flow interior vertices 1740 roots 16 demands 32 B 7936 floors (1694, 2904, 3630, 3872) tested prices 5
+linear amplification m=3..250
+transfer yes/no by v [((4, False), 240), ((4, True), 138), ((5, False), 4032), ((5, True), 2106)] total 6516
+distinct size templates 96
