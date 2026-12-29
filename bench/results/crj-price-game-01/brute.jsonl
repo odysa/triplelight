@@ -1,0 +1,2 @@
+{"all_vectors": 351044, "extra_steps": 220, "feasible_vectors": 274696, "instances": 1728, "prices": 6148, "steps": 6368, "wide_prices": 1728, "zero_skipped": 192}
+{"all_vectors": 786432, "extra_steps": 4, "feasible_vectors": 3580, "instances": 4, "prices": 24, "steps": 28, "strict_gap": 4, "wide_prices": 4}

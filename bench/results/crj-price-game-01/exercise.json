@@ -1,0 +1,98 @@
+[
+  {
+    "common": "65/63",
+    "cuts": 4,
+    "meeting": false,
+    "scalar": "1",
+    "steps": 4,
+    "t": 1
+  },
+  {
+    "common": "1",
+    "cuts": 2,
+    "meeting": true,
+    "scalar": "1",
+    "steps": 5,
+    "t": 1
+  },
+  {
+    "common": "89/85",
+    "cuts": 4,
+    "meeting": false,
+    "scalar": "1",
+    "steps": 4,
+    "t": 2
+  },
+  {
+    "common": "253/243",
+    "cuts": 5,
+    "meeting": true,
+    "scalar": "415/399",
+    "steps": 8,
+    "t": 2
+  },
+  {
+    "common": "55/52",
+    "cuts": 4,
+    "meeting": false,
+    "scalar": "1",
+    "steps": 4,
+    "t": 3
+  },
+  {
+    "common": "1135/1067",
+    "cuts": 5,
+    "meeting": true,
+    "scalar": "287/271",
+    "steps": 8,
+    "t": 3
+  },
+  {
+    "common": "149/139",
+    "cuts": 4,
+    "meeting": false,
+    "scalar": "1",
+    "steps": 4,
+    "t": 5
+  },
+  {
+    "common": "701/645",
+    "cuts": 5,
+    "meeting": true,
+    "scalar": "241/225",
+    "steps": 8,
+    "t": 5
+  },
+  {
+    "common": "2659/2439",
+    "cuts": 4,
+    "meeting": false,
+    "scalar": "1",
+    "steps": 4,
+    "t": 10
+  },
+  {
+    "common": "5783/5225",
+    "cuts": 5,
+    "meeting": true,
+    "scalar": "2359/2215",
+    "steps": 8,
+    "t": 10
+  },
+  {
+    "common": "4975/4479",
+    "cuts": 4,
+    "meeting": false,
+    "scalar": "1",
+    "steps": 4,
+    "t": 31
+  },
+  {
+    "common": "8179/7303",
+    "cuts": 5,
+    "meeting": true,
+    "scalar": "1477/1429",
+    "steps": 8,
+    "t": 31
+  }
+]
