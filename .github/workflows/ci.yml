@@ -27,6 +27,11 @@ jobs:
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      - name: Verify six ordered incidence scans and compressed joins on shared memberships
+        working-directory: bench/results/incidence-joins-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --features server,async -- -D warnings
       - name: Test
