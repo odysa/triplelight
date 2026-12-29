@@ -1,0 +1,375 @@
+{
+  "archive_sha256": "1a9c6d8026a29f079bcdec43d61a82d7f3f720d6fc8faed5964cc8d8acb69d99",
+  "build": {
+    "after": {
+      "cpu.stat": {
+        "burst_usec": 0,
+        "core_sched.force_idle_usec": 0,
+        "nr_bursts": 0,
+        "nr_periods": 0,
+        "nr_throttled": 0,
+        "system_usec": 496405917,
+        "throttled_usec": 0,
+        "usage_usec": 2069335764,
+        "user_usec": 1572929847
+      },
+      "io.stat": null,
+      "memory.current": 5762404352,
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 113359,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.peak": 12884901888,
+      "memory.swap.max": 0
+    },
+    "before": {
+      "cpu.stat": {
+        "burst_usec": 0,
+        "core_sched.force_idle_usec": 0,
+        "nr_bursts": 0,
+        "nr_periods": 0,
+        "nr_throttled": 0,
+        "system_usec": 43587,
+        "throttled_usec": 0,
+        "usage_usec": 97080,
+        "user_usec": 53493
+      },
+      "io.stat": null,
+      "memory.current": 11173888,
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.peak": 11444224,
+      "memory.swap.max": 0
+    },
+    "binary_sha256": "e5d46793c242285b6208f7ba4bd8bb76e687e6cd7e50bba194dd76adb1e90d38",
+    "free_at_start_B": 80191389696,
+    "guard_ms": 50,
+    "ok": true,
+    "output_at_exit_B": 26066341192,
+    "process": {
+      "cpu_s": 2026.570049,
+      "end_ns": 1966770744111,
+      "fd_unavailable": 0,
+      "guard": {
+        "max_gap_ns": 55131893,
+        "min_free_B": 24111779840,
+        "polls": 39190,
+        "reason": null
+      },
+      "in_block_B": 252002009088,
+      "in_blocks": 492191424,
+      "max_gap_ns": 100602596,
+      "min_free_B": 24111779840,
+      "out_block_B": 218747179008,
+      "out_blocks": 427240584,
+      "peak_rss_B": 2974126080,
+      "peaks": {
+        "named_allocated_B": 38439276544,
+        "named_logical_B": 38439225724,
+        "output_allocated_B": 26066370560,
+        "output_logical_B": 26066341022,
+        "scratch_allocated_B": 38439276544,
+        "scratch_logical_B": 38439225724,
+        "total_allocated_B": 56063795200,
+        "total_logical_B": 56063728386,
+        "unlinked_allocated_B": 0,
+        "unlinked_logical_B": 0
+      },
+      "rc": 0,
+      "reason": "ok",
+      "required_B": 65127159838,
+      "samples": 19625,
+      "start_ns": 0,
+      "started": true,
+      "system_s": 484.929705,
+      "user_s": 1541.640344,
+      "vanished": 4,
+      "wait_method": "pidfd",
+      "wait_status": 0,
+      "wall_ns": 1966770744111
+    },
+    "rayon_threads": 4,
+    "reason": "built_pending_verification",
+    "result_sha256": "a87fede81ca3e64d80659f5834e64c4f35c4620e4a1060266fa8c5df15175550",
+    "sample_ms": 100,
+    "scratch_at_exit_B": 0,
+    "signals": [],
+    "snapshot_sha256": "1affc253cae613f0fa24151fe41db2dd7d96a183db799c51697875a3582f3f59",
+    "timeout_s": 10800,
+    "writer_switch": "offsets"
+  },
+  "driver_sha256": "7505d26c35559568984c1436390fcc5ec1e74be138375592f4d7043284816925",
+  "exits": {
+    "build": [
+      0,
+      0
+    ],
+    "recover": [
+      0,
+      0
+    ],
+    "verify": [
+      0,
+      0
+    ]
+  },
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_workers": 1,
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+    "predicate_groups": 825288511,
+    "triples": 1253567798,
+    "variant": "derived-55-v1",
+    "verify_cache_mib": 128
+  },
+  "hdt_B": 13455782866,
+  "mode": "offsets",
+  "platform": {
+    "arch": "x86_64",
+    "cpu_max": "max 100000",
+    "cpus": 8,
+    "kernel": "6.8",
+    "os": "Linux",
+    "processor": "AMD EPYC-Milan Processor",
+    "python": "3.12.3"
+  },
+  "raw_manifests": {
+    "wdcompact330": "01ebaf7116d8247373d325dd41126380cc562173c7f57a21e3d3796543bf372d",
+    "wdrecover330": "aecc21ebf057680dc73abf7dc1caa1f5a86250aa59aa4b4da68ce46d0df8a25d",
+    "wdverify330": "abe03b97163fdc0c4507f91d414a2cf7b517ef8a69625abc19f768f82f4aae96"
+  },
+  "reader_sha256": "58a2ac390fc53115a7068e37e90a58850b963fb661cffb6ea514e62f04d05dcc",
+  "recovery_result_sha256": "4348a7b42041fa1ea4c23da6a284140da10e055b998d881902f47eb19bf42962",
+  "recovery_snapshot_sha256": "1affc253cae613f0fa24151fe41db2dd7d96a183db799c51697875a3582f3f59",
+  "same_boot": true,
+  "source": {
+    "inventory": {
+      "bytes": 8277637,
+      "files": 738,
+      "sha256": "8974b3835027726d80bb58260b003f069bc106e0884974c2754e85941a2b4416"
+    },
+    "profile": "revision5",
+    "release_sha256": "beeec1fc4e75649d23f3ab38929fba479716e6c52d7df6096e26106eec5da8a8",
+    "revision": {
+      "base": "4e5f3b3b7d0338440f83c8d9bd400ecc7e965207",
+      "base_tree": "477a87d032d4d3938a0aff198e37b8609c06faa5",
+      "bytes": 74500,
+      "sha256": "72c9a01a758120be09409cd45fb9e5398b5087a7cf6a4cfb326f4b759d4aa04a",
+      "tree": "d74c78d516f90e11102ec51a62f9bb2f9a1221f3"
+    },
+    "source_lock_sha256": "f072011be394a17aad0f2fdeecbc6bc980a11aeca88bd5c33c2bf94bd43d2e3b"
+  },
+  "source_policy": "no_driver_prehash",
+  "term_model": {
+    "conditional_max_logical_B": 56537225246,
+    "distinct_staging_sizes": 824,
+    "inferred_canonical_B": 13747554519,
+    "inferred_mean_B": 37.684780600022606,
+    "stable_runs_B": 18854808965
+  },
+  "triples_per_s": 637373.624634947,
+  "verify": {
+    "after": {
+      "cpu.stat": {
+        "burst_usec": 0,
+        "core_sched.force_idle_usec": 0,
+        "nr_bursts": 0,
+        "nr_periods": 0,
+        "nr_throttled": 0,
+        "system_usec": 67927320,
+        "throttled_usec": 0,
+        "usage_usec": 457257563,
+        "user_usec": 389330243
+      },
+      "io.stat": null,
+      "memory.current": 11646066688,
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 4950,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.peak": 12884901888,
+      "memory.swap.max": 0
+    },
+    "before": {
+      "cpu.stat": {
+        "burst_usec": 0,
+        "core_sched.force_idle_usec": 0,
+        "nr_bursts": 0,
+        "nr_periods": 0,
+        "nr_throttled": 0,
+        "system_usec": 44407,
+        "throttled_usec": 0,
+        "usage_usec": 94735,
+        "user_usec": 50328
+      },
+      "io.stat": null,
+      "memory.current": 11149312,
+      "memory.events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory.max": 12884901888,
+      "memory.peak": 11419648,
+      "memory.swap.max": 0
+    },
+    "binary_sha256": "fe1cc62b43784645ef7f109da2bb20535f5efe42b4c33c1804e8eb3f8529b1b5",
+    "free_at_start_B": 54114070528,
+    "guard_ms": 50,
+    "ok": true,
+    "output_at_exit_B": 0,
+    "process": {
+      "cpu_s": 453.93581700000004,
+      "end_ns": 2310212953926,
+      "fd_unavailable": 0,
+      "guard": {
+        "max_gap_ns": 50401993,
+        "min_free_B": 52094226432,
+        "polls": 6325,
+        "reason": null
+      },
+      "in_block_B": 58776965120,
+      "in_blocks": 114798760,
+      "max_gap_ns": 100382855,
+      "min_free_B": 52094226432,
+      "out_block_B": 7716474880,
+      "out_blocks": 15071240,
+      "peak_rss_B": 1160097792,
+      "peaks": {
+        "named_allocated_B": 0,
+        "named_logical_B": 0,
+        "output_allocated_B": 0,
+        "output_logical_B": 0,
+        "scratch_allocated_B": 2019254272,
+        "scratch_logical_B": 2019248328,
+        "total_allocated_B": 2019254272,
+        "total_logical_B": 2019248328,
+        "unlinked_allocated_B": 2019254272,
+        "unlinked_logical_B": 2019248328
+      },
+      "rc": 0,
+      "reason": "ok",
+      "required_B": 23632748168,
+      "samples": 3167,
+      "start_ns": 1992847640384,
+      "started": true,
+      "system_s": 66.863308,
+      "user_s": 387.072509,
+      "vanished": 0,
+      "wait_method": "pidfd",
+      "wait_status": 0,
+      "wall_ns": 317365313542
+    },
+    "rayon_threads": 4,
+    "reason": "native_verified",
+    "result_sha256": "f2c52463e808bf66cb3976e2c682ff3b159052092b1689f50f3d2d98af464c5b",
+    "sample_ms": 100,
+    "scratch_at_exit_B": 0,
+    "signals": [],
+    "snapshot_sha256": "1affc253cae613f0fa24151fe41db2dd7d96a183db799c51697875a3582f3f59",
+    "timeout_s": 7200,
+    "trial_sha256": "a87fede81ca3e64d80659f5834e64c4f35c4620e4a1060266fa8c5df15175550",
+    "writer_switch": null
+  },
+  "wrappers": {
+    "build": {
+      "after": {
+        "events": {
+          "high": 0,
+          "low": 0,
+          "max": 113359,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "peak_B": 12884901888
+      },
+      "before": {
+        "events": {
+          "high": 0,
+          "low": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "peak_B": 1728512
+      },
+      "raw_files": 21,
+      "registration_sha256": "b9e7c393acaabfebab2fe267cb1a330a03c1c49566c8588e9d3e4859390d8294"
+    },
+    "recover": {
+      "after": {
+        "events": {
+          "high": 0,
+          "low": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "peak_B": 11673305088
+      },
+      "before": {
+        "events": {
+          "high": 0,
+          "low": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "peak_B": 1974272
+      },
+      "raw_files": 14,
+      "registration_sha256": "848c715134d550e3cec912080a3b47b88d3951bff564e2f506da4bbd027f4a20"
+    },
+    "verify": {
+      "after": {
+        "events": {
+          "high": 0,
+          "low": 0,
+          "max": 4950,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "peak_B": 12884901888
+      },
+      "before": {
+        "events": {
+          "high": 0,
+          "low": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "peak_B": 1978368
+      },
+      "raw_files": 20,
+      "registration_sha256": "38ff0335e5f56f1027b44213f82a9b76f60d695d66490d92826e990e11ad9536"
+    }
+  }
+}

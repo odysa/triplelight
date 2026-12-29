@@ -443,6 +443,13 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+- [Compact frame directories](../bench/results/slim-directories-01/README.md)
+  saved 385,256,902 bytes across four index orders on the mapped WDBench
+  graph. Storage fell from 21.1011 to 20.7937 logical bytes per triple.
+  Reconstructing the original image reproduced all six reference digests.
+  One import reached 637,374 triples/s without a paired control. Two separate
+  synthetic studies disagreed on the direction of three of four query effects.
+  HTTP p99 rose on both passes with range reuse in the second study.
 - [Parallel file ingestion on macOS](../bench/results/positional-file-input-01/README.md)
   reproduced the reference image in 24 of 24 builds with the positional reader and
   16 of 24 with the original reader. The original rejected all eight builds reading

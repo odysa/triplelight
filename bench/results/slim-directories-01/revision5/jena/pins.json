@@ -1,0 +1,12 @@
+{
+  "full": {
+    "graph_nt_bytes": 51360362,
+    "graph_nt_sha256": "04bc50d76de1ea23e837129e50372e505f1e733de832a97023b3324da24a189e",
+    "manifest_sha256": "968ade7c735b0e1cf96cb0f8415461c02bd65059a956677393c1b26614cafb79"
+  },
+  "small": {
+    "graph_nt_bytes": 1839722,
+    "graph_nt_sha256": "eb2c3bdbe5b83851ad476c6e32f24341895fdf6beda35f610f2a99a29ee0b4f1",
+    "manifest_sha256": "76510635423382adc40ea367bc8c9abf39e079f880a2d1ff131f6b3bb98cc95b"
+  }
+}

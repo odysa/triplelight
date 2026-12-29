@@ -577,6 +577,12 @@ jobs:
           python3 -B -m "$proof.lifetime_sparse_checks" | cmp - "$out/lifetime-sparse.json"
           python3 -B -m "$proof.lifetime_sparse_factors" | cmp - "$out/lifetime-sparse-factors.json"
           python3 -B -m "$proof.lifetime_sparse_tree" | cmp - "$out/lifetime-sparse-tree.json"
+  schedules:
+    name: Scheduling proofs and compressed storage checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - name: Replay release schedules, adaptive offers and sparse Monge sweeps
         run: |
           proof=bench.vldb.crj.rectangle_proof
@@ -737,6 +743,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify compact directories, six-file recovery and query controls
+        working-directory: bench/results/slim-directories-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Replay order checks, weighted packing and recovery after crossings
         working-directory: bench/results/ordered-groups-05
         run: |

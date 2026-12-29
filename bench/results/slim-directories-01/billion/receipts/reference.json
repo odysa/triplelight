@@ -1,0 +1,67 @@
+{
+  "build": {
+    "inblock": 460341080,
+    "interval_ns": 250000000,
+    "maxrss_bytes": 2976681984,
+    "oublock": 427992936,
+    "peaks": {
+      "allocated": 56353132544,
+      "logical": 56353070458,
+      "temp": 38439225724,
+      "temp_allocated": 38439272448
+    },
+    "samples": 7109,
+    "status": 0,
+    "system_s": 457.60106,
+    "unlinked": null,
+    "user_s": 1392.255098,
+    "wall_ns": 1787278381213
+  },
+  "manifest_hex": "524446534e4150361d00419c395069bb4f27e6bff1f86f61f1852a1fd18834cf5044d92cd2e0e976d9e7ecb224f2ae8494825b7e10fb70a4942362f9bfde20a0d507f6fa2a7019947016fd67381d023ca1271e8c5bf54fa14ba6ed6a102c296a683c3c757244ab9c4d1b3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a617dcd4a64688ed4336179df707787c1f47824db99f19e1e10be43ef50af51de25",
+  "protocol": {
+    "dataset": "10.5281/zenodo.13741626",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_workers": 1,
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+    "predicate_groups": 825288511,
+    "triples": 1253567798,
+    "variant": "derived-55-v1",
+    "verify_cache_mib": 128
+  },
+  "receipt_sha256": "ee223f88e1d9c1b535daf06c45cc22025bf3ee67af19439cad1c14112218ff1c",
+  "revision": "e7110ab72614d89283e0318f4a3519232be670b6",
+  "store": {
+    "MANIFEST": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "dictionary.unified": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+    "osp": "fce6e216f16ec708d72de68d4411ee4aef69851e62a4b54a51d245cd0a9fd721",
+    "pos": "9273b825aad517ac5a0a81d9a6d2d7c41f305d1ec2f0d27ad802a14117fce476",
+    "pso": "b6c0e858f4df29fcf4a2f0e84b11cc853936e1ad10a2f449a261de5fcbd4de95",
+    "spo": "1036247d079fa818b128cc45df0f753b096a3927790d35acd4428f385b41ffe1"
+  },
+  "verified_bytes": {
+    "MANIFEST": 170,
+    "dictionary.unified": 3086177252,
+    "osp": 5230626183,
+    "pos": 4723253938,
+    "pso": 5695211725,
+    "spo": 7716328826
+  },
+  "verify": {
+    "inblock": 112400360,
+    "interval_ns": 250000000,
+    "maxrss_bytes": 1271861248,
+    "oublock": 15071240,
+    "peaks": {
+      "allocated": 0,
+      "logical": 0,
+      "temp": 0,
+      "temp_allocated": 0
+    },
+    "samples": 1200,
+    "status": 0,
+    "system_s": 71.992681,
+    "unlinked": null,
+    "user_s": 349.925804,
+    "wall_ns": 299847620948
+  }
+}

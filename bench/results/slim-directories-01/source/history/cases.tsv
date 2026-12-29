@@ -1,0 +1,10 @@
+test	historical	revision1	regression	revision2	revision3	revision4	revision5	historical-linux	revision5-linux
+a_valid_fence_cannot_hide_an_out_of_domain_row			FAILED	ok	ok	ok	ok		ok
+long_runs_cross_bitmap_words_and_count_without_an_end_frame	ok	ok	ok	ok	ok	ok	ok	ok	ok
+malformed_metadata_and_false_counters_fail_closed	ok	ok	ok	ok	ok	ok	ok	ok	ok
+mixed_tags_and_wide_payloads_roundtrip	ok	ok	ok	ok	ok	ok	ok	ok	ok
+offsets_require_validated_endpoints_in_the_same_epoch	ok	ok	ok	ok	ok	ok	ok	ok	ok
+ordinary_cursor_cannot_use_a_frame_after_cache_clear			FAILED	ok	ok	ok	ok		ok
+out_of_domain_ids_never_truncate	ok	ok	ok	ok	ok	ok	ok	ok	ok
+retained_cursor_checks_the_first_endpoint_after_cache_clear_at_eof			FAILED	ok	ok	ok	ok		ok
+sizes_payloads_and_ranks_include_partial_and_adjacent_runs	ok	ok	ok	ok	ok	ok	ok	ok	ok
