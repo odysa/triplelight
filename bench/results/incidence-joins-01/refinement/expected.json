@@ -1,0 +1,143 @@
+{
+  "connected": [
+    {
+      "cheap": 1362,
+      "edges": 448,
+      "fixed": [
+        1268,
+        1474
+      ],
+      "k": 8,
+      "mixed": 1014,
+      "n": 2,
+      "numerator": 808056,
+      "rounds": 8,
+      "scale": 840,
+      "score": 1014,
+      "width": 12
+    },
+    {
+      "cheap": 27332,
+      "edges": 3728,
+      "fixed": [
+        90808,
+        91854
+      ],
+      "k": 8,
+      "mixed": 17494,
+      "n": 12,
+      "numerator": 7969018,
+      "rounds": 3,
+      "scale": 480,
+      "score": 17494,
+      "width": 192
+    },
+    {
+      "cheap": 18952,
+      "edges": 3488,
+      "fixed": [
+        85552,
+        86738
+      ],
+      "k": 12,
+      "mixed": 12226,
+      "n": 6,
+      "numerator": 6795208,
+      "rounds": 5,
+      "scale": 588,
+      "score": 12226,
+      "width": 192
+    }
+  ],
+  "example": {
+    "exact": 10,
+    "initial": 11,
+    "runs": [
+      {
+        "cap": 64,
+        "h": 1,
+        "method": "trim",
+        "rounds": 0,
+        "score": 11
+      },
+      {
+        "cap": 512,
+        "h": 2,
+        "method": "trim",
+        "rounds": 0,
+        "score": 11
+      },
+      {
+        "cap": 8,
+        "h": 1,
+        "method": "zero",
+        "rounds": 0,
+        "score": 11
+      },
+      {
+        "cap": 128,
+        "h": 4,
+        "method": "zero",
+        "rounds": 7,
+        "score": 10
+      },
+      {
+        "cap": 2048,
+        "h": 16,
+        "method": "zero",
+        "rounds": 231,
+        "score": 10
+      },
+      {
+        "cap": 2,
+        "h": 1,
+        "method": "shifted",
+        "rounds": 0,
+        "score": 11
+      },
+      {
+        "cap": 32,
+        "h": 4,
+        "method": "shifted",
+        "rounds": 3,
+        "score": 11
+      },
+      {
+        "cap": 512,
+        "h": 16,
+        "method": "shifted",
+        "rounds": 50,
+        "score": 10
+      },
+      {
+        "cap": 4,
+        "h": 1,
+        "method": "accelerated",
+        "rounds": 0,
+        "score": 11
+      },
+      {
+        "cap": 13,
+        "h": 4,
+        "method": "accelerated",
+        "rounds": 3,
+        "score": 10
+      },
+      {
+        "cap": 47,
+        "h": 16,
+        "method": "accelerated",
+        "rounds": 11,
+        "score": 10
+      }
+    ]
+  },
+  "motion": 60186,
+  "small": {
+    "forced_iterations": 97536,
+    "forced_runs": 3072,
+    "orientations": 26244,
+    "positive": 478,
+    "supports": 768
+  }
+}

@@ -688,6 +688,19 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+### Can scans and joins share the same compressed memberships?
+
+[One incidence image for six orders and two kinds of joins](../bench/results/incidence-joins-01/README.md)
+builds disjoint products by predicate. Two incidence streams and a
+reverse directory support six ordered scans. The same lists give
+two-edge counts, indexed pages and weighted three-edge cycles.
+The [mixed-direction analysis](../bench/results/incidence-joins-01/orientation/PROOF.md)
+explains why keeping one term bounds preparation. An [accelerated
+planner](../bench/results/incidence-joins-01/refinement/PROOF.md)
+bounds retained two-edge extensions on that fixed support.
+The corpus preserves a storage win that breaks an earlier elimination
+plan. These are ID-level checks. No default engine path changes.
+
 - [Compact validation strategies](../bench/results/slim-reader-modes-01/README.md)
   compare eight treatments over the same 36 original requests and 280 COUNT
   rewrites. All 161,792 calls matched. Only one of 16 settings cleared the
