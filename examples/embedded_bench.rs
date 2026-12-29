@@ -103,7 +103,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 QueryResult::Ids(ids) => db.read().serialize_ids(ids)?,
                 _ => results::serialize(result).1,
             };
-            fs::write(path, body)?;
+            if runs == "passes" && std::env::var("TL_EXPORT_PIPE").as_deref() == Ok("1") {
+                use std::io::Write;
+                let mut sink = std::io::stdout().lock();
+                writeln!(sink, "BODY {}", body.len())?;
+                sink.write_all(body.as_ref())?;
+                sink.flush()?;
+            } else {
+                fs::write(path, body)?;
+            }
             Ok(())
         },
     )

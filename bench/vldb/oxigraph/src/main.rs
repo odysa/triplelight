@@ -53,12 +53,9 @@ impl Answer {
         hash.finish()
     }
 
-    fn export(&self, path: &Path) -> std::io::Result<()> {
+    fn write_json(&self, writer: impl Write) -> std::io::Result<()> {
         let mut serializer = QueryResultsSerializer::from_format(QueryResultsFormat::Json)
-            .serialize_solutions_to_writer(
-                BufWriter::new(File::create_new(path)?),
-                self.variables.clone(),
-            )?;
+            .serialize_solutions_to_writer(writer, self.variables.clone())?;
         for row in &self.rows {
             serializer.serialize(row)?;
         }
@@ -91,6 +88,18 @@ fn main() -> Result<(), Box<dyn Error>> {
             Ok((answer, count))
         },
         Answer::fingerprint,
-        |answer, path| Ok(answer.export(path)?),
+        |answer, path| {
+            if runs == "passes" && std::env::var("TL_EXPORT_PIPE").as_deref() == Ok("1") {
+                let mut body = Vec::new();
+                answer.write_json(&mut body)?;
+                let mut sink = std::io::stdout().lock();
+                writeln!(sink, "BODY {}", body.len())?;
+                sink.write_all(&body)?;
+                sink.flush()?;
+            } else {
+                answer.write_json(BufWriter::new(File::create_new(path)?))?;
+            }
+            Ok(())
+        },
     )
 }

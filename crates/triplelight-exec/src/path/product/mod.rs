@@ -1,8 +1,13 @@
-//! A fixed-endpoint closure selects one column of a Cartesian product.
-//! Count the surviving edges before reading the independent factors. A
-//! missing key can prove the product empty even if a single factor would
-//! exceed the budget. Otherwise retain each factor once and generate the
-//! original nested-loop order directly into the answer.
+//! Products filtered by a closure. With one endpoint bound the
+//! closure selects a single axis. With both endpoints supplied by
+//! separate arms, factors proves membership before expanding witnesses.
+mod factors;
+
+// A fixed-endpoint closure selects one column of a Cartesian product.
+// Count the surviving edges before reading the independent factors. A
+// missing key can prove the product empty even if a single factor would
+// exceed the budget. Otherwise retain each factor once and generate the
+// original nested-loop order directly into the answer.
 use super::{Ctx, Demand, FastSet, GraphPattern, Pair, Perm, Row, Slot, Snapshot, TermId};
 use super::{phase, plan_trace, storage_failure};
 use crate::bgp::choose_perm;

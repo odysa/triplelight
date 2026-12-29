@@ -5,6 +5,7 @@ use oxigraph::sparql::results::{
 use oxigraph::store::Store;
 use std::error::Error;
 use std::fs::{self, File};
+use std::io::{BufRead, Read};
 use std::path::Path;
 use std::process::Command;
 
@@ -38,6 +39,7 @@ fn read_only_owned_selects() -> Result<(), Box<dyn Error>> {
     fs::write(&empty, "SELECT ?x WHERE { <urn:s> <urn:absent> ?x }")?;
     let binary = env!("CARGO_BIN_EXE_oxigraph-embedded-bench");
     let run = Command::new(binary)
+        .env("TL_EXPORT_PIPE", "1")
         .arg(&db)
         .args(["owned", "5"])
         .arg(&answers)
@@ -85,6 +87,74 @@ fn read_only_owned_selects() -> Result<(), Box<dyn Error>> {
             assert_eq!(row.get("absent"), None);
         }
     }
+    let files = root.join("passes");
+    let plain = Command::new(binary)
+        .env_remove("TL_EXPORT_PIPE")
+        .arg(&db)
+        .args(["owned", "passes"])
+        .arg(&files)
+        .arg(&select)
+        .arg(&empty)
+        .output()?;
+    assert!(
+        plain.status.success(),
+        "{}",
+        String::from_utf8_lossy(&plain.stderr)
+    );
+    let timings = String::from_utf8(plain.stdout)?;
+    assert_eq!(timings.lines().count(), 4);
+    assert!(
+        timings
+            .lines()
+            .all(|line| line.split_whitespace().count() == 5)
+    );
+    assert_eq!(fs::read_dir(&files)?.count(), 4);
+
+    // Each frame must carry the exact UTF-8 bytes of the file protocol,
+    // including the empty result schema. Numeric runs ignore the flag.
+    let framed = root.join("framed");
+    let pipe = Command::new(binary)
+        .env("TL_EXPORT_PIPE", "1")
+        .arg(&db)
+        .args(["owned", "passes"])
+        .arg(&framed)
+        .arg(&select)
+        .arg(&empty)
+        .output()?;
+    assert!(
+        pipe.status.success(),
+        "{}",
+        String::from_utf8_lossy(&pipe.stderr)
+    );
+    assert_eq!(fs::read_dir(&framed)?.count(), 0);
+    let mut rest = pipe.stdout.as_slice();
+    let mut last = 0;
+    for sweep in 0..2 {
+        for (index, rows) in [3, 0].into_iter().enumerate() {
+            let expected = fs::read(answers.join(format!("{index}-0.json")))?;
+            assert_eq!(
+                fs::read(files.join(format!("{index}-{sweep}.json")))?,
+                expected
+            );
+            let mut line = String::new();
+            rest.read_line(&mut line)?;
+            assert_eq!(line, format!("BODY {}\n", expected.len()));
+            let mut body = vec![0; expected.len()];
+            rest.read_exact(&mut body)?;
+            assert_eq!(body, expected);
+            line.clear();
+            rest.read_line(&mut line)?;
+            let fields = line
+                .split_whitespace()
+                .map(str::parse::<usize>)
+                .collect::<Result<Vec<_>, _>>()?;
+            assert_eq!(fields.len(), 6);
+            assert_eq!(&fields[..3], &[index, sweep, rows]);
+            assert!(fields[5] >= last);
+            last = fields[5] + fields[3];
+        }
+    }
+    assert!(rest.is_empty());
     fs::write(&select, "ASK {}")?;
     let invalid = Command::new(binary)
         .arg(&db)

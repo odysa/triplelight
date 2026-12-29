@@ -8,6 +8,8 @@ use crate::{Ctx, Row, Slot, UNBOUND, bgp, impure, phase, plan_trace, storage_fai
 use crate::triple_term;
 use std::collections::HashSet;
 
+mod ordered;
+
 /// A slice can count input rows directly, or different projected bindings.
 #[derive(Clone, Copy)]
 pub(super) enum Limit {
