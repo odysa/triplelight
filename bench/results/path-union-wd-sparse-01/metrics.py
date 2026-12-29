@@ -1,0 +1,408 @@
+"""Paired timings and resource accounting. Keep failures separate from answer distributions."""
+
+from collections import Counter
+from decimal import Decimal, localcontext
+from itertools import combinations
+from math import prod
+
+from checks import APIS, ARMS, CASES, PASSES, HDT, TYPED, need, verify
+
+CLOCKS = ("native_ns", "wall_ns")
+FIELDS = (
+    "ready_ns",
+    "peak_rss_kib",
+    "cgroup_peak_bytes",
+    "resident_pages",
+    "user_us",
+    "system_us",
+    "minor_faults",
+    "major_faults",
+    "inblock",
+    "oublock",
+)
+
+
+def pct(values):
+    xs = sorted(values)
+    n = len(xs)
+    need(n > 0, "empty distribution")
+    return dict(
+        n=n,
+        minimum=xs[0],
+        maximum=xs[-1],
+        total=sum(xs),
+        **{"p" + str(p): xs[(p * n + 99) // 100 - 1] for p in (50, 95, 99)},
+    )
+
+
+def distribution(values):
+    need(
+        len(values) == 16 and all(type(v) is int and v > 0 for v in values),
+        "incomplete timing cell",
+    )
+    return dict(
+        **pct(values),
+        serial_qps=round(len(values) * 1e9 / sum(values), 9),
+        blocks=values,
+    )
+
+
+def ratio(values, reference):
+    need(
+        len(values) == len(reference) == 16 and min(values + reference) > 0,
+        "unpaired timing",
+    )
+    with localcontext() as ctx:
+        ctx.prec = 48
+        base = prod(reference)
+        treatment = prod(values)
+
+        def gm(a, b, n):
+            return float(round((Decimal(a) / b) ** (Decimal(1) / n), 9))
+
+        paired = gm(treatment, base, 16)
+        leave = [
+            gm(treatment // values[i], base // reference[i], 15) for i in range(16)
+        ]
+    pairs = list(zip(values, reference, strict=True))
+    ratios = [round(x / y, 9) for x, y in pairs]
+    return dict(
+        geometric_ratio=paired,
+        sum_ratio=round(sum(values) / sum(reference), 9),
+        faster=sum(x < y for x, y in pairs),
+        ties=sum(x == y for x, y in pairs),
+        slower=sum(x > y for x, y in pairs),
+        slower_blocks=[i for i, (x, y) in enumerate(pairs, 1) if x > y],
+        worst_block=ratios.index(max(ratios)) + 1,
+        worst_ratio=max(ratios),
+        omit_min=min(leave),
+        omit_max=max(leave),
+        block_ratios=ratios,
+    )
+
+
+def timing(timed, high):
+    cells, pairs, failures = [], [], []
+    for api in APIS:
+        for sample in PASSES:
+            eligible = {}
+            for arm in ARMS:
+                group = [
+                    c
+                    for c in timed
+                    if c["api"] == api and c["sample"] == sample and c["arm"] == arm
+                ]
+                need(
+                    [r["block"] for r in group] == list(range(1, 17)),
+                    "missing timed block",
+                )
+                statuses = Counter(row["status"] for row in group)
+                ok = statuses["match"] == 16
+                verified = (api, arm) in high
+                cell = dict(
+                    api=api,
+                    sample=sample,
+                    arm=arm,
+                    outcomes=dict(statuses),
+                    assigned=len(group),
+                    correct=statuses["match"],
+                    verified_high=verified,
+                    ratio_eligible=ok and verified,
+                )
+                if ok:
+                    for clock in CLOCKS:
+                        cell[clock] = distribution([c[clock] for c in group])
+                    if verified:
+                        eligible[arm] = cell
+                else:
+                    failed = [c for c in group if c["status"] == "memory_limit"]
+                    if failed:
+                        failures.append(
+                            dict(
+                                api=api,
+                                sample=sample,
+                                arm=arm,
+                                **{
+                                    clock: pct([c[clock] for c in failed])
+                                    for clock in CLOCKS
+                                },
+                            )
+                        )
+                cells.append(cell)
+            for base, arm in combinations(eligible, 2):
+                for field in CLOCKS:
+                    pairs.append(
+                        dict(
+                            api=api,
+                            sample=sample,
+                            arm=arm,
+                            denominator=base,
+                            field=field,
+                            **ratio(
+                                eligible[arm][field]["blocks"],
+                                eligible[base][field]["blocks"],
+                            ),
+                        )
+                    )
+    return cells, pairs, failures
+
+
+def assigned(calls, probes):
+    controls, targets = [], []
+    markers = {(p["phase"], p["unit"]): p for p in probes}
+    for row in calls:
+        if row["phase"] == "timed":
+            continue
+        point = {
+            k: row[k]
+            for k in (
+                "phase",
+                "unit",
+                "case",
+                "api",
+                "arm",
+                "budget_mib",
+                "status",
+                "rows",
+            )
+        }
+        if row["case"] != "target":
+            controls.append(point)
+            continue
+        trace = markers.get((row["phase"], row["unit"]))
+        point["route"] = trace["decision"] if trace else "outside"
+        point["direct"] = point["route"] == "accepted" and row["status"] == "match"
+        point["fallback"] = point["route"] == "declined" and row["status"] == "match"
+        targets.append(point)
+    high = set()
+    gate = {}
+    for api in APIS:
+        for arm in ARMS:
+            group = [r for r in controls if (r["api"], r["arm"]) == (api, arm)]
+            need(
+                Counter(c["case"] for c in group) == Counter(list(CASES)[1:])
+                and all(c["status"] == "match" for c in group),
+                "control gate",
+            )
+            diag = {
+                r["budget_mib"]: r
+                for r in targets
+                if r["phase"] == "diagnostic" and (r["api"], r["arm"]) == (api, arm)
+            }
+            if diag[1024]["status"] == "match" and (
+                arm == "off" or diag[1024]["direct"]
+            ):
+                high.add((api, arm))
+            if arm == "sparse":
+                need(diag[1]["direct"], "confirmation requires direct diagnosis")
+                direct = [
+                    r["unit"]
+                    for r in targets
+                    if r["phase"] == "confirm" and r["api"] == api and r["direct"]
+                ]
+                need(len(direct) == 12, "incomplete confirmation")
+                gate[api] = dict(
+                    eligible=True,
+                    diagnostic_unit=diag[1]["unit"],
+                    assigned=12,
+                    direct=direct,
+                    verified_all=True,
+                )
+    return controls, targets, gate, high
+
+
+def summary(table):
+    workers, probes = verify(table)
+    calls = table["calls"]
+    phases = {}
+    memory = []
+    for info in table["phases"]:
+        phase = info["phase"]
+        observed = [w for w in workers if w["phase"] == phase]
+        phases[phase] = dict(
+            info,
+            worker_exit_counts=dict(Counter(str(w["exit_code"]) for w in observed)),
+        )
+        groups = {}
+        for row in observed:
+            groups.setdefault(
+                (row["api"], row["arm"], row["case"], row["budget_mib"]), []
+            ).append(row)
+        for (api, arm, case, budget), group in groups.items():
+            memory.append(
+                dict(
+                    phase=phase,
+                    api=api,
+                    arm=arm,
+                    case=case,
+                    budget_mib=budget,
+                    services=len(group),
+                    **{k: pct([w[k] for w in group]) for k in FIELDS},
+                )
+            )
+    controls, targets, gate, high = assigned(calls, probes)
+    cells, pairs, failures = timing([r for r in calls if r["phase"] == "timed"], high)
+    need(
+        len(cells) == 16
+        and len(pairs) == 24
+        and sum(x["ratio_eligible"] for x in cells) == 12,
+        "paired denominators",
+    )
+    success = sum(c["status"] == "match" for c in calls)
+    need(
+        success == 260 and len(calls) - success == 78 and len(controls) == 24,
+        "combined verdicts",
+    )
+    rss = {}
+    for api in APIS:
+        sample = {
+            arm: [
+                w
+                for w in workers
+                if w["phase"] == "timed" and w["api"] == api and w["arm"] == arm
+            ]
+            for arm in ("dense", "sparse")
+        }
+        differences = [
+            s["peak_rss_kib"] - d["peak_rss_kib"]
+            for s, d in zip(sample["sparse"], sample["dense"], strict=True)
+        ]
+        rss[api] = dict(
+            peak_rss_delta_kib=differences,
+            higher_blocks=sum(x > 0 for x in differences),
+            median_delta_kib=pct(differences)["p50"],
+        )
+    return dict(
+        hdt_receipt=HDT,
+        answer_commitment=TYPED,
+        reference_rows=CASES,
+        phases=phases,
+        assignments=len(calls),
+        matches=success,
+        services=len(workers),
+        cells=cells,
+        pairs=pairs,
+        memory=memory,
+        physical=probes,
+        controls=controls,
+        target=targets,
+        confirmation=gate,
+        limits=failures,
+        paired_rss=rss,
+    )
+
+
+def tsv(header, rows):
+    out = [header.replace(" ", "\t")]
+    for row in rows:
+        need(len(row) == len(header.split()), "derived table width")
+        out.append("\t".join("-" if x is None else str(x) for x in row))
+    return ("\n".join(out) + "\n").encode("ascii")
+
+
+def tables(data):
+    cells = {(x["api"], x["sample"], x["arm"]): x for x in data["cells"]}
+    latency = []
+    for c in cells.values():
+        for clock in CLOCKS:
+            dist = c.get(clock, {})
+            latency.append(
+                [
+                    c["api"],
+                    c["sample"],
+                    c["arm"],
+                    clock,
+                    c["assigned"],
+                    c["correct"],
+                    c["outcomes"].get("memory_limit", 0),
+                    *[
+                        dist.get(k)
+                        for k in ("p50", "p95", "p99", "total", "serial_qps")
+                    ],
+                ]
+            )
+    pairs, losses = [], []
+    pair_fields = "api sample field arm denominator geometric_ratio sum_ratio faster ties slower worst_block worst_ratio omit_min omit_max".split()
+    for row in data["pairs"]:
+        pairs.append([row[k] for k in pair_fields] + row["block_ratios"])
+        api, part, clock, arm, ref = (row[k] for k in pair_fields[:5])
+        for i in row["slower_blocks"]:
+            candidate = cells[api, part, arm][clock]["blocks"][i - 1]
+            base = cells[api, part, ref][clock]["blocks"][i - 1]
+            losses.append(
+                [
+                    api,
+                    part,
+                    clock,
+                    arm,
+                    ref,
+                    i,
+                    candidate,
+                    base,
+                    candidate - base,
+                    row["block_ratios"][i - 1],
+                ]
+            )
+    physical = []
+    sparse = []
+    for item in data["physical"]:
+        common = {key: value for key, value in item.items() if key != "sparse"}
+        physical.append(list(common.values()))
+        if item["sparse"]:
+            details = item["sparse"]
+            sparse.append(
+                [item[k] for k in ("phase", "unit", "api", "budget_mib")]
+                + list(details.values())
+            )
+    memory = []
+    for x in data["memory"]:
+        for k in FIELDS:
+            memory.append(
+                [
+                    x[name]
+                    for name in (
+                        "phase",
+                        "api",
+                        "arm",
+                        "case",
+                        "budget_mib",
+                        "services",
+                    )
+                ]
+                + [k]
+                + [x[k][f] for f in ("minimum", "p50", "maximum")]
+            )
+    limits = [
+        [
+            c["api"],
+            c["sample"],
+            c["arm"],
+            clock,
+            *[c[clock][k] for k in ("n", "minimum", "p50", "maximum")],
+        ]
+        for c in data["limits"]
+        for clock in CLOCKS
+    ]
+    return {
+        "latency.tsv": tsv(
+            "api sample arm clock assigned correct memory_limit p50_ns p95_ns p99_ns total_ns serial_qps",
+            latency,
+        ),
+        "pairs.tsv": tsv(
+            " ".join(pair_fields) + " " + " ".join("b" + str(i) for i in range(1, 17)),
+            pairs,
+        ),
+        "losses.tsv": tsv(
+            "api sample clock arm denominator block arm_ns denominator_ns excess_ns ratio",
+            losses,
+        ),
+        "accounting.tsv": tsv(" ".join(common), physical),
+        "sparse.tsv": tsv("phase unit api budget_mib " + " ".join(details), sparse),
+        "resources.tsv": tsv(
+            "phase api arm case budget_mib services quantity minimum p50 maximum",
+            memory,
+        ),
+        "time-to-limit.tsv": tsv(
+            "api sample arm clock refusals minimum_ns p50_ns maximum_ns", limits
+        ),
+    }

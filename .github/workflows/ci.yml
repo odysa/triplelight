@@ -462,6 +462,32 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           bash verify.sh
+      - name: Separate prefix skipping and exhaustion across repeated path searches
+        working-directory: bench/results/path-union-age-factorial-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Replay the request budgets for the Wikidata path union
+        working-directory: bench/results/path-union-wd-budget-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --source ../path-union-wd-01/source
+          python3 -IBS -Werror tests.py -q
+      - name: Verify sparse path union measurements and retain memory refusals
+        working-directory: bench/results/path-union-wd-sparse-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Reconcile lowlink and bit stack peaks with HDT and the service logs
+        working-directory: bench/results/path-union-wd-bits-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Verify minimum age pruning and account for slower return path searches
+        working-directory: bench/results/path-union-wd-age-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
       - name: Check WDBench return paths, independent answers and source history
         working-directory: bench/results/path-union-wd-01
         run: |

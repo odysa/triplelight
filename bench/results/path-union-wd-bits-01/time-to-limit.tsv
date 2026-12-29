@@ -1,0 +1,17 @@
+api	sample	arm	clock	refusals	minimum_ns	p50_ns	maximum_ns
+rust	first	lowlink_off	native_ns	8	1710318522	1745699438	1824315259
+rust	first	lowlink_off	wall_ns	8	1710521592	1745958093	1824538068
+rust	first	gabow_off	native_ns	8	1697926197	1766335945	1916983472
+rust	first	gabow_off	wall_ns	8	1698153684	1766616782	1917233882
+rust	repeat	lowlink_off	native_ns	8	1427853334	1461201435	1540764014
+rust	repeat	lowlink_off	wall_ns	8	1428055985	1461461082	1541010227
+rust	repeat	gabow_off	native_ns	8	1376079981	1496705508	1571698196
+rust	repeat	gabow_off	wall_ns	8	1376344979	1496946751	1571965548
+http	first	lowlink_off	native_ns	8	1708546767	1764590831	2049967326
+http	first	lowlink_off	wall_ns	8	1708676600	1764782692	2050259074
+http	first	gabow_off	native_ns	8	1731282884	1750816696	1896590495
+http	first	gabow_off	wall_ns	8	1731431574	1751009689	1896745326
+http	repeat	lowlink_off	native_ns	8	1479653200	1573197493	1909777009
+http	repeat	lowlink_off	wall_ns	8	1479817057	1573333238	1909988084
+http	repeat	gabow_off	native_ns	8	1481043322	1500288340	1714771504
+http	repeat	gabow_off	wall_ns	8	1481237285	1500444922	1714898413

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 648" width="1150" height="648" role="img" aria-labelledby="title description">
+<title id="title">At 1 MiB only Sparse finished the target</title>
+<desc id="description">One diagnostic per interface per setting. Twenty-four more sparse launches confirmed this selected case. At two MiB Dense used fewer measured bytes. At one GiB Sparse used fewer.</desc>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="34" y="36" font-size="14" fill="#006957" font-weight="700" text-anchor="start">WDBENCH    /    POSITIVE RETURN    /    MEMORY ALLOWANCE</text>
+<text x="34" y="79" font-size="32" fill="#142f43" font-weight="700" text-anchor="start">At 1 MiB only Sparse finished the target</text>
+<text x="34" y="111" font-size="17" fill="#475f70" font-weight="400" text-anchor="start">Each cell shows one embedded call and one HTTP call. All successful responses matched the 235-row answer.</text>
+<text x="38" y="154" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Strategy</text>
+<text x="275" y="154" font-size="16" fill="#142f43" font-weight="700" text-anchor="middle">1 MiB</text>
+<text x="512" y="154" font-size="16" fill="#142f43" font-weight="700" text-anchor="middle">2 MiB</text>
+<text x="749" y="154" font-size="16" fill="#142f43" font-weight="700" text-anchor="middle">4 MiB</text>
+<text x="986" y="154" font-size="16" fill="#142f43" font-weight="700" text-anchor="middle">1,024 MiB</text>
+<text x="38" y="193" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Off</text>
+<rect x="162" y="169" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="275" y="193" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<rect x="399" y="169" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="512" y="193" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<rect x="636" y="169" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="749" y="193" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<rect x="873" y="169" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="986" y="193" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<text x="38" y="236" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Raw</text>
+<rect x="162" y="212" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="275" y="236" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<rect x="399" y="212" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="512" y="236" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<rect x="636" y="212" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="749" y="236" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<rect x="873" y="212" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="986" y="236" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<text x="38" y="279" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Dense</text>
+<rect x="162" y="255" width="226" height="36" rx="5" fill="#fcf0ea"/>
+<text x="275" y="279" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">2 refusals</text>
+<rect x="399" y="255" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="512" y="279" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<rect x="636" y="255" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="749" y="279" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<rect x="873" y="255" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="986" y="279" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<text x="38" y="322" font-size="17" fill="#006957" font-weight="700" text-anchor="start">Sparse</text>
+<rect x="162" y="298" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="275" y="322" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<rect x="399" y="298" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="512" y="322" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<rect x="636" y="298" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="749" y="322" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<rect x="873" y="298" width="226" height="36" rx="5" fill="#e4f4ee"/>
+<text x="986" y="322" font-size="16" fill="#006957" font-weight="700" text-anchor="middle">2 matches</text>
+<text x="36" y="367" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Separate confirmation at 1 MiB</text>
+<text x="338" y="367" font-size="17" fill="#475f70" font-weight="400" text-anchor="start">Sparse returned the exact answer on 12 / 12 fresh launches per interface.</text>
+<line x1="36.00" y1="390" x2="1114.00" y2="390" stroke="#dae5eb" stroke-width="1"/>
+<text x="36" y="429" font-size="23" fill="#142f43" font-weight="700" text-anchor="start">Measured component peaks depend on the reservation</text>
+<text x="36" y="465" font-size="16" fill="#475f70" font-weight="700" text-anchor="start">2 MiB allowance</text>
+<text x="36" y="509" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Dense</text>
+<rect x="118" y="493" width="82.98" height="20" rx="3" fill="#205993"/>
+<text x="538" y="509" font-size="16" fill="#142f43" font-weight="700" text-anchor="end">1,153,264 B</text>
+<text x="36" y="548" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Sparse</text>
+<rect x="118" y="532" width="99.16" height="20" rx="3" fill="#006957"/>
+<text x="538" y="548" font-size="16" fill="#142f43" font-weight="700" text-anchor="end">1,378,160 B</text>
+<text x="582" y="465" font-size="16" fill="#475f70" font-weight="700" text-anchor="start">1,024 MiB allowance</text>
+<text x="582" y="509" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Dense</text>
+<rect x="664" y="493" width="289.57" height="20" rx="3" fill="#205993"/>
+<text x="1084" y="509" font-size="16" fill="#142f43" font-weight="700" text-anchor="end">4,024,560 B</text>
+<text x="582" y="548" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Sparse</text>
+<rect x="664" y="532" width="99.16" height="20" rx="3" fill="#006957"/>
+<text x="1084" y="548" font-size="16" fill="#142f43" font-weight="700" text-anchor="end">1,378,160 B</text>
+<line x1="36.00" y1="574" x2="1114.00" y2="574" stroke="#dae5eb" stroke-width="1"/>
+<text x="36" y="604" font-size="16" fill="#475f70" font-weight="400" text-anchor="start">Both searches retained the same compressed column. Sparse paid for 65,535 stack slots at both settings shown above.</text>
+<text x="36" y="628" font-size="16" fill="#475f70" font-weight="400" text-anchor="start">At 1 MiB it reserved 41,976 slots and used at most 75. These are operator charges. Process memory is reported separately.</text>
+</g>
+</svg>

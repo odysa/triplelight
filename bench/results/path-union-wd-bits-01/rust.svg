@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 764" width="1200" height="764" role="img" aria-labelledby="title description">
+<title id="title">Embedded Rust   /   Native request times</title>
+<desc id="description">First and repeat calls in eight paired blocks at one GiB. Neither off arm returned answers. Bars show percentage change in elapsed time from Lowlink to Gabow.</desc>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="36" y="37" font-size="14" fill="#006957" font-weight="700" text-anchor="start">WDBENCH    /    POSITIVE RETURN    /    1 GiB QUERY ALLOWANCE</text>
+<text x="36" y="81" font-size="33" fill="#142f43" font-weight="700" text-anchor="start">Embedded Rust   /   Native request times</text>
+<text x="36" y="112" font-size="17" fill="#475f70" font-weight="400" text-anchor="start">Embedded ID execution excludes typed export.  One process per pair of calls. The panels have different time scales.</text>
+<text x="38" y="158" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Strategy</text>
+<rect x="26" y="202" width="1148" height="43" rx="5" fill="#f4f8fa"/>
+<text x="38" y="229" font-size="18" fill="#142f43" font-weight="700" text-anchor="start">Lowlink</text>
+<rect x="26" y="250" width="1148" height="43" rx="5" fill="#e4f4ee"/>
+<text x="38" y="277" font-size="18" fill="#006957" font-weight="700" text-anchor="start">Gabow</text>
+<rect x="26" y="298" width="1148" height="43" rx="5" fill="#f4f8fa"/>
+<text x="38" y="325" font-size="18" fill="#142f43" font-weight="700" text-anchor="start">Lowlink off</text>
+<rect x="26" y="346" width="1148" height="43" rx="5" fill="#ffffff"/>
+<text x="38" y="373" font-size="18" fill="#142f43" font-weight="700" text-anchor="start">Gabow off</text>
+<line x1="36.00" y1="390" x2="1160.00" y2="390" stroke="#dae5eb" stroke-width="1"/>
+<text x="36" y="418" font-size="16" fill="#475f70" font-weight="400" text-anchor="start">Each dot is a verified answer. Vertical ticks mark p50. With eight observations, nearest-rank p95 and p99 both equal the maximum.</text>
+<text x="36" y="469" font-size="24" fill="#142f43" font-weight="700" text-anchor="start">Gabow time relative to Lowlink</text>
+<text x="1160" y="469" font-size="17" fill="#475f70" font-weight="400" text-anchor="end">Below zero is faster. Above zero is slower.</text>
+<text x="177" y="158" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">First request  ·  ms</text>
+<text x="564" y="158" font-size="16" fill="#475f70" font-weight="700" text-anchor="end">p50</text>
+<text x="643" y="158" font-size="16" fill="#475f70" font-weight="700" text-anchor="end">max</text>
+<line x1="177.00" y1="197" x2="177.00" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="177.0" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">2000</text>
+<line x1="270.67" y1="197" x2="270.67" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="270.67" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">2100</text>
+<line x1="364.33" y1="197" x2="364.33" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="364.33" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">2200</text>
+<line x1="458.00" y1="197" x2="458.00" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="458.0" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">2300</text>
+<line x1="347.00" y1="223" x2="440.75" y2="223" stroke="#9bafbc" stroke-width="2"/>
+<circle cx="426.20" cy="215" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="440.75" cy="227" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="373.01" cy="219" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="362.63" cy="231" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="422.85" cy="223" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="421.36" cy="215" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="347.00" cy="227" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="363.74" cy="219" r="3" fill="#205993" fill-opacity="0.74"/>
+<line x1="373.01" y1="210" x2="373.01" y2="236" stroke="#142f43" stroke-width="3"/>
+<text x="564" y="229" font-size="17" fill="#205993" font-weight="700" text-anchor="end">2209.3</text>
+<text x="643" y="229" font-size="17" fill="#205993" font-weight="700" text-anchor="end">2281.6</text>
+<line x1="239.25" y1="271" x2="432.01" y2="271" stroke="#9bafbc" stroke-width="2"/>
+<circle cx="399.58" cy="263" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="350.83" cy="275" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="291.61" cy="267" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="432.01" cy="279" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="297.86" cy="271" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="418.06" cy="263" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="239.25" cy="275" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="368.32" cy="267" r="3" fill="#006957" fill-opacity="0.74"/>
+<line x1="350.83" y1="258" x2="350.83" y2="284" stroke="#142f43" stroke-width="3"/>
+<text x="564" y="277" font-size="17" fill="#006957" font-weight="700" text-anchor="end">2185.6</text>
+<text x="643" y="277" font-size="17" fill="#006957" font-weight="700" text-anchor="end">2272.3</text>
+<rect x="198" y="304" width="252" height="30" rx="6" fill="#ffefe6"/>
+<text x="324" y="324" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">8 memory refusals</text>
+<text x="564" y="325" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<text x="643" y="325" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<rect x="198" y="352" width="252" height="30" rx="6" fill="#ffefe6"/>
+<text x="324" y="372" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">8 memory refusals</text>
+<text x="564" y="373" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<text x="643" y="373" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<text x="135" y="511" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">First request</text>
+<text x="582" y="511" font-size="16" fill="#913f25" font-weight="700" text-anchor="end">2 / 8 slower</text>
+<line x1="135.00" y1="678.0" x2="583.00" y2="678.0" stroke="#dae5eb" stroke-width="1"/>
+<text x="123" y="683.0" font-size="14" fill="#475f70" font-weight="400" text-anchor="end">-20%</text>
+<line x1="135.00" y1="606.0" x2="583.00" y2="606.0" stroke="#475f70" stroke-width="1"/>
+<text x="123" y="611.0" font-size="14" fill="#475f70" font-weight="400" text-anchor="end">0</text>
+<line x1="135.00" y1="534.0" x2="583.00" y2="534.0" stroke="#dae5eb" stroke-width="1"/>
+<text x="123" y="539.0" font-size="14" fill="#475f70" font-weight="400" text-anchor="end">+20%</text>
+<rect x="143" y="606" width="40" height="4.52" rx="1" fill="#006957"/>
+<text x="163" y="628.52" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-1.3%</text>
+<text x="163" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">1</text>
+<rect x="199" y="606" width="40" height="15.15" rx="1" fill="#006957"/>
+<text x="219" y="639.15" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-4.2%</text>
+<text x="219" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">2</text>
+<rect x="255" y="606" width="40" height="14.16" rx="1" fill="#006957"/>
+<text x="275" y="638.16" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-3.9%</text>
+<text x="275" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">3</text>
+<rect x="311" y="593.87" width="40" height="12.13" rx="1" fill="#913f25"/>
+<text x="331" y="583.87" font-size="12" fill="#913f25" font-weight="700" text-anchor="middle">+3.4%</text>
+<text x="331" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">4</text>
+<rect x="367" y="606" width="40" height="21.23" rx="1" fill="#006957"/>
+<text x="387" y="645.23" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-5.9%</text>
+<text x="387" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">5</text>
+<rect x="423" y="606" width="40" height="0.56" rx="1" fill="#006957"/>
+<text x="443" y="624.56" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-0.2%</text>
+<text x="443" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">6</text>
+<rect x="479" y="606" width="40" height="18.98" rx="1" fill="#006957"/>
+<text x="499" y="642.98" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-5.3%</text>
+<text x="499" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">7</text>
+<rect x="535" y="605.2" width="40" height="0.8" rx="1" fill="#913f25"/>
+<text x="555" y="595.2" font-size="12" fill="#913f25" font-weight="700" text-anchor="middle">+0.2%</text>
+<text x="555" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">8</text>
+<text x="135" y="737" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Paired geometric mean   0.9781×</text>
+<text x="583" y="737" font-size="15" fill="#475f70" font-weight="400" text-anchor="end">Worst block   4</text>
+<text x="686" y="158" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Repeat request  ·  ms</text>
+<text x="1073" y="158" font-size="16" fill="#475f70" font-weight="700" text-anchor="end">p50</text>
+<text x="1152" y="158" font-size="16" fill="#475f70" font-weight="700" text-anchor="end">max</text>
+<line x1="686.00" y1="197" x2="686.00" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="686.0" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">420</text>
+<line x1="756.25" y1="197" x2="756.25" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="756.25" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">450</text>
+<line x1="826.50" y1="197" x2="826.50" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="826.5" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">480</text>
+<line x1="896.75" y1="197" x2="896.75" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="896.75" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">510</text>
+<line x1="967.00" y1="197" x2="967.00" y2="387" stroke="#dae5eb" stroke-width="1"/>
+<text x="967.0" y="186" font-size="14" fill="#475f70" font-weight="400" text-anchor="middle">540</text>
+<line x1="733.15" y1="223" x2="946.71" y2="223" stroke="#9bafbc" stroke-width="2"/>
+<circle cx="946.71" cy="215" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="821.35" cy="227" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="749.85" cy="219" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="845.61" cy="231" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="795.95" cy="223" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="782.05" cy="215" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="733.15" cy="227" r="3" fill="#205993" fill-opacity="0.74"/>
+<circle cx="807.03" cy="219" r="3" fill="#205993" fill-opacity="0.74"/>
+<line x1="795.95" y1="210" x2="795.95" y2="236" stroke="#142f43" stroke-width="3"/>
+<text x="1073" y="229" font-size="17" fill="#205993" font-weight="700" text-anchor="end">467.0</text>
+<text x="1152" y="229" font-size="17" fill="#205993" font-weight="700" text-anchor="end">531.3</text>
+<line x1="687.63" y1="271" x2="828.72" y2="271" stroke="#9bafbc" stroke-width="2"/>
+<circle cx="770.48" cy="263" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="747.20" cy="275" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="754.31" cy="267" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="800.36" cy="279" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="828.72" cy="271" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="816.72" cy="263" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="687.63" cy="275" r="3" fill="#006957" fill-opacity="0.74"/>
+<circle cx="761.21" cy="267" r="3" fill="#006957" fill-opacity="0.74"/>
+<line x1="761.21" y1="258" x2="761.21" y2="284" stroke="#142f43" stroke-width="3"/>
+<text x="1073" y="277" font-size="17" fill="#006957" font-weight="700" text-anchor="end">452.1</text>
+<text x="1152" y="277" font-size="17" fill="#006957" font-weight="700" text-anchor="end">480.9</text>
+<rect x="707" y="304" width="252" height="30" rx="6" fill="#ffefe6"/>
+<text x="833" y="324" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">8 memory refusals</text>
+<text x="1073" y="325" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<text x="1152" y="325" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<rect x="707" y="352" width="252" height="30" rx="6" fill="#ffefe6"/>
+<text x="833" y="372" font-size="16" fill="#913f25" font-weight="700" text-anchor="middle">8 memory refusals</text>
+<text x="1073" y="373" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<text x="1152" y="373" font-size="17" fill="#913f25" font-weight="700" text-anchor="end">—</text>
+<text x="644" y="511" font-size="17" fill="#142f43" font-weight="700" text-anchor="start">Repeat request</text>
+<text x="1091" y="511" font-size="16" fill="#913f25" font-weight="700" text-anchor="end">3 / 8 slower</text>
+<line x1="644.00" y1="678.0" x2="1092.00" y2="678.0" stroke="#dae5eb" stroke-width="1"/>
+<text x="632" y="683.0" font-size="14" fill="#475f70" font-weight="400" text-anchor="end">-20%</text>
+<line x1="644.00" y1="606.0" x2="1092.00" y2="606.0" stroke="#475f70" stroke-width="1"/>
+<text x="632" y="611.0" font-size="14" fill="#475f70" font-weight="400" text-anchor="end">0</text>
+<line x1="644.00" y1="534.0" x2="1092.00" y2="534.0" stroke="#dae5eb" stroke-width="1"/>
+<text x="632" y="539.0" font-size="14" fill="#475f70" font-weight="400" text-anchor="end">+20%</text>
+<rect x="652" y="606" width="40" height="50.99" rx="1" fill="#006957"/>
+<text x="672" y="674.99" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-14.2%</text>
+<text x="672" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">1</text>
+<rect x="708" y="606" width="40" height="23.86" rx="1" fill="#006957"/>
+<text x="728" y="647.86" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-6.6%</text>
+<text x="728" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">2</text>
+<rect x="764" y="604.47" width="40" height="1.53" rx="1" fill="#913f25"/>
+<text x="784" y="594.47" font-size="12" fill="#913f25" font-weight="700" text-anchor="middle">+0.4%</text>
+<text x="784" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">3</text>
+<rect x="820" y="606" width="40" height="14.25" rx="1" fill="#006957"/>
+<text x="840" y="638.25" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-4.0%</text>
+<text x="840" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">4</text>
+<rect x="876" y="595.21" width="40" height="10.79" rx="1" fill="#913f25"/>
+<text x="896" y="585.21" font-size="12" fill="#913f25" font-weight="700" text-anchor="middle">+3.0%</text>
+<text x="896" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">5</text>
+<rect x="932" y="594.44" width="40" height="11.56" rx="1" fill="#913f25"/>
+<text x="952" y="584.44" font-size="12" fill="#913f25" font-weight="700" text-anchor="middle">+3.2%</text>
+<text x="952" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">6</text>
+<rect x="988" y="606" width="40" height="15.9" rx="1" fill="#006957"/>
+<text x="1008" y="639.9" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-4.4%</text>
+<text x="1008" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">7</text>
+<rect x="1044" y="606" width="40" height="14.94" rx="1" fill="#006957"/>
+<text x="1064" y="638.94" font-size="12" fill="#006957" font-weight="700" text-anchor="middle">-4.1%</text>
+<text x="1064" y="700" font-size="13" fill="#475f70" font-weight="400" text-anchor="middle">8</text>
+<text x="644" y="737" font-size="16" fill="#142f43" font-weight="700" text-anchor="start">Paired geometric mean   0.9651×</text>
+<text x="1092" y="737" font-size="15" fill="#475f70" font-weight="400" text-anchor="end">Worst block   6</text>
+</g>
+</svg>
