@@ -36,8 +36,11 @@ In each start, its count worker had already used that image.
 
 The [opening study](startup/README.md) covers the same eight Rust processes,
 four for count checks and four for the workload. The opening operations
-differ. A reopen with persisted statistics remains unmeasured. Preparing and
-copying the store precede the process clock.
+differ. Preparing and copying the store precede the process clock.
+
+A [separate six-block comparison](../bsbm-peer-02/README.md) measures
+reopening with persisted statistics and reruns Explore without the two
+most influential labels. Keep the two studies separate.
 
 ## HTTP responses
 

@@ -209,6 +209,11 @@ Each TripleLight workload process spent about 70% of its time
 [opening the store and waiting for fresh statistics](bench/results/bsbm-peer-01/startup/README.md).
 The query clock excludes that wait.
 
+A [later six-block Rust comparison](bench/results/bsbm-peer-02/README.md) measures
+reopens with saved statistics. The median Oxigraph to TripleLight worker-time ratio
+was 4.542 on all 20 labels. A rerun without two influential labels split the blocks
+three apiece, with a median ratio of 0.994.
+
 ![Owned Rust results on BSBM Explore. TripleLight led on all 40 warm medians. Oxigraph led on 24 first calls and 18 six-call sums and had lower peak worker memory.](bench/results/bsbm-peer-01/figures/explore-owned.svg)
 
 In a [sparse COUNT pilot](docs/competitors.md#sparse-count-with-oxigraph) on 53,375 triples,
