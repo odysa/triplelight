@@ -1,0 +1,4 @@
+comparison	correct	observed	predicted	ratio
+164/162	True	higher	higher	1.521117096175237
+162	True	lower	lower	0.9177128293830487
+164	True	higher	higher	1.3959486741539036

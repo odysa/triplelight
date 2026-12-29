@@ -1,0 +1,11 @@
+CLOCK queues, target domains, transitions 246 29115 117300
+ordered cases, fitting, oversized 36409 26269 10140
+LRU common futures 18432
+sharp examples and counterexamples passed
+memo budget transitions 25233
+two-tier cases, bounded repeats, suffix ranks 334368 210234 297486
+sharp family preparations 110 single deletion capacities 8
+order and repeated-pass counterexamples passed
+serial eight-entry memo with sixteen one-block CLOCK shards
+baseline shared misses 9 + 0, filtered shared misses 8 + 2
+all checks passed

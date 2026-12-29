@@ -539,6 +539,32 @@ sidecar and do not change the production planner.
 
 ## Skipping PSO blocks during merge joins
 
+### Can two more MiB change the cost of a skipped read?
+
+- [Three cache sizes](../bench/results/merge-capacity-01/README.md)
+  kept a Rust ID query fixed while changing whether the preceding
+  merge could skip blocks. With a 162 MiB cache target, the next query
+  took 8.2% less time. At 164 MiB it took 39.6% longer. The relative
+  cost rose in all 16 matched blocks. Much of the change came from a
+  faster baseline. These times describe the next query in isolation.
+- [A forecast from the scan order](../bench/results/merge-capacity-model-01/README.md)
+  matched 432 cache counters in separate diagnostic runs. At 162 MiB
+  a held-out query incurred 1,120 fewer misses yet took 1.4% longer.
+- [Apache Jena checks](../bench/results/merge-jena-01/README.md)
+  compare 3,036 recorded responses across three experiments with four
+  independently computed ordered answers. All RDF terms and duplicate
+  counts matched. Jena supplied a check after the timed experiments.
+- [When can an omission add two misses?](../bench/results/merge-cache-deletions-01/README.md)
+  considers a simpler model. A cold scan of distinct blocks prepares
+  a thread memo and shared shards. Repeated target scans use a subsequence
+  of the original order. With an eight-entry memo and at least seven
+  slots per shard, skipping a preparation read costs at most one later
+  miss in total for that block.
+- [Exact bounds for eight memo entries](../bench/results/merge-cache-eight-01/README.md)
+  show how the conclusion fails on smaller shards. With a single slot,
+  skipping one read can add three later misses. The synthetic database
+  experiments do not meet all the assumptions of the proof.
+
 ### What did the skipped read cost the next query?
 
 - [Three merge queries](../bench/results/merge-request-01/README.md)
