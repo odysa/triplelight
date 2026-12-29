@@ -1,0 +1,66 @@
+{
+  "diagnostic": {
+    "assigned": 144,
+    "assigned_services": 144,
+    "budgets": "b43dcd71e1156d08a3bde888ee5adf817f8b670f3a76bd99ad392f8dd7d63dcc",
+    "comparison_errors": [],
+    "complete": true,
+    "diagnostic_receipt": null,
+    "issues": {},
+    "outcomes": {
+      "match": 92,
+      "memory_limit": 52
+    },
+    "phase": "diagnostic",
+    "pin": "6cdc41d8922aeaa674eb3e420d7c8cccc9faf345667a2045897d0b69fb4342a2",
+    "receipt": "5da50f4dcd4c7d08bb16cbd48efb1e9393b48190f52dbbd2b26d8cdb7ea9122c",
+    "resources": "d9c0776e9013f285776ae7e4eeb1fc2a423265d72ac73ca0a4a35e7896387cae",
+    "samples": "be4b2be3700012b10a3eea4b0f15408407eeb8f137805fc97532a24ed552237a",
+    "services": 144,
+    "target_trace": {
+      "accepted": 38,
+      "declined": 32
+    }
+  },
+  "pilot": {
+    "assigned": 2,
+    "assigned_services": 2,
+    "budgets": "bc25ae2cc5695fc11027b6bf6071aca5aef5d74575cacb394ac2ae19cc471537",
+    "comparison_errors": [],
+    "complete": true,
+    "diagnostic_receipt": null,
+    "issues": {},
+    "outcomes": {
+      "match": 2
+    },
+    "phase": "pilot",
+    "pin": "6cdc41d8922aeaa674eb3e420d7c8cccc9faf345667a2045897d0b69fb4342a2",
+    "receipt": "3701bcdc85012e5c86c9d5c604361d6c22cb2b073721cae7ea1cabb235e3e228",
+    "resources": "905b1853e0fbda320e405f61f46495c4be5cf94a4940227e54dc3c24f10947c6",
+    "samples": "604d1f3b61b39dbc84bc053580bd6d520a1f42ac32b215e038b09fd028dc1c0e",
+    "services": 2,
+    "target_trace": {
+      "accepted": 2
+    }
+  },
+  "timed": {
+    "assigned": 648,
+    "assigned_services": 324,
+    "comparison_errors": [],
+    "complete": true,
+    "diagnostic_receipt": "5da50f4dcd4c7d08bb16cbd48efb1e9393b48190f52dbbd2b26d8cdb7ea9122c",
+    "issues": {},
+    "outcomes": {
+      "match": 504,
+      "memory_limit": 144
+    },
+    "phase": "timed",
+    "pin": "6cdc41d8922aeaa674eb3e420d7c8cccc9faf345667a2045897d0b69fb4342a2",
+    "receipt": "8ca1a7aea5083abb5eab6093653216c9caeb79e0c8ae0f6b65cbfe36d8f71359",
+    "resources": "5d21b359e004232fe4100f9da4cc5a36b2835cd1d8124abe297cacc00bf3fe53",
+    "samples": "81ee33b493f09e840d61f7af55d61dc3732ffad9a72e8f910b25f792086d4982",
+    "services": 324,
+    "statistics": "c585bcbacaf2e57d1f1df595ca5037f20b8b0ca0a0d51521400ecae083f8472b",
+    "target_trace": {}
+  }
+}

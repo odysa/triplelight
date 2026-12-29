@@ -1,0 +1,5 @@
+phase	workers	assigned	matches	memory_limits	accepted	declined	blocked	acquisition_exit	audit_exit
+pilot	4	4	4	0	4	0	0	0	0
+diagnostic	56	56	40	16	16	0	0	0	3
+timed	64	128	64	64	0	0	0	0	3
+confirm	48	48	48	0	48	0	0	0	0

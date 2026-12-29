@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="608" viewBox="0 0 1320 608" role="img" aria-labelledby="title desc">
+<title id="title">Two sparse path optimizations in three measurement windows</title>
+<desc id="desc">Each cell shows the signed percentage difference in paired native time. N combines both techniques. The last group compares N against a multiplicative prediction. A lower number means a shorter measured time.</desc>
+<rect width="1320" height="608" rx="12" fill="#f5f8fb"/>
+<g font-family="system-ui, sans-serif">
+<text x="26" y="38" text-anchor="start" font-size="25" font-weight="700" fill="#122f46">Two ways to skip work in a path search</text>
+<text x="1290" y="38" text-anchor="end" font-size="17" font-weight="570" fill="#122f46">Paired native time change   /   percent</text>
+<text x="26" y="78" text-anchor="start" font-size="17" font-weight="470" fill="#122f46">N combines prefix lookup (J) with exhaustion tracking (M). E uses neither.</text>
+<text x="26" y="149" text-anchor="start" font-size="15" font-weight="660" fill="#122f46">Panel</text>
+<text x="126" y="149" text-anchor="start" font-size="15" font-weight="660" fill="#122f46">Interface</text>
+<text x="390" y="118" text-anchor="middle" font-size="18" font-weight="700" fill="#122f46">N / E</text>
+<text x="309" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W1</text>
+<text x="390" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W2</text>
+<text x="471" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W3</text>
+<text x="648" y="118" text-anchor="middle" font-size="18" font-weight="700" fill="#122f46">N / J</text>
+<text x="567" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W1</text>
+<text x="648" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W2</text>
+<text x="729" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W3</text>
+<text x="906" y="118" text-anchor="middle" font-size="18" font-weight="700" fill="#122f46">N / M</text>
+<text x="825" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W1</text>
+<text x="906" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W2</text>
+<text x="987" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W3</text>
+<text x="1164" y="118" text-anchor="middle" font-size="18" font-weight="700" fill="#122f46">Interaction   ·   NE / JM</text>
+<text x="1083" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W1</text>
+<text x="1164" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W2</text>
+<text x="1245" y="149" text-anchor="middle" font-size="15" font-weight="630" fill="#122f46">W3</text>
+<rect x="12" y="161" width="1278" height="175" rx="4" fill="#ffffff"/>
+<text x="26" y="244" text-anchor="start" font-size="16" font-weight="660" fill="#122f46">Nested</text>
+<text x="26" y="268" text-anchor="start" font-size="14" font-weight="470" fill="#122f46">18 cases</text>
+<text x="126" y="189" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">Rust IDs  first</text>
+<rect x="271" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="309" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-12.89</text>
+<rect x="352" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="390" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-11.95</text>
+<rect x="433" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="471" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-14.63</text>
+<rect x="529" y="165" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="567" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.73</text>
+<rect x="610" y="165" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="648" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+0.60</text>
+<rect x="691" y="165" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="729" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+1.44</text>
+<rect x="787" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="825" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-20.75</text>
+<rect x="868" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="906" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-9.63</text>
+<rect x="949" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="987" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-8.33</text>
+<rect x="1045" y="165" width="77" height="38" rx="4" fill="#096889"/>
+<text x="1083" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">-11.51</text>
+<rect x="1126" y="165" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="1164" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+3.25</text>
+<rect x="1207" y="165" width="77" height="38" rx="4" fill="#af4016"/>
+<text x="1245" y="189" text-anchor="middle" font-size="16" font-weight="620" fill="white">+8.93</text>
+<text x="126" y="232" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">Rust IDs  repeat</text>
+<rect x="271" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="309" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-13.95</text>
+<rect x="352" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="390" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-14.82</text>
+<rect x="433" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="471" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-13.73</text>
+<rect x="529" y="208" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="567" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.68</text>
+<rect x="610" y="208" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="648" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.32</text>
+<rect x="691" y="208" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="729" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-7.28</text>
+<rect x="787" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="825" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-10.49</text>
+<rect x="868" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="906" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-14.49</text>
+<rect x="949" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="987" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-18.05</text>
+<rect x="1045" y="208" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="1083" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+1.23</text>
+<rect x="1126" y="208" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="1164" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-0.94</text>
+<rect x="1207" y="208" width="77" height="38" rx="4" fill="#096889"/>
+<text x="1245" y="232" text-anchor="middle" font-size="16" font-weight="620" fill="white">-11.91</text>
+<text x="126" y="275" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">HTTP  first</text>
+<rect x="271" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="309" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.68</text>
+<rect x="352" y="251" width="77" height="38" rx="4" fill="#096889"/>
+<text x="390" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="white">-11.82</text>
+<rect x="433" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="471" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-5.78</text>
+<rect x="529" y="251" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="567" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+1.10</text>
+<rect x="610" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="648" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.08</text>
+<rect x="691" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="729" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.01</text>
+<rect x="787" y="251" width="77" height="38" rx="4" fill="#096889"/>
+<text x="825" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="white">-9.57</text>
+<rect x="868" y="251" width="77" height="38" rx="4" fill="#096889"/>
+<text x="906" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="white">-11.29</text>
+<rect x="949" y="251" width="77" height="38" rx="4" fill="#096889"/>
+<text x="987" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="white">-8.15</text>
+<rect x="1045" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1083" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.10</text>
+<rect x="1126" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1164" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-3.51</text>
+<rect x="1207" y="251" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1245" y="275" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-6.42</text>
+<text x="126" y="318" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">HTTP  repeat</text>
+<rect x="271" y="294" width="77" height="38" rx="4" fill="#096889"/>
+<text x="309" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="white">-8.29</text>
+<rect x="352" y="294" width="77" height="38" rx="4" fill="#096889"/>
+<text x="390" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="white">-10.40</text>
+<rect x="433" y="294" width="77" height="38" rx="4" fill="#096889"/>
+<text x="471" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="white">-10.05</text>
+<rect x="529" y="294" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="567" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+1.72</text>
+<rect x="610" y="294" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="648" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.51</text>
+<rect x="691" y="294" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="729" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+1.57</text>
+<rect x="787" y="294" width="77" height="38" rx="4" fill="#096889"/>
+<text x="825" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="white">-10.49</text>
+<rect x="868" y="294" width="77" height="38" rx="4" fill="#096889"/>
+<text x="906" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="white">-10.90</text>
+<rect x="949" y="294" width="77" height="38" rx="4" fill="#096889"/>
+<text x="987" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="white">-8.21</text>
+<rect x="1045" y="294" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="1083" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-0.73</text>
+<rect x="1126" y="294" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1164" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.06</text>
+<rect x="1207" y="294" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="1245" y="318" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+3.65</text>
+<rect x="12" y="347" width="1278" height="175" rx="4" fill="#ffffff"/>
+<text x="26" y="430" text-anchor="start" font-size="16" font-weight="660" fill="#122f46">Ordinary</text>
+<text x="26" y="454" text-anchor="start" font-size="14" font-weight="470" fill="#122f46">11 cases</text>
+<text x="126" y="375" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">Rust IDs  first</text>
+<rect x="271" y="351" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="309" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-5.69</text>
+<rect x="352" y="351" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="390" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-6.45</text>
+<rect x="433" y="351" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="471" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.29</text>
+<rect x="529" y="351" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="567" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.17</text>
+<rect x="610" y="351" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="648" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.35</text>
+<rect x="691" y="351" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="729" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+2.39</text>
+<rect x="787" y="351" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="825" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.83</text>
+<rect x="868" y="351" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="906" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.96</text>
+<rect x="949" y="351" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="987" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+0.64</text>
+<rect x="1045" y="351" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="1083" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.28</text>
+<rect x="1126" y="351" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="1164" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+2.33</text>
+<rect x="1207" y="351" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="1245" y="375" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+4.39</text>
+<text x="126" y="418" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">Rust IDs  repeat</text>
+<rect x="271" y="394" width="77" height="38" rx="4" fill="#096889"/>
+<text x="309" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="white">-10.27</text>
+<rect x="352" y="394" width="77" height="38" rx="4" fill="#096889"/>
+<text x="390" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="white">-9.79</text>
+<rect x="433" y="394" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="471" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-6.84</text>
+<rect x="529" y="394" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="567" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-7.00</text>
+<rect x="610" y="394" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="648" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.73</text>
+<rect x="691" y="394" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="729" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-5.23</text>
+<rect x="787" y="394" width="77" height="38" rx="4" fill="#096889"/>
+<text x="825" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="white">-11.36</text>
+<rect x="868" y="394" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="906" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-5.30</text>
+<rect x="949" y="394" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="987" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.75</text>
+<rect x="1045" y="394" width="77" height="38" rx="4" fill="#096889"/>
+<text x="1083" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="white">-8.14</text>
+<rect x="1126" y="394" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="1164" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+3.16</text>
+<rect x="1207" y="394" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1245" y="418" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-3.11</text>
+<text x="126" y="461" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">HTTP  first</text>
+<rect x="271" y="437" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="309" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-5.58</text>
+<rect x="352" y="437" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="390" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.82</text>
+<rect x="433" y="437" width="77" height="38" rx="4" fill="#f8cfb3"/>
+<text x="471" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#782906">+5.75</text>
+<rect x="529" y="437" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="567" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-6.79</text>
+<rect x="610" y="437" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="648" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.62</text>
+<rect x="691" y="437" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="729" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+0.25</text>
+<rect x="787" y="437" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="825" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-3.52</text>
+<rect x="868" y="437" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="906" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.72</text>
+<rect x="949" y="437" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="987" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">+0.78</text>
+<rect x="1045" y="437" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1083" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.76</text>
+<rect x="1126" y="437" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="1164" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-0.52</text>
+<rect x="1207" y="437" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1245" y="461" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-4.46</text>
+<text x="126" y="504" text-anchor="start" font-size="15" font-weight="500" fill="#122f46">HTTP  repeat</text>
+<rect x="271" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="309" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-7.63</text>
+<rect x="352" y="480" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="390" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.51</text>
+<rect x="433" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="471" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.08</text>
+<rect x="529" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="567" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-6.96</text>
+<rect x="610" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="648" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-5.59</text>
+<rect x="691" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="729" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.02</text>
+<rect x="787" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="825" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-3.35</text>
+<rect x="868" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="906" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-3.23</text>
+<rect x="949" y="480" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="987" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.13</text>
+<rect x="1045" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1083" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-2.64</text>
+<rect x="1126" y="480" width="77" height="38" rx="4" fill="#b3deec"/>
+<text x="1164" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#074a69">-7.23</text>
+<rect x="1207" y="480" width="77" height="38" rx="4" fill="#e4ebf1"/>
+<text x="1245" y="504" text-anchor="middle" font-size="16" font-weight="620" fill="#263e50">-1.07</text>
+<text x="26" y="555" text-anchor="start" font-size="16" font-weight="590" fill="#122f46">Blue   below −2%      /      Gray   within ±2%      /      Orange   above +2%      ·      Darker cells exceed 8% in magnitude.</text>
+<text x="26" y="584" text-anchor="start" font-size="16" font-weight="460" fill="#122f46">Negative interaction means N took less time than the product of the separate effects predicts. W2 and W3 were planned after W1.</text>
+</g>
+</svg>

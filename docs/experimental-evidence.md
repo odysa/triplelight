@@ -64,6 +64,31 @@ check and contribute no timings.
 
 ### Which memory refusals became answers?
 
+#### Active vertices on Wikidata
+
+We tested one query that asks which vertices lie on a cycle formed
+by edges from either of two relations. The 1.25-billion-triple WDBench
+snapshot had 179,616 candidate vertices for this query. At most 75 were
+unresolved at once. In the [initial budget sweep](../bench/results/path-union-wd-budget-01/README.md),
+a dense search first answered at 2 MiB among the tested settings.
+[Sparse tracking](../bench/results/path-union-wd-sparse-01/README.md)
+produced all 235 reference rows at 1 MiB on twelve fresh starts per
+interface. A [paged stack](../bench/results/path-union-wd-bits-01/README.md)
+then cut the peak charged to the component by 53.12% at 1 MiB. These are
+query allowances and component charges. The process also holds a database
+and caches.
+
+What does the extra search bookkeeping buy? On the same selected query,
+[tracking the oldest active entries](../bench/results/path-union-wd-age-01/README.md)
+saved 374 of 717,598 edge seeks. Rust repeats took 3.56% longer and first
+HTTP requests took 2.18% longer. A [three-window factorial experiment](../bench/results/path-union-age-factorial-01/README.md)
+on separate synthetic graphs isolates two further changes. Skipping
+aligned directory entries consistently helped nested cases. Remembering
+exhausted ranges added little to that optimization. The results include
+every memory refusal and slower block. No policy here changes the default.
+
+#### Related search experiments
+
 For a path that must return to its starting vertex, the search can often
 skip successors that belong to the current component. On [synthetic graphs
 with strict RDF identifiers](../bench/results/path-union-https-01/README.md),
