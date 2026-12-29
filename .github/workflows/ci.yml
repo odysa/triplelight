@@ -368,7 +368,7 @@ jobs:
         run: |
           cd bench/results
           (cd ordered-groups-01/source && sha256sum -c SHA256SUMS && python3 -IBS -Werror test_source.py)
-          for trial in ordered-groups-01 ordered-groups-02; do
+          for trial in ordered-groups-01 ordered-groups-02 ordered-groups-03; do
             (cd "$trial" && sha256sum -c SHA256SUMS && python3 -IBS -Werror replay.py --self-test)
           done
       - name: Verify repeated subscriptions and integer schedule bounds
