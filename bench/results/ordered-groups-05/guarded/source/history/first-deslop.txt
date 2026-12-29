@@ -1,0 +1,29 @@
+deslop-please: indexing workspace...
+error[field-leak]: `Builder::result` is known outside `Builder`: 4 places in 1 module
+  --> crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:397:1
+  = note: crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:397:1: `triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases::weights_keep_hidden_keys_and_partition_local_multiplicities`
+  = note: crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:420:1: `triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases::weighted_cap_is_logical_even_for_one_run`
+  = note: crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:421:1: `triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases::weighted_cap_is_logical_even_for_one_run`
+  = note: crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:485:1: `triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases::guarded_promotes_once_with_empty_sparse_and_complete_first_blocks`
+    triplelight_exec::expr::sort::iri_rank::project::lanes::Builder
+      result ◀━━━ 4  triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases
+      also known outside: weights
+      kept: entries
+
+error[field-leak]: `Builder::weights` is known outside `Builder`: 1 place in 1 module
+  --> crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:390:1
+  = note: crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs:390:1: `triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases::weights_keep_hidden_keys_and_partition_local_multiplicities`
+    triplelight_exec::expr::sort::iri_rank::project::lanes::Builder
+      weights ◀━━━ 1  triplelight_exec::expr::sort::iri_rank::project::lanes::mask_cases
+      also known outside: result
+      kept: entries
+
+error[field-leak]: `MaskBuilder::part` is known outside `MaskBuilder`: 1 place in 1 module
+  --> crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs:407:1
+  = note: crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs:407:1: `triplelight_exec::expr::sort::iri_rank::project::lanes::Guarded::hit`
+    triplelight_exec::expr::sort::iri_rank::project::lanes::MaskBuilder
+      part ◀━━━ 1  triplelight_exec::expr::sort::iri_rank::project::lanes
+      kept: a, b, matches, cols, rows, cells
+
+deslop-please: 3 errors, well done!
+deslop: new structure findings (fix them from first principles, see AGENTS.md)

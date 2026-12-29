@@ -1,0 +1,23 @@
+{
+  "body_bytes": 23525259,
+  "cases": 12,
+  "categories": {
+    "admit": 6,
+    "capacity": 1,
+    "cross": 5
+  },
+  "cohorts": {
+    "primary": 6,
+    "secondary": 6
+  },
+  "diagnostics_sha256": "22f0eff3feae78a84a895d3b5995dac1e53b700cd39fb62072729b7197192577",
+  "expected_sha256": "af81fcfe0870e9fd5991de894b620c0c3109ddfdccb8888ad4ce1cd63e0b864c",
+  "graph_bytes": 3943060,
+  "graph_sha256": "7c22e69811998338f7673df0135922398ef8c60b5cbe22d26845c4753d6f8777",
+  "requests_sha256": "22ff2403b6e5549b46774c9f1b4db65dd80e9f1b708820a285d11bf3345d6e81",
+  "rows": 179577,
+  "scale": "weighted",
+  "timed_cases": 12,
+  "timed_sha256": "22ff2403b6e5549b46774c9f1b4db65dd80e9f1b708820a285d11bf3345d6e81",
+  "triples": 73976
+}
