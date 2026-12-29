@@ -737,6 +737,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Replay tied-key ordering, independent answers and visibility proofs
+        working-directory: bench/results/ordered-groups-04
+        run: |
+          for kit in . answers driver theory; do
+            (cd "$kit" && sha256sum -c SHA256SUMS)
+          done
+          python3 -IBS -Werror replay.py --self-test --answers answers
+          (cd answers && python3 -IBS -Werror verify.py && python3 -IBS -Werror tests.py)
+          (cd driver && python3 -IBS -Werror test_driver.py)
+          (cd theory && python3 -IBS -Werror verify.py) | cmp - theory/report.json
       - name: Check dependency query variants and bounds on the cost of rewrites
         run: bash bench/results/dependency-history-01/check.sh
       - name: Verify two PSO merge studies and their Rust ID and HTTP figures
