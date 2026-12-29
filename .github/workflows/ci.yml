@@ -477,17 +477,17 @@ jobs:
         working-directory: bench/results/path-union-wd-sparse-01
         run: |
           sha256sum -c SHA256SUMS
-          bash verify.sh
+          PYTHON=python3 bash verify.sh
       - name: Reconcile lowlink and bit stack peaks with HDT and the service logs
         working-directory: bench/results/path-union-wd-bits-01
         run: |
           sha256sum -c SHA256SUMS
-          bash verify.sh
+          PYTHON=python3 bash verify.sh
       - name: Verify minimum age pruning and account for slower return path searches
         working-directory: bench/results/path-union-wd-age-01
         run: |
           sha256sum -c SHA256SUMS
-          bash verify.sh
+          PYTHON=python3 bash verify.sh
       - name: Check WDBench return paths, independent answers and source history
         working-directory: bench/results/path-union-wd-01
         run: |
