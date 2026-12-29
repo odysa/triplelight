@@ -1,0 +1,97 @@
+{
+  "archive": {
+    "graph": {
+      "dataset": "10.5281/zenodo.13741626",
+      "expected_subjects": 92498623,
+      "expected_triples": 1253567798,
+      "graph_variant": "derived-55-v1",
+      "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+      "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+      "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+      "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+    },
+    "jena_bags": 1065,
+    "jena_sha256": "2eb8c1ddc0704835ad20c902ed6e36126d242b5083af66ca4e5bb1fb8aeb0671",
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "overlapping": 408,
+    "revision": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+    "scanned": 1148,
+    "single_counts_sha256": "04dd9b8703de1bee2dd14a1f3508e5fce37a1415e5c6113451663978c013c824",
+    "singles": 280,
+    "singles_jena": 203,
+    "singles_zero": 32
+  },
+  "counts": {
+    "answers_sha256": "25d3a88cacc518a2a3fc5287c8fb2ab7a6a06d4f251ea1f58dc9f610d5ab333b",
+    "cases": 280,
+    "exposure": {
+      "long": 77,
+      "none": 112,
+      "short": 91
+    },
+    "response_rows": 280,
+    "strata": {
+      "empty": 26,
+      "long": 77,
+      "nonpos": 112,
+      "phase": 13,
+      "short": 29,
+      "tail": 23
+    },
+    "zero_bags": 0
+  },
+  "enrollment": {
+    "bridges": 2,
+    "long_keys": 139,
+    "natural": 482,
+    "pools": {
+      "duplicate": 7,
+      "empty": 26,
+      "long": 24,
+      "multi": 56,
+      "nonpos": 52,
+      "phase": 13,
+      "short": 29,
+      "tail": 23
+    },
+    "small": 400
+  },
+  "mini": {
+    "answers_sha256": "bb8b80b9fc02797a61a76d1fb7831c454517e2cdc29fc11d920c8d4612ca0f4a",
+    "cases": 36,
+    "exposure": {
+      "long": 15,
+      "none": 4,
+      "short": 17
+    },
+    "response_rows": 17258,
+    "strata": {
+      "bridge": 4,
+      "duplicate": 4,
+      "empty": 4,
+      "long": 4,
+      "multi": 4,
+      "nonpos": 4,
+      "phase": 4,
+      "short": 4,
+      "tail": 4
+    },
+    "zero_bags": 9
+  },
+  "sha256": {
+    "labels.json": "8b6b0711606c8e18cc33b5d8368fa4ca88451d0bbae377b605dc0dc1bd94c1aa",
+    "manifests/counts-00.json": "9e59abd28f557987805cce43275a55179bc6437b0e182b5c30b9730a09535053",
+    "manifests/counts-01.json": "332a9cd1b63ed1a3de8ca40abfaf01a62cdc2ed414c3605dbbb28bb571d8e6a6",
+    "manifests/counts-02.json": "a89ca6408d23c6468d3557a3134bb859b349a8b3beb4cce9808b1259070ef7a3",
+    "manifests/counts-03.json": "29ed9c9b4d27073fa1bff43c1fa69bf633c1d70b85ec3e5a8e715aa8a9e1a2ff",
+    "manifests/counts-04.json": "81187844e0d32dbe32716f789f344ff0cfcb2146b8f8f26d9fe96e379d1f6158",
+    "manifests/counts-05.json": "05bbe55eaa45aeb864fc5fa986eb1527c428e72bd35c24f991714002d6ac0155",
+    "manifests/mini-00.json": "5c427345c80baf521c3819f30f38bf5b8c2d8e99efa57f74b94cc352d0ef64dc",
+    "manifests/mini-01.json": "7e8034f5882364530add736c7cec43b77b81eddf3ec8960583fac28c0e2650ca",
+    "manifests/mini-02.json": "cc6a110de8f48fbcc99fcf4f4bd147a927b77c08c769db393c994a2a46f7f5ad",
+    "manifests/mini-03.json": "5edc4568ec6cd02fbab8a9f6909f0d9c79e3d854b5b8d6066ca8ea3433f0f93d",
+    "manifests/mini-04.json": "1ce3e6849286fb98418ba574d67f7a86ff8b68995dcca3690003a4999893f357",
+    "manifests/mini-05.json": "f1333c7cd365991c60bd231c0470369278e34cb98fa61adef0fcf58c81155928",
+    "oracle.json": "2c61dfedd710840779091d11837a6fc4495860ec51b53dd8da921dfbfd8cc333"
+  }
+}

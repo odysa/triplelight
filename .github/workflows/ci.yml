@@ -367,6 +367,11 @@ jobs:
         run: |
           d=bench/results/crj-interfaces-1
           python3 -B bench/vldb/wdbench/owned_report.py "$d/http.json.gz" "$d/ids.json.gz" "$d/owned.json.gz" --verify "$d/report.json"
+      - name: Check the failed startup, owned Rust and HTTP queries on compact directories
+        working-directory: bench/results/slim-wd-queries-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Check all 37212 direction-policy outcomes and regenerate the WDBench comparison
         run: bash bench/results/wd-directions-01/check.sh
       - name: Replay seven rotations on the ten WDBench path queries

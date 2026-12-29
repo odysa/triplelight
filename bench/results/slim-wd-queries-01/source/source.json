@@ -1,0 +1,42 @@
+{
+  "baseline": "336404f439f817a12728da4823fa9408f83778a964d2721331df281ae7a9c071",
+  "cargo": "1.100.0",
+  "diagnostic": "22d8c4e1e676660a09baf26de1561f0074829a0b34378b49f4de3293202107ad",
+  "inventories": {
+    "clean-http": {
+      "files": 722,
+      "sha256": "de85b0ad10aeaae343328798a3beff5bf90575f13a553a4499c67f7258342394"
+    },
+    "diag-http": {
+      "files": 740,
+      "sha256": "8ba14a91d2f2e708ddf8715711a9c6ce2edff113dfe5018f3f5064039ffd3073"
+    },
+    "diag02": {
+      "files": 740,
+      "sha256": "88324574b1c5687ffcd99f5380c53b46300b227c5253d7735d6189b79cd44d9a"
+    },
+    "rev05": {
+      "files": 738,
+      "sha256": "2f18fcf3d84393b912b4720b11b02c1ef747c5d5a598e69b5a0867292c28444c"
+    },
+    "rev05-http": {
+      "files": 738,
+      "sha256": "8974b3835027726d80bb58260b003f069bc106e0884974c2754e85941a2b4416"
+    },
+    "stock": {
+      "files": 735,
+      "sha256": "fa5bbbd54f23cbb1b9464cfcaeb1aad0aa2ae8d29a835ce3a5c5268e0fc9ebff"
+    }
+  },
+  "llvm": "23.1.5",
+  "original_example": "4095f61f0f0ddd0fd4a494892c376c222b2f831c5c01309486512adccdd666ff",
+  "rustc": "1.100.0",
+  "trees": {
+    "clean-http": "a6353a9ee4f94d2c7a3a5bf0cae358ee2cd30bb6",
+    "diag-http": "3775bf95b2dd87b7bd50a6e7d1f18f87eb33c84e",
+    "diag02": "aef4b6801e8efe008ed42c8bf07ce0cbcb37cbd2",
+    "rev05": "da9cd3da3a47269708ec98d9e04a4d99e3102cad",
+    "rev05-http": "d74c78d516f90e11102ec51a62f9bb2f9a1221f3",
+    "stock": "567c5feda974f0a17ee0889aed5c3dad482ebfe7"
+  }
+}

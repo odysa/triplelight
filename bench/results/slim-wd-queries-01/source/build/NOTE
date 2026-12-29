@@ -1,0 +1,1 @@
+Initial diagnostic source check refused a pre-instrumented example. Retain that copy. Build a separate diagnostic control using precisely the owned example with an additional request guard.

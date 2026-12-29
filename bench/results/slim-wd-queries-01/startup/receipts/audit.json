@@ -1,0 +1,40 @@
+{
+  "aggregate_valid": false,
+  "blocked_no_directory": 35,
+  "campaign_incomplete": 1,
+  "cohorts": {
+    "counts": {
+      "nonzero_services": 0,
+      "not_started": 40320,
+      "observed_workers": 0,
+      "planned": 40320,
+      "planned_workers": 72,
+      "started": 0,
+      "statuses": {
+        "blocked": 40320
+      },
+      "verified": 0,
+      "verified_arms": 0,
+      "worker_timeouts": 0
+    },
+    "mini": {
+      "nonzero_services": 1,
+      "not_started": 4896,
+      "observed_workers": 1,
+      "planned": 5184,
+      "planned_workers": 72,
+      "started": 1,
+      "statuses": {
+        "blocked": 4896,
+        "skipped": 288
+      },
+      "verified": 0,
+      "verified_arms": 0,
+      "worker_timeouts": 0
+    }
+  },
+  "failed_phase_checks": 2,
+  "failed_qualification": 1,
+  "total_errors": 37,
+  "transport_valid": false
+}
