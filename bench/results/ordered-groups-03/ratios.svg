@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="832" height="546" viewBox="0 0 832 546" role="img" aria-labelledby="title desc">
+<title id="title">Sorted list time divided by lexical mask time</title>
+<desc id="desc">All four total ratios sit near one. The first HTTP pass has a p99 ratio of 1.112. Circles show the four observed roster pairs. Diamonds show the geometric mean across eight blocks.</desc>
+<rect width="832" height="546" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="22.00" y="30" fill="#172b42" text-anchor="start" font-size="21" font-weight="bold">List and mask total times differ by less than 1.6% on this panel</text>
+<text x="22.00" y="53" fill="#465d72" text-anchor="start" font-size="14" font-weight="normal">List time divided by mask time. Below 1 favors lists. Above 1 favors masks. Orange marks misses.</text>
+<circle cx="29" cy="77" r="4" fill="white" stroke="#465d72" stroke-width="1.6"/>
+<text x="42.00" y="82" fill="#465d72" text-anchor="start" font-size="13" font-weight="normal">One reversal pair</text>
+<path d="M196.00 70l7 7-7 7-7-7z" fill="#172b42" stroke="white" stroke-width="1.4"/>
+<text x="210.00" y="82" fill="#465d72" text-anchor="start" font-size="13" font-weight="normal">Eight-block geometric mean</text>
+<line x1="436.00" x2="462.00" y1="77" y2="77" stroke="#ac4a16" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="470.00" y="82" fill="#465d72" text-anchor="start" font-size="13" font-weight="normal">Registered threshold</text>
+<text x="22.00" y="118" fill="#172b42" text-anchor="start" font-size="15" font-weight="bold">Total request time</text>
+<text x="808.00" y="118" fill="#465d72" text-anchor="end" font-size="13" font-weight="bold">Mean</text>
+<line x1="232.15" x2="232.15" y1="129" y2="280" stroke="#ac4a16" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="232.15" y="118" fill="#ac4a16" text-anchor="middle" font-size="12" font-weight="bold">0.90</text>
+<line x1="334.08" x2="334.08" y1="129" y2="280" stroke="#465d72" stroke-width="1.5"/>
+<text x="334.08" y="118" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.00</text>
+<line x1="385.04" x2="385.04" y1="129" y2="280" stroke="#ccd8df" stroke-width="1"/>
+<text x="385.04" y="118" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.05</text>
+<line x1="436.00" x2="436.00" y1="129" y2="280" stroke="#ccd8df" stroke-width="1"/>
+<text x="436.00" y="118" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.10</text>
+<line x1="537.92" x2="537.92" y1="129" y2="280" stroke="#ccd8df" stroke-width="1"/>
+<text x="537.92" y="118" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.20</text>
+<line x1="639.85" x2="639.85" y1="129" y2="280" stroke="#ccd8df" stroke-width="1"/>
+<text x="639.85" y="118" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.30</text>
+<text x="22.00" y="153" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">Rust IDs · first</text>
+<line x1="315.54" x2="334.92" y1="144" y2="144" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="315.54" cy="140" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="321.97" cy="147" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="333.84" cy="140" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="334.92" cy="147" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M326.53 151l7 7-7 7-7-7z" fill="#ac4a16" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="154" fill="#ac4a16" text-anchor="end" font-size="15" font-weight="bold">0.9926</text>
+<text x="22.00" y="190" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">Rust IDs · repeat</text>
+<line x1="303.95" x2="348.90" y1="181" y2="181" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="303.95" cy="177" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="335.95" cy="184" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="340.30" cy="177" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="348.90" cy="184" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M332.13 188l7 7-7 7-7-7z" fill="#ac4a16" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="191" fill="#ac4a16" text-anchor="end" font-size="15" font-weight="bold">0.9981</text>
+<text x="22.00" y="227" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">HTTP · first</text>
+<line x1="297.34" x2="385.77" y1="218" y2="218" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="297.34" cy="214" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="352.61" cy="221" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="364.03" cy="214" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="385.77" cy="221" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M349.42 225l7 7-7 7-7-7z" fill="#ac4a16" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="228" fill="#ac4a16" text-anchor="end" font-size="15" font-weight="bold">1.0151</text>
+<text x="22.00" y="264" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">HTTP · repeat</text>
+<line x1="322.91" x2="342.31" y1="255" y2="255" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="322.91" cy="251" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="326.35" cy="258" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="341.72" cy="251" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="342.31" cy="258" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M333.28 262l7 7-7 7-7-7z" fill="#ac4a16" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="265" fill="#ac4a16" text-anchor="end" font-size="15" font-weight="bold">0.9992</text>
+<line x1="22.00" x2="809.00" y1="301" y2="301" stroke="#ccd8df" stroke-width="1"/>
+<text x="22.00" y="326" fill="#172b42" text-anchor="start" font-size="15" font-weight="bold">Block p99</text>
+<text x="808.00" y="326" fill="#465d72" text-anchor="end" font-size="13" font-weight="bold">Mean</text>
+<line x1="232.15" x2="232.15" y1="337" y2="488" stroke="#ccd8df" stroke-width="1"/>
+<text x="232.15" y="326" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">0.90</text>
+<line x1="334.08" x2="334.08" y1="337" y2="488" stroke="#465d72" stroke-width="1.5"/>
+<text x="334.08" y="326" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.00</text>
+<line x1="385.04" x2="385.04" y1="337" y2="488" stroke="#ac4a16" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="385.04" y="326" fill="#ac4a16" text-anchor="middle" font-size="12" font-weight="bold">1.05</text>
+<line x1="436.00" x2="436.00" y1="337" y2="488" stroke="#ccd8df" stroke-width="1"/>
+<text x="436.00" y="326" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.10</text>
+<line x1="537.92" x2="537.92" y1="337" y2="488" stroke="#ccd8df" stroke-width="1"/>
+<text x="537.92" y="326" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.20</text>
+<line x1="639.85" x2="639.85" y1="337" y2="488" stroke="#ccd8df" stroke-width="1"/>
+<text x="639.85" y="326" fill="#465d72" text-anchor="middle" font-size="12" font-weight="normal">1.30</text>
+<text x="22.00" y="361" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">Rust IDs · first</text>
+<line x1="301.28" x2="441.92" y1="352" y2="352" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="301.28" cy="348" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="327.27" cy="355" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="366.06" cy="348" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="441.92" cy="355" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M357.81 359l7 7-7 7-7-7z" fill="#006c71" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="362" fill="#006c71" text-anchor="end" font-size="15" font-weight="bold">1.0233</text>
+<text x="22.00" y="398" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">Rust IDs · repeat</text>
+<line x1="224.86" x2="418.02" y1="389" y2="389" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="224.86" cy="385" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="348.15" cy="392" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="389.63" cy="385" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="418.02" cy="392" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M342.42 396l7 7-7 7-7-7z" fill="#006c71" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="399" fill="#006c71" text-anchor="end" font-size="15" font-weight="bold">1.0082</text>
+<text x="22.00" y="435" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">HTTP · first</text>
+<line x1="192.51" x2="670.44" y1="426" y2="426" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="192.51" cy="422" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="419.77" cy="429" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="568.65" cy="422" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="670.44" cy="429" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M447.91 433l7 7-7 7-7-7z" fill="#ac4a16" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="436" fill="#ac4a16" text-anchor="end" font-size="15" font-weight="bold">1.1117</text>
+<text x="22.00" y="472" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">HTTP · repeat</text>
+<line x1="293.76" x2="419.40" y1="463" y2="463" stroke="#ccd8df" stroke-width="2"/>
+<circle cx="293.76" cy="459" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="298.15" cy="466" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="307.11" cy="459" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<circle cx="419.40" cy="466" r="3.5" fill="white" stroke="#465d72" stroke-width="1.5"/>
+<path d="M328.32 470l7 7-7 7-7-7z" fill="#006c71" stroke="white" stroke-width="1.4"/>
+<text x="808.00" y="473" fill="#006c71" text-anchor="end" font-size="15" font-weight="bold">0.9943</text>
+<text x="22.00" y="509" fill="#172b42" text-anchor="start" font-size="13" font-weight="normal">The mean total ratio must fall below 0.90. The mean block p99 ratio must stay at or below 1.05.</text>
+<text x="22.00" y="530" fill="#465d72" text-anchor="start" font-size="13" font-weight="normal">Each pair reverses arm order on the same 160 requests. Points show observed variation only.</text>
+</g>
+</svg>

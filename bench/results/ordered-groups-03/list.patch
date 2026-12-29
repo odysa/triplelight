@@ -1,0 +1,568 @@
+--- a/crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs
++++ b/crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes.rs
+@@ -150,6 +150,8 @@
+
+ #[derive(Default)]
+ struct MaskBuilder {
++    // Both direct plans gather exactly the same physical incidence words.
++    lists: bool,
+     part: Option<usize>,
+     a: Groups,
+     b: Groups,
+@@ -201,11 +203,12 @@
+             ids: &self.cols.originals,
+             rows: n,
+         }
+-        .stream(&self.a, &self.b, self.matches, poll)?;
++        .stream(&self.a, &self.b, self.matches, self.lists, poll)?;
+         if std::env::var("TL_ORDERED_PROJECT_TRACE").as_deref() == Ok("1") {
+             let seen = self.a.packed.len() + self.b.packed.len();
++            let kind = if self.lists { "list" } else { "mask" };
+             eprintln!(
+-                "GROUP253 mask rows={n} matches={} encoded={seen} inner={inner} runs={runs}",
++                "GROUP253 {kind} rows={n} matches={} encoded={seen} inner={inner} runs={runs}",
+                 self.cells
+             );
+         }
+@@ -222,7 +225,7 @@
+         &self,
+         keys: &[(usize, bool)],
+         projection: &[usize],
+-        stream: bool,
++        mode: &str,
+         visit: impl FnOnce(&mut Sink<'_>) -> Option<()>,
+     ) -> Option<(usize, Vec<TermId>)> {
+         if !(1..=WIDTH).contains(&keys.len())
+@@ -232,12 +235,18 @@
+             return None;
+         }
+         let poll = || self.check();
+-        if stream {
+-            let mut plan = MaskBuilder::default();
+-            visit(&mut |i, a, b| plan.hit(i, a, b, keys, &poll))?;
+-            return crate::phase::sort(|| plan.finish(self.snap, keys, projection, &poll));
+-        }
+-        let mut plan = Builder::default();
++        let mut plan = match mode {
++            "1" => {
++                let mut plan = Builder::default();
++                visit(&mut |i, a, b| plan.hit(i, a, b, keys, &poll))?;
++                return crate::phase::sort(|| plan.finish(self.snap, keys, projection, &poll));
++            }
++            "mask" | "list" => MaskBuilder {
++                lists: mode == "list",
++                ..MaskBuilder::default()
++            },
++            _ => return None,
++        };
+         visit(&mut |i, a, b| plan.hit(i, a, b, keys, &poll))?;
+         crate::phase::sort(|| plan.finish(self.snap, keys, projection, &poll))
+     }
+--- a/crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs
++++ b/crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask.rs
+@@ -1,6 +1,6 @@
+ //! When the leading ORDER BY fields determine the whole outer key,
+-//! sorting the factors suffices. Permute each reachability mask into
+-//! inner lexical order, then emit the bag without sorting its products.
++//! sorting the factors suffices. Index each group's matching inner
++//! occurrences in lexical order and emit without sorting the products.
+ use super::super::super::checked_sort;
+ use super::{Groups, WIDTH};
+ use crate::TermId;
+@@ -64,6 +64,9 @@
+     }
+ }
+
++// A word can touch up to 128 positions before the next check.
++const WORDS_PER_POLL: usize = 2048 / u128::BITS as usize;
++
+ #[derive(Default)]
+ pub(super) struct Matches {
+     // Each value is indexed by the original goal group. The bit number
+@@ -96,8 +99,6 @@
+         order: &[Entry],
+         poll: &impl Fn(),
+     ) -> Option<Vec<u128>> {
+-        // One word can scatter up to 128 positions per iteration.
+-        const WORDS_PER_POLL: usize = 2048 / u128::BITS as usize;
+         let mut out = Vec::new();
+         out.try_reserve_exact(groups).ok()?;
+         out.resize(groups, 0u128);
+@@ -148,9 +149,106 @@
+     group: usize,
+ }
+
+-// The prefix has to determine both the complete outer key and its mask.
++// The two representations consume the same incidence words and sorted
++// occurrences. Equality compares the full sequence of inner positions.
++trait Adjacency {
++    fn same(&self, a: usize, b: usize) -> bool;
++    fn positions(&self, group: usize) -> impl Iterator<Item = usize>;
++}
++
++impl Adjacency for Vec<u128> {
++    fn same(&self, a: usize, b: usize) -> bool {
++        self[a] == self[b]
++    }
++
++    fn positions(&self, group: usize) -> impl Iterator<Item = usize> {
++        Bits(self[group])
++    }
++}
++
++// All lists share one byte array. Each occurrence has a distinct ordinal
++// even when its projected value is identical to its predecessor's.
++struct Lists {
++    offsets: Vec<u32>,
++    positions: Vec<u8>,
++}
++
++impl Lists {
++    fn build(
++        joins: &Matches,
++        groups: usize,
++        flip: bool,
++        order: &[Entry],
++        rows: usize,
++        poll: &impl Fn(),
++    ) -> Option<Self> {
++        // Each selected position contributes to at least one output row.
++        // Sparse outer ordinals have empty slices.
++        let bound = rows.min(groups.checked_mul(order.len())?);
++        let mut positions = Vec::new();
++        positions.try_reserve_exact(bound).ok()?;
++        let mut offsets = Vec::new();
++        offsets.try_reserve_exact(groups.checked_add(1)?).ok()?;
++        offsets.push(0);
++
++        // The original incident words are indexed by right group, with
++        // left groups as bits. Traverse the sorted inner entries directly
++        // in either orientation. No lexical mask or per-list sort is needed.
++        let bit = |i: usize| 1u128.checked_shl(u32::try_from(i).ok()?);
++        let mut selectors = [0u128; 128];
++        let selectors = selectors.get_mut(..order.len())?;
++        for (slot, item) in selectors.iter_mut().zip(order) {
++            *slot = if flip {
++                bit(item.group)?
++            } else {
++                *joins.incident.get(item.group)?
++            };
++        }
++        let mut row = [0u8; 128];
++        for g in 0..groups {
++            if g.is_multiple_of(WORDS_PER_POLL) {
++                poll();
++            }
++            let probe = if flip {
++                *joins.incident.get(g)?
++            } else {
++                bit(g)?
++            };
++            if probe != 0 {
++                // Stable compaction. Before testing position j, n <= j.
++                let mut n = 0;
++                for (j, &selector) in selectors.iter().enumerate() {
++                    row[n] = j as u8;
++                    n += usize::from(probe & selector != 0);
++                }
++                if n > bound - positions.len() {
++                    return None;
++                }
++                positions.extend_from_slice(&row[..n]);
++            }
++            offsets.push(u32::try_from(positions.len()).ok()?);
++        }
++        Some(Self { offsets, positions })
++    }
++
++    fn row(&self, group: usize) -> &[u8] {
++        &self.positions[self.offsets[group] as usize..self.offsets[group + 1] as usize]
++    }
++}
++
++impl Adjacency for Lists {
++    fn same(&self, a: usize, b: usize) -> bool {
++        a == b || self.row(a) == self.row(b)
++    }
++
++    fn positions(&self, group: usize) -> impl Iterator<Item = usize> {
++        self.row(group).iter().map(|&i| usize::from(i))
++    }
++}
++
++// The prefix has to determine the complete outer key and the same positions.
+ // Discover and validate a run together so even a single long tie polls.
+-fn run_length(entries: &[Entry], enabled: &[u128], poll: &impl Fn()) -> Option<usize> {
++fn run_length(entries: &[Entry], enabled: &impl Adjacency, poll: &impl Fn()) -> Option<usize> {
+     let (first, tail) = entries.split_first()?;
+     let mut len = 1usize;
+     for next in tail {
+@@ -160,7 +258,7 @@
+         if len.is_multiple_of(2048) {
+             poll();
+         }
+-        if first.key != next.key || enabled[first.group] != enabled[next.group] {
++        if first.key != next.key || !enabled.same(first.group, next.group) {
+             return None;
+         }
+         len += 1;
+@@ -213,6 +311,7 @@
+         left: &Groups,
+         right: &Groups,
+         joins: Matches,
++        lists: bool,
+         poll: &impl Fn(),
+     ) -> Option<(Vec<TermId>, usize, usize)> {
+         let layout = Layout::read(left, right, self.keys.len(), poll)?;
+@@ -232,8 +331,25 @@
+         {
+             return None;
+         }
+-        let enabled = joins.masks(outer.ranges.len(), layout.transpose, &b, poll)?;
+-        let a = sorted(outer, &self.keys[..layout.cut], self.ranks, poll)?;
++        let groups = outer.ranges.len();
++        if lists {
++            let enabled = Lists::build(&joins, groups, layout.transpose, &b, self.rows, poll)?;
++            self.emit(outer, layout.cut, &b, &enabled, poll)
++        } else {
++            let enabled = joins.masks(groups, layout.transpose, &b, poll)?;
++            self.emit(outer, layout.cut, &b, &enabled, poll)
++        }
++    }
++
++    fn emit(
++        &self,
++        outer: &Groups,
++        cut: usize,
++        b: &[Entry],
++        enabled: &impl Adjacency,
++        poll: &impl Fn(),
++    ) -> Option<(Vec<TermId>, usize, usize)> {
++        let a = sorted(outer, &self.keys[..cut], self.ranks, poll)?;
+         let capacity = self.rows.checked_mul(self.projection.len())?;
+         let mut ids = Vec::new();
+         ids.try_reserve_exact(capacity).ok()?;
+@@ -241,9 +357,8 @@
+         let mut runs = 0;
+         let mut remaining = a.as_slice();
+         while let Some(leader) = remaining.first() {
+-            let copies = run_length(remaining, &enabled, poll)?;
+-            let select = enabled[leader.group];
+-            for i in Bits(select) {
++            let copies = run_length(remaining, enabled, poll)?;
++            for i in enabled.positions(leader.group) {
+                 let key = leader.key | b[i].key;
+                 let mut values = [TermId(0); WIDTH];
+                 for (dst, &k) in values.iter_mut().zip(self.projection) {
+@@ -278,8 +393,57 @@
+         .collect();
+     let polls = std::cell::Cell::new(0);
+     let poll = || polls.set(polls.get() + 1);
+-    assert_eq!(run_length(&rows, &[1, 2], &poll), Some(rows.len()));
++    let enabled = vec![1u128, 2];
++    assert_eq!(run_length(&rows, &enabled, &poll), Some(rows.len()));
+     assert!(polls.get() >= 4);
+     rows.last_mut().unwrap().group = 1;
+-    assert_eq!(run_length(&rows, &[1, 2], &poll), None);
+-}
++    assert_eq!(run_length(&rows, &enabled, &poll), None);
++}
++
++#[test]
++fn lists_preserve_sparse_ordinals_and_the_last_inner_position() {
++    let mut joins = Matches::default();
++    for (root, goal) in [(0, 129), (127, 0), (2, 129), (2, 0), (127, 5)] {
++        joins.hit(root, goal).unwrap();
++    }
++    for flip in [false, true] {
++        let groups = if flip { 130 } else { 128 };
++        let inner = if flip { [127, 2, 0] } else { [0, 129, 5] };
++        let order: Vec<_> = (0..128)
++            .map(|j| Entry {
++                rank: j as u64,
++                key: j as u64,
++                group: inner[j % 3],
++            })
++            .collect();
++        let expected = joins.masks(groups, flip, &order, &|| {}).unwrap();
++        let size = expected.iter().map(|x| x.count_ones() as usize).sum();
++        let polls = std::cell::Cell::new(0);
++        let lists = Lists::build(&joins, groups, flip, &order, size, &|| {
++            polls.set(polls.get() + 1);
++        })
++        .unwrap();
++        assert!(polls.get() >= 8);
++        assert_eq!(lists.positions.len(), size);
++        for g in 0..groups {
++            assert!(lists.positions(g).eq(expected.positions(g)));
++        }
++        assert!(Lists::build(&joins, groups, flip, &order, size - 1, &|| {}).is_none());
++    }
++}
++
++#[test]
++fn equal_prefix_compares_sorted_occurrences_even_across_groups() {
++    let lists = Lists {
++        offsets: vec![0, 2, 4, 6],
++        positions: vec![0, 126, 0, 126, 0, 127],
++    };
++    let mut entries = [0, 1].map(|group| Entry {
++        rank: 5,
++        key: 2,
++        group,
++    });
++    assert_eq!(run_length(&entries, &lists, &|| {}), Some(2));
++    entries[1].group = 2;
++    assert_eq!(run_length(&entries, &lists, &|| {}), None);
++}
+--- a/crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs
++++ b/crates/triplelight-exec/src/expr/sort/iri_rank/project/lanes/mask_cases.rs
+@@ -1,6 +1,16 @@
+ use super::super::compact;
+ use super::*;
+ use crate::expr::sort::iri_rank::tests::{Dict, id, node};
++
++fn plans() -> [MaskBuilder; 2] {
++    [
++        MaskBuilder::default(),
++        MaskBuilder {
++            lists: true,
++            ..MaskBuilder::default()
++        },
++    ]
++}
+
+ // Either arm can be the propagation source, independently of key order.
+ #[test]
+@@ -16,7 +26,7 @@
+                 let fields = if swap { [0, 2, 1, 3] } else { [0, 1, 2, 3] };
+                 let keys = fields.map(|c| (c, desc & (1 << c) != 0));
+                 let projection = [2, 0, 3, 1];
+-                let mut grouped = MaskBuilder::default();
++                let mut grouped = plans();
+                 let mut all = Vec::new();
+                 for (i, j) in [(0, 5), (0, 1), (2, 5), (4, 2), (2, 6), (1, 2), (3, 0)] {
+                     let a = vec![vec![id(4), id(7 + i), UNBOUND, id(6)]; i + 1];
+@@ -26,16 +36,20 @@
+                     if flip {
+                         std::mem::swap(&mut u, &mut v);
+                     }
+-                    grouped.hit(1, u, v, &keys, &|| {}).unwrap();
++                    for plan in &mut grouped {
++                        plan.hit(1, u, v, &keys, &|| {}).unwrap();
++                    }
+                     all.extend(std::iter::repeat_n(
+                         vec![id(4), id(7 + i), id(j), id(6)],
+                         a.len() * b.len(),
+                     ));
+                 }
+                 let expected = compact(&dict, &all, &keys, &projection, || {}).unwrap();
+-                let (n, ids) = grouped.finish(&dict, &keys, &projection, &|| {}).unwrap();
+-                assert_eq!(n, all.len());
+-                assert_eq!(ids, expected);
++                for plan in grouped {
++                    let (n, ids) = plan.finish(&dict, &keys, &projection, &|| {}).unwrap();
++                    assert_eq!(n, all.len());
++                    assert_eq!(ids, expected);
++                }
+             }
+         }
+     }
+@@ -51,7 +65,7 @@
+     let keys = [(0, false), (1, true)];
+     for flip in [false, true] {
+         for count in [127, 128, 129] {
+-            let mut grouped = MaskBuilder::default();
++            let mut grouped = plans();
+             let mut all = Vec::new();
+             for i in 0..2 {
+                 let a = [vec![id(i), UNBOUND]];
+@@ -61,17 +75,21 @@
+                 if flip {
+                     std::mem::swap(&mut u, &mut v);
+                 }
+-                grouped.hit(1, u, v, &keys, &|| {}).unwrap();
++                for plan in &mut grouped {
++                    plan.hit(1, u, v, &keys, &|| {}).unwrap();
++                }
+                 all.extend((0..count).map(|j| vec![id(i), id(j + 2)]));
+             }
+-            let output = grouped.finish(&dict, &keys, &[1, 0], &|| {});
+-            if count < 129 {
+-                assert_eq!(
+-                    output.unwrap().1,
+-                    compact(&dict, &all, &keys, &[1, 0], || {}).unwrap()
+-                );
+-            } else {
+-                assert!(output.is_none());
++            for plan in grouped {
++                let output = plan.finish(&dict, &keys, &[1, 0], &|| {});
++                if count < 129 {
++                    assert_eq!(
++                        output.unwrap().1,
++                        compact(&dict, &all, &keys, &[1, 0], || {}).unwrap()
++                    );
++                } else {
++                    assert!(output.is_none());
++                }
+             }
+         }
+     }
+@@ -91,13 +109,17 @@
+         ([1, 1, 5], [3, 4, 0]),
+     ] {
+         let keys = [(0, false), (1, false)];
+-        let mut grouped = MaskBuilder::default();
++        let mut grouped = plans();
+         for i in 0..3 {
+             let u = [vec![id(a[i]), UNBOUND]];
+             let v = [vec![UNBOUND, id(b[i])]];
+-            grouped.hit(1, (i, &u), (i, &v), &keys, &|| {}).unwrap();
+-        }
+-        assert!(grouped.finish(&dict, &keys, &[1, 0], &|| {}).is_none());
++            for plan in &mut grouped {
++                plan.hit(1, (i, &u), (i, &v), &keys, &|| {}).unwrap();
++            }
++        }
++        for plan in grouped {
++            assert!(plan.finish(&dict, &keys, &[1, 0], &|| {}).is_none());
++        }
+     }
+     let keys = [(0, false)];
+     let a = [vec![id(1)]];
+@@ -113,16 +135,20 @@
+ fn constant_prefix_opens_the_other_direction() {
+     let dict = Dict::new(["urn:b", "urn:d", "urn:c"].map(node).into());
+     let keys = [(0, false), (1, false)];
+-    let mut grouped = MaskBuilder::default();
++    let mut grouped = plans();
+     for i in 0..2 {
+         let u = [vec![id(0), UNBOUND]];
+         let v = [vec![UNBOUND, id(i + 1)]];
+-        grouped.hit(1, (i, &u), (i, &v), &keys, &|| {}).unwrap();
+-    }
+-    assert_eq!(
+-        grouped.finish(&dict, &keys, &[1, 0], &|| {}).unwrap(),
+-        (2, vec![id(2), id(0), id(1), id(0)])
+-    );
++        for plan in &mut grouped {
++            plan.hit(1, (i, &u), (i, &v), &keys, &|| {}).unwrap();
++        }
++    }
++    for plan in grouped {
++        assert_eq!(
++            plan.finish(&dict, &keys, &[1, 0], &|| {}).unwrap(),
++            (2, vec![id(2), id(0), id(1), id(0)])
++        );
++    }
+ }
+
+ #[test]
+@@ -132,18 +158,50 @@
+     let right = [vec![UNBOUND, id(2)]];
+     let keys = [(0, false), (1, true)];
+     let mut packed = Builder::default();
+-    let mut masks = MaskBuilder::default();
+     packed
+         .hit(1, (0, &left), (0, &right), &keys, &|| {})
+         .unwrap();
+-    masks
+-        .hit(1, (0, &left), (0, &right), &keys, &|| {})
+-        .unwrap();
+     assert!(packed.finish(&dict, &keys, &[0, 1], &|| {}).is_none());
+-    assert!(masks.finish(&dict, &keys, &[0, 1], &|| {}).is_none());
++    for mut plan in plans() {
++        plan.hit(1, (0, &left), (0, &right), &keys, &|| {}).unwrap();
++        assert!(plan.finish(&dict, &keys, &[0, 1], &|| {}).is_none());
++    }
+     let rows = [vec![id(1), id(2)], vec![id(0), id(2)]];
+     assert_eq!(
+         compact(&dict, &rows, &keys, &[0, 1], || {}),
+         Some(vec![id(1), id(2), id(0), id(2)])
+     );
+ }
++
++#[test]
++fn late_tied_groups_agree_or_abandon_every_prior_row() {
++    let dict = Dict::new(["urn:b", "urn:a", "urn:y", "urn:z"].map(node).into());
++    let keys = [(0, false), (1, true)];
++    // A hidden first key orders a before b. The two groups for b
++    // must have identical neighbors for either direct plan to succeed.
++    for flip in [false, true] {
++        for last in [0, 1] {
++            let mut grouped = plans();
++            for (outer, inner) in [(0, 0), (0, 1), (1, 1), (2, last)] {
++                let left = [vec![id(usize::from(outer == 0)), UNBOUND]];
++                let right = [vec![UNBOUND, id(2 + inner)]];
++                let mut u = (outer, left.as_slice());
++                let mut v = (inner, right.as_slice());
++                if flip {
++                    std::mem::swap(&mut u, &mut v);
++                }
++                for plan in &mut grouped {
++                    plan.hit(1, u, v, &keys, &|| {}).unwrap();
++                }
++            }
++            for plan in grouped {
++                let output = plan.finish(&dict, &keys, &[1], &|| {});
++                if last == 1 {
++                    assert_eq!(output, Some((4, vec![id(3), id(2), id(3), id(3)])));
++                } else {
++                    assert!(output.is_none());
++                }
++            }
++        }
++    }
++}
+--- a/crates/triplelight-exec/src/sequence/ordered.rs
++++ b/crates/triplelight-exec/src/sequence/ordered.rs
+@@ -86,13 +86,10 @@
+             let mode = compact
+                 .then(|| std::env::var("TL_GROUP_PROJECT").ok())
+                 .flatten();
+-            let result = if matches!(mode.as_deref(), Some("mask" | "1")) {
+-                self.ordered_groups(
+-                    &layout.keys,
+-                    &layout.projection,
+-                    mode.as_deref() == Some("mask"),
+-                    |sink| phase::join(|| self.visit_bridge(left, right, sink)),
+-                )
++            let result = if let Some(mode @ ("mask" | "list" | "1")) = mode.as_deref() {
++                self.ordered_groups(&layout.keys, &layout.projection, mode, |sink| {
++                    phase::join(|| self.visit_bridge(left, right, sink))
++                })
+             } else {
+                 phase::join(|| self.materialize_factors(left, right)).and_then(|rows| {
+                     phase::sort(|| {
+--- a/crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs
++++ b/crates/triplelight-exec/src/sequence/ordered/tests/dispatch.rs
+@@ -15,6 +15,7 @@
+         for (group, marker) in [
+             ("1", "GROUP253 packed rows=6"),
+             ("mask", "GROUP253 mask rows=6"),
++            ("list", "GROUP253 list rows=6"),
+         ] {
+             let out = std::process::Command::new(std::env::current_exe().unwrap())
+                 .args(["--exact", name.split_once("::").unwrap().1, "--nocapture"])
+@@ -129,7 +130,7 @@
+             module_path!(),
+             "::bridge_decline_keeps_visible_numeric_ties_in_input_order"
+         );
+-        for mode in ["stock", "expanded", "rows", "1", "mask"] {
++        for mode in ["stock", "expanded", "rows", "1", "mask", "list"] {
+             let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+             cmd.args(["--exact", name.split_once("::").unwrap().1, "--nocapture"])
+                 .env(CHILD, mode)
+@@ -144,10 +145,10 @@
+             if mode != "stock" {
+                 cmd.env("TL_BRIDGE", "bits-few");
+             }
+-            if matches!(mode, "rows" | "1" | "mask") {
++            if matches!(mode, "rows" | "1" | "mask" | "list") {
+                 cmd.env("TL_ORDERED_PROJECT", "1");
+             }
+-            if mode == "1" || mode == "mask" {
++            if matches!(mode, "1" | "mask" | "list") {
+                 cmd.env("TL_GROUP_PROJECT", mode);
+             }
+             let out = cmd.output().unwrap();

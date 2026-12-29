@@ -76,7 +76,33 @@ reuse to justify grouping before seeing the answers? One serial caller on
 a 258,028-triple graph with unique IRI results cannot establish a routing
 rule, a billion-scale speedup, a competitor advantage or a default.
 
-## Replay both trials
+## Is the mask essential?
+
+The [third trial](ordered-groups-03/README.md) keeps the corrected boundary.
+It compares a lexical mask (M) with a sorted byte list (L) for the final
+enumeration. Both consume the same physical incidence words and order
+the factors before expansion. The list scans inner positions to construct
+its offsets and entries. Its construction is part of the measurement.
+
+The [eight balanced blocks](ordered-groups-03/screens.tsv) give these
+geometric means of paired ratios. Below one favors the numerator.
+W expands before sorting keys. The W, M and L times here all come from
+the third trial.
+
+| Comparison | Rust first | Rust repeat | HTTP first | HTTP repeat |
+|---|---|---|---|---|
+| L/M | 0.993 | 0.998 | 1.015 | 0.999 |
+| M/W | 0.472 | 0.472 | 0.821 | 0.819 |
+| L/W | 0.468 | 0.471 | 0.834 | 0.819 |
+
+All 2,560 diagnostics and 20,480 timed calls matched the ordered answers.
+L missed its registered total time target (<0.90) in every cell. Its
+first-pass HTTP p99 ratio was 1.112, above the 1.05 guard. Both direct
+enumerators retained the advantage over W on this panel. The results
+support ordering the factors before expansion and leave the choice of
+representation open.
+
+## Replay all three trials
 
 Run here with Python 3.12. Replay needs no engine. Fresh measurements require
 the experimental arms, diagnostic counters and framed `TL_EXPORT_PIPE`
@@ -85,7 +111,7 @@ support. The ordinary embedded file export alone cannot reproduce the trial.
 ```sh
 set -eu
 (cd ordered-groups-01/source && shasum -a 256 -c SHA256SUMS && python3.12 -IBS -Werror test_source.py)
-for trial in ordered-groups-01 ordered-groups-02
+for trial in ordered-groups-01 ordered-groups-02 ordered-groups-03
 do
     (cd "$trial" && shasum -a 256 -c SHA256SUMS && python3.12 -IBS -Werror replay.py --self-test)
 done
