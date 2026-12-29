@@ -33,6 +33,42 @@ class Comparisons(unittest.TestCase):
         with self.assertRaises(ValueError):
             charts.embedded(data, names)
 
+    def test_first_and_repeat_medians_need_the_same_slots(self):
+        # Equal counts can hide a different set of matched labels.
+        ok = ["completed", 1_000_000, None, None]
+        wrong = ["wrong", 2_000_000, None, None]
+        phases = {
+            "first": {"a": [ok, ok], "b": [ok, wrong]},
+            "warm": {"a": [ok, ok], "b": [wrong, ok]},
+        }
+        data = {"suite": {"calls": phases}}
+        names = {"a": "A", "b": "B"}
+        with self.assertRaisesRegex(ValueError, "Different first and repeat support"):
+            charts.first_medians(data, names)
+        phases["warm"]["b"].reverse()
+        self.assertEqual(charts.first_medians(data, names), [1, 1])
+        del phases["first"]["a"]
+        with self.assertRaisesRegex(ValueError, "Different first and repeat support"):
+            charts.first_medians(data, names)
+
+    def test_phase_labels_and_python_median_reversal(self):
+        rendered = dict(charts.charts())
+        texts = {
+            name: [el.text for el in ET.fromstring(data).findall(".//{*}text")]
+            for name, data in rendered.items()
+        }
+        embedded = texts["embedded"]
+        self.assertEqual(embedded.count("Repeat p50"), 3)
+        # The captured binding rows come after the generated controls.
+        for title, first, repeat in [
+            ("TripleLight Python", "5.797", "0.195"),
+            ("PyOxigraph", "5.164", "0.705"),
+        ]:
+            i = max(j for j, text in enumerate(embedded) if text == title)
+            self.assertEqual(embedded[i + 1 : i + 4], ["296/296", first, repeat])
+        self.assertNotIn("First p50", texts["http"])
+        self.assertIn("after warmup", texts["http"][0])
+
     def test_eligible_query_texts(self):
         # The receipt stores trials in sorted label order within each suite.
         with (charts.ROOT / "bench/vldb/value_study/oracle.tsv").open(encoding="utf-8") as stream:

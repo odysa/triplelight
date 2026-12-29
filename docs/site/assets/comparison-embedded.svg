@@ -1,111 +1,129 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 713" width="1068" height="713" role="img" aria-labelledby="title description">
 <title id="title">Embedded query latency</title>
-<desc id="description">Warm calls with matching answers across every configuration in each group. Lower times are better. Dots mark p50 and bars end at p99. Calls show strict matches across both phases. With 12 warm samples, p95 and p99 both equal the maximum. The top group includes owned Rust terms, Python iteration and SQL translations. The lower group returns JSON.</desc>
+<desc id="description">First call and one repeat per label and trial. Compare within each panel. File pages may already be cached. Diamonds mark first p50. Repeat calls use dots at p50 and bars to p99. Match counts span both phases. Times use only labels matched by every configuration in the panel. The top group includes owned Rust terms, Python iteration and SQL translations. The lower group returns JSON.</desc>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect width="1068" height="713" rx="15" fill="#FAFCFD"/>
 <text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">Embedded query latency</text>
-<text x="28" y="77" font-size="20" fill="#405667" font-weight="400" text-anchor="start">Warm calls with matching answers across every configuration in each group. Lower times are better.</text>
+<text x="28" y="77" font-size="20" fill="#405667" font-weight="400" text-anchor="start">First call and one repeat per label and trial. Compare within each panel. File pages may already be cached.</text>
+<path d="M553 28l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="568" y="41" font-size="18" fill="#93490D" font-weight="600" text-anchor="start">First p50</text>
 <path d="M805 34H865m0 -8v16" stroke="#405667" stroke-width="3"/>
 <circle cx="805" cy="34" r="6" fill="#405667"/>
-<text x="791" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="end">p50</text>
+<text x="791" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="end">Repeat p50</text>
 <text x="876" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="start">p99</text>
 <text x="1040" y="41" font-size="18" fill="#405667" font-weight="400" text-anchor="end">ms · log scale</text>
 <path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
-<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Generated   /   6 of 10 query labels · 5 distinct texts · 12 warm calls per configuration</text>
+<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Generated   /   6 of 10 query labels · 5 distinct texts · 12 calls per phase and configuration</text>
 <text x="28" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Configuration</text>
-<text x="313" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Calls</text>
-<text x="794" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p50</text>
-<text x="918" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p95</text>
-<text x="1040" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p99</text>
+<text x="313" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Matched</text>
+<text x="682" y="175" font-size="17" fill="#93490D" font-weight="600" text-anchor="end">First p50</text>
+<text x="794" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Repeat p50</text>
+<text x="918" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Repeat p95</text>
+<text x="1040" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Repeat p99</text>
 <text x="352.0" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10</text>
 <path d="M352.0 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="434.5" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100</text>
-<path d="M434.5 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="517.0" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1k</text>
-<path d="M517.0 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="599.5" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10k</text>
-<path d="M599.5 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="682.0" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100k</text>
-<path d="M682.0 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="405.75" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100</text>
+<path d="M405.75 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="459.5" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1k</text>
+<path d="M459.5 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="513.25" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10k</text>
+<path d="M513.25 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="567.0" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100k</text>
+<path d="M567.0 186V420" stroke="#CFDBE1" stroke-dasharray="3 4"/>
 <path d="M28 188H1040" stroke="#CFDBE1"/>
 <text x="28" y="218" font-size="19" fill="#00665E" font-weight="600" text-anchor="start">TripleLight Rust</text>
 <text x="313" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">40/40</text>
-<path d="M381.43 211H473.83m0 -8v16" stroke="#00665E" stroke-width="3"/>
-<circle cx="381.43" cy="211" r="6" fill="#00665E"/>
+<path d="M371.17 217H431.37m0 -8v16" stroke="#00665E" stroke-width="3"/>
+<circle cx="371.17" cy="217" r="6" fill="#00665E"/>
+<path d="M387.55 196l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="218" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">45.852</text>
 <text x="794" y="218" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">22.737</text>
 <text x="918" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">299.716</text>
 <text x="1040" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">299.716</text>
 <path d="M28 234H1040" stroke="#CFDBE1"/>
 <text x="28" y="264" font-size="19" fill="#00665E" font-weight="600" text-anchor="start">TripleLight Python</text>
 <text x="313" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">40/40</text>
-<path d="M475.21 257H550.08m0 -8v16" stroke="#00665E" stroke-width="3"/>
-<circle cx="475.21" cy="257" r="6" fill="#00665E"/>
+<path d="M432.27 263H481.05m0 -8v16" stroke="#00665E" stroke-width="3"/>
+<circle cx="432.27" cy="263" r="6" fill="#00665E"/>
+<path d="M443.72 242l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="264" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">508.684</text>
 <text x="794" y="264" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">311.494</text>
 <text x="918" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">2,517.244</text>
 <text x="1040" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">2,517.244</text>
 <path d="M28 280H1040" stroke="#CFDBE1"/>
 <text x="28" y="310" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">PyOxigraph</text>
 <text x="313" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">24/40</text>
-<path d="M544.97 303H640.84m0 -8v16" stroke="#275D94" stroke-width="3"/>
-<circle cx="544.97" cy="303" r="6" fill="#275D94"/>
+<path d="M477.73 309H540.19m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="477.73" cy="309" r="6" fill="#275D94"/>
+<path d="M478.11 288l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="310" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">2,219.693</text>
 <text x="794" y="310" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">2,183.138</text>
 <text x="918" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">31,704.460</text>
 <text x="1040" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">31,704.460</text>
 <path d="M28 326H1040" stroke="#CFDBE1"/>
 <text x="28" y="356" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">DuckDB triples</text>
 <text x="313" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">24/40</text>
-<path d="M470.16 349H524.97m0 -8v16" stroke="#275D94" stroke-width="3"/>
-<circle cx="470.16" cy="349" r="6" fill="#275D94"/>
+<path d="M428.99 355H464.69m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="428.99" cy="355" r="6" fill="#275D94"/>
+<path d="M430.6 334l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="356" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">290.012</text>
 <text x="794" y="356" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">270.578</text>
 <text x="918" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">1,249.070</text>
 <text x="1040" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">1,249.070</text>
 <path d="M28 372H1040" stroke="#CFDBE1"/>
 <text x="28" y="402" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">DuckDB wide</text>
 <text x="313" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">32/40</text>
-<path d="M454.3 395H511.18m0 -8v16" stroke="#275D94" stroke-width="3"/>
-<circle cx="454.3" cy="395" r="6" fill="#275D94"/>
+<path d="M418.65 401H455.71m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="418.65" cy="401" r="6" fill="#275D94"/>
+<path d="M420.63 380l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="402" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">189.180</text>
 <text x="794" y="402" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">173.773</text>
 <text x="918" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">850.064</text>
 <text x="1040" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">850.064</text>
 <path d="M28 420H1040" stroke="#CFDBE1"/>
-<text x="28" y="476" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Python JSON   /   74 of 74 labels · 72 distinct texts · 148 warm calls per binding</text>
+<text x="28" y="476" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Python JSON   /   74 of 74 labels · 72 distinct texts · 148 calls per phase and binding</text>
 <text x="28" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Configuration</text>
-<text x="313" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Calls</text>
-<text x="794" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p50</text>
-<text x="918" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p95</text>
-<text x="1040" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p99</text>
+<text x="313" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Matched</text>
+<text x="682" y="512" font-size="17" fill="#93490D" font-weight="600" text-anchor="end">First p50</text>
+<text x="794" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Repeat p50</text>
+<text x="918" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Repeat p95</text>
+<text x="1040" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Repeat p99</text>
 <text x="352.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">0.1</text>
 <path d="M352.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="407.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1</text>
-<path d="M407.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="462.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10</text>
-<path d="M462.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="517.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100</text>
-<path d="M517.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="572.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1k</text>
-<path d="M572.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="627.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10k</text>
-<path d="M627.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
-<text x="682.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100k</text>
-<path d="M682.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="387.83" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1</text>
+<path d="M387.83 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="423.67" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10</text>
+<path d="M423.67 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="459.5" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100</text>
+<path d="M459.5 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="495.33" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1k</text>
+<path d="M495.33 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="531.17" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10k</text>
+<path d="M531.17 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="567.0" y="512" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">100k</text>
+<path d="M567.0 523V619" stroke="#CFDBE1" stroke-dasharray="3 4"/>
 <path d="M28 525H1040" stroke="#CFDBE1"/>
 <text x="28" y="555" font-size="19" fill="#00665E" font-weight="600" text-anchor="start">TripleLight Python</text>
 <text x="313" y="555" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">296/296</text>
-<path d="M367.96 548H483.94m0 -8v16" stroke="#00665E" stroke-width="3"/>
-<circle cx="367.96" cy="548" r="6" fill="#00665E"/>
+<path d="M362.4 554H437.96m0 -8v16" stroke="#00665E" stroke-width="3"/>
+<circle cx="362.4" cy="554" r="6" fill="#00665E"/>
+<path d="M415.18 533l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="555" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">5.797</text>
 <text x="794" y="555" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">0.195</text>
 <text x="918" y="555" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">8.325</text>
 <text x="1040" y="555" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">25.056</text>
 <path d="M28 571H1040" stroke="#CFDBE1"/>
 <text x="28" y="601" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">PyOxigraph</text>
 <text x="313" y="601" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">296/296</text>
-<path d="M398.65 594H643.62m0 -8v16" stroke="#275D94" stroke-width="3"/>
-<circle cx="398.65" cy="594" r="6" fill="#275D94"/>
+<path d="M382.39 600H541.99m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="382.39" cy="600" r="6" fill="#275D94"/>
+<path d="M413.38 579l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="#93490D" stroke-width="2.5"/>
+<text x="682" y="601" font-size="19" fill="#93490D" font-weight="600" text-anchor="end">5.164</text>
 <text x="794" y="601" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">0.705</text>
 <text x="918" y="601" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">1,324.483</text>
 <text x="1040" y="601" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">20,053.260</text>
 <path d="M28 619H1040" stroke="#CFDBE1"/>
-<text x="28" y="659" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Calls show strict matches across both phases. With 12 warm samples, p95 and p99 both equal the maximum.</text>
+<text x="28" y="659" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Match counts span both phases. Times use only labels matched by every configuration in the panel.</text>
 <text x="28" y="687" font-size="18" fill="#405667" font-weight="400" text-anchor="start">The top group includes owned Rust terms, Python iteration and SQL translations. The lower group returns JSON.</text>
 </g>
 </svg>

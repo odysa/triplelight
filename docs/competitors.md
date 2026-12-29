@@ -6,25 +6,32 @@ only when every configuration in its group passed the strict check. The counts
 keep every assignment, including failures.
 The groups use different graphs, result formats and tests. Their timings cannot be pooled.
 
-The embedded and HTTP latency charts use milliseconds on a logarithmic axis. A dot marks
-p50 and the line ends at p99. Percentiles use nearest ranks. Small samples often put the
-maximum at p95 or p99. The [paired chart](#paired-runs-on-larger-graphs) uses time ratios.
+The latency charts use milliseconds on a logarithmic axis. In the [embedded controls](#embedded-queries),
+a diamond marks the first-call p50. The dot and line show the repeat p50 and p99.
+The [HTTP controls](#http-servers) show p50 and p99 after warmup. Percentiles use
+nearest ranks. The [paired chart](#paired-runs-on-larger-graphs) uses time ratios.
 See [coverage by interface](#coverage-by-interface) for the full set of systems.
 The [grouped count comparison](#grouped-counts-over-http) uses a separate HTTP workload.
 For a direct Oxigraph comparison, see [first and repeated BSBM Explore calls](#bsbm-explore-with-oxigraph).
 
 ## Embedded queries
 
-![Warm latency across five embedded configurations on six common query labels, then two Python JSON bindings on 74 other labels](site/assets/comparison-embedded.svg)
+![First and repeat latency on six shared generated labels and 74 separate Python JSON labels. On JSON, PyOxigraph had the lower first median and TripleLight the lower repeat median.](site/assets/comparison-embedded.svg)
+
+The [schedule](../bench/results/embedded-controls-01/README.md#reading-the-evidence)
+assigns a first call and one repeat (`warm`) per trial and label. Both phases use
+the same trial and label positions where every configuration in the panel matched.
+The **Matched** column counts all strict results for each configuration, including
+those outside the shared labels. A fresh process can still use cached file pages.
 
 ### Generated BSBM, BI11, LUBM and WatDiv queries
 
 The [embedded receipt](../bench/results/embedded-controls-01/README.md) targets a frozen
 [TripleLight V10 build](https://github.com/odysa/triplelight/tree/8e9283fdc2571c551fc48c4220d1bd93688b3203).
 The captured Python workers requested that release. Their loaded builds were not independently attested.
-Ten query labels ran twice, each with a first call and a warm call. **Six labels**
-qualified for every configuration, giving 12 measured calls per phase and configuration.
-They use five distinct query texts. A query on two graphs keeps both observations.
+Of ten query labels, **six** qualified for every configuration. Two trials give
+12 calls per phase and configuration, so p95 and p99 both equal the maximum.
+The six labels use five distinct query texts. A query on two graphs keeps both observations.
 The Rust exporter produces owned terms. The Python APIs consume iterators. DuckDB executes
 SQL translations over a triples table or a query-specific wide schema.
 
@@ -47,15 +54,15 @@ Both bindings produced complete JSON for four further suites. All **74 labels** 
 giving 148 calls per phase and binding. There are 72 distinct texts in the
 [query manifest](../bench/vldb/value_study/oracle.tsv). LUBM labels q1 and q10 share a text.
 So do q6 and q14, which account for the four slowest warm TripleLight calls in this group.
-The first call in a process can use a warm file cache.
 
 | Binding | Strict / assigned | First p50 / p95 / p99 (ms) | Warm p50 / p95 / p99 (ms) |
 | --- | ---: | ---: | ---: |
 | TripleLight Python | 296/296 | 5.797 / 54.003 / 87.989 | 0.195 / 8.325 / 25.056 |
 | PyOxigraph | 296/296 | 5.164 / 1,333.681 / 20,081.898 | 0.705 / 1,324.483 / 20,053.260 |
 
-PyOxigraph had the lower first-call median. TripleLight had the lower warm median.
-The distribution changes with the phase, so a single ratio would conceal this difference.
+PyOxigraph had the lower first-call median (5.164 versus 5.797 ms). TripleLight had
+the lower repeat median (0.195 versus 0.705 ms). These are percentiles over calls.
+They do not count how often a binding won on the same label.
 
 ## HTTP servers
 
@@ -71,9 +78,11 @@ skipped on the disjoint graph. Eligibility requires a verified graph and all eig
 responses. Only **eight of 63** cases qualified across all six configurations. They span
 six graphs and include six intersections and two inverse paths. All were SELECTs.
 
-The 48 service observations per configuration include the complete response to a single
-client using fresh connections. Service QPS is 48 divided by the total measured service
-seconds. It excludes client gaps and [QLever cache clearing](../bench/vldb/system/peers.md).
+Eight cases, two starts and three timed requests per start give
+[48 service observations](../bench/results/system-peers-01/README.md#common-support-on-all-six-engines)
+per configuration. The percentiles exclude warmups. Here p99 equals the maximum.
+One client reads each complete response over a fresh connection. Service QPS
+divides 48 by the total measured service seconds. It excludes client gaps and [QLever cache clearing](../bench/vldb/system/peers.md).
 This rate cannot predict concurrent throughput.
 
 | Server | Eligible / assigned cases | p50 (ms) | p95 (ms) | p99 (ms) | Service QPS |
@@ -137,7 +146,9 @@ saved Jena ARQ 5.4.0 answers. A label needed all 24 matches across the four star
 The p50 columns pool calls per engine using nearest ranks. The last column counts
 how often TripleLight was faster for the same label and process pair. The primary
 comparison uses each label’s median of calls three through six, averaging the
-middle two times. Count checks and earlier requests can warm the first call.
+middle two times. Here **first** means the first call for that label in a process.
+Each of [two passes](../bench/results/bsbm-peer-01/owned/README.md) runs three consecutive calls per label.
+Earlier labels and count checks can warm the first call.
 Cache settings differed. [Two labels](../bench/results/bsbm-peer-01/figures/README.md#how-query-choice-affects-totals)
 accounted for most of Oxigraph’s warm time on both interfaces. This single serial
 capture cannot establish cold-cache latency or an official BSBM score.
@@ -165,7 +176,9 @@ compared Oxigraph with fresh and persisted TripleLight statistics. With saved
 statistics the median ratio of Oxigraph to TripleLight worker time was 4.542
 for all 20 Explore labels. The two labels q010 and q013 accounted for 92.1%
 of Oxigraph’s native time. A selected rerun without them gave 0.994 and three
-wins per engine. Peak RSS remained lower for Oxigraph.
+wins per engine. In that [18-label run](../bench/results/bsbm-peer-02/README.md#where-time-and-memory-went),
+TripleLight with saved statistics won 30 of 108 first calls and all 108 warm
+medians. Peak RSS remained lower for Oxigraph.
 
 The **[loopback HTTP clock](../bench/results/bsbm-peer-01/http/README.md#measurement-boundaries)**
 runs from POST through receipt and close of the JSON response. TripleLight took
@@ -391,7 +404,9 @@ These checks reproduce the arithmetic.
 The embedded public records omit raw bodies. HTTP has a separate replay from saved responses.
 
 Run from the repository root with Python 3.12 or later. The last two commands check
-the BSBM Explore and sparse COUNT charts, ledgers and reproduction scripts.
+the original BSBM Explore and sparse COUNT charts, ledgers and reproduction scripts.
+The [six-block Explore replay](../bench/results/bsbm-peer-02/README.md#replay)
+checks the later Rust comparison separately.
 
 ```sh
 python3 -IB bench/vldb/system/peer_charts.py

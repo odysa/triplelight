@@ -47,6 +47,10 @@ def percentiles(ns):
     return [ordered[(p * len(ordered) - 1) // 100] / 1e6 for p in (50, 95, 99)]
 
 
+def slots(arms, names):
+    return zip(*(arms[arm] for arm in names), strict=True)
+
+
 def embedded(panels, names, phase="warm"):
     """Keep the same trial, label and phase across every arm. Count both phases."""
     strict = {arm: 0 for arm in names}
@@ -57,7 +61,7 @@ def embedded(panels, names, phase="warm"):
         if set(calls["first"]) != names.keys():
             continue
         for kind, arms in calls.items():
-            for slot in zip(*(arms[arm] for arm in names), strict=True):
+            for slot in slots(arms, names):
                 total += 1
                 for arm, sample in zip(names, slot, strict=True):
                     strict[arm] += sample[0] == "completed"
@@ -65,6 +69,22 @@ def embedded(panels, names, phase="warm"):
                     for arm, sample in zip(names, slot, strict=True):
                         times[arm].append(sample[1])
     return [(label, f"{strict[arm]}/{total}", percentiles(times[arm]), None) for arm, label in names.items()]
+
+
+def first_medians(panels, names):
+    """Only place first and repeat medians together for identical trial/label slots."""
+
+    def qualified(arms):
+        return [all(s[0] == "completed" for s in slot) for slot in slots(arms, names)]
+
+    for suite, panel in panels.items():
+        calls = panel["calls"]
+        first, repeat = calls["first"], calls["warm"]
+        if names.keys() not in (first.keys(), repeat.keys()):
+            continue
+        if first.keys() != repeat.keys() or qualified(first) != qualified(repeat):
+            raise ValueError(f"Different first and repeat support for {suite}")
+    return [times[0] for _, _, times, _ in embedded(panels, names, "first")]
 
 
 def http(report, common):
@@ -85,7 +105,7 @@ def http(report, common):
 
 
 INK, GRAY, RULE = "#102D40", "#405667", "#CFDBE1"
-TEAL, BLUE = "#00665E", "#275D94"
+TEAL, BLUE, FIRST = "#00665E", "#275D94", "#93490D"
 
 
 def label(x, y, content, size=19, color=INK, weight=400, anchor="start"):
@@ -95,10 +115,16 @@ def label(x, y, content, size=19, color=INK, weight=400, anchor="start"):
     )
 
 
-def panel(y, name, rows, ticks):
+def diamond(x, y):
+    return f'<path d="M{x} {y - 6}l6 6-6 6-6-6Z" fill="#FAFCFD" stroke="{FIRST}" stroke-width="2.5"/>'
+
+
+def panel(y, name, rows, ticks, first=None):
     """Plot p50 to p99 on a logarithmic axis. Print all three quantiles."""
     server = rows[0][3] is not None
-    right = 637 if server else 682
+    if (first is None) != server or (first is not None and len(first) != len(rows)):
+        raise ValueError("Expected one first-call median per embedded row only")
+    right = 637 if server else 567
     xs = (732, 838, 942, 1040) if server else (794, 918, 1040)
 
     def x(t):
@@ -110,9 +136,12 @@ def panel(y, name, rows, ticks):
     y += 36
     out += [
         label(28, y, "Configuration", 17, GRAY, 600),
-        label(313, y, "Cases" if server else "Calls", 17, GRAY, 600, "end"),
+        label(313, y, "Eligible" if server else "Matched", 17, GRAY, 600, "end"),
     ]
-    for xx, title in zip(xs, ("p50", "p95", "p99", "QPS")):
+    titles = ("p50", "p95", "p99", "QPS") if server else ("Repeat p50", "Repeat p95", "Repeat p99")
+    if first is not None:
+        out.append(label(682, y, "First p50", 17, FIRST, 600, "end"))
+    for xx, title in zip(xs, titles, strict=True):
         out.append(label(xx, y, title, 17, GRAY, 600, "end"))
     end = y + 15 + 46 * len(rows)
     for t in ticks:
@@ -125,13 +154,17 @@ def panel(y, name, rows, ticks):
         c = TEAL if title.startswith("TripleLight") else BLUE
         cy = y + 36 + i * 46
         lo, hi = x(times[0]), x(times[2])
+        axis_y = cy if server else cy + 6
         out += [
             f'<path d="M28 {cy - 23}H1040" stroke="{RULE}"/>',
             label(28, cy + 7, title, 19, c, 600),
             label(313, cy + 7, verified, 19, INK, 400, "end"),
-            f'<path d="M{lo} {cy}H{hi}m0 -8v16" stroke="{c}" stroke-width="3"/>',
-            f'<circle cx="{lo}" cy="{cy}" r="6" fill="{c}"/>',
+            f'<path d="M{lo} {axis_y}H{hi}m0 -8v16" stroke="{c}" stroke-width="3"/>',
+            f'<circle cx="{lo}" cy="{axis_y}" r="6" fill="{c}"/>',
         ]
+        if first is not None:
+            out.append(diamond(x(first[i]), cy - 9))
+            out.append(label(682, cy + 7, f"{first[i]:,.3f}", 19, FIRST, 600, "end"))
         for j, ms in enumerate(times):
             out.append(label(xs[j], cy + 7, f"{ms:,.3f}", 19, INK, 400 if j else 700, "end"))
         if server:
@@ -140,25 +173,28 @@ def panel(y, name, rows, ticks):
     return out
 
 
-def legend(paired_axis):
+def legend(paired_axis, first):
     if paired_axis:
         return [label(1040, 41, "Peer / TripleLight · log scale", 18, GRAY, 600, "end")]
-    return [
+    items = [diamond(553, 34), label(568, 41, "First p50", 18, FIRST, 600)] if first else []
+    return items + [
         '<path d="M805 34H865m0 -8v16" stroke="#405667" stroke-width="3"/>',
         '<circle cx="805" cy="34" r="6" fill="#405667"/>',
-        label(791, 41, "p50", 18, GRAY, 600, "end"),
+        label(791, 41, "Repeat p50" if first else "p50", 18, GRAY, 600, "end"),
         label(876, 41, "p99", 18, GRAY, 600),
         label(1040, 41, "ms · log scale", 18, GRAY, 400, "end"),
     ]
 
 
-def figure(title, subtitle, parts, footnotes, height, paired_axis=False):
+def figure(title, subtitle, parts, footnotes, height, paired_axis=False, first=False):
     key = (
         "Points mark median ratios and lines span six blocks."
         if paired_axis
         else "Dots mark p50 and bars end at p99."
     )
-    return frame(title, subtitle, parts, footnotes, height, key, legend(paired_axis))
+    if first:
+        key = "Diamonds mark first p50. Repeat calls use dots at p50 and bars to p99."
+    return frame(title, subtitle, parts, footnotes, height, key, legend(paired_axis, first))
 
 
 def frame(title, subtitle, parts, footnotes, height, key, legend_items):
@@ -334,33 +370,36 @@ def charts():
         "embedded",
         figure(
             "Embedded query latency",
-            "Warm calls with matching answers across every configuration in each group. Lower times are better.",
+            "First call and one repeat per label and trial. Compare within each panel. File pages may already be cached.",
             [
                 panel(
                     139,
-                    "Generated   /   6 of 10 query labels · 5 distinct texts · 12 warm calls per configuration",
+                    "Generated   /   6 of 10 query labels · 5 distinct texts · 12 calls per phase and configuration",
                     embedded(panels, GENERATED),
                     [10, 100, 1000, 10000, 100000],
+                    first=first_medians(panels, GENERATED),
                 ),
                 panel(
                     476,
-                    "Python JSON   /   74 of 74 labels · 72 distinct texts · 148 warm calls per binding",
+                    "Python JSON   /   74 of 74 labels · 72 distinct texts · 148 calls per phase and binding",
                     embedded(panels, CAPTURED),
                     [0.1, 1, 10, 100, 1000, 10000, 100000],
+                    first=first_medians(panels, CAPTURED),
                 ),
             ],
             [
-                "Calls show strict matches across both phases. With 12 warm samples, p95 and p99 both equal the maximum.",
+                "Match counts span both phases. Times use only labels matched by every configuration in the panel.",
                 "The top group includes owned Rust terms, Python iteration and SQL translations. The lower group returns JSON.",
             ],
             713,
+            first=True,
         ),
     )
     yield (
         "http",
         figure(
-            "HTTP server latency",
-            "The same eight SELECT cases on six configurations. Lower times and higher service QPS are better.",
+            "HTTP latency after warmup",
+            "Each shared SELECT had one warmup and three timed POSTs on each of two server starts.",
             [
                 panel(
                     139,
@@ -370,7 +409,7 @@ def charts():
                 )
             ],
             [
-                "Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six.",
+                "Eligibility is per server. Times and QPS use only the eight shared SELECTs. No COUNT qualified on all six.",
                 "One client reads each response in full. QPS excludes QLever cache clearing. Here p99 equals the maximum.",
             ],
             557,
