@@ -1,0 +1,45 @@
+{
+  "format": "ordered-pages-words-01",
+  "panels": [
+    {
+      "admitted": true,
+      "assigned": 70400,
+      "comparison_losses": 25630,
+      "diagnostic_calls": 6400,
+      "panel": "random",
+      "query_failures": 0,
+      "timed_calls": 64000,
+      "timeouts": 0,
+      "unlaunched": 0,
+      "verified": 70400
+    },
+    {
+      "admitted": true,
+      "assigned": 35200,
+      "comparison_losses": 13553,
+      "diagnostic_calls": 3200,
+      "panel": "stress",
+      "query_failures": 0,
+      "timed_calls": 32000,
+      "timeouts": 0,
+      "unlaunched": 0,
+      "verified": 35200
+    },
+    {
+      "admitted": true,
+      "assigned": 35200,
+      "comparison_losses": 12067,
+      "diagnostic_calls": 3200,
+      "panel": "deep",
+      "query_failures": 0,
+      "timed_calls": 32000,
+      "timeouts": 0,
+      "unlaunched": 0,
+      "verified": 35200
+    }
+  ],
+  "same_boot": true,
+  "same_build": true,
+  "same_store": true,
+  "source_patch_sha256": "282595feff51ac6ee222da56dc5a129cec0b0af24156f4730c08b8ee4234af5a"
+}

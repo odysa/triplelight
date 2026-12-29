@@ -152,3 +152,22 @@ case for repeating a list of answers in the wrong order. The
 [driver](ordered-groups-04/driver/README.md) and
 [answer kit](ordered-groups-04/answers/README.md) cover both studies.
 The counting and visibility changes remain experimental patches.
+
+## Can an ordered page use the search result directly?
+
+A request for 32 rows can still reconstruct every matched endpoint pair
+before sorting. The [word transfer experiment](ordered-pages-words-01/README.md)
+passes each goal’s 128-bit set of matching roots directly to the page
+operator. Across three page selections, Rust and HTTP, and two sweeps,
+the equal-action estimate fell by 4.32% to 11.46% versus reconstructing
+the pairs on the same build. Individual requests and some tail measures
+got slower.
+
+Deferring the reorder of those bits is a separate choice. It lost four
+of twelve comparisons against eager reordering, including a 3.60% loss
+on repeated stress HTTP requests. The
+[protocol](ordered-pages-words-01/source/PROTOCOL.md) records the nine
+initial Apache Jena cancellations and the retries that completed all
+640 reference checks. The [replay](ordered-pages-words-01/METHOD.md)
+covers 128,000 timed calls and 12,800 diagnostics. Both changes remain
+experimental.
