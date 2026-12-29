@@ -946,7 +946,7 @@ jobs:
         working-directory: bench/results/merge-jena-01
         run: |
           sha256sum -c SHA256SUMS
-          bash verify.sh
+          PYTHON=python3 bash verify.sh
       - name: Check merge policy activation and retain refused filters across all three interfaces
         working-directory: bench/results/merge-request-01
         run: |
