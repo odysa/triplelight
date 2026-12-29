@@ -49,6 +49,19 @@ Each full pass attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB
 1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
 and 32 MiB. The primary V3 reference covers 1,249 queries.
 
+### Does less work mean lower latency?
+
+The [synthetic path series](../bench/results/path-union-series-01/README.md)
+tests several ways to find vertices that can return to themselves. On the
+larger graph, routing cut predicate seeks from 26,545 to 25,040. Total
+time increased in all eight comparisons with the unrouted search.
+
+A [separate study](../bench/results/path-union-peers-01/README.md)
+compares Oxigraph, stock TripleLight and two settings of the same adaptive
+build. All 4,224 timed answers matched. The [chart](../bench/results/path-union-peers-01/comparison.svg)
+separates HTTP from embedded Rust. Two earlier imports failed the graph
+check and contribute no timings.
+
 ### Which memory refusals became answers?
 
 A [separate positive path study](../bench/results/path-union-wd-01/README.md)

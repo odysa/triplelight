@@ -1,0 +1,326 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="1108" viewBox="0 0 1190 1108" role="img" aria-labelledby="t d">
+<title id="t">Do smaller search arrays make queries faster?</title>
+<desc id="d">Measured I and T search-array bytes and 88 native time ratios. With smaller arrays T was slower than I in 36 of 48 cells.</desc>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0" y="0" width="1190" height="1108" fill="#ffffff"/>
+<text x="28" y="50" font-size="31" fill="#132f40" font-weight="700" text-anchor="start">Do smaller search arrays make queries faster?</text>
+<text x="28" y="82" font-size="19" fill="#415b70" font-weight="400" text-anchor="start">I uses raw IDs. T compresses IDs and reuses the hierarchy for output. Ratios above one favor T.</text>
+<rect x="28" y="101" width="1130" height="1" fill="#b3c4cc"/>
+<text x="450" y="130" font-size="18" fill="#132f40" font-weight="700" text-anchor="middle">Search arrays in bytes</text>
+<text x="776" y="130" font-size="18" fill="#132f40" font-weight="700" text-anchor="middle">HTTP time  I / T</text>
+<text x="1030" y="130" font-size="18" fill="#132f40" font-weight="700" text-anchor="middle">Rust ID time  I / T</text>
+<text x="30" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="start">Query label</text>
+<text x="273" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="end">Candidates</text>
+<text x="387" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="end">I</text>
+<text x="491" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="end">T</text>
+<text x="607" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="end">Change</text>
+<text x="715" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="middle">First</text>
+<text x="837" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="middle">Repeat</text>
+<text x="969" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="middle">First</text>
+<text x="1091" y="161" font-size="16" fill="#415b70" font-weight="700" text-anchor="middle">Repeat</text>
+<rect x="28" y="175" width="1130" height="34" fill="#e3ecf0"/>
+<text x="39" y="198" font-size="17" fill="#132f40" font-weight="700" text-anchor="start">Small graph  /  835 triples</text>
+<text x="38" y="234" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">acyclic</text>
+<text x="273" y="234" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">30</text>
+<text x="387" y="234" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">848</text>
+<text x="491" y="234" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">648</text>
+<text x="607" y="234" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-23.6%</text>
+<rect x="656" y="213" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="234" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.992</text>
+<rect x="778" y="213" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="234" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.957</text>
+<rect x="910" y="213" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="234" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.030</text>
+<rect x="1032" y="213" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="234" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.930</text>
+<rect x="28" y="246" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="267" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">base</text>
+<text x="273" y="267" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="267" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="267" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">156</text>
+<text x="607" y="267" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+5.4%</text>
+<rect x="656" y="246" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="267" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.101</text>
+<rect x="778" y="246" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="267" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.025</text>
+<rect x="910" y="246" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="267" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.195</text>
+<rect x="1032" y="246" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="267" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.910</text>
+<text x="38" y="300" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">blank_mixed</text>
+<text x="273" y="300" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="300" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="300" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">180</text>
+<text x="607" y="300" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+21.6%</text>
+<rect x="656" y="279" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="300" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.148</text>
+<rect x="778" y="279" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="300" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.932</text>
+<rect x="910" y="279" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="300" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.889</text>
+<rect x="1032" y="279" width="117" height="31" fill="#d3efe7"/>
+<text x="1091" y="300" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.046</text>
+<rect x="28" y="312" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="333" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">dense</text>
+<text x="273" y="333" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">20</text>
+<text x="387" y="333" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">568</text>
+<text x="491" y="333" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">448</text>
+<text x="607" y="333" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-21.1%</text>
+<rect x="656" y="312" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="333" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.048</text>
+<rect x="778" y="312" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="333" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.022</text>
+<rect x="910" y="312" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="333" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.993</text>
+<rect x="1032" y="312" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="333" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.968</text>
+<text x="38" y="366" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">duplicate</text>
+<text x="273" y="366" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="366" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="366" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">156</text>
+<text x="607" y="366" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+5.4%</text>
+<rect x="656" y="345" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="366" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.187</text>
+<rect x="778" y="345" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="366" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.967</text>
+<rect x="910" y="345" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="366" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.929</text>
+<rect x="1032" y="345" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="366" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.964</text>
+<rect x="28" y="378" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="399" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">eight</text>
+<text x="273" y="399" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">8</text>
+<text x="387" y="399" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">232</text>
+<text x="491" y="399" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">208</text>
+<text x="607" y="399" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-10.3%</text>
+<rect x="656" y="378" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="399" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.197</text>
+<rect x="778" y="378" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="399" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.972</text>
+<rect x="910" y="378" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="399" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.045</text>
+<rect x="1032" y="378" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="399" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.974</text>
+<text x="38" y="432" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">mixed</text>
+<text x="273" y="432" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">192</text>
+<text x="387" y="432" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5,408</text>
+<text x="491" y="432" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">4,088</text>
+<text x="607" y="432" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-24.4%</text>
+<rect x="656" y="411" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="432" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.951</text>
+<rect x="778" y="411" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="432" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.924</text>
+<rect x="910" y="411" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="432" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.828</text>
+<rect x="1032" y="411" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="432" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.812</text>
+<rect x="28" y="444" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="465" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">mixed_reverse</text>
+<text x="273" y="465" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">192</text>
+<text x="387" y="465" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5,408</text>
+<text x="491" y="465" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">4,088</text>
+<text x="607" y="465" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-24.4%</text>
+<rect x="656" y="444" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="465" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.281</text>
+<rect x="778" y="444" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="465" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.925</text>
+<rect x="910" y="444" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="465" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.809</text>
+<rect x="1032" y="444" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="465" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.807</text>
+<text x="38" y="498" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">no_candidates</text>
+<text x="273" y="498" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">0</text>
+<text x="387" y="498" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">0</text>
+<text x="491" y="498" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">0</text>
+<text x="607" y="498" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">—</text>
+<rect x="656" y="477" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="498" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.154</text>
+<rect x="778" y="477" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="498" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.970</text>
+<rect x="910" y="477" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="498" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.962</text>
+<rect x="1032" y="477" width="117" height="31" fill="#d3efe7"/>
+<text x="1091" y="498" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.045</text>
+<rect x="28" y="510" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="531" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">skew</text>
+<text x="273" y="531" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">13</text>
+<text x="387" y="531" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">372</text>
+<text x="491" y="531" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">324</text>
+<text x="607" y="531" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-12.9%</text>
+<rect x="656" y="510" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="531" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.102</text>
+<rect x="778" y="510" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="531" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.942</text>
+<rect x="910" y="510" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="531" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.957</text>
+<rect x="1032" y="510" width="117" height="31" fill="#d3efe7"/>
+<text x="1091" y="531" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.101</text>
+<text x="38" y="564" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">swapped</text>
+<text x="273" y="564" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="564" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="564" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">156</text>
+<text x="607" y="564" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+5.4%</text>
+<rect x="656" y="543" width="117" height="31" fill="#d3efe7"/>
+<text x="715" y="564" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.109</text>
+<rect x="778" y="543" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="564" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.984</text>
+<rect x="910" y="543" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="564" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.073</text>
+<rect x="1032" y="543" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="564" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.910</text>
+<rect x="28" y="590" width="1130" height="34" fill="#e3ecf0"/>
+<text x="39" y="613" font-size="17" fill="#132f40" font-weight="700" text-anchor="start">Expanded graph  /  6,547 triples</text>
+<rect x="28" y="628" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="649" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">acyclic</text>
+<text x="273" y="649" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">240</text>
+<text x="387" y="649" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">6,760</text>
+<text x="491" y="649" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5,248</text>
+<text x="607" y="649" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-22.4%</text>
+<rect x="656" y="628" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="649" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.957</text>
+<rect x="778" y="628" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="649" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.076</text>
+<rect x="910" y="628" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="649" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.802</text>
+<rect x="1032" y="628" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="649" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.709</text>
+<text x="38" y="682" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">base</text>
+<text x="273" y="682" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="682" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="682" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">156</text>
+<text x="607" y="682" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+5.4%</text>
+<rect x="656" y="661" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="682" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.952</text>
+<rect x="778" y="661" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="682" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.008</text>
+<rect x="910" y="661" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="682" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.189</text>
+<rect x="1032" y="661" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="682" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.968</text>
+<rect x="28" y="694" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="715" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">blank_mixed</text>
+<text x="273" y="715" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="715" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="715" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">180</text>
+<text x="607" y="715" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+21.6%</text>
+<rect x="656" y="694" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="715" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.967</text>
+<rect x="778" y="694" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="715" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.932</text>
+<rect x="910" y="694" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="715" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.006</text>
+<rect x="1032" y="694" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="715" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.727</text>
+<text x="38" y="748" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">dense</text>
+<text x="273" y="748" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">160</text>
+<text x="387" y="748" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">4,512</text>
+<text x="491" y="748" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">3,544</text>
+<text x="607" y="748" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-21.5%</text>
+<rect x="656" y="727" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="748" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.932</text>
+<rect x="778" y="727" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="748" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.090</text>
+<rect x="910" y="727" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="748" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.958</text>
+<rect x="1032" y="727" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="748" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.872</text>
+<rect x="28" y="760" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="781" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">duplicate</text>
+<text x="273" y="781" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="781" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="781" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">156</text>
+<text x="607" y="781" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+5.4%</text>
+<rect x="656" y="760" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="781" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.959</text>
+<rect x="778" y="760" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="781" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.031</text>
+<rect x="910" y="760" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="781" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.069</text>
+<rect x="1032" y="760" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="781" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.897</text>
+<text x="38" y="814" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">eight</text>
+<text x="273" y="814" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">64</text>
+<text x="387" y="814" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">1,800</text>
+<text x="491" y="814" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">1,424</text>
+<text x="607" y="814" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-20.9%</text>
+<rect x="656" y="793" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="814" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.912</text>
+<rect x="778" y="793" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="814" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.034</text>
+<rect x="910" y="793" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="814" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.945</text>
+<rect x="1032" y="793" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="814" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.949</text>
+<rect x="28" y="826" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="847" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">mixed</text>
+<text x="273" y="847" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">1,536</text>
+<text x="387" y="847" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">43,208</text>
+<text x="491" y="847" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">32,928</text>
+<text x="607" y="847" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-23.8%</text>
+<rect x="656" y="826" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="847" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.890</text>
+<rect x="778" y="826" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="847" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.850</text>
+<rect x="910" y="826" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="847" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.797</text>
+<rect x="1032" y="826" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="847" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.728</text>
+<text x="38" y="880" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">mixed_reverse</text>
+<text x="273" y="880" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">1,536</text>
+<text x="387" y="880" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">43,208</text>
+<text x="491" y="880" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">32,928</text>
+<text x="607" y="880" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-23.8%</text>
+<rect x="656" y="859" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="880" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.928</text>
+<rect x="778" y="859" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="880" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.892</text>
+<rect x="910" y="859" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="880" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.816</text>
+<rect x="1032" y="859" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="880" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.763</text>
+<rect x="28" y="892" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="913" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">no_candidates</text>
+<text x="273" y="913" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">0</text>
+<text x="387" y="913" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">0</text>
+<text x="491" y="913" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">0</text>
+<text x="607" y="913" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">—</text>
+<rect x="656" y="892" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="913" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.936</text>
+<rect x="778" y="892" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="913" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.968</text>
+<rect x="910" y="892" width="117" height="31" fill="#d3efe7"/>
+<text x="969" y="913" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.050</text>
+<rect x="1032" y="892" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="913" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.880</text>
+<text x="38" y="946" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">skew</text>
+<text x="273" y="946" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">104</text>
+<text x="387" y="946" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">2,936</text>
+<text x="491" y="946" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">2,304</text>
+<text x="607" y="946" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">-21.5%</text>
+<rect x="656" y="925" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="946" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.926</text>
+<rect x="778" y="925" width="117" height="31" fill="#d3efe7"/>
+<text x="837" y="946" font-size="16" fill="#095947" font-weight="600" text-anchor="middle">1.016</text>
+<rect x="910" y="925" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="946" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.993</text>
+<rect x="1032" y="925" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="946" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.811</text>
+<rect x="28" y="958" width="608" height="31" fill="#f4f7f9"/>
+<text x="38" y="979" font-size="16" fill="#132f40" font-weight="600" text-anchor="start">swapped</text>
+<text x="273" y="979" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">5</text>
+<text x="387" y="979" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">148</text>
+<text x="491" y="979" font-size="16" fill="#132f40" font-weight="400" text-anchor="end">156</text>
+<text x="607" y="979" font-size="16" fill="#132f40" font-weight="600" text-anchor="end">+5.4%</text>
+<rect x="656" y="958" width="117" height="31" fill="#fae0cf"/>
+<text x="715" y="979" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.937</text>
+<rect x="778" y="958" width="117" height="31" fill="#fae0cf"/>
+<text x="837" y="979" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.971</text>
+<rect x="910" y="958" width="117" height="31" fill="#fae0cf"/>
+<text x="969" y="979" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.895</text>
+<rect x="1032" y="958" width="117" height="31" fill="#fae0cf"/>
+<text x="1091" y="979" font-size="16" fill="#843512" font-weight="600" text-anchor="middle">0.832</text>
+<text x="28" y="1030" font-size="19" fill="#132f40" font-weight="700" text-anchor="start">On the 12 graph and query pairs with smaller arrays, T ran slower in 36 of 48 comparisons.</text>
+<text x="28" y="1060" font-size="17" fill="#415b70" font-weight="400" text-anchor="start">Each time ratio summarizes 18 paired blocks. Array charges exclude output and process overhead.</text>
+<text x="28" y="1086" font-size="17" fill="#415b70" font-weight="400" text-anchor="start">Exploratory synthetic results. Background activity and uncontrolled caches limit interpretation.</text>
+</g>
+</svg>

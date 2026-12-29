@@ -1,0 +1,9 @@
+# Alternating-label positive cycles under strict IRI parsing
+
+The first registration triggered a RIOT warning. Preserve it in full, rerun all four profiles with one bijective namespace replacement, and retain the original seed, ordered requests, binaries and resources. This supersedes the first registration for this synthetic comparison. No timings are pooled.
+
+The primary estimand is total elapsed time over every timed question of the same block, API, pass and profile, using the registered native clock. Report contrasts as ratios of totals within blocks and the geometric mean across blocks. Retain worst cases and overhead. Four labels distinguish clean stock, same-binary sham, packed and compact. Success requires matching bags, the stock order for slices and the independent diagnostic checks. Times cannot be scored for an incomplete ordinary profile. Never count a memory refusal as a correct answer. No pressure timing claims.
+
+The small profile uses three balanced four-block cycles at scale one. The expanded profile uses three such cycles at scale eight, keeping the small fixed examples. The remaining two profiles are a high-limit correctness control followed by a low-limit diagnostic with the same 32,768 candidates. Keep the two scales separate. Use an independent Jena check before promotion, separate from timing and the source order check for unsorted slices.
+
+Run once each in this order on the same boot. No Rust builds or other scheduled local measurements. A startup failure belongs to its registered profile. Keep every prefix. A corrected infrastructure attempt requires a new registration. The synthetic microbenchmarks can diagnose mechanics, but have no deployment threshold. Independent Linux work uses another host. Never pool HTTP and embedded Rust or the first and repeat passes. The process start is fresh, the OS file cache is uncontrolled. Limits and versions are bound in the four plans, build log and kit.

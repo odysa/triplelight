@@ -1,0 +1,13 @@
+profile	api	arm	panel_cases	candidates	binary_candidates	singleton	directed	edge_saved	unsaved
+small	http	R	11	475	467	197	208	197	11
+small	http	V	11	475	467	375	302	272	30
+small	ids	R	11	475	467	197	208	197	11
+small	ids	V	11	475	467	375	302	272	30
+expanded	http	R	11	3660	3596	1513	1593	1505	88
+expanded	http	V	11	3660	3596	2916	2335	2113	222
+expanded	ids	R	11	3660	3596	1513	1593	1505	88
+expanded	ids	V	11	3660	3596	2916	2335	2113	222
+adversary	http	R	8	2064	2064	1034	1675	1546	129
+adversary	http	V	8	2064	2064	1548	2504	2190	314
+adversary	ids	R	8	2064	2064	1034	1675	1546	129
+adversary	ids	V	8	2064	2064	1548	2504	2190	314

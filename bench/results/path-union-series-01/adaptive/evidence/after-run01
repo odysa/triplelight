@@ -1,0 +1,13 @@
+Tue Dec 29 11:09:09 UTC 2026
+ 6:09  up 62 days,  8:55, 1 user, load averages: 4.94 7.91 7.99
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                     4769.
+Pages active:                                1085746.
+Pages inactive:                              1083150.
+Pages speculative:                               377.
+Pages throttled:                                   0.
+Pages wired down:                             344797.
+Pages purgeable:                                  12.
+100.0 fseventsd
+ 73.9 WindowServer
+27 busiest cumulative per-core percentages: 236.1

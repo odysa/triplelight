@@ -1,0 +1,345 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 966" role="img" aria-labelledby="title desc">
+<title id="title">Service time for eleven positive-return queries</title>
+<desc id="desc">Two panels compare four configurations over HTTP and owned Rust. The adaptive patch had the lowest geometric mean time across all eight combinations of graph, API and pass. The overview table gives exact displayed values and ranges.</desc>
+<rect width="1320" height="966" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#152c43">
+<text x="22" y="39" text-anchor="start" font-size="30" font-weight="700" fill="#152c43">Time per eleven-query block</text>
+<text x="22" y="68" text-anchor="start" font-size="18" font-weight="400" fill="#40586b">Geometric means of 12 matched blocks. Lines span the observed minimum and maximum. Lower times are faster.</text>
+<g transform="translate(29.00 101)" fill="#a54700">
+<circle r="5"/>
+</g>
+<text x="45" y="107" text-anchor="start" font-size="18" font-weight="700" fill="#a54700">O   Oxigraph</text>
+<g transform="translate(271.00 101)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<text x="287" y="107" text-anchor="start" font-size="18" font-weight="700" fill="#455877">S   TripleLight stock</text>
+<g transform="translate(571.00 101)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<text x="587" y="107" text-anchor="start" font-size="18" font-weight="700" fill="#315dbd">U   Patch unset</text>
+<g transform="translate(816.00 101)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="832" y="107" text-anchor="start" font-size="18" font-weight="700" fill="#007463">A   Patch adaptive</text>
+<rect x="16" y="132" width="1288" height="37" fill="#183850"/>
+<text x="27" y="157" text-anchor="start" font-size="19" font-weight="700" fill="white">HTTP   /   Loopback POST through response close</text>
+<text x="775" y="157" text-anchor="start" font-size="17" font-weight="700" fill="white">Geometric mean (ms)</text>
+<text x="1131" y="157" text-anchor="start" font-size="17" font-weight="700" fill="white">Time ratios</text>
+<text x="26" y="197" text-anchor="start" font-size="15" font-weight="700" fill="#40586b">Triples / pass</text>
+<text x="194.0" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">0.2</text>
+<text x="263.51" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">0.5</text>
+<text x="316.09" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">1</text>
+<text x="368.67" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">2</text>
+<text x="438.17" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">5</text>
+<text x="490.75" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">10</text>
+<text x="543.33" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">20</text>
+<text x="612.84" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">50</text>
+<text x="665.42" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">100</text>
+<text x="718.0" y="197" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">200</text>
+<text x="812" y="197" text-anchor="end" font-size="16" font-weight="700" fill="#a54700">O</text>
+<text x="902" y="197" text-anchor="end" font-size="16" font-weight="700" fill="#455877">S</text>
+<text x="992" y="197" text-anchor="end" font-size="16" font-weight="700" fill="#315dbd">U</text>
+<text x="1082" y="197" text-anchor="end" font-size="16" font-weight="700" fill="#007463">A</text>
+<text x="1193" y="197" text-anchor="end" font-size="16" font-weight="700" fill="#40586b">O/A</text>
+<text x="1295" y="197" text-anchor="end" font-size="16" font-weight="700" fill="#40586b">U/A</text>
+<rect x="16" y="207" width="1288" height="71" fill="#f1f6fa"/>
+<text x="26" y="248" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">835</text>
+<text x="93" y="248" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">first</text>
+<path d="M194.00 207 v71" stroke="#d2dee7"/>
+<path d="M263.51 207 v71" stroke="#d2dee7"/>
+<path d="M316.09 207 v71" stroke="#d2dee7"/>
+<path d="M368.67 207 v71" stroke="#d2dee7"/>
+<path d="M438.17 207 v71" stroke="#d2dee7"/>
+<path d="M490.75 207 v71" stroke="#d2dee7"/>
+<path d="M543.33 207 v71" stroke="#d2dee7"/>
+<path d="M612.84 207 v71" stroke="#d2dee7"/>
+<path d="M665.42 207 v71" stroke="#d2dee7"/>
+<path d="M718.00 207 v71" stroke="#d2dee7"/>
+<path d="M566.94 221 H574.37" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(569.75 221)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M448.31 235 H475.78" stroke="#455877" stroke-width="3"/>
+<g transform="translate(461.36 235)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M447.97 249 H491.51" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(462.93 249)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M392.11 263 H454.03" stroke="#007463" stroke-width="3"/>
+<g transform="translate(432.73 263)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="248" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">28.333</text>
+<text x="902" y="248" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">6.788</text>
+<text x="992" y="248" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">6.929</text>
+<text x="1082" y="248" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">4.654</text>
+<text x="1193" y="248" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">6.088</text>
+<text x="1295" y="248" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">1.489</text>
+<text x="26" y="319" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">835</text>
+<text x="93" y="319" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">repeat</text>
+<path d="M194.00 278 v71" stroke="#d2dee7"/>
+<path d="M263.51 278 v71" stroke="#d2dee7"/>
+<path d="M316.09 278 v71" stroke="#d2dee7"/>
+<path d="M368.67 278 v71" stroke="#d2dee7"/>
+<path d="M438.17 278 v71" stroke="#d2dee7"/>
+<path d="M490.75 278 v71" stroke="#d2dee7"/>
+<path d="M543.33 278 v71" stroke="#d2dee7"/>
+<path d="M612.84 278 v71" stroke="#d2dee7"/>
+<path d="M665.42 278 v71" stroke="#d2dee7"/>
+<path d="M718.00 278 v71" stroke="#d2dee7"/>
+<path d="M561.70 292 H570.86" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(566.08 292)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M440.48 306 H470.96" stroke="#455877" stroke-width="3"/>
+<g transform="translate(452.67 306)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M436.66 320 H454.78" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(445.20 320)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M400.71 334 H436.81" stroke="#007463" stroke-width="3"/>
+<g transform="translate(423.86 334)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="319" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">26.992</text>
+<text x="902" y="319" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">6.053</text>
+<text x="992" y="319" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">5.485</text>
+<text x="1082" y="319" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">4.140</text>
+<text x="1193" y="319" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">6.520</text>
+<text x="1295" y="319" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">1.325</text>
+<rect x="16" y="349" width="1288" height="71" fill="#f1f6fa"/>
+<text x="26" y="390" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">6,547</text>
+<text x="93" y="390" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">first</text>
+<path d="M194.00 349 v71" stroke="#d2dee7"/>
+<path d="M263.51 349 v71" stroke="#d2dee7"/>
+<path d="M316.09 349 v71" stroke="#d2dee7"/>
+<path d="M368.67 349 v71" stroke="#d2dee7"/>
+<path d="M438.17 349 v71" stroke="#d2dee7"/>
+<path d="M490.75 349 v71" stroke="#d2dee7"/>
+<path d="M543.33 349 v71" stroke="#d2dee7"/>
+<path d="M612.84 349 v71" stroke="#d2dee7"/>
+<path d="M665.42 349 v71" stroke="#d2dee7"/>
+<path d="M718.00 349 v71" stroke="#d2dee7"/>
+<path d="M710.24 363 H711.77" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(711.17 363)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M535.40 377 H548.45" stroke="#455877" stroke-width="3"/>
+<g transform="translate(539.10 377)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M535.62 391 H544.32" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(539.81 391)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M447.52 405 H490.34" stroke="#007463" stroke-width="3"/>
+<g transform="translate(462.36 405)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="390" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">182.790</text>
+<text x="902" y="390" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">18.914</text>
+<text x="992" y="390" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">19.093</text>
+<text x="1082" y="390" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">6.878</text>
+<text x="1193" y="390" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">26.576</text>
+<text x="1295" y="390" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">2.776</text>
+<text x="26" y="461" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">6,547</text>
+<text x="93" y="461" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">repeat</text>
+<path d="M194.00 420 v71" stroke="#d2dee7"/>
+<path d="M263.51 420 v71" stroke="#d2dee7"/>
+<path d="M316.09 420 v71" stroke="#d2dee7"/>
+<path d="M368.67 420 v71" stroke="#d2dee7"/>
+<path d="M438.17 420 v71" stroke="#d2dee7"/>
+<path d="M490.75 420 v71" stroke="#d2dee7"/>
+<path d="M543.33 420 v71" stroke="#d2dee7"/>
+<path d="M612.84 420 v71" stroke="#d2dee7"/>
+<path d="M665.42 420 v71" stroke="#d2dee7"/>
+<path d="M718.00 420 v71" stroke="#d2dee7"/>
+<path d="M708.46 434 H711.99" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(710.30 434)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M527.94 448 H548.57" stroke="#455877" stroke-width="3"/>
+<g transform="translate(534.85 448)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M526.92 462 H538.95" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(531.43 462)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M431.63 476 H457.80" stroke="#007463" stroke-width="3"/>
+<g transform="translate(442.50 476)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="461" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">180.690</text>
+<text x="902" y="461" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">17.884</text>
+<text x="992" y="461" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">17.095</text>
+<text x="1082" y="461" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">5.293</text>
+<text x="1193" y="461" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">34.137</text>
+<text x="1295" y="461" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">3.230</text>
+<rect x="16" y="513" width="1288" height="37" fill="#183850"/>
+<text x="27" y="538" text-anchor="start" font-size="19" font-weight="700" fill="white">Embedded Rust   /   Query through owned collection</text>
+<text x="775" y="538" text-anchor="start" font-size="17" font-weight="700" fill="white">Geometric mean (ms)</text>
+<text x="1131" y="538" text-anchor="start" font-size="17" font-weight="700" fill="white">Time ratios</text>
+<text x="26" y="578" text-anchor="start" font-size="15" font-weight="700" fill="#40586b">Triples / pass</text>
+<text x="194.0" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">0.2</text>
+<text x="263.51" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">0.5</text>
+<text x="316.09" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">1</text>
+<text x="368.67" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">2</text>
+<text x="438.17" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">5</text>
+<text x="490.75" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">10</text>
+<text x="543.33" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">20</text>
+<text x="612.84" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">50</text>
+<text x="665.42" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">100</text>
+<text x="718.0" y="578" text-anchor="middle" font-size="15" font-weight="400" fill="#40586b">200</text>
+<text x="812" y="578" text-anchor="end" font-size="16" font-weight="700" fill="#a54700">O</text>
+<text x="902" y="578" text-anchor="end" font-size="16" font-weight="700" fill="#455877">S</text>
+<text x="992" y="578" text-anchor="end" font-size="16" font-weight="700" fill="#315dbd">U</text>
+<text x="1082" y="578" text-anchor="end" font-size="16" font-weight="700" fill="#007463">A</text>
+<text x="1193" y="578" text-anchor="end" font-size="16" font-weight="700" fill="#40586b">O/A</text>
+<text x="1295" y="578" text-anchor="end" font-size="16" font-weight="700" fill="#40586b">U/A</text>
+<rect x="16" y="588" width="1288" height="71" fill="#f1f6fa"/>
+<text x="26" y="629" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">835</text>
+<text x="93" y="629" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">first</text>
+<path d="M194.00 588 v71" stroke="#d2dee7"/>
+<path d="M263.51 588 v71" stroke="#d2dee7"/>
+<path d="M316.09 588 v71" stroke="#d2dee7"/>
+<path d="M368.67 588 v71" stroke="#d2dee7"/>
+<path d="M438.17 588 v71" stroke="#d2dee7"/>
+<path d="M490.75 588 v71" stroke="#d2dee7"/>
+<path d="M543.33 588 v71" stroke="#d2dee7"/>
+<path d="M612.84 588 v71" stroke="#d2dee7"/>
+<path d="M665.42 588 v71" stroke="#d2dee7"/>
+<path d="M718.00 588 v71" stroke="#d2dee7"/>
+<path d="M544.76 602 H549.94" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(547.38 602)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M365.89 616 H379.39" stroke="#455877" stroke-width="3"/>
+<g transform="translate(372.40 616)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M366.55 630 H379.35" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(372.97 630)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M249.67 644 H274.53" stroke="#007463" stroke-width="3"/>
+<g transform="translate(261.76 644)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="629" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">21.096</text>
+<text x="902" y="629" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">2.101</text>
+<text x="992" y="629" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">2.117</text>
+<text x="1082" y="629" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">0.489</text>
+<text x="1193" y="629" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">43.176</text>
+<text x="1295" y="629" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">4.332</text>
+<text x="26" y="700" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">835</text>
+<text x="93" y="700" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">repeat</text>
+<path d="M194.00 659 v71" stroke="#d2dee7"/>
+<path d="M263.51 659 v71" stroke="#d2dee7"/>
+<path d="M316.09 659 v71" stroke="#d2dee7"/>
+<path d="M368.67 659 v71" stroke="#d2dee7"/>
+<path d="M438.17 659 v71" stroke="#d2dee7"/>
+<path d="M490.75 659 v71" stroke="#d2dee7"/>
+<path d="M543.33 659 v71" stroke="#d2dee7"/>
+<path d="M612.84 659 v71" stroke="#d2dee7"/>
+<path d="M665.42 659 v71" stroke="#d2dee7"/>
+<path d="M718.00 659 v71" stroke="#d2dee7"/>
+<path d="M541.07 673 H545.61" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(543.03 673)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M355.28 687 H364.36" stroke="#455877" stroke-width="3"/>
+<g transform="translate(358.85 687)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M350.11 701 H362.78" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(359.41 701)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M204.42 715 H217.07" stroke="#007463" stroke-width="3"/>
+<g transform="translate(209.26 715)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="700" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">19.921</text>
+<text x="902" y="700" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">1.757</text>
+<text x="992" y="700" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">1.770</text>
+<text x="1082" y="700" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">0.245</text>
+<text x="1193" y="700" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">81.457</text>
+<text x="1295" y="700" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">7.238</text>
+<rect x="16" y="730" width="1288" height="71" fill="#f1f6fa"/>
+<text x="26" y="771" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">6,547</text>
+<text x="93" y="771" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">first</text>
+<path d="M194.00 730 v71" stroke="#d2dee7"/>
+<path d="M263.51 730 v71" stroke="#d2dee7"/>
+<path d="M316.09 730 v71" stroke="#d2dee7"/>
+<path d="M368.67 730 v71" stroke="#d2dee7"/>
+<path d="M438.17 730 v71" stroke="#d2dee7"/>
+<path d="M490.75 730 v71" stroke="#d2dee7"/>
+<path d="M543.33 730 v71" stroke="#d2dee7"/>
+<path d="M612.84 730 v71" stroke="#d2dee7"/>
+<path d="M665.42 730 v71" stroke="#d2dee7"/>
+<path d="M718.00 730 v71" stroke="#d2dee7"/>
+<path d="M701.61 744 H705.33" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(703.79 744)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M507.46 758 H515.39" stroke="#455877" stroke-width="3"/>
+<g transform="translate(510.93 758)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M506.10 772 H517.86" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(511.17 772)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M342.39 786 H415.51" stroke="#007463" stroke-width="3"/>
+<g transform="translate(355.25 786)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="771" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">165.840</text>
+<text x="902" y="771" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">13.047</text>
+<text x="992" y="771" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">13.089</text>
+<text x="1082" y="771" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">1.676</text>
+<text x="1193" y="771" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">98.958</text>
+<text x="1295" y="771" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">7.810</text>
+<text x="26" y="842" text-anchor="start" font-size="18" font-weight="700" fill="#152c43">6,547</text>
+<text x="93" y="842" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">repeat</text>
+<path d="M194.00 801 v71" stroke="#d2dee7"/>
+<path d="M263.51 801 v71" stroke="#d2dee7"/>
+<path d="M316.09 801 v71" stroke="#d2dee7"/>
+<path d="M368.67 801 v71" stroke="#d2dee7"/>
+<path d="M438.17 801 v71" stroke="#d2dee7"/>
+<path d="M490.75 801 v71" stroke="#d2dee7"/>
+<path d="M543.33 801 v71" stroke="#d2dee7"/>
+<path d="M612.84 801 v71" stroke="#d2dee7"/>
+<path d="M665.42 801 v71" stroke="#d2dee7"/>
+<path d="M718.00 801 v71" stroke="#d2dee7"/>
+<path d="M699.91 815 H704.19" stroke="#a54700" stroke-width="3"/>
+<g transform="translate(702.09 815)" fill="#a54700">
+<circle r="5"/>
+</g>
+<path d="M501.29 829 H505.39" stroke="#455877" stroke-width="3"/>
+<g transform="translate(502.89 829)" fill="#455877">
+<rect x="-5" y="-5" width="10" height="10"/>
+</g>
+<path d="M499.09 843 H508.32" stroke="#315dbd" stroke-width="3"/>
+<g transform="translate(501.92 843)" fill="#315dbd">
+<path d="M0 -6 L6 5 H-6 Z"/>
+</g>
+<path d="M313.96 857 H335.60" stroke="#007463" stroke-width="3"/>
+<g transform="translate(321.72 857)" fill="#007463">
+<path d="M0 -6 L6 0 L0 6 L-6 0 Z"/>
+</g>
+<text x="812" y="842" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">162.150</text>
+<text x="902" y="842" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">11.735</text>
+<text x="992" y="842" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">11.586</text>
+<text x="1082" y="842" text-anchor="end" font-size="18" font-weight="400" fill="#152c43">1.077</text>
+<text x="1193" y="842" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">150.548</text>
+<text x="1295" y="842" text-anchor="end" font-size="18" font-weight="700" fill="#152c43">10.757</text>
+<text x="22" y="905" text-anchor="start" font-size="17" font-weight="700" fill="#152c43">Log scale in milliseconds. Ratios above 1 favor adaptive. Compare within a row. Repeat uses the same worker.</text>
+<text x="22" y="937" text-anchor="start" font-size="17" font-weight="400" fill="#40586b">All 4,224 timed answers matched the ARQ references. Six of 88 per-label U/A ratios fell below 1, all over HTTP.</text>
+</g>
+</svg>

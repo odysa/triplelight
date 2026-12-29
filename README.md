@@ -256,6 +256,13 @@ Eleven of 12 comparisons qualified across three graphs, giving 1,176 timed reque
 QLever differed on 13 of 20 BSBM labels, so the [paired chart](docs/site/assets/comparison-paired.svg)
 omits that ratio.
 
+The [return-path comparison](bench/results/path-union-peers-01/README.md)
+covers eleven queries on two small synthetic graphs. Its [HTTP and embedded
+Rust chart](bench/results/path-union-peers-01/comparison.svg) separates
+Oxigraph, stock TripleLight and the same patched engine with adaptive search
+off and on. Adaptive search reduced total time in all eight settings. Six
+of 88 individual comparisons got slower, all over HTTP.
+
 See the earlier [embedded](docs/site/assets/history-embedded.svg) and [HTTP](docs/site/assets/history-http.svg)
 charts for Python, Node.js, Java, RDFS, SHACL and analytical workloads.
 The [study notes](docs/competitors.md#earlier-comparisons-and-untimed-checks) explain where

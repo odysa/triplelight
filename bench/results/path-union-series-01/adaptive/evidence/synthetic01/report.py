@@ -1,0 +1,307 @@
+"""Offline check of every assigned observation, with explicit unattempted and invalid cells."""
+
+from collections import Counter
+import argparse
+from math import ceil
+from pathlib import Path
+from statistics import geometric_mean
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import protocol as p
+from accounting import search, interpretation
+from itertools import combinations
+from suite import wire, digest, require
+
+
+def one(path):
+    return p.read(path.read_bytes())
+
+
+def integer(t):
+    return type(t) is int and t > 0
+
+
+def response(out, line):
+    h = line["body"]
+    if h is None:
+        return None
+    require(type(h) is str and len(h) == 64 and all(x in "0123456789abcdef" for x in h), "body key")
+    path = out / "bodies" / h
+    require(path.stat().st_size <= p.BYTES, "body limit")
+    data = path.read_bytes()
+    require(digest(data) == h, "body changed")
+    return data
+
+
+def replay(out, start, plan, job, cases, clock, attempts):
+    """Audit one session. Missing receipts keep prefix attempts visible and invalidate all timing."""
+    d = out / job["name"]
+    original = Path(start["output"])
+    jobpin = start["pin"]
+    if not (d / "launch.json").exists():
+        require(
+            not (d / "samples.jsonl").exists() and not (d / "receipt.json").exists(), "orphaned session"
+        )
+        return None, clock
+    launch = one(d / "launch.json")
+    require(launch["pin"] == jobpin and wire(launch["job"]) == wire(job), "wrong job")
+    require(launch["argv"] == p.launch(plan, job, original, launch["port"]), "argv changed")
+    require(launch["env"] == p.environment(plan, original / job["name"] / "scratch", job), "env changed")
+    require(integer(launch["enter_ns"]) and launch["enter_ns"] > clock, "overlap")
+    clock = launch["enter_ns"]
+    raw = (d / "samples.jsonl").read_bytes() if (d / "samples.jsonl").exists() else b""
+    log = (d / "stderr").read_bytes() if (d / "stderr").exists() else b""
+    lines = raw.splitlines(keepends=True)
+    receipt = d / "receipt.json"
+    if not receipt.exists():
+        attempts[job["name"]] = [dict(missing_receipt=True) for line in lines]
+        return None, clock
+    end = one(receipt)
+    require(end["log_sha"] == digest(log) and end["samples_sha"] == digest(raw), "log changed")
+    require(len(lines) == end["attempted"], "attempt count")
+    cursor = end.get("initial_stderr", 0)
+    prefix = log[:cursor]
+    require(type(cursor) is int and 0 <= cursor <= len(log), "stderr prefix")
+    if lines:
+        require(integer(end["ready_ns"]) and end["ready_ns"] > clock, "readiness")
+        clock = end["ready_ns"]
+    calls = list(p.calls(job))
+    require(len(lines) <= len(calls), "extra attempt")
+    rows = []
+    for rawline, (phase, q) in zip(lines, calls):
+        line = p.read(rawline)
+        require((line["phase"], line["case"]) == (phase, q), "order changed")
+        begin, stop = line["start_ns"], line["end_ns"]
+        require(integer(begin) and integer(stop) and clock < begin < stop, "invalid clock")
+        clock = stop
+        pos = line["stderr_end"]
+        require(type(pos) is int and cursor <= pos <= len(log), "stderr offset")
+        rec = line["record"]
+        score = p.judge(
+            job, cases[q], rec, response(out, line), log[cursor:pos], plan["config"]["memory_mib"]
+        )
+        require(wire(score) == wire(line["score"]), "verdict changed")
+        if rec["status"] == "ok":
+            native = rec[job["api"] + "_ns"]
+            require(integer(native) and native <= stop - begin and not rec.get("aborted"), "native clock")
+        else:
+            native = None
+        rows.append(
+            dict(case=q, phase=phase, status=rec["status"], native=native, wall=stop - begin, **score)
+        )
+        cursor = pos
+    attempts[job["name"]] = rows
+    expected = -15 if job["api"] == "http" else 0
+    if end["safe"]:
+        require(
+            len(rows) == len(calls)
+            and end["rc"] == expected
+            and end["forced"] is False
+            and integer(end["peak_rss_bytes"])
+            and integer(end["pid"])
+            and "error" not in end
+            and b"DIAGONAL342" not in prefix + log[cursor:],
+            "unclean session",
+        )
+    require(end["admissible"] is (end["safe"] and all(x["admissible"] for x in rows)), "admission changed")
+    require(integer(end["leave_ns"]) and end["leave_ns"] > clock, "exit clock")
+    return end, end["leave_ns"]
+
+
+def distribution(ns):
+    if not ns:
+        return None
+    ordered = sorted(ns)
+    return dict(
+        count=len(ns),
+        sum_ns=sum(ns),
+        serial_qps=len(ns) * 1e9 / sum(ns),
+        **{f"p{k}_ns": ordered[ceil(k * len(ns) / 100) - 1] for k in (50, 95, 99)},
+    )
+
+
+def estimate(data, blocks, names, permit):
+    per_arm = {}
+    needed = len(blocks) * len(names)
+    complete = True
+    for arm in p.ARMS:
+        rows = [data.get((block, arm, q)) for block in blocks for q in names]
+        valid = [r for r in rows if r and r.get("correct")]
+        counts = Counter("blocked" if row is None else row.get("verdict", "unverified") for row in rows)
+        per_arm[arm] = dict(assigned=needed, correct=len(valid), verdicts=counts)
+        complete &= len(valid) == needed
+    result = dict(by_arm=per_arm)
+    if not (permit and complete and needed):
+        return result
+    result["clocks"] = {}
+    for axis in ("native", "wall"):
+        services = {}
+        totals = {}
+        for arm in p.ARMS:
+
+            def sample(b, q):
+                return data[b, arm, q][axis]
+
+            services[arm] = distribution([sample(b, q) for b in blocks for q in names])
+            totals[arm] = [sum(sample(b, q) for q in names) for b in blocks]
+        ratios = {}
+        for a, b in combinations(p.ARMS, 2):
+            quotient = [x / y for x, y in zip(totals[a], totals[b], strict=True)]
+            ratios[a + "_over_" + b] = dict(per_block=quotient, gm=geometric_mean(quotient))
+        result["clocks"][axis] = dict(latency=services, block_totals_ns=totals, ratio=ratios)
+    return result
+
+
+def summarize(plan, cases, attempts, receipts, valid):
+    coverage = Counter(assigned=plan["assigned"], attempted=0, blocked=0, correct=0, unverified=0)
+    events = []
+    failures = []
+    matrix = {(api, phase): {} for api in p.APIS for phase in ("first", "repeat")}
+    rss = {f"{api}_{arm}": [] for api in p.APIS for arm in p.ARMS}
+    for job in plan["schedule"]:
+        name = job["name"]
+        end = receipts.get(name)
+        rows = attempts.get(name, [])
+        api, arm, block = job["api"], job["arm"], job["block"]
+        all_calls = list(p.calls(job))
+        require(len(rows) <= len(all_calls), "spurious extra attempts")
+        if block and end and end["safe"]:
+            rss[api + "_" + arm].append(end["peak_rss_bytes"])
+        for i, (phase, q) in enumerate(all_calls):
+            where = dict(job=name, api=api, arm=arm, phase=phase, case=q)
+            if i >= len(rows):
+                coverage["blocked"] += 1
+                failures.append(dict(**where, reason="blocked"))
+                continue
+            coverage["attempted"] += 1
+            r = rows[i]
+            if r.get("missing_receipt"):
+                coverage["unverified"] += 1
+                failures.append(dict(**where, reason="missing_receipt"))
+            else:
+                if r["correct"]:
+                    coverage["correct"] += 1
+                else:
+                    failures.append(dict(**where, reason=r["verdict"], trace_error=r.get("trace_error")))
+                if not block:
+                    events.append(
+                        dict(
+                            **where,
+                            status=r["status"],
+                            verdict=r["verdict"],
+                            event=r.get("event"),
+                            payload=search(r.get("event")),
+                            interpretation=interpretation(r.get("event")),
+                        )
+                    )
+            if block:
+                matrix[api, phase][block, arm, q] = r
+    coverage["failed"] = coverage["attempted"] - coverage["correct"] - coverage["unverified"]
+    require(coverage["attempted"] + coverage["blocked"] == coverage["assigned"], "coverage drift")
+    blocks = list(range(1, len(p.LATIN) * plan["config"]["cycles"] + 1))
+    names = sorted(k for k, v in cases.items() if v["group"])
+    errors = p.compare_markers(events)
+    permit = (
+        valid
+        and not errors
+        and not (plan["config"]["pressure"] or plan["config"]["boundary_depth"])
+        and coverage["correct"] == coverage["assigned"]
+    )
+    results = {}
+    if blocks:
+        for (api, phase), data in matrix.items():
+            all_rows = estimate(data, blocks, names, permit)
+            per_case = {q: estimate(data, blocks, [q], permit) for q in names}
+            panel = dict(native=api + "_ns", overall=all_rows, cases=per_case)
+            if permit:
+                worst = {}
+                for name in all_rows["clocks"]["native"]["ratio"]:
+                    values = [(v["clocks"]["native"]["ratio"][name]["gm"], q) for q, v in per_case.items()]
+                    low, q = min(values)
+                    worst[name] = dict(case=q, gm=low, slower_cases=sum(g < 1 for g, _ in values))
+                panel["worst_native"] = worst
+            results[api + "_" + phase] = panel
+    return dict(
+        coverage=coverage,
+        comparison_errors=errors,
+        failures=failures,
+        diagnostic=events,
+        timing=results,
+        worker_rss_bytes=rss,
+        timing_evidence=bool(permit and blocks),
+    )
+
+
+def audit(folder, pin, out):
+    plan, cases = p.load(folder, pin)
+    start = one(out / "start.json")
+    require(start["pin"] == pin, "wrong experiment")
+    original = Path(start["output"])
+    final = one(out / "final.json") if (out / "final.json").exists() else None
+    attempts = {}
+    receipts = {}
+    clock = 0
+    tail = False
+    for job in plan["schedule"]:
+        receipt, clock = replay(out, start, plan, job, cases, clock, attempts)
+        if receipt is not None:
+            require(not tail, "job after missing receipt")
+            receipts[job["name"]] = receipt
+        else:
+            tail = True
+    valid = False
+    if final:
+        require(final["pin"] == pin and final["assigned"] == plan["assigned"], "final pin or assignment")
+        if final.get("rechecked"):
+            for step in ("build", "verify"):
+                require(
+                    one(out / (step + ".launch"))
+                    == dict(
+                        env=p.environment(plan, original / "scratch"),
+                        argv=p.setup(plan, Path(start["plan"]) / "graph.nt", original, step),
+                    )
+                    and one(out / (step + ".json")) == {"rc": 0},
+                    "setup not verified",
+                )
+            require(one(out / "snapshot.json") == one(out / "snapshot-after.json") != {}, "snapshot drift")
+            require(
+                final["closed"] == len(receipts) and final["attempted"] == sum(map(len, attempts.values())),
+                "final count",
+            )
+            require(
+                final["admissible"]
+                is (not final["comparison_errors"] and all(x["admissible"] for x in receipts.values())),
+                "final verdict",
+            )
+            require(
+                {k: v for k, v in start["host"].items() if k != "utc"}
+                == {k: v for k, v in final["host"].items() if k != "utc"},
+                "host drift",
+            )
+            valid = not tail and final["admissible"] and "error" not in final
+    replayed = summarize(plan, cases, attempts, receipts, valid)
+    if final and final.get("rechecked"):
+        require(final["comparison_errors"] == replayed["comparison_errors"], "probe comparison drift")
+    return dict(
+        pin=pin,
+        valid=valid and not replayed["comparison_errors"],
+        closed=len(receipts),
+        unsafe=[k for k, v in receipts.items() if not v["safe"]],
+        **replayed,
+    )
+
+
+def main():
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--plan", type=Path, required=True)
+    cli.add_argument("--pin", required=True)
+    cli.add_argument("--output", type=Path, required=True)
+    a = cli.parse_args()
+    result = audit(a.plan, a.pin, a.output)
+    sys.stdout.buffer.write(wire(result))
+    return 0 if result["valid"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
