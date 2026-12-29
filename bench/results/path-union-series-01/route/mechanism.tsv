@@ -1,0 +1,7 @@
+profile	api	cases	T_total	R_total	V_total	R_minus_T	V_minus_R	V_minus_T	V_fill_delta	V_survey_delta	V_edge_delta	V_cheaper	V_tied	V_costlier
+small	http	11	3368	3171	3116	-197	-55	-252	-144	164	-75	4	6	1
+small	ids	11	3368	3171	3116	-197	-55	-252	-144	164	-75	4	6	1
+expanded	http	11	26545	25040	24585	-1505	-455	-1960	-1145	1298	-608	4	6	1
+expanded	ids	11	26545	25040	24585	-1505	-455	-1960	-1145	1298	-608	4	6	1
+adversary	http	8	13026	11480	11350	-1546	-130	-1676	-428	942	-644	4	2	2
+adversary	ids	8	13026	11480	11350	-1546	-130	-1676	-428	942	-644	4	2	2

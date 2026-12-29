@@ -1,0 +1,19 @@
+small 3492 refused-SUPCBA 0 0 0 0 0 0
+  http_first U/A S/A P/B B/A C/A S/U 1.4061 1.4329 1.0412 1.0434 1.0394 1.0191 {'case': 'blank_mixed', 'gm': 0.948479274635941, 'slower_cases': 1}
+  http_repeat U/A S/A P/B B/A C/A S/U 1.2269 1.3037 1.0274 0.956 0.9559 1.0626 {'case': 'eight', 'gm': 0.91393923169869, 'slower_cases': 4}
+  ids_first U/A S/A P/B B/A C/A S/U 4.0912 3.9221 1.0104 1.0236 1.0747 0.9587 {'case': 'no_candidates', 'gm': 1.2334352954962504, 'slower_cases': 0}
+  ids_repeat U/A S/A P/B B/A C/A S/U 5.8465 5.7833 1.0869 1.0049 1.1695 0.9892 {'case': 'no_candidates', 'gm': 1.3182488218845212, 'slower_cases': 0}
+expanded 3492 refused-SUPCBA 0 0 0 0 0 0
+  http_first U/A S/A P/B B/A C/A S/U 2.6512 2.6754 1.073 0.9958 1.0482 1.0092 {'case': 'base', 'gm': 1.0242152567614593, 'slower_cases': 0}
+  http_repeat U/A S/A P/B B/A C/A S/U 2.9515 2.9815 1.0822 0.9837 1.0998 1.0102 {'case': 'swapped', 'gm': 1.0928589947563305, 'slower_cases': 0}
+  ids_first U/A S/A P/B B/A C/A S/U 8.3789 8.6187 1.0983 1.0431 1.2349 1.0286 {'case': 'duplicate', 'gm': 1.0813546675119248, 'slower_cases': 0}
+  ids_repeat U/A S/A P/B B/A C/A S/U 10.444 10.4994 1.1591 1.0264 1.3338 1.0053 {'case': 'no_candidates', 'gm': 1.165141236045566, 'slower_cases': 0}
+control32 216 refused-SUPCBA 0 0 0 0 0 0
+pressure32 192 refused-SUPCBA 6 6 6 0 6 0
+control40 216 refused-SUPCBA 0 0 0 0 0 0
+pressure40 186 refused-SUPCBA 6 6 6 6 6 0
+boundary64 228 refused-SUPCBA 0 0 0 0 0 0
+boundary2 196 refused-SUPCBA 8 8 8 0 8 0
+boundary1 184 refused-SUPCBA 8 8 8 8 8 4
+guard1 182 refused-SUPCBA 8 8 8 8 8 6
+{'arq_direct': 7296, 'arq_slice_equal_bag': 0, 'arq_slice_legal': 96, 'assigned': 8760, 'attempted': 8760, 'match': 8584, 'refusal': 176}

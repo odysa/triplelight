@@ -1,0 +1,20 @@
+test_all_directed_graphs (__main__.Algorithm.test_all_directed_graphs) ... ok
+test_permuted_depth (__main__.Algorithm.test_permuted_depth) ... ok
+test_terms (__main__.Algorithm.test_terms) ... ok
+test_two_state_path (__main__.Algorithm.test_two_state_path) ... ok
+test_blocked_coverage (__main__.Capture.test_blocked_coverage) ... ok
+test_boundary (__main__.Capture.test_boundary) ... ok
+test_extract (__main__.Capture.test_extract) ... ok
+test_jenascope (__main__.Capture.test_jenascope) ... ok
+test_new_membership_arms (__main__.Capture.test_new_membership_arms) ... ok
+test_packet_assignment_fields (__main__.Capture.test_packet_assignment_fields) ... ok
+test_pressure_errors_and_successful_fallback (__main__.Capture.test_pressure_errors_and_successful_fallback) ... ok
+test_record (__main__.Capture.test_record) ... ok
+test_registration (__main__.Capture.test_registration) ... ok
+test_slices (__main__.Capture.test_slices) ... ok
+test_wrong_answer (__main__.Capture.test_wrong_answer) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.999s
+
+OK

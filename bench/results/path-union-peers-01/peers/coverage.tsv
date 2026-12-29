@@ -1,0 +1,6 @@
+attempt	stage	workers	assigned	verified	gates	answers	arq_exact	legal_slice	markers	quarantined	unissued_in_worker	blocked_after_stop
+01	smoke	1	448	0	0	0	0	0	0	0	56	392
+02	smoke	2	448	56	2	54	50	4	0	56	0	336
+03	smoke	8	448	448	16	432	400	32	76	0	0	0
+03	diagnostic	16	896	896	32	864	800	64	152	0	0	0
+03	timed	192	4608	4608	384	4224	4224	0	0	0	0	0

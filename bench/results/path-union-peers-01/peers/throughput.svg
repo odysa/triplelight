@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1410" height="867" viewBox="0 0 1410 867" role="img" aria-labelledby="t d">
+<title id="t">Positive-return paths on two synthetic graphs</title><desc id="d">Serial queries per second on a shared logarithmic scale. Higher rates indicate shorter measured service time.</desc>
+<g font-family="Arial, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0" y="0" width="1410" height="867" fill="white"/>
+<rect x="34" y="25" width="44" height="5" fill="#007564"/>
+<text x="34" y="68" font-size="31" font-weight="700" fill="#112e40" text-anchor="start">Positive-return paths on two synthetic graphs</text>
+<text x="34" y="98" font-size="18" font-weight="400" fill="#436071" text-anchor="start">Serial queries per second on a shared logarithmic scale. Higher rates indicate shorter measured service time.</text>
+<text x="34" y="172" font-size="16" font-weight="700" fill="#436071" text-anchor="start">Graph and pass</text>
+<text x="191" y="172" font-size="16" font-weight="700" fill="#436071" text-anchor="start">Configuration</text>
+<text x="366" y="138" font-size="21" font-weight="700" fill="#112e40" text-anchor="start">HTTP</text>
+<text x="730" y="172" font-size="15" font-weight="700" fill="#436071" text-anchor="end">QPS</text>
+<text x="799" y="172" font-size="15" font-weight="700" fill="#436071" text-anchor="middle">O / A</text>
+<text x="366" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">50</text>
+<text x="456" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">500</text>
+<text x="546" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">5k</text>
+<text x="636" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">50k</text>
+<text x="887" y="138" font-size="21" font-weight="700" fill="#112e40" text-anchor="start">Embedded Rust</text>
+<text x="1251" y="172" font-size="15" font-weight="700" fill="#436071" text-anchor="end">QPS</text>
+<text x="1320" y="172" font-size="15" font-weight="700" fill="#436071" text-anchor="middle">O / A</text>
+<text x="887" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">50</text>
+<text x="977" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">500</text>
+<text x="1067" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">5k</text>
+<text x="1157" y="172" font-size="15" font-weight="400" fill="#436071" text-anchor="middle">50k</text>
+<rect x="23" y="186" width="1364" height="137" fill="#f2f6f8"/>
+<rect x="23" y="186" width="1364" height="1" fill="#cddbe2"/>
+<text x="34" y="232" font-size="20" font-weight="700" fill="#112e40" text-anchor="start">Small</text>
+<text x="34" y="257" font-size="16" font-weight="400" fill="#436071" text-anchor="start">835 triples</text>
+<text x="34" y="288" font-size="17" font-weight="700" fill="#112e40" text-anchor="start">First</text>
+<text x="191" y="212" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="start">S</text>
+<text x="220" y="212" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Stock</text>
+<text x="191" y="242" font-size="17" font-weight="700" fill="#70569d" text-anchor="start">U</text>
+<text x="220" y="242" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Disabled</text>
+<text x="191" y="272" font-size="17" font-weight="700" fill="#007564" text-anchor="start">A</text>
+<text x="220" y="272" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Adaptive</text>
+<text x="191" y="302" font-size="17" font-weight="700" fill="#b14318" text-anchor="start">O</text>
+<text x="220" y="302" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Oxigraph</text>
+<rect x="366" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="456" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="546" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="636" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="366" y="206" width="270" height="1" fill="#cddbe2"/>
+<circle cx="501.74" cy="206" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="212" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">1,611.4</text>
+<rect x="366" y="236" width="270" height="1" fill="#cddbe2"/>
+<circle cx="500.69" cy="236" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="242" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">1,568.6</text>
+<rect x="366" y="266" width="270" height="1" fill="#cddbe2"/>
+<circle cx="515.85" cy="266" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="272" font-size="17" font-weight="700" fill="#007564" text-anchor="end">2,312.2</text>
+<rect x="366" y="296" width="270" height="1" fill="#cddbe2"/>
+<circle cx="446.10" cy="296" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="302" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">388.1</text>
+<text x="799" y="262" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">6.09×</text>
+<rect x="887" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="977" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="1067" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="1157" y="196" width="1" height="116" fill="#cddbe2"/>
+<rect x="887" y="206" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1068.75" cy="206" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="212" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">5,229.2</text>
+<rect x="887" y="236" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1068.46" cy="236" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="242" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">5,190.4</text>
+<rect x="887" y="266" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1125.63" cy="266" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="272" font-size="17" font-weight="700" fill="#007564" text-anchor="end">22,411.3</text>
+<rect x="887" y="296" width="270" height="1" fill="#cddbe2"/>
+<circle cx="978.63" cy="296" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="302" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">521.3</text>
+<text x="1320" y="262" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">43.18×</text>
+<rect x="23" y="327" width="1364" height="137" fill="#fbfcfd"/>
+<rect x="23" y="327" width="1364" height="1" fill="#cddbe2"/>
+<text x="34" y="373" font-size="20" font-weight="700" fill="#112e40" text-anchor="start">Small</text>
+<text x="34" y="398" font-size="16" font-weight="400" fill="#436071" text-anchor="start">835 triples</text>
+<text x="34" y="429" font-size="17" font-weight="700" fill="#112e40" text-anchor="start">Repeat</text>
+<text x="191" y="353" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="start">S</text>
+<text x="220" y="353" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Stock</text>
+<text x="191" y="383" font-size="17" font-weight="700" fill="#70569d" text-anchor="start">U</text>
+<text x="220" y="383" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Disabled</text>
+<text x="191" y="413" font-size="17" font-weight="700" fill="#007564" text-anchor="start">A</text>
+<text x="220" y="413" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Adaptive</text>
+<text x="191" y="443" font-size="17" font-weight="700" fill="#b14318" text-anchor="start">O</text>
+<text x="220" y="443" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Oxigraph</text>
+<rect x="366" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="456" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="546" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="636" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="366" y="347" width="270" height="1" fill="#cddbe2"/>
+<circle cx="506.16" cy="347" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="353" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">1,804.3</text>
+<rect x="366" y="377" width="270" height="1" fill="#cddbe2"/>
+<circle cx="510.23" cy="377" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="383" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">2,002.1</text>
+<rect x="366" y="407" width="270" height="1" fill="#cddbe2"/>
+<circle cx="520.95" cy="407" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="413" font-size="17" font-weight="700" fill="#007564" text-anchor="end">2,634.3</text>
+<rect x="366" y="437" width="270" height="1" fill="#cddbe2"/>
+<circle cx="447.99" cy="437" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="443" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">407.3</text>
+<text x="799" y="403" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">6.52×</text>
+<rect x="887" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="977" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="1067" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="1157" y="337" width="1" height="116" fill="#cddbe2"/>
+<rect x="887" y="347" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1075.76" cy="347" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="353" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">6,255.4</text>
+<rect x="887" y="377" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1075.46" cy="377" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="383" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">6,207.9</text>
+<rect x="887" y="407" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1152.81" cy="407" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="413" font-size="17" font-weight="700" fill="#007564" text-anchor="end">44,922.1</text>
+<rect x="887" y="437" width="270" height="1" fill="#cddbe2"/>
+<circle cx="980.87" cy="437" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="443" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">552.1</text>
+<text x="1320" y="403" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">81.46×</text>
+<rect x="23" y="468" width="1364" height="137" fill="#f2f6f8"/>
+<rect x="23" y="468" width="1364" height="1" fill="#cddbe2"/>
+<text x="34" y="514" font-size="20" font-weight="700" fill="#112e40" text-anchor="start">Expanded</text>
+<text x="34" y="539" font-size="16" font-weight="400" fill="#436071" text-anchor="start">6,547 triples</text>
+<text x="34" y="570" font-size="17" font-weight="700" fill="#112e40" text-anchor="start">First</text>
+<text x="191" y="494" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="start">S</text>
+<text x="220" y="494" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Stock</text>
+<text x="191" y="524" font-size="17" font-weight="700" fill="#70569d" text-anchor="start">U</text>
+<text x="220" y="524" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Disabled</text>
+<text x="191" y="554" font-size="17" font-weight="700" fill="#007564" text-anchor="start">A</text>
+<text x="220" y="554" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Adaptive</text>
+<text x="191" y="584" font-size="17" font-weight="700" fill="#b14318" text-anchor="start">O</text>
+<text x="220" y="584" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Oxigraph</text>
+<rect x="366" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="456" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="546" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="636" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="366" y="488" width="270" height="1" fill="#cddbe2"/>
+<circle cx="461.86" cy="488" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="494" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">580.9</text>
+<rect x="366" y="518" width="270" height="1" fill="#cddbe2"/>
+<circle cx="461.51" cy="518" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="524" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">575.8</text>
+<rect x="366" y="548" width="270" height="1" fill="#cddbe2"/>
+<circle cx="500.87" cy="548" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="554" font-size="17" font-weight="700" fill="#007564" text-anchor="end">1,576.1</text>
+<rect x="366" y="578" width="270" height="1" fill="#cddbe2"/>
+<circle cx="373.24" cy="578" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="584" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">60.2</text>
+<text x="799" y="544" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">26.58×</text>
+<rect x="887" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="977" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="1067" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="1157" y="478" width="1" height="116" fill="#cddbe2"/>
+<rect x="887" y="488" width="270" height="1" fill="#cddbe2"/>
+<circle cx="997.41" cy="488" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="494" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">842.8</text>
+<rect x="887" y="518" width="270" height="1" fill="#cddbe2"/>
+<circle cx="997.26" cy="518" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="524" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">839.6</text>
+<rect x="887" y="548" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1076.10" cy="548" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="554" font-size="17" font-weight="700" fill="#007564" text-anchor="end">6,310.2</text>
+<rect x="887" y="578" width="270" height="1" fill="#cddbe2"/>
+<circle cx="898.04" cy="578" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="584" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">66.3</text>
+<text x="1320" y="544" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">98.96×</text>
+<rect x="23" y="609" width="1364" height="137" fill="#fbfcfd"/>
+<rect x="23" y="609" width="1364" height="1" fill="#cddbe2"/>
+<text x="34" y="655" font-size="20" font-weight="700" fill="#112e40" text-anchor="start">Expanded</text>
+<text x="34" y="680" font-size="16" font-weight="400" fill="#436071" text-anchor="start">6,547 triples</text>
+<text x="34" y="711" font-size="17" font-weight="700" fill="#112e40" text-anchor="start">Repeat</text>
+<text x="191" y="635" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="start">S</text>
+<text x="220" y="635" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Stock</text>
+<text x="191" y="665" font-size="17" font-weight="700" fill="#70569d" text-anchor="start">U</text>
+<text x="220" y="665" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Disabled</text>
+<text x="191" y="695" font-size="17" font-weight="700" fill="#007564" text-anchor="start">A</text>
+<text x="220" y="695" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Adaptive</text>
+<text x="191" y="725" font-size="17" font-weight="700" fill="#b14318" text-anchor="start">O</text>
+<text x="220" y="725" font-size="17" font-weight="500" fill="#112e40" text-anchor="start">Oxigraph</text>
+<rect x="366" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="456" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="546" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="636" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="366" y="629" width="270" height="1" fill="#cddbe2"/>
+<circle cx="463.99" cy="629" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="635" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">613.4</text>
+<rect x="366" y="659" width="270" height="1" fill="#cddbe2"/>
+<circle cx="465.83" cy="659" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="665" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">643.0</text>
+<rect x="366" y="689" width="270" height="1" fill="#cddbe2"/>
+<circle cx="511.40" cy="689" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="695" font-size="17" font-weight="700" fill="#007564" text-anchor="end">2,063.2</text>
+<rect x="366" y="719" width="270" height="1" fill="#cddbe2"/>
+<circle cx="373.69" cy="719" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="730" y="725" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">60.9</text>
+<text x="799" y="685" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">34.14×</text>
+<rect x="887" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="977" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="1067" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="1157" y="619" width="1" height="116" fill="#cddbe2"/>
+<rect x="887" y="629" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1001.56" cy="629" fill="#4c5e73" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="635" font-size="17" font-weight="700" fill="#4c5e73" text-anchor="end">937.2</text>
+<rect x="887" y="659" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1002.03" cy="659" fill="#70569d" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="665" font-size="17" font-weight="700" fill="#70569d" text-anchor="end">948.7</text>
+<rect x="887" y="689" width="270" height="1" fill="#cddbe2"/>
+<circle cx="1094.80" cy="689" fill="#007564" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="695" font-size="17" font-weight="700" fill="#007564" text-anchor="end">10,182.4</text>
+<rect x="887" y="719" width="270" height="1" fill="#cddbe2"/>
+<circle cx="898.92" cy="719" fill="#b14318" r="6.3" stroke="white" stroke-width="1.2"/>
+<text x="1251" y="725" font-size="17" font-weight="700" fill="#b14318" text-anchor="end">67.8</text>
+<text x="1320" y="685" font-size="22" font-weight="700" fill="#112e40" text-anchor="middle">150.55×</text>
+<text x="34" y="781" font-size="18" font-weight="600" fill="#112e40" text-anchor="start">O / A is the geometric mean of Oxigraph time divided by adaptive time across 12 paired blocks of 11 queries.</text>
+<text x="34" y="811" font-size="17" font-weight="400" fill="#436071" text-anchor="start">QPS uses total time. HTTP includes the response. Rust consumes owned rows before serialization. U and A share a patched build.</text>
+<text x="34" y="839" font-size="17" font-weight="400" fill="#436071" text-anchor="start">Exploratory Mac run with background activity. The first pass follows a count check. File cache state was uncontrolled.</text>
+</g>
+</svg>
