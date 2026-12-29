@@ -177,6 +177,21 @@ jobs:
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror toy.py | cmp - toy.json
           python3 -IBS -Werror verify.py | cmp - report.json
+      - name: Verify optimal mixtures of rooted search plans
+        run: |
+          sha256sum -c bench/results/crj-price-game-01/SOURCES
+          cd bench/results/crj-price-game-01
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py | cmp - games.tsv
+          python3 -IBS -Werror test_certificates.py
+          python3 -IBS -Werror test.py
+          python3 -IBS -Werror brute.py | cmp - brute.jsonl
+          python3 -IBS -Werror vertices.py | cmp - vertices.json
+          python3 -IBS -Werror exercise.py | cmp - exercise.json
+          (cd bounds && python3 -IBS -Werror verify.py | cmp - report.json)
+          for example in tree positive; do
+            (cd "$example" && python3 -IBS -Werror check.py | cmp - report.json)
+          done
       - name: Check external identity paths and versioned EXISTS substitution
         run: |
           python3 -B -m unittest docs.vldb.cardinality.test_volume_anchor docs.vldb.cardinality.test_volume_correlation docs.vldb.cardinality.test_volume_images

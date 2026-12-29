@@ -1,0 +1,71 @@
+{
+  "dual_inequalities": 3232,
+  "examples": {
+    "10": {
+      "pivot": 4,
+      "ratio_floor_8dp": "1.33711730",
+      "tree_lower_floor_8dp": "1.33711730"
+    },
+    "1000": {
+      "pivot": 97,
+      "ratio_floor_8dp": "3.90639398",
+      "tree_lower_floor_8dp": "3.90639388"
+    },
+    "125": {
+      "pivot": 24,
+      "ratio_floor_8dp": "2.25533894",
+      "tree_lower_floor_8dp": "2.25533894"
+    },
+    "16": {
+      "pivot": 6,
+      "ratio_floor_8dp": "1.45454545",
+      "tree_lower_floor_8dp": "1.45454545"
+    },
+    "27": {
+      "pivot": 3,
+      "ratio_floor_8dp": "1.60555127",
+      "tree_lower_floor_8dp": "1.60555127"
+    },
+    "3": {
+      "pivot": 2,
+      "ratio_floor_8dp": "1.12500000",
+      "tree_lower_floor_8dp": "1.12499999"
+    },
+    "4": {
+      "pivot": 2,
+      "ratio_floor_8dp": "1.15470053",
+      "tree_lower_floor_8dp": "1.15470053"
+    },
+    "5": {
+      "pivot": 3,
+      "ratio_floor_8dp": "1.20204102",
+      "tree_lower_floor_8dp": "1.20204102"
+    },
+    "6": {
+      "pivot": 2,
+      "ratio_floor_8dp": "1.23606797",
+      "tree_lower_floor_8dp": "1.23606797"
+    },
+    "64": {
+      "pivot": 15,
+      "ratio_floor_8dp": "1.92907106",
+      "tree_lower_floor_8dp": "1.92907106"
+    },
+    "7": {
+      "pivot": 2,
+      "ratio_floor_8dp": "1.26598632",
+      "tree_lower_floor_8dp": "1.26598632"
+    },
+    "8": {
+      "pivot": 2,
+      "ratio_floor_8dp": "1.29150262",
+      "tree_lower_floor_8dp": "1.29150262"
+    },
+    "9": {
+      "pivot": 4,
+      "ratio_floor_8dp": "1.31713666",
+      "tree_lower_floor_8dp": "1.31713666"
+    }
+  },
+  "tree_cap_checks": 1020
+}

@@ -1,0 +1,140 @@
+{
+  "disconnected": {
+    "meeting": {
+      "common_ratio": "57/55",
+      "edges": 13,
+      "endpoint_ratio": 1,
+      "f_weight": "36/55",
+      "feasible": 895,
+      "frontier": [
+        [
+          14,
+          19,
+          19
+        ],
+        [
+          15,
+          18,
+          21
+        ]
+      ],
+      "positive": 0,
+      "vectors": 196608,
+      "vertices": 16
+    },
+    "paired": {
+      "common_ratio": "57/55",
+      "edges": 13,
+      "endpoint_ratio": 1,
+      "f_weight": "36/55",
+      "feasible": 895,
+      "frontier": [
+        [
+          14,
+          19,
+          19
+        ],
+        [
+          15,
+          18,
+          21
+        ]
+      ],
+      "positive": 0,
+      "vectors": 196608,
+      "vertices": 16
+    }
+  },
+  "interior": {
+    "meeting": {
+      "common_ratio": "63/61",
+      "edges": 12,
+      "endpoint_ratio": 1,
+      "f_weight": "40/61",
+      "feasible": 1136,
+      "frontier": [
+        [
+          16,
+          21,
+          21
+        ],
+        [
+          17,
+          20,
+          23
+        ]
+      ],
+      "positive": 2,
+      "vectors": 245760,
+      "vertices": 13
+    },
+    "paired": {
+      "common_ratio": "63/61",
+      "edges": 12,
+      "endpoint_ratio": 1,
+      "f_weight": "40/61",
+      "feasible": 1130,
+      "frontier": [
+        [
+          16,
+          21,
+          21
+        ],
+        [
+          17,
+          20,
+          23
+        ]
+      ],
+      "positive": 2,
+      "vectors": 245760,
+      "vertices": 13
+    }
+  },
+  "tree": {
+    "meeting": {
+      "common_ratio": "57/55",
+      "edges": 11,
+      "endpoint_ratio": 1,
+      "f_weight": "36/55",
+      "feasible": 912,
+      "frontier": [
+        [
+          14,
+          19,
+          19
+        ],
+        [
+          15,
+          18,
+          21
+        ]
+      ],
+      "positive": 2,
+      "vectors": 163840,
+      "vertices": 12
+    },
+    "paired": {
+      "common_ratio": "57/55",
+      "edges": 11,
+      "endpoint_ratio": 1,
+      "f_weight": "36/55",
+      "feasible": 912,
+      "frontier": [
+        [
+          14,
+          19,
+          19
+        ],
+        [
+          15,
+          18,
+          21
+        ]
+      ],
+      "positive": 2,
+      "vectors": 163840,
+      "vertices": 12
+    }
+  }
+}
