@@ -1,0 +1,493 @@
+{
+  "boundary_cases": {
+    "counts": {
+      "admissible_orders": 8,
+      "alternate_pending": 0,
+      "auxiliary_ties": 1,
+      "binary_cuts": 1052672,
+      "canonical_already_finished": 0,
+      "classes": 5,
+      "complete_rooted": 2,
+      "covers": 16,
+      "different_solver_orders": 2,
+      "effective": 5,
+      "endpoint_vectors": 18432,
+      "feasible_examined": 1330,
+      "games": 2,
+      "incomparable_pairs": 10,
+      "inverse": 0,
+      "meeting": 2,
+      "minimum_cuts": 13,
+      "mixed_zero_and_nonzero": 0,
+      "multiple_admissible_orders": 2,
+      "nonlinear_faces": 1,
+      "nonprimitive_projected_index": 1,
+      "nonzero_covers": 16,
+      "period_above_coordinate_denominator": 1,
+      "projected_cuts": 12,
+      "rank_1": 1,
+      "rank_3": 1,
+      "reconstructions": 12,
+      "refinements": 5,
+      "strict_uncrossings": 1,
+      "targets": 30
+    },
+    "witnesses": {
+      "four_paid_caps": [
+        [
+          33,
+          48,
+          58,
+          63
+        ],
+        [
+          37,
+          47,
+          57,
+          62
+        ],
+        [
+          40,
+          50,
+          55,
+          60
+        ],
+        [
+          42,
+          52,
+          57,
+          57
+        ],
+        [
+          44,
+          49,
+          54,
+          59
+        ],
+        [
+          46,
+          51,
+          56,
+          56
+        ],
+        [
+          49,
+          54,
+          54,
+          54
+        ],
+        [
+          53,
+          53,
+          53,
+          53
+        ]
+      ],
+      "unpaid_counterexample": {
+        "all_vectors": [
+          [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          [
+            16,
+            17,
+            18,
+            19,
+            20,
+            20,
+            20
+          ],
+          [
+            17,
+            18,
+            19,
+            19,
+            19,
+            19,
+            19
+          ],
+          [
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18
+          ]
+        ],
+        "all_vectors_rank": 3,
+        "minor_1_2_4": 1,
+        "misforecast": [
+          [
+            17,
+            17,
+            17,
+            17,
+            17,
+            18,
+            19
+          ],
+          [
+            17,
+            18,
+            19,
+            19,
+            19,
+            19,
+            19
+          ]
+        ],
+        "modular_caps": [
+          1,
+          7
+        ],
+        "paid_rank": 1,
+        "unpaid_chain": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            -1
+          ],
+          [
+            2,
+            1,
+            0,
+            -1,
+            -2,
+            -2,
+            -2
+          ]
+        ],
+        "zero_extended_chain_rank": 2
+      }
+    }
+  },
+  "complete_prefix_products": {
+    "counts": {
+      "admissible_orders": 17,
+      "alternate_pending": 12,
+      "auxiliary_ties": 0,
+      "binary_cuts": 9472,
+      "canonical_already_finished": 4,
+      "classes": 19,
+      "complete_rooted": 8,
+      "covers": 29,
+      "different_solver_orders": 5,
+      "effective": 15,
+      "feasible_examined": 23316,
+      "games": 12,
+      "incomparable_pairs": 5,
+      "inverse": 6,
+      "meeting": 6,
+      "minimum_cuts": 36,
+      "mixed_zero_and_nonzero": 4,
+      "multiple_admissible_orders": 5,
+      "nonlinear_faces": 0,
+      "nonprimitive_projected_index": 0,
+      "nonzero_covers": 21,
+      "period_above_coordinate_denominator": 0,
+      "prefix_vectors": 1578240,
+      "projected_cuts": 36,
+      "rank_1": 9,
+      "rank_2": 3,
+      "reconstructions": 36,
+      "refinements": 12,
+      "strict_uncrossings": 0,
+      "targets": 48
+    }
+  },
+  "dependency_subsets": {
+    "counts": {
+      "admissible_orders": 90,
+      "alternate_pending": 0,
+      "auxiliary_ties": 0,
+      "binary_cuts": 2097152,
+      "canonical_already_finished": 0,
+      "classes": 135,
+      "complete_rooted": 64,
+      "covers": 186,
+      "different_solver_orders": 16,
+      "effective": 135,
+      "endpoint_vectors": 131072,
+      "feasible_examined": 14208,
+      "games": 64,
+      "incomparable_pairs": 36,
+      "inverse": 0,
+      "meeting": 64,
+      "minimum_cuts": 224,
+      "mixed_zero_and_nonzero": 0,
+      "multiple_admissible_orders": 16,
+      "nonlinear_faces": 0,
+      "nonprimitive_projected_index": 14,
+      "nonzero_covers": 186,
+      "period_above_coordinate_denominator": 8,
+      "projected_cuts": 224,
+      "rank_1": 18,
+      "rank_2": 46,
+      "reconstructions": 224,
+      "refinements": 64,
+      "strict_uncrossings": 0,
+      "targets": 480
+    }
+  },
+  "earlier_rooted": {
+    "classes": 1432,
+    "effective": 0,
+    "free": 192,
+    "games": 1728,
+    "optima": 3324,
+    "reconstructions": 3324,
+    "refinements": 182,
+    "vectors": 351044
+  },
+  "quadratic": {
+    "counts": {
+      "admissible_orders": 4,
+      "alternate_pending": 0,
+      "auxiliary_ties": 0,
+      "binary_cuts": 33554432,
+      "canonical_already_finished": 0,
+      "classes": 4,
+      "complete_rooted": 2,
+      "covers": 8,
+      "different_solver_orders": 2,
+      "effective": 4,
+      "endpoint_vectors": 65536,
+      "feasible_examined": 6534,
+      "games": 2,
+      "incomparable_pairs": 2,
+      "inverse": 0,
+      "meeting": 0,
+      "minimum_cuts": 8,
+      "mixed_zero_and_nonzero": 0,
+      "multiple_admissible_orders": 2,
+      "nonlinear_faces": 0,
+      "nonprimitive_projected_index": 2,
+      "nonzero_covers": 8,
+      "period_above_coordinate_denominator": 2,
+      "projected_cuts": 8,
+      "rank_2": 2,
+      "reconstructions": 8,
+      "refinements": 15,
+      "strict_uncrossings": 0,
+      "targets": 18
+    },
+    "witnesses": {
+      "formula_cases": 333,
+      "rooted": {
+        "4": {
+          "arcs": 737,
+          "copies": [
+            0,
+            92,
+            155,
+            152
+          ],
+          "dual_weights": [
+            7,
+            1,
+            1
+          ],
+          "factor": "13/12",
+          "floors": [
+            504,
+            792,
+            972
+          ],
+          "game_solver_denominator": 399,
+          "independent_periods": [
+            1,
+            1,
+            1
+          ],
+          "minimum_draws": 399,
+          "origin": [
+            504,
+            981,
+            1224
+          ],
+          "steps": [
+            [
+              41,
+              -142,
+              -145
+            ],
+            [
+              22,
+              -47,
+              -107
+            ]
+          ],
+          "target": [
+            546,
+            858,
+            1053
+          ],
+          "vertices": 741
+        },
+        "6": {
+          "arcs": 1085,
+          "copies": [
+            0,
+            198,
+            353,
+            348
+          ],
+          "dual_weights": [
+            7,
+            1,
+            1
+          ],
+          "factor": "13/12",
+          "floors": [
+            744,
+            1176,
+            1428
+          ],
+          "game_solver_denominator": 899,
+          "independent_periods": [
+            1,
+            1,
+            1
+          ],
+          "minimum_draws": 899,
+          "origin": [
+            744,
+            1455,
+            1800
+          ],
+          "steps": [
+            [
+              61,
+              -212,
+              -215
+            ],
+            [
+              32,
+              -67,
+              -157
+            ]
+          ],
+          "target": [
+            806,
+            1274,
+            1547
+          ],
+          "vertices": 1089
+        }
+      }
+    }
+  },
+  "scalar_cut_crosscheck": 10220,
+  "totals": {
+    "admissible_orders": 417,
+    "alternate_pending": 95,
+    "auxiliary_ties": 34,
+    "binary_cuts": 37017136,
+    "canonical_already_finished": 32,
+    "classes": 477,
+    "complete_rooted": 268,
+    "covers": 637,
+    "different_solver_orders": 64,
+    "effective": 379,
+    "endpoint_vectors": 247808,
+    "feasible_examined": 325911,
+    "games": 336,
+    "incomparable_pairs": 96,
+    "inverse": 134,
+    "meeting": 200,
+    "minimum_cuts": 926,
+    "mixed_zero_and_nonzero": 4,
+    "multiple_admissible_orders": 66,
+    "nonlinear_faces": 1,
+    "nonprimitive_projected_index": 136,
+    "nonzero_covers": 515,
+    "period_above_coordinate_denominator": 227,
+    "prefix_vectors": 1926793,
+    "projected_cuts": 892,
+    "rank_0": 128,
+    "rank_1": 64,
+    "rank_2": 143,
+    "rank_3": 1,
+    "reconstructions": 892,
+    "refinements": 703,
+    "strict_uncrossings": 1,
+    "targets": 1332
+  },
+  "uniform_graph_sample": {
+    "counts": {
+      "admissible_orders": 138,
+      "alternate_pending": 38,
+      "auxiliary_ties": 33,
+      "binary_cuts": 41264,
+      "canonical_already_finished": 3,
+      "classes": 94,
+      "complete_rooted": 64,
+      "covers": 114,
+      "different_solver_orders": 7,
+      "effective": 0,
+      "feasible_examined": 272123,
+      "games": 128,
+      "incomparable_pairs": 11,
+      "inverse": 64,
+      "meeting": 64,
+      "minimum_cuts": 265,
+      "mixed_zero_and_nonzero": 0,
+      "multiple_admissible_orders": 9,
+      "nonlinear_faces": 0,
+      "nonprimitive_projected_index": 0,
+      "nonzero_covers": 0,
+      "prefix_vectors": 348553,
+      "projected_cuts": 232,
+      "rank_0": 128,
+      "reconstructions": 232,
+      "refinements": 55,
+      "strict_uncrossings": 0
+    }
+  },
+  "weighted_pairs": {
+    "counts": {
+      "admissible_orders": 160,
+      "alternate_pending": 45,
+      "auxiliary_ties": 0,
+      "binary_cuts": 262144,
+      "canonical_already_finished": 25,
+      "classes": 220,
+      "complete_rooted": 128,
+      "covers": 284,
+      "different_solver_orders": 32,
+      "effective": 220,
+      "endpoint_vectors": 32768,
+      "feasible_examined": 8400,
+      "games": 128,
+      "incomparable_pairs": 32,
+      "inverse": 64,
+      "meeting": 64,
+      "minimum_cuts": 380,
+      "mixed_zero_and_nonzero": 0,
+      "multiple_admissible_orders": 32,
+      "nonlinear_faces": 0,
+      "nonprimitive_projected_index": 119,
+      "nonzero_covers": 284,
+      "period_above_coordinate_denominator": 216,
+      "projected_cuts": 380,
+      "rank_1": 36,
+      "rank_2": 92,
+      "reconstructions": 380,
+      "refinements": 552,
+      "strict_uncrossings": 0,
+      "targets": 756
+    }
+  }
+}

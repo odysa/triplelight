@@ -360,6 +360,20 @@ checks are separate from the earlier timings. Neither mode changes the default.
 
 ## Reachability and grouped counts
 
+- [How much randomness does a plan need?](../bench/results/crj-price-lattice-01/README.md)
+  uses a chain of minimum cuts to certify the smallest uniform draw in
+  all 20 archived games. In the meeting game for query 143, three plans
+  require at least 60,679,682,819 equal slots. Their cumulative endpoints
+  fit in 24 bytes. An optimal sampler needs about 2.985 fresh fair bits
+  on average. The claims depend on recorded projections.
+- [Which choices require integer counts?](../bench/results/crj-price-free-01/README.md)
+  shows why a reuse cap can matter even when the optimal price assigns
+  it zero weight. With two such constraints, feasibility can already be
+  NP-hard with no changes to positively priced costs.
+- [How big can an optimal table get?](../bench/results/crj-price-precision-01/README.md)
+  gives matching powers of total search work for fixed cap count. Even
+  on paths, an integral optimal mean may require more than one slot.
+  These bounds concern logical work on known search transcripts.
 - [How many reachability plans must a planner retain?](../bench/results/crj-price-support-01/README.md)
   separates the number of distinct plans from the precision of a random
   draw. It proves sharp loss bounds for both restrictions. At small budgets,

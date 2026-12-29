@@ -1,0 +1,271 @@
+{
+  "rounding": {
+    "nontrivial_laws": 528,
+    "lower_cap_cost": 528,
+    "lower_support": 489
+  },
+  "quadratic_formula_cases": 334,
+  "tree_formula_cases": 21,
+  "example": {
+    "order": "00,10,01,11",
+    "laws_checked": 93,
+    "best_three": [
+      92,
+      0,
+      63,
+      244
+    ],
+    "mean_three": "639094/262143",
+    "best_399": [
+      54,
+      38,
+      101,
+      206
+    ],
+    "mean_399": "526210/262143",
+    "best_unrestricted": [
+      35848,
+      24596,
+      65987,
+      135712
+    ],
+    "mean_unrestricted": 2,
+    "slots": 262143
+  },
+  "quadratic_graphs": [
+    {
+      "j": 4,
+      "vertices": 741,
+      "corners": [
+        [
+          504,
+          981,
+          1224
+        ],
+        [
+          545,
+          839,
+          1079
+        ],
+        [
+          526,
+          934,
+          1117
+        ],
+        [
+          567,
+          792,
+          972
+        ]
+      ],
+      "minima": [
+        504,
+        792,
+        972
+      ],
+      "variants": [
+        {
+          "demands": 14,
+          "covers_per_order": 3267,
+          "tight_indices": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "demands": 15,
+          "covers_per_order": 3135,
+          "tight_indices": [
+            0,
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "j": 6,
+      "vertices": 1089,
+      "corners": [
+        [
+          744,
+          1455,
+          1800
+        ],
+        [
+          805,
+          1243,
+          1585
+        ],
+        [
+          776,
+          1388,
+          1643
+        ],
+        [
+          837,
+          1176,
+          1428
+        ]
+      ],
+      "minima": [
+        744,
+        1176,
+        1428
+      ],
+      "variants": [
+        {
+          "demands": 14,
+          "covers_per_order": 3267,
+          "tight_indices": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "demands": 15,
+          "covers_per_order": 3135,
+          "tight_indices": [
+            0,
+            2,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "trees": [
+    {
+      "m": 4,
+      "vertices": 1501,
+      "corners": [
+        [
+          1216,
+          1558,
+          1784
+        ],
+        [
+          1218,
+          1555,
+          1781
+        ],
+        [
+          1219,
+          1554,
+          1779
+        ],
+        [
+          1221,
+          1551,
+          1776
+        ]
+      ],
+      "minima": [
+        1216,
+        1551,
+        1776
+      ],
+      "minimum_slots": 465,
+      "two_bit_slots": 1048575,
+      "check": {
+        "demands": 13,
+        "covers_per_order": 1815,
+        "tight_indices": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "m": 5,
+      "vertices": 6321,
+      "corners": [
+        [
+          4992,
+          6686,
+          7648
+        ],
+        [
+          4994,
+          6683,
+          7645
+        ],
+        [
+          4995,
+          6682,
+          7643
+        ],
+        [
+          4997,
+          6679,
+          7640
+        ]
+      ],
+      "minima": [
+        4992,
+        6679,
+        7640
+      ],
+      "minimum_slots": 1953,
+      "two_bit_slots": 1073741823,
+      "check": {
+        "demands": 13,
+        "covers_per_order": 1815,
+        "tight_indices": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    }
+  ],
+  "radix_checks": [
+    {
+      "minimum_slots": 3,
+      "radix": 12,
+      "total_small_weight": 10368,
+      "small_target": 314,
+      "cap_breakpoints": 15,
+      "level_counts_checked": 324,
+      "minimum_slot_mean": "8/3",
+      "two_bit_witness_slots": 5184
+    },
+    {
+      "minimum_slots": 5,
+      "radix": 15,
+      "total_small_weight": 7593750,
+      "small_target": 108482,
+      "cap_breakpoints": 19,
+      "level_counts_checked": 3255,
+      "minimum_slot_mean": "18/5",
+      "two_bit_witness_slots": 3796875
+    },
+    {
+      "minimum_slots": 7,
+      "radix": 14,
+      "total_small_weight": 1475789056,
+      "small_target": 16217462,
+      "cap_breakpoints": 23,
+      "level_counts_checked": 3432,
+      "minimum_slot_mean": "24/7",
+      "two_bit_witness_slots": 737894528
+    },
+    {
+      "minimum_slots": 9,
+      "radix": 18,
+      "total_small_weight": 3570467226624,
+      "small_target": 23336387102,
+      "cap_breakpoints": 27,
+      "level_counts_checked": 48620,
+      "minimum_slot_mean": "14/3",
+      "two_bit_witness_slots": 1785233613312
+    }
+  ]
+}

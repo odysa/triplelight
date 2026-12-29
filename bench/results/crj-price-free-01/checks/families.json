@@ -1,0 +1,157 @@
+{
+  "growth_parameters": 98,
+  "linear_gap_m3": {
+    "arcs": 1739,
+    "continuous_mean": [
+      "1736",
+      "2968",
+      "3710",
+      "3968"
+    ],
+    "corners": {
+      "00": [
+        1694,
+        2904,
+        3870,
+        4064
+      ],
+      "01": [
+        1694,
+        3000,
+        3630,
+        4064
+      ],
+      "10": [
+        1778,
+        2904,
+        3870,
+        3872
+      ],
+      "11": [
+        1778,
+        3000,
+        3630,
+        3872
+      ]
+    },
+    "demands": 32,
+    "factor": "124/121",
+    "feasible_whole": 961,
+    "floors": [
+      1694,
+      2904,
+      3630,
+      3872
+    ],
+    "forward_reverse_curves": [
+      [
+        [
+          1009,
+          1638,
+          2025,
+          2218
+        ],
+        [
+          1093,
+          1638,
+          2025,
+          2026
+        ]
+      ],
+      [
+        [
+          685,
+          1266,
+          1845,
+          1846
+        ],
+        [
+          685,
+          1362,
+          1605,
+          1846
+        ]
+      ]
+    ],
+    "free_changes": [
+      [
+        84,
+        0,
+        0,
+        -192
+      ],
+      [
+        0,
+        96,
+        -240,
+        0
+      ]
+    ],
+    "max_degree": 3,
+    "schedule_multisets": [
+      {
+        "all": 0,
+        "draws": 1,
+        "paid": 0,
+        "paid_plus_cap2": 0,
+        "paid_plus_cap3": 0
+      },
+      {
+        "all": 0,
+        "draws": 2,
+        "paid": 4,
+        "paid_plus_cap2": 3,
+        "paid_plus_cap3": 1
+      },
+      {
+        "all": 0,
+        "draws": 3,
+        "paid": 0,
+        "paid_plus_cap2": 0,
+        "paid_plus_cap3": 0
+      },
+      {
+        "all": 2,
+        "draws": 4,
+        "paid": 9,
+        "paid_plus_cap2": 8,
+        "paid_plus_cap3": 3
+      }
+    ],
+    "vertices": 1740,
+    "witness_heights": [
+      "1",
+      "4/3"
+    ]
+  },
+  "reductions": {
+    "endpoint_D1": {
+      "no": 40,
+      "yes": 23
+    },
+    "endpoint_D2": {
+      "no": 40,
+      "yes": 23
+    },
+    "endpoint_D3": {
+      "no": 40,
+      "yes": 23
+    },
+    "endpoint_D4": {
+      "no": 40,
+      "yes": 23
+    },
+    "interior_D2": {
+      "no": 40,
+      "yes": 23
+    },
+    "interior_D3": {
+      "no": 40,
+      "yes": 23
+    },
+    "interior_D4": {
+      "no": 40,
+      "yes": 23
+    }
+  }
+}

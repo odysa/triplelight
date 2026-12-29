@@ -1,0 +1,36 @@
+{
+  "graphs": {
+    "no": 1384,
+    "yes": 725
+  },
+  "sums": {
+    "draw_counts": 272,
+    "knots": 1056,
+    "laws": 64,
+    "three_plan_checks": 7
+  },
+  "trees": [
+    {
+      "checked_caps": 49,
+      "count_bits": 201,
+      "demands": 5601,
+      "pure_winners": 0,
+      "vertices": 7899,
+      "vertices_per_role_bound": 1824
+    },
+    {
+      "checked_caps": 49,
+      "count_bits": 201,
+      "demands": 5601,
+      "pure_winners": 1,
+      "vertices": 7899,
+      "vertices_per_role_bound": 1824
+    }
+  ],
+  "uncomposed": {
+    "clique_size": 4,
+    "counts_excluded": 20,
+    "edges": 1,
+    "vertices": 5
+  }
+}

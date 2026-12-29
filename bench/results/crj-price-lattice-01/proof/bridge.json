@@ -1,0 +1,23 @@
+{
+  "preserved": {
+    "cases": 20,
+    "closed": 20,
+    "earlier_enumeration": 16,
+    "stronger": 10
+  },
+  "rooted": {
+    "components": 30,
+    "effective": 30,
+    "menus": 804,
+    "plans": 60,
+    "prices": 12,
+    "projected": 30,
+    "refinements": 30
+  },
+  "synthetic": {
+    "components": 463,
+    "effective": 6,
+    "prices": 270,
+    "projected": 381
+  }
+}

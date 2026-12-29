@@ -1,0 +1,91 @@
+{
+  "cases": 16,
+  "dimensions": [
+    3,
+    10
+  ],
+  "small": [
+    {
+      "B": 86,
+      "N": 29,
+      "alpha": "13/34",
+      "beta_limit": "19/34",
+      "d": 3,
+      "face": [
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          28,
+          38,
+          42
+        ],
+        [
+          26,
+          40,
+          44
+        ],
+        [
+          28,
+          40,
+          42
+        ]
+      ],
+      "floor": [
+        26,
+        38,
+        42
+      ],
+      "optimal_means_up_to_128_slots": 77,
+      "prefix_vectors": 864057,
+      "s": 2,
+      "targets": 21,
+      "trimmed": 28,
+      "value": "35/34"
+    },
+    {
+      "B": 158,
+      "N": 43,
+      "alpha": "1/3",
+      "beta_limit": "1",
+      "d": 3,
+      "face": [
+        [
+          38,
+          62,
+          82
+        ],
+        [
+          44,
+          62,
+          76
+        ],
+        [
+          38,
+          64,
+          82
+        ],
+        [
+          44,
+          64,
+          76
+        ]
+      ],
+      "floor": [
+        38,
+        62,
+        76
+      ],
+      "optimal_means_up_to_128_slots": 1627,
+      "prefix_vectors": 14020929,
+      "s": 6,
+      "targets": 32,
+      "trimmed": 28,
+      "value": "20/19"
+    }
+  ],
+  "table_checks": 501,
+  "trimmed_masks": 14280
+}

@@ -1,0 +1,100 @@
+{
+  "bad_lottery": {
+    "cap": 17,
+    "expected": 469876,
+    "factor": [
+      1314,
+      1313
+    ],
+    "optimum": 469512
+  },
+  "connected_period": [
+    {
+      "canonical": 12,
+      "cap6": [
+        6699,
+        6700,
+        6701
+      ],
+      "demands": 15815,
+      "implication": [
+        0,
+        1
+      ],
+      "nonempty_radius_two": false,
+      "period": 1,
+      "pure_optima": 1,
+      "strict_interior": 79,
+      "vertices": 9133
+    },
+    {
+      "canonical": 12,
+      "cap6": [
+        6699,
+        6699,
+        6699
+      ],
+      "demands": 15815,
+      "implication": [
+        1,
+        0
+      ],
+      "nonempty_radius_two": false,
+      "period": 1,
+      "pure_optima": 0,
+      "strict_interior": 79,
+      "vertices": 9133
+    },
+    {
+      "canonical": 12,
+      "cap6": [
+        20097,
+        20102,
+        20103
+      ],
+      "demands": 16039,
+      "implication": [
+        0,
+        1
+      ],
+      "nonempty_radius_two": true,
+      "period": 1,
+      "pure_optima": 1,
+      "strict_interior": 79,
+      "vertices": 22126
+    },
+    {
+      "canonical": 12,
+      "cap6": [
+        20097,
+        20097,
+        20097
+      ],
+      "demands": 16039,
+      "implication": [
+        1,
+        0
+      ],
+      "nonempty_radius_two": true,
+      "period": 1,
+      "pure_optima": 0,
+      "strict_interior": 79,
+      "vertices": 22126
+    }
+  ],
+  "connected_unpaid": {
+    "paid_minimizers": 3,
+    "vertices": 21,
+    "whole_covers": 25000
+  },
+  "extension": {
+    "draw_parameters": 6,
+    "endpoint_sum_checks": 72
+  },
+  "labelled": {
+    "distinct_lottery_parameters": 52,
+    "full_lattice_and_pure_yes": 725,
+    "graphs_with_target": 2109,
+    "plane_and_pure_no": 1384
+  }
+}

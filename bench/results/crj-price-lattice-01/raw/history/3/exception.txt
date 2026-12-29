@@ -1,0 +1,20 @@
+Traceback (most recent call last):
+  File "resolve.py", line 120, in <module>
+    main()
+  File "resolve.py", line 116, in main
+    print(json.dumps(recover(args, roster[name]), sort_keys=True), flush=True)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "resolve.py", line 70, in recover
+    network, face, rounds = expose(verifier, prices, verify_flow, int(expected), args.native)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "resolve.py", line 35, in expose
+    return network, tap.finish(), history
+                    ^^^^^^^^^^^^
+  File "residual.py", line 154, in finish
+    return project(self.graph, self.residual, self.stop)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "residual.py", line 81, in project
+    expect(len(classes) < max_classes, "too many free classes")
+  File "residual.py", line 9, in expect
+    raise ValueError(message)
+ValueError: too many free classes
