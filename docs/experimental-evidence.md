@@ -468,6 +468,11 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+- [Compact validation strategies](../bench/results/slim-reader-modes-01/README.md)
+  compare eight treatments over the same 36 original requests and 280 COUNT
+  rewrites. All 161,792 calls matched. Only one of 16 settings cleared the
+  stability screen against stock. The [guarded reader](persistence.md#experimental-compact-v5-directories)
+  differs from the timed revision and has no measurement in that study.
 - [Compact directories on WDBench](../bench/results/slim-wd-queries-01/README.md)
   cut cold readiness time by 34.6–35.4% for Rust terms and HTTP with
   statistics off. Request time rose in 15 of 16 comparisons. The

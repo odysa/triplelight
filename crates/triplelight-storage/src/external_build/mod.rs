@@ -416,6 +416,13 @@ impl Builder {
             Ok("share") => Some(true),
             _ => None,
         }.filter(|_| !super::disk_index::index_format_of_this_thread());
+        // Read the opt-in once, before the order workers start. Keep existing
+        // formats for named graphs, RDF 1.2, custom order sets and shared POS.
+        if orders == super::base_format::REQUIRED_ORDERS
+            && self.quads == 0 && self.graph_names == 0 && !rdf12 && projection.is_none()
+        {
+            layout.select_directory();
+        }
         let pos = Perm::Pos as usize;
         let kept = |&(slot, _): &(usize, _)| orders & (1 << slot) != 0;
         // POS scatter replaces only a triple sort. Named graph GPOS still

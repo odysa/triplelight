@@ -1,5 +1,12 @@
 //! A writer selects the block encoding and binds it to its version magic.
 //! Readers only use the persisted magic, regardless of build settings.
+//!
+//! The directory reader normalizes all supported encodings before any
+//! cursor can observe a fence, byte offset or reference to another file.
+
+mod directory;
+pub(super) use directory::IndexDirectory;
+pub(super) mod slim;
 
 use super::{MAGIC_V6, MAGIC_V17, MAGIC_V18, SupportedWidth, TermId, Width};
 use crate::block_codec::{self, Packing, Policy};
@@ -71,4 +78,10 @@ impl IndexVersion {
             Self::V18 => MAGIC_V18,
         }
     }
+}
+
+pub(super) fn reserve<T>(len: usize) -> io::Result<Vec<T>> {
+    let mut values = Vec::new();
+    values.try_reserve_exact(len).map_err(io::Error::other)?;
+    Ok(values)
 }

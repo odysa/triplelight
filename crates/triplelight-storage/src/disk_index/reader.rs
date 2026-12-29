@@ -111,13 +111,19 @@ where
             out.clear();
             return Err(invalid("invalid index block ordering"));
         }
-        let mut prev: Option<[TermId; N]> = None;
-        for &row in out.iter() {
-            if row.iter().any(|id| id.0 == 0) || prev.is_some_and(|p| p >= row) {
-                out.clear();
-                return Err(invalid("invalid index block ordering"));
+        if !self.validation.folded(out) {
+            let mut prev: Option<[TermId; N]> = None;
+            for &row in out.iter() {
+                if row.iter().any(|id| id.0 == 0) || prev.is_some_and(|p| p >= row) {
+                    out.clear();
+                    return Err(invalid("invalid index block ordering"));
+                }
+                prev = Some(row);
             }
-            prev = Some(row);
+            self.validation.check_domain(out)?;
+        }
+        if let Some(offsets) = &self.run_offsets {
+            offsets.verify(idx, &self.last_keys, out, self.validation)?;
         }
         Ok(())
     }
@@ -625,6 +631,7 @@ impl DiskIndex<3> {
                 let mut credit = donor::Credit::default();
                 let delivered = if direct && lo == 0 && hi == BLOCK_ROWS as usize
                     && self.supports_lanes()
+                    && self.validation.allows_packed(i, &self.last_keys)
                     && block_codec::plain_tail(bytes, self.last_keys[i][2])
                 {
                     self.verify_bytes(i, bytes)?;

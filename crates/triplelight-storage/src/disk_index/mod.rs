@@ -1,7 +1,8 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
+pub(crate) use version::slim::Layout as Directory;
 mod version;
-use version::{IndexVersion, v5_packing};
+use version::{IndexDirectory, IndexVersion, slim, v5_packing};
 mod frame;
 pub(crate) use frame::frame_probe;
 mod tail;
@@ -13,9 +14,9 @@ pub use transpose::audit_pos;
 mod packed;
 pub(crate) use packed::intersect_tails;
 
-use crate::block_codec::{Format, Packing};
+use crate::block_codec::Format;
 #[cfg(test)]
-use crate::block_codec::Policy;
+use crate::block_codec::{Packing, Policy};
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
@@ -276,11 +277,26 @@ pub fn write_index_seekable<const N: usize>(
 where
     Width<N>: SupportedWidth<N>,
 {
+    write_dictionary_order(out, rows, None)
+}
+
+/// Only the external builder's compact dictionary sort requests a new directory.
+/// Raw order writers, older formats and adaptive payloads keep their own layouts.
+pub(crate) fn write_dictionary_order<const N: usize>(
+    out: impl Write + Seek,
+    rows: impl Iterator<Item = io::Result<[TermId; N]>>,
+    directory: Option<Directory>,
+) -> io::Result<()>
+where
+    Width<N>: SupportedWidth<N>,
+{
     #[cfg(test)]
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) {
-        return write_index_seekable_format(out, rows, IndexVersion::V3);
+        return write_index_seekable_format(out, rows, IndexVersion::V3, None);
     }
-    write_index_seekable_format(out, rows, IndexVersion::current::<N>())
+    let version = IndexVersion::current::<N>();
+    let layout = directory.filter(|_| N == 3 && matches!(version, IndexVersion::V5(_)));
+    write_index_seekable_format(out, rows, version, layout)
 }
 #[cfg(test)]
 thread_local! {
@@ -315,6 +331,7 @@ fn encode_index_body<const N: usize>(
     out: &mut dyn Write,
     rows: impl Iterator<Item = io::Result<[TermId; N]>>,
     version: IndexVersion,
+    layout: Option<slim::Layout>,
 ) -> io::Result<(u64, Vec<u8>)>
 where
     Width<N>: SupportedWidth<N>,
@@ -323,21 +340,26 @@ where
     let mut block = Vec::with_capacity(BLOCK_ROWS as usize);
     let mut previous = None;
     let mut written = 0u64;
-    let flush =
+    let mut directory = layout.map(slim::Encoder::new);
+    let mut flush =
         |block: &mut Vec<[TermId; N]>, out: &mut dyn Write, meta: &mut Vec<u8>| -> io::Result<()> {
             if block.is_empty() {
                 return Ok(());
             }
             let bytes = version.encode(block)?;
-            for id in block.last().unwrap() {
-                meta.extend_from_slice(&id.0.to_le_bytes());
-            }
-            if version.crc32c() {
-                meta.extend_from_slice(&super::block_codec::crc32c(&bytes).to_le_bytes());
+            if let Some(dir) = &mut directory {
+                dir.push(meta, block, &bytes)?;
             } else {
-                meta.extend_from_slice(&Sha256::digest(&bytes));
+                for id in block.last().unwrap() {
+                    meta.extend_from_slice(&id.0.to_le_bytes());
+                }
+                if version.crc32c() {
+                    meta.extend_from_slice(&super::block_codec::crc32c(&bytes).to_le_bytes());
+                } else {
+                    meta.extend_from_slice(&Sha256::digest(&bytes));
+                }
+                meta.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
             }
-            meta.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
             out.write_all(&bytes)?;
             block.clear();
             Ok(())
@@ -368,7 +390,7 @@ where
 {
     let header = index_header::<N>(count, version);
     out.write_all(&header)?;
-    let (written, meta) = encode_index_body(&mut out, rows, version)?;
+    let (written, meta) = encode_index_body(&mut out, rows, version, None)?;
     if written != count {
         return Err(invalid("iterator length changed"));
     }
@@ -383,14 +405,18 @@ fn write_index_seekable_format<const N: usize>(
     mut out: impl Write + Seek,
     rows: impl Iterator<Item = io::Result<[TermId; N]>>,
     version: IndexVersion,
+    layout: Option<slim::Layout>,
 ) -> io::Result<()>
 where
     Width<N>: SupportedWidth<N>,
 {
     let start = out.stream_position()?;
     out.write_all(&[0u8; 24])?;
-    let (written, meta) = encode_index_body(&mut out, rows, version)?;
-    let header = index_header::<N>(written, version);
+    let (written, meta) = encode_index_body(&mut out, rows, version, layout)?;
+    let header = match layout {
+        Some(kind) => kind.header(written, meta.len()),
+        None => index_header::<N>(written, version),
+    };
     out.write_all(&meta)?;
     let mut digest = Sha256::new();
     digest.update(header);
@@ -456,16 +482,41 @@ thread_local! {
     /// Test-only: runs inside `clear_cache` between emptying the shards and bumping the epoch.
     static CLEAR_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce(&dyn std::any::Any)>>> = const { std::cell::RefCell::new(None) };
 }
-/// Where the previous search of one index landed: a block id (`usize::MAX` for none), the row offset inside that
-/// block, and, for a cursor (`keep`), its rows. A one-off search keeps only the id: holding the rows would cost two
-/// more atomic updates of a hot block's shared count per search, which contend across threads (suspected in #349's
-/// slower parallel leapfrog on LUBM q9).
-struct Hint<const N: usize> { block: usize, offset: usize, keep: bool, rows: Option<(usize, Arc<Vec<[TermId; N]>>)> }
-impl<const N: usize> Hint<N> {
-    fn retained() -> Self { Self { keep: true, ..Self::default() } }
+/// A cursor borrows the cache generation for as long as it can retain a
+/// frame. One-off probes remember only a block number. This avoids two
+/// updates to a shared reference count on every one-off probe.
+struct Hint<'a, const N: usize> {
+    block: usize,
+    offset: usize,
+    generation: Option<&'a AtomicU64>,
+    epoch: u64,
+    rows: Option<(usize, Arc<Vec<[TermId; N]>>)>,
 }
 
-impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, offset: 0, keep: false, rows: None } } }
+impl<const N: usize> Default for Hint<'_, N> {
+    fn default() -> Self {
+        Self { block: usize::MAX, offset: 0, generation: None, epoch: 0, rows: None }
+    }
+}
+
+impl<const N: usize> Hint<'_, N> {
+    /// Inline operations on a retained frame bypass the index lookup.
+    /// They still have to observe cache invalidation.
+    fn held(&self) -> Option<(usize, &[[TermId; N]])> {
+        let (block, rows) = self.rows.as_ref()?;
+        (self.epoch == self.generation?.load(Ordering::Acquire))
+            .then_some((*block, rows.as_slice()))
+    }
+
+    fn remember(&mut self, block: usize, epoch: u64, offset: usize, rows: Arc<Vec<[TermId; N]>>) {
+        self.block = block;
+        if self.generation.is_some() {
+            self.epoch = epoch;
+            self.offset = offset;
+            self.rows = Some((block, rows));
+        }
+    }
+}
 
 const LINEAR_STEP: usize = 16;
 
@@ -542,7 +593,7 @@ fn find_row_from<const N: usize>(
     }
 }
 /// `DiskIndex::cursor`: `range` and `seek_value` that resume from the previous call's block.
-pub struct Cursor<'a, const N: usize> { index: &'a DiskIndex<N>, hint: Hint<N> }
+pub struct Cursor<'a, const N: usize> { index: &'a DiskIndex<N>, hint: Hint<'a, N> }
 impl<const N: usize> Cursor<'_, N>
 where
     Width<N>: SupportedWidth<N>,
@@ -592,6 +643,8 @@ pub struct DiskIndex<const N: usize = 3> {
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
     last_keys: Vec<[TermId; N]>,
     blocks: Vec<BlockMeta>,
+    validation: slim::Validation,
+    run_offsets: Option<Box<slim::Offsets>>,
     /// Populated only for legacy SHA-256 formats (`RDFIDX02/03/04`, `RDFQIX01/02`); `None` for CRC-32C formats.
     legacy_sha256: Option<Vec<[u8; 32]>>,
     /// `None` only for the original uncompressed triple format.
@@ -639,148 +692,18 @@ where
             _ => None,
         };
         let file = File::open(&path)?;
-        let mut header = [0; 24];
-        read_exact_at(&file, &mut header, 0)?;
-        // Match each ordinary index and its POS projection together. Only
-        // the latter can contain descriptors pointing into the OSP file.
-        let (codec, use_crc32c, projection) = match &header[..8] {
-            m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => {
-                (Some(Format::Adaptive), true, m == shared::ADAPTIVE)
-            }
-            m if N == 3 && (m == MAGIC_V17 || m == shared::STRATIFIED) => {
-                (Some(Format::Stratified), true, m == shared::STRATIFIED)
-            }
-            m if N == 3 && (m == MAGIC_V18 || m == shared::LAGGED) => {
-                (Some(Format::Lagged), true, m == shared::LAGGED)
-            }
-            m if N == 3 && m == shared::MAGIC => (Some(Format::Rotated(v5_packing::<N>())), true, true),
-            m if N == 3 && m == MAGIC_V2 => (None, false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (Some(Format::Plain), false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => {
-                (Some(Format::Rotated(Packing::Standard)), false, false)
-            }
-            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => {
-                (Some(Format::Rotated(v5_packing::<N>())), true, false)
-            }
-            _ => return Err(invalid("bad index magic or version")),
-        };
-        let compressed = codec.is_some();
-        let rows = u64::from_le_bytes(header[8..16].try_into().unwrap());
-        if u64::from_le_bytes(header[16..24].try_into().unwrap()) != BLOCK_ROWS {
-            return Err(invalid("bad block size"));
-        }
-        let blocks = rows.div_ceil(BLOCK_ROWS);
-        let entry_size = if !compressed {
-            META
-        } else if use_crc32c {
-            row_bytes(N) + 12
-        } else {
-            row_bytes(N) + 40
-        };
-        let meta_len = blocks
-            .checked_mul(entry_size)
-            .ok_or_else(|| invalid("index length overflow"))?;
-        let file_len = file.metadata()?.len();
-        let offset = file_len
-            .checked_sub(32)
-            .and_then(|n| n.checked_sub(meta_len))
-            .filter(|n| *n >= HEADER)
-            .ok_or_else(|| invalid("index length mismatch"))?;
-        if !compressed
-            && offset
-                != HEADER
-                    .checked_add(
-                        rows.checked_mul(row_bytes(N))
-                            .ok_or_else(|| invalid("index length overflow"))?,
-                    )
-                    .ok_or_else(|| invalid("index length overflow"))?
-        {
-            return Err(invalid("index length mismatch"));
-        }
-        let size = usize::try_from(meta_len).map_err(|_| invalid("block directory too large"))?;
-        let mut raw = vec![0u8; size];
-        read_exact_at(&file, &mut raw, offset)?;
-        let mut footer = [0u8; 32];
-        read_exact_at(&file, &mut footer, offset + meta_len)?;
-        let mut check = Sha256::new();
-        check.update(header);
-        check.update(&raw);
-        if check.finalize().as_slice() != footer {
-            return Err(invalid("index header/directory checksum mismatch"));
-        }
-        let block_count = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
-        let mut last_keys = Vec::with_capacity(block_count);
-        let mut entries = Vec::with_capacity(block_count);
-        let mut legacy_sha256 = (!use_crc32c).then(|| Vec::with_capacity(block_count));
-        let mut data_pos = HEADER;
-        if projection {
-            entries.resize(block_count, BlockMeta { offset: 0, length: 0, checksum: 0 });
-            last_keys.resize(block_count, [TermId(0); N]);
-        }
-        let mut osp = None;
-        for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
-            let w = row_bytes(N) as usize;
-            let last = decode_row::<N>(&item[..w]);
-            let checksum = if use_crc32c {
-                u32::from_le_bytes(item[w..w + 4].try_into().unwrap())
-            } else {
-                legacy_sha256
-                    .as_mut()
-                    .unwrap()
-                    .push(item[w..w + 32].try_into().unwrap());
-                0
-            };
-            if last.iter().any(|x| x.0 == 0)
-                || !projection && last_keys.last().is_some_and(|prev| *prev >= last)
-            {
-                return Err(invalid("invalid block directory"));
-            }
-            let len = if !compressed {
-                (rows - (i as u64) * BLOCK_ROWS).min(BLOCK_ROWS) * ROW
-            } else if projection {
-                u64::from(u32::from_le_bytes(item[w+4..w+8].try_into().unwrap()))
-            } else if use_crc32c {
-                u64::from_le_bytes(item[w + 4..w + 12].try_into().unwrap())
-            } else {
-                u64::from_le_bytes(item[w + 32..w + 40].try_into().unwrap())
-            };
-            let codec_header = super::block_codec::header_len(N) as u64;
-            if projection && len == shared::REFERENCE as u64 {
-                if osp.is_none() {
-                    let sibling = path.as_ref().with_file_name("osp");
-                    osp = Some(File::open(sibling)?);
-                }
-            } else if compressed && !(codec_header..=codec_header + BLOCK_ROWS * row_bytes(N)).contains(&len) {
-                return Err(invalid("invalid compressed block length"));
-            }
-            let next = data_pos
-                .checked_add(len)
-                .filter(|n| *n <= offset)
-                .ok_or_else(|| invalid("block offset out of range"))?;
-            let entry = BlockMeta {
-                offset: data_pos,
-                length: u32::try_from(len).map_err(|_| invalid("block too large"))?,
-                checksum,
-            };
-            if projection {
-                let slot = u32::from_le_bytes(item[w+8..w+12].try_into().unwrap()) as usize;
-                if slot >= block_count || entries[slot].length != 0 {
-                    return Err(invalid("invalid POS directory permutation"));
-                }
-                last_keys[slot] = last;
-                entries[slot] = entry;
-            } else {
-                last_keys.push(last);
-                entries.push(entry);
-            }
-            data_pos = next;
-        }
-        if projection && last_keys.windows(2).any(|w| w[0] >= w[1]) {
-            return Err(invalid("invalid POS directory order"));
-        }
-        if data_pos != offset {
-            return Err(invalid("index data length mismatch"));
-        }
+        let IndexDirectory {
+            osp,
+            projection,
+            rows,
+            footer,
+            last_keys,
+            entries,
+            compact,
+            run_offsets,
+            legacy_sha256,
+            codec,
+        } = IndexDirectory::read(&file, path.as_ref())?;
         let share_bytes = cache_budget_mb().saturating_mul(1024 * 1024) / shares.max(1);
         let group = 16 * BLOCK_ROWS as usize * row_bytes(N) as usize;
         let mut shard_capacity = (share_bytes / group).max(1);
@@ -796,6 +719,8 @@ where
             identity: footer,
             last_keys,
             blocks: entries,
+            validation: slim::Validation::new(compact),
+            run_offsets,
             legacy_sha256,
             codec,
             verification: Mutex::new(()),
@@ -880,11 +805,16 @@ where
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
         // (mutex waits dominated a disk LUBM-1000 Q2 profile). Blocks are immutable for an index instance, so a
         // memo entry keyed by (instance, block) never goes stale.
-        let epoch = self.epoch.load(Ordering::Acquire);
+        self.block_at_epoch(id, self.cache_epoch())
+    }
+    fn block_at_epoch(&self, id: u64, epoch: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         if let Some(rows) = self.memo_lookup(epoch, id, Arc::clone) {
             return Ok(rows);
         }
         let rows = self.block_shared(id)?;
+        if let Some(offsets) = &self.run_offsets {
+            offsets.mark(id as usize, epoch);
+        }
         let memo = <Width<N> as SupportedWidth<N>>::memo();
         memo.with(|m| {
             let mut m = m.borrow_mut();
@@ -955,7 +885,7 @@ where
         Ok(self.block(i / BLOCK_ROWS)?[(i % BLOCK_ROWS) as usize])
     }
     /// The first row `>= key` (`> key` when `upper`), as a position; `hint` is where the previous search landed.
-    fn bound_from(&self, hint: &mut Hint<N>, key: [TermId; N], upper: bool) -> io::Result<u64> {
+    fn bound_from(&self, hint: &mut Hint<'_, N>, key: [TermId; N], upper: bool) -> io::Result<u64> {
         let out = self.with_block_for(
             hint,
             |m| if upper { row_le(m, &key) } else { row_lt(m, &key) },
@@ -972,16 +902,20 @@ where
     }
     /// Finds the first block whose last row fails `before` (resuming from `hint`), borrows its rows without
     /// cloning the `Arc` on cursor same-block or thread-local memo hits, and runs `f(block, rows, start_offset)`.
-    /// `f` returns `(result, new_offset)` to update `hint.offset` when `hint.keep` is true.
+    /// `f` returns `(result, new_offset)` to update `hint.offset` for a retained frame.
     fn with_block_for<R>(
         &self,
-        hint: &mut Hint<N>,
+        hint: &mut Hint<'_, N>,
         before: impl Fn(&[TermId; N]) -> bool,
-        mut f: impl FnMut(usize, &[[TermId; N]], usize) -> (R, usize),
+        f: impl FnMut(usize, &[[TermId; N]], usize) -> (R, usize),
     ) -> io::Result<Option<R>> {
+        let block = self.fence_from(hint, before);
+        self.with_block_at(hint, block, f)
+    }
+    fn fence_from(&self, hint: &Hint<'_, N>, before: impl Fn(&[TermId; N]) -> bool) -> usize {
         let (last_keys, b) = (&self.last_keys, hint.block);
         let past = |i: usize| before(&last_keys[i]);
-        let block = if b < last_keys.len() && !past(b) && (b == 0 || past(b - 1)) {
+        if b < last_keys.len() && !past(b) && (b == 0 || past(b - 1)) {
             probe_trace(PROBE_SAME_BLOCK);
             b
         } else if b < last_keys.len() && past(b) {
@@ -994,32 +928,38 @@ where
         } else {
             probe_trace(PROBE_FULL);
             last_keys.partition_point(before)
-        };
-        if block == last_keys.len() { return Ok(None) }
-        let start = if hint.keep && hint.block == block { hint.offset } else { 0 };
+        }
+    }
+    fn with_block_at<R>(
+        &self,
+        hint: &mut Hint<'_, N>,
+        block: usize,
+        mut f: impl FnMut(usize, &[[TermId; N]], usize) -> (R, usize),
+    ) -> io::Result<Option<R>> {
+        if block == self.last_keys.len() { return Ok(None) }
+        // Tag retained cursor rows with the epoch before lookup, just like
+        // the thread memo. A clear racing a load can only retire that load.
+        let epoch = self.cache_epoch();
+        let start = if hint.generation.is_some() && hint.block == block && hint.epoch == epoch { hint.offset } else { 0 };
         if let Some((id, rows)) = &hint.rows
+            && hint.epoch == epoch
             && *id == block
         {
             let (out, next_off) = f(block, rows, start);
             hint.block = block;
-            if hint.keep { hint.offset = next_off }
+            hint.offset = next_off;
             return Ok(Some(out));
         }
         let id = block as u64;
-        if !hint.keep {
-            let epoch = self.epoch.load(Ordering::Acquire);
-            if let Some((out, _)) = self.memo_lookup(epoch, id, |rows| f(block, rows, 0)) {
-                hint.block = block;
-                return Ok(Some(out));
-            }
+        if hint.generation.is_none()
+            && let Some((out, _)) = self.memo_lookup(epoch, id, |rows| f(block, rows, 0))
+        {
+            hint.block = block;
+            return Ok(Some(out));
         }
-        let rows = self.block(id)?;
+        let rows = self.block_at_epoch(id, epoch)?;
         let (out, next_off) = f(block, &rows, start);
-        hint.block = block;
-        if hint.keep {
-            hint.offset = next_off;
-            hint.rows = Some((block, rows));
-        }
+        hint.remember(block, epoch, next_off, rows);
         Ok(Some(out))
     }
     /// Exact membership check for a full `N`-column key using a single directory and block search.
@@ -1029,7 +969,7 @@ where
             return Ok(false);
         }
         let id = block as u64;
-        let epoch = self.epoch.load(Ordering::Acquire);
+        let epoch = self.cache_epoch();
         if let Some(found) = self.memo_lookup(epoch, id, |rows| {
             let at = rows.partition_point(|r| row_lt(r, key));
             rows.get(at) == Some(key)
@@ -1041,7 +981,7 @@ where
         Ok(rows.get(at) == Some(key))
     }
     pub fn range(&self, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> { self.range_from(&mut Hint::default(), prefix) }
-    fn range_from(&self, hint: &mut Hint<N>, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> {
+    fn range_from(&self, hint: &mut Hint<'_, N>, prefix: &[TermId]) -> io::Result<std::ops::Range<u64>> {
         if prefix.len() > N {
             return Err(io::Error::new(
                 ErrorKind::InvalidInput,
@@ -1052,7 +992,18 @@ where
         low[..prefix.len()].copy_from_slice(prefix);
         high[..prefix.len()].copy_from_slice(prefix);
         let last_block = self.last_keys.len();
-        let Some(first) = self.with_block_for(hint, |m| row_lt(m, &low), |block, rows, start| {
+        let candidate = self.fence_from(hint, |m| row_lt(m, &low));
+        if let Some(offsets) = &self.run_offsets
+            && let Some(span) = offsets.range(
+                candidate, prefix, &self.last_keys, self.rows, self.cache_epoch(),
+            )
+        {
+            hint.block = candidate;
+            hint.rows = None;
+            hint.offset = 0;
+            return Ok(span);
+        }
+        let Some(first) = self.with_block_at(hint, candidate, |block, rows, start| {
             let low_off = find_row_from(rows, start, |r| row_lt(r, &low));
             let base = block as u64 * BLOCK_ROWS;
             if block + 1 == last_block || rows.last().is_some_and(|last| !row_le(last, &high)) {
@@ -1069,9 +1020,12 @@ where
             Err(lo) => Ok(lo..self.bound_from(hint, high, true)?),
         }
     }
+    fn retained_hint(&self) -> Hint<'_, N> {
+        Hint { generation: Some(&self.epoch), ..Hint::default() }
+    }
     /// Counts and seeks that resume from the previous probe's block (`Probe`): about one block step per probe when
     /// the probe keys ascend, and never worse than `range` / `seek_value` otherwise.
-    pub fn cursor(&self) -> Cursor<'_, N> { Cursor { index: self, hint: Hint::retained() } }
+    pub fn cursor(&self) -> Cursor<'_, N> { Cursor { index: self, hint: self.retained_hint() } }
     /// Copies at most one decoded block from the given position.
     pub fn block_slice(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
         if start >= end || end > self.rows {
@@ -1131,7 +1085,7 @@ where
                     pos += count as u64;
                     continue;
                 }
-                let epoch = self.epoch.load(Ordering::Acquire);
+                let epoch = self.cache_epoch();
                 if self
                     .memo_lookup(epoch, id, |rows| push_slice(dst, &rows[from..from + count]))
                     .is_some()
@@ -1181,7 +1135,7 @@ where
     pub fn seek_value(&self, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
         self.seek_value_from(&mut Hint::default(), prefix, target)
     }
-    fn seek_value_from(&self, hint: &mut Hint<N>, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
+    fn seek_value_from(&self, hint: &mut Hint<'_, N>, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
         if prefix.len() >= N {
             return Ok(None);
         }
@@ -1240,6 +1194,10 @@ where
     /// here: a Rayon worker may run another verification while the first is in flight.
     pub(super) fn try_pin_cache(&self) -> Option<MutexGuard<'_, ()>> {
         self.verification.try_lock().ok()
+    }
+    /// A retained frame may be reused only within this cache generation.
+    fn cache_epoch(&self) -> u64 {
+        self.epoch.load(Ordering::Acquire)
     }
     /// Reread and verify every data block, including blocks cached by previous passes.
     pub fn validate(&self) -> io::Result<()> {
