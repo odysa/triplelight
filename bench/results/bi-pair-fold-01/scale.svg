@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 578" role="img" aria-labelledby="title desc">
+<title id="title">Time for the first six repeated Q3 requests</title>
+<desc id="desc">Elapsed milliseconds by API and startup. Projection slows scale 1 and accelerates scale 11. Each scale has a separate zero-based axis.</desc>
+<rect width="980" height="578" fill="#ffffff"/>
+<g font-family="system-ui, sans-serif" fill="#172944">
+<text x="24" y="32" font-size="23" font-weight="700">Repeated Q3   /   Time through six requests</text>
+<text x="24" y="57" font-size="15" font-weight="450">Milliseconds, lower is better. Each bar averages two starts. The horizontal scale changes by row.</text>
+<rect x="24" y="77" width="14" height="14" rx="2" fill="#52647e"/>
+<text x="45" y="89" font-size="15" font-weight="600">S   Stock</text>
+<rect x="185" y="77" width="14" height="14" rx="2" fill="#8499ad"/>
+<text x="206" y="89" font-size="15" font-weight="600">O   Patch off</text>
+<rect x="380" y="77" width="14" height="14" rx="2" fill="#037d71"/>
+<text x="401" y="89" font-size="15" font-weight="600">J   Pair projection</text>
+<rect x="625" y="77" width="14" height="14" rx="2" fill="#b55518"/>
+<text x="646" y="89" font-size="15" font-weight="600">P   Pair + prefix option</text>
+<rect x="15" y="107" width="950" height="204" rx="8" fill="#f3f6fa"/>
+<text x="29" y="129" font-size="16" font-weight="700">Scale 1    ·    9.2 million triples</text>
+<text x="75" y="183" font-size="14" font-weight="600">Fresh</text>
+<text x="60" y="258" font-size="14" font-weight="600">Reopen</text>
+<text x="145" y="151" font-size="15" font-weight="600">Embedded Rust IDs</text>
+<text x="340" y="151" font-size="13" font-weight="450">0 to 200 ms</text>
+<rect x="145" y="159" width="219.34" height="12" rx="1" fill="#52647e"/>
+<text x="129" y="170" font-size="12" font-weight="450">S</text>
+<text x="370.34" y="170" font-size="12" font-weight="450">140.6</text>
+<rect x="145" y="176" width="212.43" height="12" rx="1" fill="#8499ad"/>
+<text x="129" y="187" font-size="12" font-weight="450">O</text>
+<text x="363.43" y="187" font-size="12" font-weight="450">136.2</text>
+<rect x="145" y="193" width="242.26" height="12" rx="1" fill="#037d71"/>
+<text x="129" y="204" font-size="12" font-weight="450">J</text>
+<text x="393.26" y="204" font-size="12" font-weight="450">155.3</text>
+<rect x="145" y="210" width="233.28" height="12" rx="1" fill="#b55518"/>
+<text x="129" y="221" font-size="12" font-weight="450">P</text>
+<text x="384.28" y="221" font-size="12" font-weight="450">149.5</text>
+<rect x="145" y="234" width="201.36" height="12" rx="1" fill="#52647e"/>
+<text x="129" y="245" font-size="12" font-weight="450">S</text>
+<text x="352.36" y="245" font-size="12" font-weight="450">129.1</text>
+<rect x="145" y="251" width="208.59" height="12" rx="1" fill="#8499ad"/>
+<text x="129" y="262" font-size="12" font-weight="450">O</text>
+<text x="359.59" y="262" font-size="12" font-weight="450">133.7</text>
+<rect x="145" y="268" width="240.09" height="12" rx="1" fill="#037d71"/>
+<text x="129" y="279" font-size="12" font-weight="450">J</text>
+<text x="391.09" y="279" font-size="12" font-weight="450">153.9</text>
+<rect x="145" y="285" width="238.59" height="12" rx="1" fill="#b55518"/>
+<text x="129" y="296" font-size="12" font-weight="450">P</text>
+<text x="389.59" y="296" font-size="12" font-weight="450">152.9</text>
+<text x="560" y="151" font-size="15" font-weight="600">HTTP loopback</text>
+<text x="755" y="151" font-size="13" font-weight="450">0 to 200 ms</text>
+<rect x="560" y="159" width="207.95" height="12" rx="1" fill="#52647e"/>
+<text x="544" y="170" font-size="12" font-weight="450">S</text>
+<text x="773.95" y="170" font-size="12" font-weight="450">133.3</text>
+<rect x="560" y="176" width="212.95" height="12" rx="1" fill="#8499ad"/>
+<text x="544" y="187" font-size="12" font-weight="450">O</text>
+<text x="778.95" y="187" font-size="12" font-weight="450">136.5</text>
+<rect x="560" y="193" width="262.16" height="12" rx="1" fill="#037d71"/>
+<text x="544" y="204" font-size="12" font-weight="450">J</text>
+<text x="828.16" y="204" font-size="12" font-weight="450">168.1</text>
+<rect x="560" y="210" width="256.48" height="12" rx="1" fill="#b55518"/>
+<text x="544" y="221" font-size="12" font-weight="450">P</text>
+<text x="822.48" y="221" font-size="12" font-weight="450">164.4</text>
+<rect x="560" y="234" width="214.06" height="12" rx="1" fill="#52647e"/>
+<text x="544" y="245" font-size="12" font-weight="450">S</text>
+<text x="780.06" y="245" font-size="12" font-weight="450">137.2</text>
+<rect x="560" y="251" width="219.12" height="12" rx="1" fill="#8499ad"/>
+<text x="544" y="262" font-size="12" font-weight="450">O</text>
+<text x="785.12" y="262" font-size="12" font-weight="450">140.5</text>
+<rect x="560" y="268" width="254.57" height="12" rx="1" fill="#037d71"/>
+<text x="544" y="279" font-size="12" font-weight="450">J</text>
+<text x="820.57" y="279" font-size="12" font-weight="450">163.2</text>
+<rect x="560" y="285" width="278.71" height="12" rx="1" fill="#b55518"/>
+<text x="544" y="296" font-size="12" font-weight="450">P</text>
+<text x="844.71" y="296" font-size="12" font-weight="450">178.7</text>
+<rect x="15" y="322" width="950" height="204" rx="8" fill="#f3f6fa"/>
+<text x="29" y="344" font-size="16" font-weight="700">Scale 11    ·    101.3 million triples</text>
+<text x="75" y="398" font-size="14" font-weight="600">Fresh</text>
+<text x="60" y="473" font-size="14" font-weight="600">Reopen</text>
+<text x="145" y="366" font-size="15" font-weight="600">Embedded Rust IDs</text>
+<text x="340" y="366" font-size="13" font-weight="450">0 to 9,000 ms</text>
+<rect x="145" y="374" width="266.94" height="12" rx="1" fill="#52647e"/>
+<text x="129" y="385" font-size="12" font-weight="450">S</text>
+<text x="417.94" y="385" font-size="12" font-weight="450">7,700.2</text>
+<rect x="145" y="391" width="268.11" height="12" rx="1" fill="#8499ad"/>
+<text x="129" y="402" font-size="12" font-weight="450">O</text>
+<text x="419.11" y="402" font-size="12" font-weight="450">7,733.8</text>
+<rect x="145" y="408" width="75.52" height="12" rx="1" fill="#037d71"/>
+<text x="129" y="419" font-size="12" font-weight="450">J</text>
+<text x="226.52" y="419" font-size="12" font-weight="450">2,178.6</text>
+<rect x="145" y="425" width="77.56" height="12" rx="1" fill="#b55518"/>
+<text x="129" y="436" font-size="12" font-weight="450">P</text>
+<text x="228.56" y="436" font-size="12" font-weight="450">2,237.2</text>
+<rect x="145" y="449" width="249.13" height="12" rx="1" fill="#52647e"/>
+<text x="129" y="460" font-size="12" font-weight="450">S</text>
+<text x="400.13" y="460" font-size="12" font-weight="450">7,186.4</text>
+<rect x="145" y="466" width="255.48" height="12" rx="1" fill="#8499ad"/>
+<text x="129" y="477" font-size="12" font-weight="450">O</text>
+<text x="406.48" y="477" font-size="12" font-weight="450">7,369.7</text>
+<rect x="145" y="483" width="72.83" height="12" rx="1" fill="#037d71"/>
+<text x="129" y="494" font-size="12" font-weight="450">J</text>
+<text x="223.83" y="494" font-size="12" font-weight="450">2,101.0</text>
+<rect x="145" y="500" width="73.08" height="12" rx="1" fill="#b55518"/>
+<text x="129" y="511" font-size="12" font-weight="450">P</text>
+<text x="224.08" y="511" font-size="12" font-weight="450">2,108.0</text>
+<text x="560" y="366" font-size="15" font-weight="600">HTTP loopback</text>
+<text x="755" y="366" font-size="13" font-weight="450">0 to 9,000 ms</text>
+<rect x="560" y="374" width="267.40" height="12" rx="1" fill="#52647e"/>
+<text x="544" y="385" font-size="12" font-weight="450">S</text>
+<text x="833.40" y="385" font-size="12" font-weight="450">7,713.4</text>
+<rect x="560" y="391" width="263.62" height="12" rx="1" fill="#8499ad"/>
+<text x="544" y="402" font-size="12" font-weight="450">O</text>
+<text x="829.62" y="402" font-size="12" font-weight="450">7,604.5</text>
+<rect x="560" y="408" width="78.52" height="12" rx="1" fill="#037d71"/>
+<text x="544" y="419" font-size="12" font-weight="450">J</text>
+<text x="644.52" y="419" font-size="12" font-weight="450">2,265.0</text>
+<rect x="560" y="425" width="80.56" height="12" rx="1" fill="#b55518"/>
+<text x="544" y="436" font-size="12" font-weight="450">P</text>
+<text x="646.56" y="436" font-size="12" font-weight="450">2,323.7</text>
+<rect x="560" y="449" width="260.47" height="12" rx="1" fill="#52647e"/>
+<text x="544" y="460" font-size="12" font-weight="450">S</text>
+<text x="826.47" y="460" font-size="12" font-weight="450">7,513.7</text>
+<rect x="560" y="466" width="256.92" height="12" rx="1" fill="#8499ad"/>
+<text x="544" y="477" font-size="12" font-weight="450">O</text>
+<text x="822.92" y="477" font-size="12" font-weight="450">7,411.1</text>
+<rect x="560" y="483" width="83.36" height="12" rx="1" fill="#037d71"/>
+<text x="544" y="494" font-size="12" font-weight="450">J</text>
+<text x="649.36" y="494" font-size="12" font-weight="450">2,404.8</text>
+<rect x="560" y="500" width="81.94" height="12" rx="1" fill="#b55518"/>
+<text x="544" y="511" font-size="12" font-weight="450">P</text>
+<text x="647.94" y="511" font-size="12" font-weight="450">2,363.7</text>
+<text x="24" y="561" font-size="15" font-weight="450">Excludes startup and Q1/Q4. Scale-11 Q4 failed in every arm. These are separate query clocks.</text>
+</g>
+</svg>

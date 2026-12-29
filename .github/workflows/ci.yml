@@ -946,6 +946,31 @@ jobs:
           b=bench/vldb/value_study
           python3 -B -W error -m unittest discover -s "$b"
           python3 -B "$b/report.py" bench/results/value-ids-local-01 --eight value --eight source-check --eight source --eight repaired --eight final
+      - name: Verify ranked count joins on two scales with all historical Q4 failures
+        working-directory: bench/results/bi-pair-fold-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests
+      - name: Replay grouped review counts with adaptive projection and both matched controls
+        working-directory: bench/results/bi-pair-adaptive-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests
+      - name: Distinguish float accumulation from input order on two minimal Q4 graphs
+        working-directory: bench/results/bi-q4-float-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Recreate both BI Q4 result lists by changing the order of binary32 additions
+        working-directory: bench/results/bi-q4-orders-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
+      - name: Test every phase of the column cache clock and a genuine capacity miss
+        working-directory: bench/results/bi-pair-probation-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --tests
       - name: Reconcile paired BSBM HTTP and owned Rust answers, charts and startup
         run: bash bench/results/bsbm-peer-01/check.sh
       - name: Verify persisted opening costs and the 18-label Explore rerun

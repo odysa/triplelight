@@ -1,0 +1,37 @@
+{
+  "binaries": {
+    "stock": {
+      "http": "d8a7627e8401df384754bf5d2143dd2f6cf46ed2d875c06780e44921789d108a",
+      "ids": "9a7a394657ae03ef33b5b45e09d5017bf0caac2fd74a2045089060b79ea19245"
+    },
+    "trial": {
+      "http": "97ea9ecae55caba79f9d6fd67c4881d2a72b8c720620aff59e920eadea9f751f",
+      "ids": "04f79f11160805ff81d2091b871d76d23ef90d71ccbe6032def4081320ecc83d"
+    }
+  },
+  "build_receipts": {
+    "stock": "dbd583d491b57c9168f179868ebdbd23667a71b945ebebc851c22de591bf86dd",
+    "trial": "39d9fc1b70a6ce79e3c3519c529980f4473747114a0c8833c001d2e67650b11a"
+  },
+  "calibration": "1964b79fdf335011dbda5ee283fe72101263f318e2efbc732eecd24dcc3c4892",
+  "effects": "b3aae57ca01e0fcd1dada176d07d7b927b2021c03b2cf40e63b100d8f52ade73",
+  "kit": "ee22a72584e2dd38012abbb6470d773d4cec9219029ee2028c25c86d24513504",
+  "preflight": "2eb4c1c35c35ca65cf0aa8208b08295d5cc1321580560a2795ef72acc4bef2a3",
+  "registration": "83340a38ceeb8fad38117f5ead5ff841ca13bf679ed8eabdaf68d79e06db740c",
+  "rejected_source": "fd8520df58e38e767f07195b7bf081fa69595929e528a65fc62eee46249c612c",
+  "report": "aa790bd8a914b76abff8cbe601465cb950ae7818bd364503a0fa34f3a8720a3d",
+  "stages_ns": [
+    [
+      0,
+      112868793542
+    ],
+    [
+      139252766125,
+      546756985042
+    ]
+  ],
+  "stock_source": "3ef4d4680cff7105e524b9397171db3cdd574b9f8c726a01b581041f75c8b805",
+  "timed": "3663d1f17d58bed77ac89d1e2eb9c62c3da3d8529af776185fba9ffd619e9434",
+  "trial_source": "3090067b7d741b0b3467a2b8e0317ed6434a5d0c60a0e83929cc3e0005dc3092",
+  "validation": "b484dc6a9a9051f2f1754de9438b65d3f51c8d3b2bebde1616ee254faf111880"
+}

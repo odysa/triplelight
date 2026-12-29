@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="756" viewBox="0 0 1170 756" role="img" aria-labelledby="title desc">
+<title id="title">Elapsed time for six Q3 queries relative to adaptive execution</title>
+<desc id="desc">For each scale, API and opening, two circles mark block ratios. Adaptive beats projection in every scale 1 block and ordinary execution in every scale 11 block. On scale 1 it loses six of eight blocks against ordinary execution.</desc>
+<rect width="1170" height="756" rx="10" fill="#FFFFFF"/>
+<g font-family="Arial, Helvetica, sans-serif" font-variant-numeric="tabular-nums">
+<text x="26" y="37" font-size="26" font-weight="700" fill="#142D3A" text-anchor="start">Does the adaptive gate choose the faster path?</text>
+<text x="26" y="64" font-size="17" font-weight="400" fill="#476072" text-anchor="start">First six Q3 requests  ·  control time ÷ adaptive time  ·  two matched blocks per row</text>
+<circle cx="34" cy="92" r="5" fill="#495EA3"/>
+<text x="47" y="97" font-size="16" font-weight="700" fill="#495EA3" text-anchor="start">Stock</text>
+<circle cx="158" cy="92" r="5" fill="#007866"/>
+<text x="171" y="97" font-size="16" font-weight="700" fill="#007866" text-anchor="start">Selector off</text>
+<circle cx="332" cy="92" r="5" fill="#AC4B05"/>
+<text x="345" y="97" font-size="16" font-weight="700" fill="#AC4B05" text-anchor="start">Projection</text>
+<text x="855" y="97" font-size="15" font-weight="400" fill="#476072" text-anchor="start">Geometric mean of block ratios</text>
+<text x="905" y="123" font-size="15" font-weight="700" fill="#495EA3" text-anchor="middle">Stock</text>
+<text x="1005" y="123" font-size="15" font-weight="700" fill="#007866" text-anchor="middle">Off</text>
+<text x="1105" y="123" font-size="15" font-weight="700" fill="#AC4B05" text-anchor="middle">Forced</text>
+<rect x="17" y="129" width="1136" height="28" rx="4" fill="#E8F1F3"/>
+<text x="29" y="149" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">Scale 1  ·  both columns admitted</text>
+<rect x="17" y="218" width="1136" height="58" fill="#F5F8FA"/>
+<rect x="17" y="334" width="1136" height="58" fill="#F5F8FA"/>
+<path d="M239.53 160v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M329.18 160v232" stroke="#596D77" stroke-width="2"/>
+<path d="M455.53 160v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M545.18 160v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M671.54 160v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M761.18 160v232" stroke="#D4DEE3" stroke-width="1"/>
+<rect x="17" y="399" width="1136" height="28" rx="4" fill="#E8F1F3"/>
+<text x="29" y="419" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">Scale 11  ·  key column rejected</text>
+<rect x="17" y="488" width="1136" height="58" fill="#F5F8FA"/>
+<rect x="17" y="604" width="1136" height="58" fill="#F5F8FA"/>
+<path d="M239.53 430v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M329.18 430v232" stroke="#596D77" stroke-width="2"/>
+<path d="M455.53 430v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M545.18 430v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M671.54 430v232" stroke="#D4DEE3" stroke-width="1"/>
+<path d="M761.18 430v232" stroke="#D4DEE3" stroke-width="1"/>
+<text x="29" y="187" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">Rust IDs</text>
+<text x="29" y="205" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Fresh</text>
+<path d="M389.87 175 H316.86" stroke="#495EA3" stroke-width="2"/>
+<circle cx="389.87" cy="175" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="316.86" cy="175" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="194" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">1.081×</text>
+<path d="M316.32 189 H317.39" stroke="#007866" stroke-width="2"/>
+<circle cx="316.32" cy="189" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="317.39" cy="189" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="194" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">0.961×</text>
+<path d="M385.57 203 H367.16" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="385.57" cy="203" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="367.16" cy="203" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="194" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.163×</text>
+<text x="29" y="245" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">Rust IDs</text>
+<text x="29" y="263" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Reopen</text>
+<path d="M318.59 233 H318.72" stroke="#495EA3" stroke-width="2"/>
+<circle cx="318.59" cy="233" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="318.72" cy="233" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="252" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">0.967×</text>
+<path d="M327.99 247 H312.28" stroke="#007866" stroke-width="2"/>
+<circle cx="327.99" cy="247" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="312.28" cy="247" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="252" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">0.971×</text>
+<path d="M376.19 261 H391.67" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="376.19" cy="261" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="391.67" cy="261" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="252" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.192×</text>
+<text x="29" y="303" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">HTTP</text>
+<text x="29" y="321" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Fresh</text>
+<path d="M327.66 291 H256.59" stroke="#495EA3" stroke-width="2"/>
+<circle cx="327.66" cy="291" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="256.59" cy="291" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="310" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">0.888×</text>
+<path d="M337.78 305 H270.59" stroke="#007866" stroke-width="2"/>
+<circle cx="337.78" cy="305" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="270.59" cy="305" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="310" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">0.923×</text>
+<path d="M380.68 319 H486.39" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="380.68" cy="319" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="486.39" cy="319" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="310" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.398×</text>
+<text x="29" y="361" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">HTTP</text>
+<text x="29" y="379" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Reopen</text>
+<path d="M346.37 349 H320.31" stroke="#495EA3" stroke-width="2"/>
+<circle cx="346.37" cy="349" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="320.31" cy="349" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="368" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">1.013×</text>
+<path d="M344.84 363 H312.59" stroke="#007866" stroke-width="2"/>
+<circle cx="344.84" cy="363" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="312.59" cy="363" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="368" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">0.998×</text>
+<path d="M423.91 377 H396.17" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="423.91" cy="377" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="396.17" cy="377" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="368" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.296×</text>
+<text x="29" y="457" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">Rust IDs</text>
+<text x="29" y="475" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Fresh</text>
+<path d="M702.14 445 H694.23" stroke="#495EA3" stroke-width="2"/>
+<circle cx="702.14" cy="445" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="694.23" cy="445" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="464" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">3.268×</text>
+<path d="M698.09 459 H710.75" stroke="#007866" stroke-width="2"/>
+<circle cx="698.09" cy="459" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="710.75" cy="459" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="464" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">3.334×</text>
+<path d="M334.24 473 H313.53" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="334.24" cy="473" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="313.53" cy="473" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="464" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">0.983×</text>
+<text x="29" y="515" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">Rust IDs</text>
+<text x="29" y="533" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Reopen</text>
+<path d="M745.63 503 H717.10" stroke="#495EA3" stroke-width="2"/>
+<circle cx="745.63" cy="503" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="717.10" cy="503" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="522" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">3.635×</text>
+<path d="M743.46 517 H718.76" stroke="#007866" stroke-width="2"/>
+<circle cx="743.46" cy="517" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="718.76" cy="517" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="522" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">3.632×</text>
+<path d="M412.29 531 H294.00" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="412.29" cy="531" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="294.00" cy="531" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="522" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.080×</text>
+<text x="29" y="573" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">HTTP</text>
+<text x="29" y="591" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Fresh</text>
+<path d="M727.93 561 H686.89" stroke="#495EA3" stroke-width="2"/>
+<circle cx="727.93" cy="561" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="686.89" cy="561" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="580" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">3.366×</text>
+<path d="M686.94 575 H782.93" stroke="#007866" stroke-width="2"/>
+<circle cx="686.94" cy="575" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="782.93" cy="575" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="580" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">3.677×</text>
+<path d="M326.26 589 H336.95" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="326.26" cy="589" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="336.95" cy="589" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="580" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.008×</text>
+<text x="29" y="631" font-size="16" font-weight="700" fill="#142D3A" text-anchor="start">HTTP</text>
+<text x="29" y="649" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Reopen</text>
+<path d="M711.16 619 H757.71" stroke="#495EA3" stroke-width="2"/>
+<circle cx="711.16" cy="619" r="4.3" fill="white" stroke="#495EA3" stroke-width="2"/>
+<circle cx="757.71" cy="619" r="4.3" fill="#495EA3" stroke="#495EA3" stroke-width="2"/>
+<text x="905" y="638" font-size="17" font-weight="700" fill="#495EA3" text-anchor="middle">3.671×</text>
+<path d="M702.46 633 H718.78" stroke="#007866" stroke-width="2"/>
+<circle cx="702.46" cy="633" r="4.3" fill="white" stroke="#007866" stroke-width="2"/>
+<circle cx="718.78" cy="633" r="4.3" fill="#007866" stroke="#007866" stroke-width="2"/>
+<text x="1005" y="638" font-size="17" font-weight="700" fill="#007866" text-anchor="middle">3.401×</text>
+<path d="M306.26 647 H360.34" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="306.26" cy="647" r="4.3" fill="white" stroke="#AC4B05" stroke-width="2"/>
+<circle cx="360.34" cy="647" r="4.3" fill="#AC4B05" stroke="#AC4B05" stroke-width="2"/>
+<text x="1105" y="638" font-size="17" font-weight="700" fill="#AC4B05" text-anchor="middle">1.013×</text>
+<text x="239.53" y="683" font-size="14" font-weight="400" fill="#476072" text-anchor="middle">0.75×</text>
+<text x="329.18" y="683" font-size="14" font-weight="700" fill="#476072" text-anchor="middle">1×</text>
+<text x="455.53" y="683" font-size="14" font-weight="400" fill="#476072" text-anchor="middle">1.5×</text>
+<text x="545.18" y="683" font-size="14" font-weight="400" fill="#476072" text-anchor="middle">2×</text>
+<text x="671.54" y="683" font-size="14" font-weight="400" fill="#476072" text-anchor="middle">3×</text>
+<text x="761.18" y="683" font-size="14" font-weight="400" fill="#476072" text-anchor="middle">4×</text>
+<text x="29" y="712" font-size="15" font-weight="700" fill="#142D3A" text-anchor="start">Below 1× favors the control. Above 1× favors adaptive. The ratio axis is logarithmic.</text>
+<text x="29" y="736" font-size="14" font-weight="400" fill="#476072" text-anchor="start">Open circle = earlier block. Filled circle = later block. Lines connect observations. Opening and Q4 times are excluded.</text>
+</g>
+</svg>

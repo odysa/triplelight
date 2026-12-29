@@ -1,0 +1,60 @@
+{
+  "bi11": {
+    "base": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha": "7538e3defd359a7c9dc78e382b3536abbe1be6f6cec4062a710ae41c4824d578"
+      },
+      "dictionary.unified": {
+        "bytes": 151002516,
+        "sha": "5177b1684443d615590b8b89be594bd94fccba41ca14510b270d3d752c3ff8a1"
+      },
+      "osp": {
+        "bytes": 279297104,
+        "sha": "9b2c3df4aeece37b031414ca03651e05dafe41993b3b54ea56878ed767da5257"
+      },
+      "pos": {
+        "bytes": 282759342,
+        "sha": "6b4a15298141a3af0fde114bf97a95aed3e359a4567d752adfc6a215929b4415"
+      },
+      "pso": {
+        "bytes": 294742414,
+        "sha": "d22c2c5cfa18d99bbaa53d3d1ed313aa5af4cb170fc1fee94560368c681f11f5"
+      },
+      "spo": {
+        "bytes": 441746649,
+        "sha": "18eee52953ca407ed3710e38d7a1ed1c086214bb6405b18dbb32faccf511efdd"
+      }
+    },
+    "prior_q4": "a9ed64f2aedafa085a07f054e96e6bbcc34f64c73819784f331c158cb1defcad"
+  },
+  "bsbm": {
+    "base": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha": "3b6797fe4c66b901c889896b0909a770fd26ff1258dfd6111dc5cb51cfa5f277"
+      },
+      "dictionary.unified": {
+        "bytes": 13710569,
+        "sha": "2ae942daeba36c0c42f6f6bb7d7c8fd7b89b7c4747470c525ccd942c6b2a9440"
+      },
+      "osp": {
+        "bytes": 23783274,
+        "sha": "68e924f7df66422a81829930e28b414ade1cea0740e93fe13a41b0ad0cea5083"
+      },
+      "pos": {
+        "bytes": 23878376,
+        "sha": "69c650ec908b1970adf98a1bde76d8093532b32efe536498a620e58dd11b9a41"
+      },
+      "pso": {
+        "bytes": 25209549,
+        "sha": "75f697d00378f194630abd2c5665837aaf2ae4c6c501899fcc71e2a2e544cdc7"
+      },
+      "spo": {
+        "bytes": 36362483,
+        "sha": "6586eaa6a485cd9df9c662ad452e8d010f9e42e3b7e0bad543041995437de6a5"
+      }
+    },
+    "prior_q4": "970e8b2e0947bfa2ec7d7f22575f6935ae30471d224e052f11ecaaf7c749c6ed"
+  }
+}
