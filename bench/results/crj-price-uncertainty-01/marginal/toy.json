@@ -1,0 +1,121 @@
+{
+  "all_caps_value": "35/33",
+  "clauses": 16,
+  "endpoint_value": "1",
+  "events": 64,
+  "expected_costs": [
+    "205/11",
+    "910/33",
+    "315/11",
+    "980/33"
+  ],
+  "forward_costs": [
+    18,
+    28,
+    28,
+    28
+  ],
+  "forward_probability": "26/33",
+  "graph_edges": [
+    [
+      "a",
+      "b"
+    ],
+    [
+      "b",
+      "h"
+    ],
+    [
+      "h",
+      "p0"
+    ],
+    [
+      "h",
+      "p1"
+    ],
+    [
+      "h",
+      "p2"
+    ],
+    [
+      "h",
+      "p3"
+    ],
+    [
+      "p0",
+      "t0"
+    ],
+    [
+      "p1",
+      "t1"
+    ],
+    [
+      "p2",
+      "t2"
+    ],
+    [
+      "p3",
+      "t3"
+    ],
+    [
+      "s0",
+      "u0"
+    ],
+    [
+      "s1",
+      "u0"
+    ],
+    [
+      "s2",
+      "u1"
+    ],
+    [
+      "s3",
+      "u1"
+    ],
+    [
+      "u0",
+      "v0"
+    ],
+    [
+      "u1",
+      "v1"
+    ],
+    [
+      "v0",
+      "w0"
+    ],
+    [
+      "v1",
+      "w1"
+    ]
+  ],
+  "lower_bound_weights": [
+    0,
+    4,
+    0,
+    1
+  ],
+  "optima": [
+    18,
+    26,
+    28,
+    28
+  ],
+  "post_draw_value_of_this_lottery": "37/33",
+  "ratios": [
+    "205/198",
+    "35/33",
+    "45/44",
+    "35/33"
+  ],
+  "reverse_costs": [
+    21,
+    26,
+    31,
+    36
+  ],
+  "reverse_probability": "7/33",
+  "weighted_cut": 140,
+  "weighted_optima": 132
+}

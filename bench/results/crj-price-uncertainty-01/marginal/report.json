@@ -1,0 +1,62 @@
+{
+  "concave_on_toy": {
+    "positive_prices": 69,
+    "strict_separate_lower_bounds": 31,
+    "worst": "35/33"
+  },
+  "finite": {
+    "counts": {
+      "endpoint_primal_dual_certificates": 1320,
+      "feasible_prefix_vectors": 63308,
+      "instances_r2": 1321,
+      "instances_r3": 512,
+      "single_cap_cuts": 4178,
+      "weighted_cut_checks": 1833
+    },
+    "two_cap_value_histogram": {
+      "1": 1314,
+      "121/107": 1,
+      "25/23": 1,
+      "33/29": 1,
+      "49/43": 1,
+      "63/59": 1,
+      "81/71": 1
+    }
+  },
+  "mutants_rejected": {
+    "add_separate_optima_as_equality": "132 instead of 140",
+    "cap_of_mean_load": "predicts 1 instead of 1/2",
+    "inclusive_forward_at_left_endpoint": "wrong marginal",
+    "independent_thresholds": "cost 3/4 instead of 1/2",
+    "one_hinge_for_all_cells": 2,
+    "per_cursor_auxiliary": 2,
+    "pool_opposite_roles": "predicts 1/2 instead of 1",
+    "reverse_cap-F": 0,
+    "reverse_cap-R": 0,
+    "reverse_clause": 0,
+    "reverse_prefix-F": 1,
+    "reverse_prefix-R": 1,
+    "reverse_use-F": 0,
+    "reverse_use-R": 0,
+    "strict_reverse_at_tie": "uncovered",
+    "weak_implication": 1
+  },
+  "rational": [
+    {
+      "cap_equalities": 532,
+      "denominator": 2,
+      "feasible_vectors": 266,
+      "plan_pairs": 351,
+      "prefix_monotone_vectors": 1296,
+      "strict_improvements": 45
+    },
+    {
+      "cap_equalities": 3000,
+      "denominator": 3,
+      "feasible_vectors": 1000,
+      "plan_pairs": 351,
+      "prefix_monotone_vectors": 4096,
+      "strict_improvements": 107
+    }
+  ]
+}

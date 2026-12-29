@@ -1,0 +1,97 @@
+{
+  "antichains": 511,
+  "families": {
+    "barrier_orders": 384,
+    "feasible": 52741,
+    "instances": 8,
+    "prefix_vectors": 478368
+  },
+  "nonlinear_gap": {
+    "common_concave_ratio": "35/33",
+    "forward_caps": [
+      18,
+      28,
+      28,
+      28
+    ],
+    "forward_probability": "26/33",
+    "linear_ratio": "1",
+    "reverse_caps": [
+      21,
+      26,
+      31,
+      36
+    ]
+  },
+  "strict_example": {
+    "best_pure": "9/8",
+    "efficient": [
+      [
+        26,
+        44
+      ],
+      [
+        27,
+        36
+      ],
+      [
+        32,
+        32
+      ]
+    ],
+    "endpoint_lottery": "8/7",
+    "left": [
+      32,
+      32
+    ],
+    "left_probability": "3/11",
+    "optimum": "12/11",
+    "right": [
+      27,
+      36
+    ],
+    "supporting_price": "4/9"
+  },
+  "tree_formula_only": [
+    {
+      "expected_lower": "5656837857751/4686287152044",
+      "k": 1414213,
+      "m": 1000000,
+      "pure_lower": "2828433/2000012",
+      "r": 2
+    },
+    {
+      "expected_lower": "6928197071721/5071804940797",
+      "k": 1732050,
+      "m": 1000000,
+      "pure_lower": "3464107/2000013",
+      "r": 3
+    },
+    {
+      "expected_lower": "24000003999797/16000049999734",
+      "k": 2000000,
+      "m": 1000000,
+      "pure_lower": "4000007/2000014",
+      "r": 4
+    },
+    {
+      "expected_lower": "113842054973063/54702092920892",
+      "k": 3162277,
+      "m": 1000000,
+      "pure_lower": "6324561/2000020",
+      "r": 10
+    },
+    {
+      "expected_lower": "3960002643967541/720023073956726",
+      "k": 10000000,
+      "m": 1000000,
+      "pure_lower": "20000007/2000110",
+      "r": 100
+    }
+  ],
+  "two_vertex": {
+    "feasible": 371888,
+    "instances": 1920,
+    "prefix_vectors": 453800
+  }
+}
