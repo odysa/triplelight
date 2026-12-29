@@ -921,6 +921,39 @@ jobs:
           (cd theory && python3 -IBS -Werror verify.py) | cmp - theory/report.json
       - name: Check dependency query variants and bounds on the cost of rewrites
         run: bash bench/results/dependency-history-01/check.sh
+      - name: Check two IRI overlays and exhaust the irregular-step bound for ordered merges
+        working-directory: bench/results/iri-lanes-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Check the Jena and Oxigraph controls for finite sets of IRIs
+        working-directory: bench/results/iri-semantics-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Replay the initial BI11 comparison including the pre-guard candidate
+        working-directory: bench/results/iri-times-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror tests.py
+          python3 -IBS -Werror replay.py --pin e3adcbf6a5b5b877bcd4377e31dd3fd3a067c2fb1f72ae06baaef7badb26d175
+      - name: Verify guarded IRI answers and reconcile frame selection with a second model
+        working-directory: bench/results/iri-verified-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --patch ../iri-lanes-01/second.diff
+      - name: Check all four guarded panels and the interaction of posting order and frame extraction
+        working-directory: bench/results/iri-cross-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror tests.py
+          python3 -IBS -Werror replay.py --pin 3b5784fadc57a6efaf865c9425876905d2423b8179d218bbf73f8c265b64542c
+      - name: Verify the new BI11 trial schedule and pin the candidate source overlay
+        working-directory: bench/results/iri-protocol-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py --overlay
+          python3 -IBS -Werror kit/tests.py
       - name: Verify the exact miss surplus for arbitrary memo widths and unequal capacities
         working-directory: bench/results/merge-cache-width-01
         run: |

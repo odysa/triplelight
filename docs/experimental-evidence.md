@@ -539,6 +539,45 @@ sidecar and do not change the production planner.
 
 ## Skipping PSO blocks during merge joins
 
+### When can a short list of IRIs change the next join?
+
+Testing IDs on a PSO stream preserves its order. Reading one POS list
+per object may remove most of the scan but changes the next join's
+input. Restoring order can help a later merge. An observable callback
+can also make a changed order a correctness error.
+
+- [Source overlays and a failing test](../bench/results/iri-lanes-01/README.md)
+  reconstruct both candidates. In the first, a stateful callback chose
+  s1 instead of s0 despite a final ORDER BY. Its replacement keeps
+  the stream for a pattern that fails the purity check. The latter
+  candidate still failed the structure gate. Both diffs are historical.
+- [Independent controls](../bench/results/iri-semantics-01/README.md)
+  separate reference disagreements, bag multiplicity and named-graph
+  support. The answer comparison retains the first Jena configuration
+  and the separate runs after changing its optimizer switches.
+- [The initial BI11 experiment](../bench/results/iri-times-01/RESULTS.md)
+  reports 2,340 calls across IDs, owned RDF terms and HTTP. All agreed
+  on this synthetic family. The result cannot rule out the callback
+  error found by the separate test. The three-query comparison with
+  the same executable's switches unset ranged from 11.56× to 18.33×
+  for posting lists. Restoring order lost all 48 paired totals.
+- [Guarded validation](../bench/results/iri-verified-01/README.md)
+  matched 648 of 666 disk SELECTs. It keeps 18 unsupported GRAPH
+  requests separate from ten successful N-Quads checks. A second
+  model reconciles 16 counters on each of 45 activated plans.
+- [Four panels after the repair](../bench/results/iri-cross-01/RESULTS.md)
+  matched all 4,860 requests. When both orders could request direct
+  extraction, merging by subject beat the simpler order on 38 of 48
+  types4 pairs but on just 18 of the 48 three-query totals. The requested
+  treatment is distinct from the operator observed in separate plans.
+- [Replication protocol](../bench/results/iri-protocol-01/README.md)
+  binds fresh builds and a separately checked six-file image. A fresh
+  trial cannot establish byte equality to every historical working file.
+
+The comparisons use fresh processes and repeated requests with an
+uncontrolled OS page cache. They do not measure cold storage or
+establish the use of an operator inside a timed worker.
+
 ### When can one omission cost several later misses?
 
 A filter can leave a block out of a scan, then send more work to a

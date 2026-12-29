@@ -1,0 +1,10 @@
+phase	mode	assigned	issued	complete	failed	unissued	timeouts
+before	ids	30	30	30	0	0	0
+before	owned	30	30	30	0	0	0
+before	http	30	30	30	0	0	0
+timed	ids	240	240	240	0	0	0
+timed	owned	240	240	240	0	0	0
+timed	http	240	240	240	0	0	0
+after	ids	30	30	30	0	0	0
+after	owned	30	30	30	0	0	0
+after	http	30	30	30	0	0	0

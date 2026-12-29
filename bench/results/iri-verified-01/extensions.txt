@@ -1,0 +1,240 @@
+@@ r001
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical subject-access method=Decode accepted=1 declined=0 considered=99 selected=68 fence_hits=2 pulls=5 frames=68 projected=0 decoded=68 decoded_rows=17408 gathered=0 emitted=4605 read_calls=6 read_bytes=35916 bytes=8374280
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r002
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical subject-access method=Decode accepted=1 declined=0 considered=115 selected=84 fence_hits=18 pulls=6 frames=84 projected=0 decoded=84 decoded_rows=21504 gathered=0 emitted=8702 read_calls=7 read_bytes=40508 bytes=8374504
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ r003
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical subject-access method=Decode accepted=1 declined=0 considered=115 selected=84 fence_hits=50 pulls=6 frames=84 projected=0 decoded=84 decoded_rows=21504 gathered=0 emitted=12794 read_calls=7 read_bytes=40508 bytes=9291784
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ r004
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Decode accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=0 decoded=101 decoded_rows=25856 gathered=0 emitted=16897 read_calls=9 read_bytes=46215 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r005
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical subject-access method=Decode accepted=8 declined=0 considered=122 selected=106 fence_hits=64 pulls=14 frames=106 projected=0 decoded=106 decoded_rows=27136 gathered=0 emitted=16402 read_calls=16 read_bytes=52558 bytes=19976944
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ r006
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Decode accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=0 decoded=101 decoded_rows=25856 gathered=0 emitted=16897 read_calls=9 read_bytes=46215 bytes=3581352
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r007
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Decode accepted=2 declined=0 considered=116 selected=85 fence_hits=50 pulls=7 frames=85 projected=0 decoded=85 decoded_rows=21760 gathered=0 emitted=12794 read_calls=8 read_bytes=41623 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ r008
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Decode accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=0 decoded=101 decoded_rows=25856 gathered=0 emitted=16897 read_calls=9 read_bytes=46215 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r009
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=99 selected=68 fence_hits=2 pulls=5 frames=68 projected=60 decoded=8 decoded_rows=2048 gathered=3840 emitted=4605 read_calls=6 read_bytes=35916 bytes=8374280
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r010
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=115 selected=84 fence_hits=18 pulls=6 frames=84 projected=60 decoded=24 decoded_rows=6144 gathered=3840 emitted=8702 read_calls=7 read_bytes=40508 bytes=8374504
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ r011
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=115 selected=84 fence_hits=50 pulls=6 frames=84 projected=60 decoded=24 decoded_rows=6144 gathered=7680 emitted=12794 read_calls=7 read_bytes=40508 bytes=9291784
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ r012
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=60 decoded=41 decoded_rows=10496 gathered=7680 emitted=16897 read_calls=9 read_bytes=46215 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r013
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical subject-access method=Gather accepted=8 declined=0 considered=122 selected=106 fence_hits=64 pulls=14 frames=106 projected=60 decoded=46 decoded_rows=11776 gathered=7680 emitted=16402 read_calls=16 read_bytes=52558 bytes=19976944
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ r014
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=60 decoded=41 decoded_rows=10496 gathered=7680 emitted=16897 read_calls=9 read_bytes=46215 bytes=3581352
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r015
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=116 selected=85 fence_hits=50 pulls=7 frames=85 projected=60 decoded=25 decoded_rows=6400 gathered=7680 emitted=12794 read_calls=8 read_bytes=41623 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ r016
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=60 decoded=41 decoded_rows=10496 gathered=7680 emitted=16897 read_calls=9 read_bytes=46215 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r017
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4096
+plan_trace strategy=greedy patterns=1 in=1 out=4096 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4096 us=~
+physical subject-access method=DecodeSpan accepted=1 declined=0 considered=99 selected=99 fence_hits=2 pulls=7 frames=99 projected=0 decoded=99 decoded_rows=25344 gathered=0 emitted=4605 read_calls=7 read_bytes=44689 bytes=8374280
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r018
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=4097
+plan_trace strategy=greedy patterns=1 in=1 out=4097 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=4097 us=~
+physical subject-access method=DecodeSpan accepted=1 declined=0 considered=115 selected=115 fence_hits=18 pulls=8 frames=115 projected=0 decoded=115 decoded_rows=29440 gathered=0 emitted=8702 read_calls=8 read_bytes=49281 bytes=8374504
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ r019
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8192
+plan_trace strategy=greedy patterns=1 in=1 out=8192 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8192 us=~
+physical subject-access method=DecodeSpan accepted=1 declined=0 considered=115 selected=115 fence_hits=50 pulls=8 frames=115 projected=0 decoded=115 decoded_rows=29440 gathered=0 emitted=12794 read_calls=8 read_bytes=49281 bytes=9291784
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ r020
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=DecodeSpan accepted=2 declined=0 considered=132 selected=132 fence_hits=66 pulls=10 frames=132 projected=0 decoded=132 decoded_rows=33792 gathered=0 emitted=16897 read_calls=10 read_bytes=54988 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r021
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=57350 us=~ ranges=0 filters=0 order=0 | #0[?s kind noise] access=probe in=1 out=57350 us=~
+physical subject-access method=DecodeSpan accepted=8 declined=0 considered=122 selected=122 fence_hits=64 pulls=15 frames=122 projected=0 decoded=122 decoded_rows=31232 gathered=0 emitted=16402 read_calls=15 read_bytes=57086 bytes=19976944
+plan_trace strategy=greedy patterns=1 in=57350 out=16402 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=57350 out=16402 us=~
+@@ r022
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=DecodeSpan accepted=2 declined=0 considered=132 selected=132 fence_hits=66 pulls=10 frames=132 projected=0 decoded=132 decoded_rows=33792 gathered=0 emitted=16897 read_calls=10 read_bytes=54988 bytes=3581352
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r023
+Observed basic graph pattern plan
+physical iri-in route=ids input=65545 rows=8193
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=DecodeSpan accepted=2 declined=0 considered=116 selected=116 fence_hits=50 pulls=9 frames=116 projected=0 decoded=116 decoded_rows=29696 gathered=0 emitted=12794 read_calls=9 read_bytes=50396 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ r024
+Observed basic graph pattern plan
+plan_trace strategy=greedy patterns=1 in=1 out=8193 us=~ ranges=0 filters=1 order=0 | #0[?s kind ?t] access=probe in=1 out=65545 kept=8193 us=~
+physical subject-access method=DecodeSpan accepted=2 declined=0 considered=132 selected=132 fence_hits=66 pulls=10 frames=132 projected=0 decoded=132 decoded_rows=33792 gathered=0 emitted=16897 read_calls=10 read_bytes=54988 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r025
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=2 rows=4096
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4096 us=~
+physical merge-step method=Checked batches=7 jumps=4093 proved=4088 skipped=20492
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r026
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=3 rows=4097
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4097 us=~
+physical merge-step method=Checked batches=8 jumps=4094 proved=4089 skipped=20493
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ r027
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=4 rows=8192
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8192 us=~
+physical merge-step method=Checked batches=8 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ r028
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=6 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical merge-step method=Checked batches=10 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r029
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical merge-step method=Checked batches=10 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r030
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical merge-step method=Checked batches=8 jumps=8188 proved=8186 skipped=16401
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ r031
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=2 rows=4096
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4096 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=99 selected=68 fence_hits=2 pulls=5 frames=68 projected=60 decoded=8 decoded_rows=2048 gathered=3840 emitted=4605 read_calls=6 read_bytes=35916 bytes=8374280
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r032
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=3 rows=4097
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=4097 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=115 selected=84 fence_hits=18 pulls=6 frames=84 projected=60 decoded=24 decoded_rows=6144 gathered=3840 emitted=8702 read_calls=7 read_bytes=40508 bytes=8374504
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ r033
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=4 rows=8192
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8192 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=115 selected=84 fence_hits=50 pulls=6 frames=84 projected=60 decoded=24 decoded_rows=6144 gathered=7680 emitted=12794 read_calls=7 read_bytes=40508 bytes=9291784
+plan_trace strategy=greedy patterns=1 in=8192 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8192 out=12794 us=~
+@@ r034
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=6 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=60 decoded=41 decoded_rows=10496 gathered=7680 emitted=16897 read_calls=9 read_bytes=46215 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r035
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=6 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=60 decoded=41 decoded_rows=10496 gathered=7680 emitted=16897 read_calls=9 read_bytes=46215 bytes=3581352
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r036
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=132 selected=101 fence_hits=66 pulls=8 frames=101 projected=60 decoded=41 decoded_rows=10496 gathered=7680 emitted=16897 read_calls=9 read_bytes=46215 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=16897 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=16897 us=~
+@@ r037
+Observed basic graph pattern plan
+physical iri-in route=iri-in-ordered objects=5 rows=8193
+plan_trace strategy=iri-in-ordered patterns=1 in=1 out=8193 us=~
+physical subject-access method=Gather accepted=2 declined=0 considered=116 selected=85 fence_hits=50 pulls=7 frames=85 projected=60 decoded=25 decoded_rows=6400 gathered=7680 emitted=12794 read_calls=8 read_bytes=41623 bytes=9556200
+plan_trace strategy=greedy patterns=1 in=8193 out=12794 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=8193 out=12794 us=~
+@@ r038
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=2 rows=4096
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4096 us=~
+physical merge-step method=Checked batches=7 jumps=4093 proved=4088 skipped=20492
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r039
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=3 rows=4097
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4097 us=~
+physical merge-step method=Checked batches=8 jumps=4094 proved=4089 skipped=20493
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~
+@@ r040
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=2 rows=4096
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4096 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=99 selected=68 fence_hits=2 pulls=5 frames=68 projected=60 decoded=8 decoded_rows=2048 gathered=3840 emitted=4605 read_calls=6 read_bytes=35916 bytes=8374280
+plan_trace strategy=greedy patterns=1 in=4096 out=4605 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4096 out=4605 us=~
+@@ r041
+Observed basic graph pattern plan
+physical iri-in route=iri-in-postings objects=3 rows=4097
+plan_trace strategy=iri-in-postings patterns=1 in=1 out=4097 us=~
+physical subject-access method=Gather accepted=1 declined=0 considered=115 selected=84 fence_hits=18 pulls=6 frames=84 projected=60 decoded=24 decoded_rows=6144 gathered=3840 emitted=8702 read_calls=7 read_bytes=40508 bytes=8374504
+plan_trace strategy=greedy patterns=1 in=4097 out=8702 us=~ ranges=0 filters=0 order=0 | #0[?s P ?v] access=merge in=4097 out=8702 us=~

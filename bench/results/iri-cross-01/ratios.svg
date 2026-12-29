@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="795" viewBox="0 0 1160 795" role="img" aria-labelledby="title desc">
+<title id="title">When does ordered input pay off?</title>
+<desc id="desc">Gather helps on dispersed cases with no frame pruning. On types4, subject order is slower with the legacy traversal and faster with gather. Both policies requesting gather leads to mixed total results. Companion tables give the values.</desc>
+<rect width="1160" height="795" fill="#ffffff"/>
+<g font-family="system-ui, sans-serif" fill="#152639" font-size="15">
+<text x="26" y="36" text-anchor="start" font-size="25" font-weight="700" fill="#152639">When does ordered input pay off?</text>
+<text x="26" y="61" text-anchor="start" font-size="15" font-weight="400" fill="#152639">Trial time ÷ control time. Left of 1 favors the trial. Eight matched blocks per point.</text>
+<circle cx="810" cy="36" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<text x="824" y="41" text-anchor="start" font-size="15" font-weight="600" fill="#152639">Fresh process</text>
+<circle cx="982" cy="36" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="997" y="41" text-anchor="start" font-size="15" font-weight="600" fill="#152639">Repeat</text>
+<text x="26" y="104" text-anchor="start" font-size="17" font-weight="700" fill="#152639">C   Gather / decode</text>
+<rect x="16" y="120" width="1123" height="36" fill="#f3f6fa"/>
+<text x="26" y="143" text-anchor="start" font-size="15" font-weight="500" fill="#152639">types4</text>
+<text x="26" y="179" text-anchor="start" font-size="15" font-weight="500" fill="#152639">feature7</text>
+<rect x="16" y="192" width="1123" height="36" fill="#f3f6fa"/>
+<text x="26" y="215" text-anchor="start" font-size="15" font-weight="500" fill="#152639">feature3</text>
+<text x="410" y="104" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">Rust IDs</text>
+<path d="M 288.00 120 L 288.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="288.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 340.50 120 L 340.50 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="340.50" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 393.00 120 L 393.00 228" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="393.00" y="249" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 463.00 120 L 463.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="463.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 533.00 120 L 533.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="533.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 367.19 133 L 374.85 143" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="367.19" cy="133" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="374.85" cy="143" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 346.01 169 L 341.86 179" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="346.01" cy="169" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="341.86" cy="179" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 360.54 205 L 349.01 215" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="360.54" cy="205" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="349.01" cy="215" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="696" y="104" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">Rust owned</text>
+<path d="M 574.00 120 L 574.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="574.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 626.50 120 L 626.50 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="626.50" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 679.00 120 L 679.00 228" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="679.00" y="249" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 749.00 120 L 749.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="749.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 819.00 120 L 819.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="819.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 693.26 133 L 694.72 143" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="693.26" cy="133" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="694.72" cy="143" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 634.42 169 L 637.98 179" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="634.42" cy="169" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="637.98" cy="179" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 641.19 205 L 628.33 215" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="641.19" cy="205" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="628.33" cy="215" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="982" y="104" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">HTTP</text>
+<path d="M 860.00 120 L 860.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="860.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 912.50 120 L 912.50 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="912.50" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 965.00 120 L 965.00 228" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="965.00" y="249" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 1035.00 120 L 1035.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="1035.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 1105.00 120 L 1105.00 228" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="1105.00" y="249" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 966.14 133 L 951.13 143" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="966.14" cy="133" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="951.13" cy="143" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 924.10 169 L 921.67 179" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="924.10" cy="169" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="921.67" cy="179" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 933.01 205 L 921.86 215" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="933.01" cy="205" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="921.86" cy="215" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="26" y="308" text-anchor="start" font-size="17" font-weight="700" fill="#152639">D   types4</text>
+<rect x="16" y="324" width="1123" height="36" fill="#f3f6fa"/>
+<text x="26" y="347" text-anchor="start" font-size="15" font-weight="500" fill="#152639">Ordered / postings</text>
+<text x="26" y="383" text-anchor="start" font-size="15" font-weight="500" fill="#152639">Ordered + checked / postings</text>
+<rect x="16" y="396" width="1123" height="36" fill="#f3f6fa"/>
+<text x="26" y="419" text-anchor="start" font-size="15" font-weight="500" fill="#152639">Ordered + gather / postings</text>
+<text x="26" y="455" text-anchor="start" font-size="15" font-weight="500" fill="#152639">Ordered + gather / ordered</text>
+<text x="410" y="308" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">Rust IDs</text>
+<path d="M 288.00 324 L 288.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="288.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 340.50 324 L 340.50 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="340.50" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 393.00 324 L 393.00 468" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="393.00" y="489" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 463.00 324 L 463.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="463.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 533.00 324 L 533.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="533.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 517.88 337 L 466.13 347" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="517.88" cy="337" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="466.13" cy="347" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 494.99 373 L 402.43 383" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="494.99" cy="373" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="402.43" cy="383" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 365.67 409 L 380.26 419" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="365.67" cy="409" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="380.26" cy="419" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 304.17 445 L 332.44 455" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="304.17" cy="445" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="332.44" cy="455" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="696" y="308" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">Rust owned</text>
+<path d="M 574.00 324 L 574.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="574.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 626.50 324 L 626.50 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="626.50" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 679.00 324 L 679.00 468" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="679.00" y="489" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 749.00 324 L 749.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="749.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 819.00 324 L 819.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="819.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 770.51 337 L 751.14 347" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="770.51" cy="337" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="751.14" cy="347" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 752.70 373 L 693.12 383" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="752.70" cy="373" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="693.12" cy="383" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 637.59 409 L 667.60 419" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="637.59" cy="409" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="667.60" cy="419" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 591.72 445 L 619.84 455" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="591.72" cy="445" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="619.84" cy="455" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="982" y="308" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">HTTP</text>
+<path d="M 860.00 324 L 860.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="860.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 912.50 324 L 912.50 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="912.50" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 965.00 324 L 965.00 468" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="965.00" y="489" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 1035.00 324 L 1035.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="1035.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 1105.00 324 L 1105.00 468" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="1105.00" y="489" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 1076.23 337 L 1041.87 347" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="1076.23" cy="337" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="1041.87" cy="347" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 1062.61 373 L 1013.42 383" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="1062.61" cy="373" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="1013.42" cy="383" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 928.04 409 L 956.95 419" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="928.04" cy="409" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="956.95" cy="419" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 874.39 445 L 905.99 455" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="874.39" cy="445" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="905.99" cy="455" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="26" y="551" text-anchor="start" font-size="17" font-weight="700" fill="#152639">D   Both request gather</text>
+<rect x="16" y="567" width="1123" height="36" fill="#f3f6fa"/>
+<text x="26" y="590" text-anchor="start" font-size="15" font-weight="500" fill="#152639">types4</text>
+<text x="26" y="626" text-anchor="start" font-size="15" font-weight="500" fill="#152639">types3</text>
+<rect x="16" y="639" width="1123" height="36" fill="#f3f6fa"/>
+<text x="26" y="662" text-anchor="start" font-size="15" font-weight="500" fill="#152639">feature7</text>
+<text x="26" y="698" text-anchor="start" font-size="15" font-weight="500" fill="#152639">Three-query sum</text>
+<text x="410" y="551" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">Rust IDs</text>
+<path d="M 288.00 567 L 288.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="288.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 340.50 567 L 340.50 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="340.50" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 393.00 567 L 393.00 711" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="393.00" y="732" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 463.00 567 L 463.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="463.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 533.00 567 L 533.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="533.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 371.36 580 L 390.67 590" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="371.36" cy="580" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="390.67" cy="590" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 421.68 616 L 429.15 626" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="421.68" cy="616" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="429.15" cy="626" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 382.85 652 L 389.76 662" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="382.85" cy="652" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="389.76" cy="662" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 389.82 688 L 399.37 698" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="389.82" cy="688" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="399.37" cy="698" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="696" y="551" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">Rust owned</text>
+<path d="M 574.00 567 L 574.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="574.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 626.50 567 L 626.50 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="626.50" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 679.00 567 L 679.00 711" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="679.00" y="732" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 749.00 567 L 749.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="749.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 819.00 567 L 819.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="819.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 644.90 580 L 669.75 590" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="644.90" cy="580" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="669.75" cy="590" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 689.71 616 L 718.90 626" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="689.71" cy="616" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="718.90" cy="626" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 686.74 652 L 676.50 662" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="686.74" cy="652" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="676.50" cy="662" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 673.85 688 L 684.40 698" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="673.85" cy="688" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="684.40" cy="698" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="982" y="551" text-anchor="middle" font-size="16" font-weight="700" fill="#152639">HTTP</text>
+<path d="M 860.00 567 L 860.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="860.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.4</text>
+<path d="M 912.50 567 L 912.50 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="912.50" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">0.7</text>
+<path d="M 965.00 567 L 965.00 711" fill="none" stroke="#506478" stroke-width="2"/>
+<text x="965.00" y="732" text-anchor="middle" font-size="13" font-weight="700" fill="#152639">1</text>
+<path d="M 1035.00 567 L 1035.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="1035.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.4</text>
+<path d="M 1105.00 567 L 1105.00 711" fill="none" stroke="#d6dde5" stroke-width="1"/>
+<text x="1105.00" y="732" text-anchor="middle" font-size="13" font-weight="400" fill="#152639">1.8</text>
+<path d="M 932.50 580 L 953.40 590" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="932.50" cy="580" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="953.40" cy="590" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 1005.21 616 L 1006.92 626" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="1005.21" cy="616" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="1006.92" cy="626" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 957.83 652 L 950.06 662" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="957.83" cy="652" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="950.06" cy="662" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<path d="M 961.72 688 L 961.38 698" fill="none" stroke="#8097a6" stroke-width="1.4"/>
+<circle cx="961.72" cy="688" r="4.7" fill="#0b668c" stroke="#0b668c" stroke-width="2.2"/>
+<circle cx="961.38" cy="698" r="4.7" fill="#fff" stroke="#bc4c13" stroke-width="2.2"/>
+<text x="26" y="774" text-anchor="start" font-size="14" font-weight="400" fill="#43566a">Bottom group compares ordered with object-major postings under the same gather request. Eligibility depends on the resulting plan.</text>
+</g>
+</svg>

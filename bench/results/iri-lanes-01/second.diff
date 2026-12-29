@@ -1,0 +1,2249 @@
+diff --git a/crates/triplelight-core/src/storage.rs b/crates/triplelight-core/src/storage.rs
+index 42cec812d..021e6490b 100644
+--- a/crates/triplelight-core/src/storage.rs
++++ b/crates/triplelight-core/src/storage.rs
+@@ -242,6 +242,35 @@ impl PrefixProfile {
+     pub fn sampled(self) -> bool { self.sampled }
+ }
+
++/// Physical controls for an exact, uncached PSO merge. All return the
++/// same ordered triples on a valid snapshot.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum SubjectAccess {
++    /// Decode the entire closed span between the outer requested keys.
++    DecodeSpan,
++    /// Decode only frames selected by the subject fences.
++    Decode,
++    /// Same frames as Decode, gathering objects on certified lanes.
++    Gather,
++}
++
++/// Deltas for one successfully completed pull. A read counts a bounded
++/// positional window, not individual system calls or physical device I/O.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub struct SubjectWork {
++    pub frames: u64,
++    pub projected: u64,
++    pub decoded: u64,
++    /// All rows of fully decoded frames, including unmatched rows.
++    pub decoded_rows: u64,
++    /// Matching rows from projected frames, excluding fence checks.
++    pub gathered: u64,
++    /// Matching rows from all frames in this pull.
++    pub emitted: u64,
++    pub read_calls: u64,
++    pub read_bytes: u64,
++}
++
+ /// A PSO scan that may omit blocks with no requested subject. Counts are
+ /// logical blocks in the candidate span, independent of cache residency.
+ /// `fence_hits` counts blocks whose last (predicate, subject) is requested.
+@@ -292,6 +321,16 @@ pub trait Snapshot: Dictionary + Send + Sync {
+     fn scan_subject_candidates(
+         &self, _predicate: TermId, _subjects: &mut dyn Iterator<Item = TermId>,
+     ) -> Option<SubjectScan<'_>> { None }
++    /// Exact PSO stream for a nonzero predicate and 1..=8192 strictly
++    /// increasing nonzero subjects. A supported scan retains the borrowed
++    /// keys and returns every matching triple exactly once, in PSO order.
++    /// A pull covers at most 16 selected frames and can yield an empty
++    /// batch. Poll cancellation before every pull. A refusal precedes I/O.
++    /// On a terminal error discard all prior output and never retry.
++    fn scan_subject_matches<'a>(
++        &'a self, _predicate: TermId, _keys: &'a [TermId], _mode: SubjectAccess,
++        _observe: Option<&'a dyn Fn(SubjectWork)>,
++    ) -> Option<SubjectScan<'a>> { None }
+     /// Optional, bounded-cost planning metadata for this exact view. Return
+     /// `None` for an unknown layout or when answering would require reading
+     /// data blocks. Metadata must never substitute for checked execution.
+diff --git a/crates/triplelight-exec/src/bgp/flat/mod.rs b/crates/triplelight-exec/src/bgp/flat/mod.rs
+index a8a3fe2a1..a8b1b4aed 100644
+--- a/crates/triplelight-exec/src/bgp/flat/mod.rs
++++ b/crates/triplelight-exec/src/bgp/flat/mod.rs
+@@ -215,6 +215,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+         }
+         let w = self.vars.len();
+         let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
++        if unbound_start && selection.is_none() && filters.len() == 1
++            && matches!(filters[0].0, Expression::In(..))
++            && self.range_pushdown && self.range_reorderable.contains(&(patterns.as_ptr() as usize))
++            && let Some((out, strategy)) = self.iri_seed(&pats, filters, &rows[0])
++        {
++            if let Some(tr) = tr { tr.finish(strategy, out.len() / w) }
++            return out;
++        }
+         let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
+         let flat: Vec<TermId> = rows.concat();
+         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
+diff --git a/crates/triplelight-exec/src/bgp/jumps.rs b/crates/triplelight-exec/src/bgp/jumps.rs
+new file mode 100644
+index 000000000..b70e6b8be
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/jumps.rs
+@@ -0,0 +1,325 @@
++//! The unique driver has no replay queue. Each batch can therefore be
++//! walked directly. A numeric distance is only a hint for the next lower
++//! bound. Both sides of the candidate must prove its rank.
++use crate::{Perm, TermId, model::TripleBatch, storage_failure};
++use std::io;
++use std::sync::{
++    OnceLock,
++    atomic::{AtomicU64, Ordering},
++};
++
++#[derive(Debug, Copy, Clone, PartialEq, Eq)]
++enum Step {
++    Linear,
++    Gallop,
++    Checked,
++}
++
++impl Step {
++    fn get() -> Option<Self> {
++        static MODE: OnceLock<Option<Step>> = OnceLock::new();
++        *MODE.get_or_init(|| match std::env::var("TL_MERGE_STEP").as_deref() {
++            Ok("linear") => Some(Step::Linear),
++            Ok("gallop") => Some(Step::Gallop),
++            Ok("checked") => Some(Step::Checked),
++            _ => None,
++        })
++    }
++
++    // Require xs[0] < key <= xs[last]. If the guess fails, some
++    // adjacent step through the true lower bound differs from +1.
++    // Future calls start at or after that bound, so the same irregular
++    // step never pays for another failed prediction.
++    fn lower(self, xs: &[TermId], key: TermId) -> (usize, bool) {
++        debug_assert!(xs[0] < key && xs[xs.len() - 1] >= key);
++        if self == Self::Linear {
++            return (xs.iter().position(|&s| s >= key).unwrap(), false);
++        }
++        if self == Self::Checked {
++            let distance = key.0 - xs[0].0;
++            if distance < xs.len() as u64 {
++                let at = distance as usize;
++                if xs[at - 1] < key && key <= xs[at] {
++                    return (at, true);
++                }
++            }
++        }
++        let (mut lo, mut hi) = (0, 1);
++        while xs[hi] < key {
++            lo = hi;
++            hi = (hi * 2).min(xs.len() - 1);
++        }
++        (lo + 1 + xs[lo + 1..hi].partition_point(|&x| x < key), false)
++    }
++}
++
++#[derive(Default)]
++struct Totals {
++    batches: AtomicU64,
++    jumps: AtomicU64,
++    proved: AtomicU64,
++    skipped: AtomicU64,
++}
++
++pub(super) struct Cursor {
++    step: Step,
++    width: usize,
++    key: usize,
++    value: usize,
++    totals: Option<Totals>,
++}
++
++impl Cursor {
++    pub(super) fn new(
++        order: Perm,
++        unique_bounded: bool,
++        width: usize,
++        key: usize,
++        value: usize,
++    ) -> Option<Self> {
++        if order != Perm::Pso || !unique_bounded {
++            return None;
++        }
++        Some(Self {
++            step: Step::get()?,
++            width,
++            key,
++            value,
++            totals: crate::plan_trace::enabled().then(Totals::default),
++        })
++    }
++
++    pub(super) fn exact(width: usize, key: usize, value: usize) -> Self {
++        Self {
++            step: Step::Linear,
++            width,
++            key,
++            value,
++            totals: None,
++        }
++    }
++
++    pub(super) fn keys(&self, input: &[TermId]) -> Vec<TermId> {
++        input
++            .chunks_exact(self.width)
++            .map(|row| row[self.key])
++            .collect()
++    }
++
++    // Consume one batch at a time. The current driver survives a match
++    // at the very end of a batch. An equal key may still have another
++    // object, and the next poll can still fail.
++    pub(super) fn extend(
++        &self,
++        input: &[TermId],
++        mut batches: impl Iterator<Item = io::Result<TripleBatch>>,
++        mut check: impl FnMut(),
++    ) -> Vec<TermId> {
++        let mut out = Vec::with_capacity(input.len());
++        let (mut batch_count, mut jumps, mut proved, mut skipped) = (0, 0, 0, 0);
++        let mut rows = input.chunks_exact(self.width);
++        let Some(mut row) = rows.next() else {
++            return out;
++        };
++        let high = input[input.len() - self.width + self.key];
++        'more: loop {
++            check();
++            let Some(next) = batches.next() else { break };
++            let batch = next.unwrap_or_else(|e| storage_failure(e));
++            let subjects = &batch.cols[1];
++            let objects = &batch.cols[2];
++            if subjects.len() != objects.len() || batch.len() != subjects.len() {
++                storage_failure(io::Error::new(
++                    io::ErrorKind::InvalidData,
++                    "uneven PSO columns",
++                ));
++            }
++            batch_count += 1;
++            let Some(&last) = subjects.last() else {
++                continue;
++            };
++            let mut index = 0;
++            while index < subjects.len() {
++                let key = row[self.key];
++                if subjects[index] < key {
++                    if last < key {
++                        skipped += (subjects.len() - index) as u64;
++                        break;
++                    }
++                    let (offset, exact) = self.step.lower(&subjects[index..], key);
++                    index += offset;
++                    jumps += 1;
++                    proved += u64::from(exact);
++                    skipped += offset as u64;
++                }
++                if subjects[index] > high {
++                    break 'more;
++                }
++                if subjects[index] > key {
++                    let Some(later) = rows.next() else {
++                        break 'more;
++                    };
++                    row = later;
++                    continue;
++                }
++                let dest = out.len() + self.value;
++                out.extend_from_slice(row);
++                out[dest] = objects[index];
++                index += 1;
++            }
++        }
++        if let Some(t) = &self.totals {
++            t.batches.fetch_add(batch_count, Ordering::Relaxed);
++            t.jumps.fetch_add(jumps, Ordering::Relaxed);
++            t.proved.fetch_add(proved, Ordering::Relaxed);
++            t.skipped.fetch_add(skipped, Ordering::Relaxed);
++        }
++        out
++    }
++
++    pub(super) fn report(self) {
++        let Some(t) = self.totals else { return };
++        crate::plan_trace::physical(|| {
++            format!(
++                "physical merge-step method={:?} batches={} jumps={} proved={} skipped={}",
++                self.step,
++                t.batches.into_inner(),
++                t.jumps.into_inner(),
++                t.proved.into_inner(),
++                t.skipped.into_inner()
++            )
++        });
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::UNBOUND;
++    use std::panic::{AssertUnwindSafe, catch_unwind};
++
++    fn cursor(step: Step) -> Cursor {
++        Cursor {
++            step,
++            width: 3,
++            key: 1,
++            value: 0,
++            totals: Some(Totals::default()),
++        }
++    }
++
++    fn batch(entries: &[(TermId, TermId)]) -> TripleBatch {
++        let mut b = TripleBatch::default();
++        for &(subject, object) in entries {
++            b.cols[0].push(TermId(101));
++            b.cols[1].push(subject);
++            b.cols[2].push(object);
++        }
++        b
++    }
++
++    #[test]
++    fn duplicates_cross_empty_batches_and_high_key() {
++        // A subject may own multiple objects across any split. An early
++        // subject or a predicate's trailing subjects may own none here.
++        let choices = [1, 2, 4, 5, 15, 20, u64::MAX];
++        let mut rows = Vec::new();
++        for &s in &[1, 1, 3, 4, 5, 5, 5, 5, 6, 9, 15, 20, 20, u64::MAX] {
++            rows.push((TermId(s), TermId(50 + rows.len() as u64)));
++        }
++        for mask in 1..(1 << choices.len()) {
++            let mut input = Vec::new();
++            let mut expected = Vec::new();
++            for (i, &key) in choices.iter().enumerate() {
++                if mask & (1 << i) == 0 {
++                    continue;
++                }
++                let extra = TermId(200 + i as u64);
++                input.extend([UNBOUND, TermId(key), extra]);
++                for &(s, o) in &rows {
++                    if s.0 == key {
++                        expected.extend([o, s, extra]);
++                    }
++                }
++            }
++            for cut in 0..=rows.len() {
++                for mode in [Step::Linear, Step::Gallop, Step::Checked] {
++                    let batches = [&rows[..cut], &[], &rows[cut..]]
++                        .into_iter()
++                        .map(|part| Ok(batch(part)));
++                    let got = cursor(mode).extend(&input, batches, || {});
++                    assert_eq!(got, expected, "{mask} {cut} {mode:?}");
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn checked_rank_never_skips_an_equal_predecessor() {
++        // Exhaust all nonempty nondecreasing sequences of length six
++        // over a four-value domain containing two holes.
++        for mut word in 0..4usize.pow(6) {
++            let mut xs = [UNBOUND; 6];
++            for x in &mut xs {
++                *x = TermId([1, 2, 4, 6][word % 4]);
++                word /= 4;
++            }
++            if !xs.is_sorted() {
++                continue;
++            }
++            for k in xs[0].0 + 1..=xs[5].0 {
++                let key = TermId(k);
++                let (at, certified) = Step::Checked.lower(&xs, key);
++                assert_eq!(at, xs.partition_point(|&s| s < key));
++                if !certified {
++                    assert!(xs[..=at].windows(2).any(|p| p[0].0 + 1 != p[1].0));
++                }
++            }
++        }
++        let whole = (1..=4096).map(TermId).collect::<Vec<_>>();
++        for k in 2..=4096 {
++            assert_eq!(
++                Step::Checked.lower(&whole, TermId(k)),
++                ((k - 1) as usize, true)
++            );
++        }
++    }
++
++    #[test]
++    fn exact_checks_cancellation_before_polling_again() {
++        let input = [UNBOUND, TermId(7), TermId(91)];
++        let hit = [(TermId(7), TermId(20))];
++        for first in [&[][..], &hit[..]] {
++            let stop = crate::Interrupt::new();
++            let mut polls = 0;
++            let result = crate::catching_query_failure(|| {
++                let batches = std::iter::from_fn(|| {
++                    polls += 1;
++                    if polls > 1 {
++                        return Some(Err(io::Error::other("unwanted read")));
++                    }
++                    stop.cancel();
++                    Some(Ok(batch(first)))
++                });
++                Ok(Cursor::exact(3, 1, 0).extend(&input, batches, || stop.check()))
++            });
++            assert_eq!(result.unwrap_err().kind, crate::QueryErrorKind::Cancelled);
++            assert_eq!(polls, 1);
++        }
++    }
++
++    #[test]
++    fn a_read_error_after_the_last_match_is_observable() {
++        let input = [UNBOUND, TermId(7), TermId(91)];
++        for last in [7, 8] {
++            let entries = [(TermId(7), TermId(20)), (TermId(last), TermId(25))];
++            let mut polls = 0;
++            let result = catch_unwind(AssertUnwindSafe(|| {
++                let batches = [Ok(batch(&entries)), Err(io::Error::other("short read"))];
++                cursor(Step::Checked).extend(&input, batches.into_iter(), || polls += 1)
++            }));
++            assert_eq!(result.is_err(), last == 7);
++            assert_eq!(polls, if last == 7 { 2 } else { 1 });
++        }
++    }
++}
+diff --git a/crates/triplelight-exec/src/bgp/mod.rs b/crates/triplelight-exec/src/bgp/mod.rs
+index 96b5c1d2a..9c82e6a10 100644
+--- a/crates/triplelight-exec/src/bgp/mod.rs
++++ b/crates/triplelight-exec/src/bgp/mod.rs
+@@ -5,11 +5,13 @@ pub(super) mod sorted_runs;
+ mod degree;
+ mod expansion;
+ mod flat;
++mod jumps;
+ mod nested;
+ mod paired;
+ mod product;
+ mod selection;
+ mod spokes;
++mod subjects;
+ mod triangle;
+ mod witness;
+ #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
+@@ -393,10 +395,22 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+         });
+         let size = Expansion::new(self.budget, rows.len());
+         let source = scan::Merge::new(self.snap, perm, c);
++        let cursor = jumps::Cursor::new(perm, direct, w, kv, fv);
++        let matches = if perm == Perm::Pso && direct && cursor.is_none() {
++            subjects::Plan::new(self.budget, n, total, w, kv, fv)
++        } else { None };
+         let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MERGE_MORSEL).panic_fuse().map(|chunk| {
+             let (lo, hi) = (chunk[kv], chunk[chunk.len() - w + kv]);
+             self.check();
++            if let Some(plan) = &matches
++                && let Some(joined) = plan.extend(self.snap, c, chunk, || self.check())
++            {
++                return joined;
++            }
+             let mut scan = source.from(lo, chunk.chunks_exact(w).map(|r| r[kv]));
++            if let Some(cursor) = &cursor {
++                return cursor.extend(chunk, scan, || self.check());
++            }
+             let (mut batch, mut at) = (TripleBatch::default(), 0usize);
+             // The scan's next row (key, free value), or None at its end or past `hi`.
+             let mut next = || -> Option<(TermId, TermId)> {
+@@ -429,6 +443,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+                 size.runs(chunk, w, kv, fv, || self.check(), |_| {}, visit)
+             }
+         }).collect();
++        if let Some(cursor) = cursor { cursor.report(); }
++        if let Some(plan) = &matches { plan.report(parts.len()); }
+         source.report(parts.len());
+         Some(parts.concat())
+     }
+diff --git a/crates/triplelight-exec/src/bgp/subjects.rs b/crates/triplelight-exec/src/bgp/subjects.rs
+new file mode 100644
+index 000000000..b4196c6eb
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/subjects.rs
+@@ -0,0 +1,171 @@
++//! Match a batch of ordered distinct subjects against one predicate.
++//! A refusal precedes the first read. Drain an accepted iterator through
++//! its final batch or terminal error, without replaying the input.
++use super::{MERGE_MORSEL, jumps::Cursor};
++use crate::{
++    MemoryBudget, Reservation, Snapshot, TermId,
++    storage::{SubjectAccess, SubjectWork},
++};
++use std::sync::{Mutex, OnceLock};
++
++fn mode() -> Option<SubjectAccess> {
++    static MODE: OnceLock<Option<SubjectAccess>> = OnceLock::new();
++    *MODE.get_or_init(|| {
++        if matches!(std::env::var("TL_MERGE_SIP").as_deref(), Ok("fence")) {
++            return None;
++        }
++        match std::env::var("TL_SUBJECT_ACCESS").as_deref() {
++            Ok("span") => Some(SubjectAccess::DecodeSpan),
++            Ok("decode") => Some(SubjectAccess::Decode),
++            Ok("gather") => Some(SubjectAccess::Gather),
++            _ => None,
++        }
++    })
++}
++
++#[derive(Default)]
++struct Coverage {
++    admitted: u64,
++    considered: u64,
++    selected: u64,
++    fence_hits: u64,
++    pulls: u64,
++    work: SubjectWork,
++}
++
++impl Coverage {
++    fn observe(&mut self, d: SubjectWork) {
++        self.pulls += 1;
++        self.work.frames += d.frames;
++        self.work.projected += d.projected;
++        self.work.decoded += d.decoded;
++        self.work.decoded_rows += d.decoded_rows;
++        self.work.gathered += d.gathered;
++        self.work.emitted += d.emitted;
++        self.work.read_calls += d.read_calls;
++        self.work.read_bytes += d.read_bytes;
++    }
++}
++
++// Count all tasks, even when fewer can be live. The query keeps its input
++// and a compact key per row. Each output starts at input size, then doubles
++// as needed. Unique driver keys give at most one use of each stored triple.
++// Keep room for all partial outputs AND the final concatenation. The third
++// input allowance covers the original rows retained by sort-merge. Allow
++// 256 KiB for each storage stream plus headers and diagnostic state.
++fn allowance(n: u64, total: u64, width: u64) -> Option<u64> {
++    let tasks = n.div_ceil(MERGE_MORSEL as u64);
++    let scratch = tasks.checked_mul(256 * 1024 + 2048)?;
++    let retained = n.checked_mul(3)?.checked_add(total.checked_mul(3)?)?;
++    let ids = retained.checked_mul(width)?.checked_add(n)?;
++    scratch.checked_add(ids.checked_mul(8)?)
++}
++
++pub(super) struct Plan<'a> {
++    mode: SubjectAccess,
++    cursor: Cursor,
++    allowance: u64,
++    _memory: Option<Reservation<'a>>,
++    trace: Option<Mutex<Coverage>>,
++}
++
++impl<'a> Plan<'a> {
++    pub(super) fn new(
++        budget: Option<&'a MemoryBudget>,
++        n: usize,
++        total: u64,
++        width: usize,
++        key: usize,
++        value: usize,
++    ) -> Option<Self> {
++        let mode = mode()?;
++        let bytes = allowance(n as u64, total, width as u64)?;
++        let memory = if let Some(b) = budget {
++            let Ok(r) = b.try_charge(bytes) else {
++                crate::plan_trace::physical(|| {
++                    format!("physical subject-access method={mode:?} outcome=budget bytes={bytes}")
++                });
++                return None;
++            };
++            Some(r)
++        } else {
++            None
++        };
++        Some(Self {
++            mode,
++            cursor: Cursor::exact(width, key, value),
++            allowance: bytes,
++            _memory: memory,
++            trace: crate::plan_trace::enabled().then(Mutex::default),
++        })
++    }
++
++    pub(super) fn extend(
++        &self,
++        snap: &(impl Snapshot + ?Sized),
++        predicate: TermId,
++        chunk: &[TermId],
++        check: impl FnMut(),
++    ) -> Option<Vec<TermId>> {
++        let keys = self.cursor.keys(chunk);
++        let record = |d| {
++            if let Some(trace) = &self.trace {
++                trace.lock().unwrap().observe(d);
++            }
++        };
++        let observer = self.trace.as_ref().map(|_| &record as &dyn Fn(SubjectWork));
++        let scan = snap.scan_subject_matches(predicate, &keys, self.mode, observer)?;
++        if let Some(trace) = &self.trace {
++            let mut t = trace.lock().unwrap();
++            t.admitted += 1;
++            t.considered += scan.considered;
++            t.selected += scan.selected;
++            t.fence_hits += scan.fence_hits;
++        }
++        Some(self.cursor.extend(chunk, scan.batches, check))
++    }
++
++    pub(super) fn report(&self, morsels: usize) {
++        let Some(trace) = &self.trace else { return };
++        crate::plan_trace::physical(|| {
++            let t = trace.lock().unwrap();
++            let d = &t.work;
++            format!(
++                "physical subject-access method={:?} accepted={} declined={} considered={} \
++                 selected={} fence_hits={} pulls={} frames={} projected={} decoded={} \
++                 decoded_rows={} gathered={} emitted={} read_calls={} read_bytes={} bytes={}",
++                self.mode,
++                t.admitted,
++                morsels as u64 - t.admitted,
++                t.considered,
++                t.selected,
++                t.fence_hits,
++                t.pulls,
++                d.frames,
++                d.projected,
++                d.decoded,
++                d.decoded_rows,
++                d.gathered,
++                d.emitted,
++                d.read_calls,
++                d.read_bytes,
++                self.allowance
++            )
++        });
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn allowance_spans_all_live_pulls_and_retained_output() {
++        let one = allowance(8192, 100, 4).unwrap();
++        let two = allowance(8193, 100, 4).unwrap();
++        assert_eq!(two - one, 256 * 1024 + 2048 + 13 * 8);
++        assert!(one >= 256 * 1024 + 8192 * 8 + (3 * 8192 + 3 * 100) * 32);
++        assert_eq!(allowance(100, u64::MAX, 3), None);
++        assert_eq!(allowance(8193, 1, u64::MAX), None);
++    }
++}
+diff --git a/crates/triplelight-exec/src/expr/filter.rs b/crates/triplelight-exec/src/expr/filter.rs
+index 903f01f3e..f71dac7ae 100644
+--- a/crates/triplelight-exec/src/expr/filter.rs
++++ b/crates/triplelight-exec/src/expr/filter.rs
+@@ -116,6 +116,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+                 }, || self.check());
+                 continue;
+             }
++            if let Some(test) = self.iri_membership(e) {
++                let input = rows.len() / w;
++                retain_rows(rows, w, |r| test(r).unwrap_or_else(|| eval_ebv(r)), || self.check());
++                crate::plan_trace::physical(|| format!(
++                    "physical iri-in route=ids input={input} rows={}", rows.len() / w
++                ));
++                continue;
++            }
+             let lexical = self.lexical_test(e);
+             let fast = expr::NumFilter::compile(e, &self.vars);
+             let mut val = |id: TermId| {
+diff --git a/crates/triplelight-exec/src/iri_in.rs b/crates/triplelight-exec/src/iri_in.rs
+new file mode 100644
+index 000000000..627cd2fdc
+--- /dev/null
++++ b/crates/triplelight-exec/src/iri_in.rs
+@@ -0,0 +1,344 @@
++//! A small, constant IRI list offers two separate choices. The executor
++//! can test bindings in place or generate them from the POS tails. Only
++//! the latter can change which permutation supplies the next join.
++use crate::{
++    Ctx, Expression, Perm, Slot, Snapshot, TermId, UNBOUND, model::id_tag, storage_failure,
++};
++use std::{io, sync::OnceLock};
++use triplelight_rdf::Term;
++
++const WIDTH: usize = 8;
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub(super) enum Mode {
++    Off,
++    Ids,
++    Postings,
++    Ordered,
++}
++
++fn mode() -> Mode {
++    static MODE: OnceLock<Mode> = OnceLock::new();
++    *MODE.get_or_init(|| match std::env::var("TL_IRI_IN").as_deref() {
++        Ok("ids") => Mode::Ids,
++        Ok("postings") => Mode::Postings,
++        Ok("ordered") => Mode::Ordered,
++        _ => Mode::Off,
++    })
++}
++
++// Selection can move past the pure conjunct of an impure FILTER. The
++// remaining expression still observes row order (even before ORDER BY).
++// Admit POS generation only for a pure tree. Otherwise test membership
++// on the original stream and leave invocation order alone.
++pub(super) fn for_query(pattern: &crate::GraphPattern) -> Mode {
++    match mode() {
++        Mode::Postings | Mode::Ordered if !crate::memo_safe(pattern) => Mode::Ids,
++        current => current,
++    }
++}
++
++// Fixed storage makes admission independent of the number of input rows.
++// Duplicate IN constants do not multiply matches. Distinct objects of
++// one subject can still produce duplicate projected subjects.
++struct Choices {
++    ids: [TermId; WIDTH],
++    len: usize,
++}
++
++impl Choices {
++    fn compile(
++        list: &[Expression],
++        mut lookup: impl FnMut(&Term) -> Option<TermId>,
++    ) -> Option<Self> {
++        if !(1..=WIDTH).contains(&list.len())
++            || !list.iter().all(|c| matches!(c, Expression::NamedNode(_)))
++        {
++            return None;
++        }
++        let mut set = Self {
++            ids: [UNBOUND; WIDTH],
++            len: 0,
++        };
++        for item in list {
++            let Expression::NamedNode(iri) = item else {
++                unreachable!()
++            };
++            if let Some(id) = lookup(&Term::NamedNode(iri.clone())) {
++                if id == UNBOUND || id.0 >> 60 == id_tag::SCRATCH {
++                    return None;
++                }
++                if !set.keys().contains(&id) {
++                    set.ids[set.len] = id;
++                    set.len += 1;
++                }
++            }
++        }
++        set.ids[..set.len].sort_unstable();
++        Some(set)
++    }
++
++    fn keys(&self) -> &[TermId] {
++        &self.ids[..self.len]
++    }
++
++    fn accepts(&self, value: TermId) -> Option<bool> {
++        // A scratch value is not identified by the snapshot's dictionary.
++        // For an unbound variable, FILTER drops the expression error.
++        (value.0 >> 60 != id_tag::SCRATCH).then(|| self.keys().contains(&value))
++    }
++}
++
++impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++    fn iri_choices(&self, e: &Expression) -> Option<(usize, Choices)> {
++        let Expression::In(key, list) = e else {
++            return None;
++        };
++        let Expression::Variable(v) = key.as_ref() else {
++            return None;
++        };
++        let slot = *self.vars.get(v.as_str())?;
++        let set = Choices::compile(list, |t| self.lookup(t))?;
++        Some((slot, set))
++    }
++
++    pub(crate) fn iri_membership(
++        &self,
++        e: &Expression,
++    ) -> Option<impl Fn(&[TermId]) -> Option<bool>> {
++        if !matches!(e, Expression::In(..)) || self.iri_mode == Mode::Off {
++            return None;
++        }
++        let (slot, set) = self.iri_choices(e)?;
++        Some(move |row: &[TermId]| set.accepts(row[slot]))
++    }
++
++    /// Require a single empty input and one pure, positive IN conjunct.
++    /// Like ordinary range pushdown, stay out of bound, dataset and
++    /// order-sensitive paths. Keep the original path for other filters.
++    pub(crate) fn iri_seed(
++        &self,
++        pats: &[[Slot; 3]],
++        filters: &[(&Expression, Vec<usize>)],
++        template: &[TermId],
++    ) -> Option<(Vec<TermId>, &'static str)> {
++        let [[Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)]] = pats else {
++            return None;
++        };
++        let [(e, _)] = filters else { return None };
++        if !matches!(e, Expression::In(..)) {
++            return None;
++        }
++        let strategy = self.iri_mode;
++        if !matches!(strategy, Mode::Postings | Mode::Ordered)
++            || s == o
++            || self.data.get().is_some()
++            || self.force_wide_tables
++        {
++            return None;
++        }
++        let (col, choices) = self.iri_choices(e)?;
++        if col != *o {
++            return None;
++        }
++        self.check();
++        let objects = choices.keys();
++        let mut probe = self.snap.probe(Perm::Pos);
++        let total = probe.count(&[*p]).unwrap_or_else(|e| storage_failure(e));
++        let mut ends = [0usize; WIDTH];
++        let mut rows = 0usize;
++        for (i, &id) in objects.iter().enumerate() {
++            let count = probe
++                .count(&[*p, id])
++                .unwrap_or_else(|e| storage_failure(e));
++            rows = rows.checked_add(usize::try_from(count).ok()?)?;
++            // Reject broad lists before reserving any subject buffers.
++            if rows as u64 > total / 8 {
++                return None;
++            }
++            ends[i] = rows;
++        }
++        let cells = rows.checked_mul(template.len())?;
++        let bytes = rows
++            .checked_add(cells)?
++            .checked_add(template.len())?
++            .checked_mul(8)?;
++        if bytes > isize::MAX as usize || self.budget.is_some_and(|b| bytes as u64 > b.available())
++        {
++            return None;
++        }
++        let _memory = self.reserve(bytes as u64);
++        let mut keys = Vec::with_capacity(rows);
++        for (&object, &end) in objects.iter().zip(&ends) {
++            self.check();
++            probe
++                .visit(&[*p, object], &mut |key| {
++                    if keys.len().is_multiple_of(4096) {
++                        self.check();
++                    }
++                    if keys.len() == end {
++                        bad_count();
++                    }
++                    keys.push(key);
++                })
++                .unwrap_or_else(|e| storage_failure(e));
++            if keys.len() != end {
++                bad_count();
++            }
++        }
++        drop(probe);
++        let mut out = Vec::with_capacity(cells);
++        let mut emit = |subject, object| {
++            let start = out.len();
++            out.extend_from_slice(template);
++            out[start + *s] = subject;
++            out[start + *o] = object;
++        };
++        let name = if strategy == Mode::Ordered {
++            "iri-in-ordered"
++        } else {
++            "iri-in-postings"
++        };
++        drain(
++            objects,
++            &keys,
++            &ends,
++            strategy == Mode::Ordered,
++            &mut emit,
++            || self.check(),
++        );
++        crate::plan_trace::physical(|| {
++            format!(
++                "physical iri-in route={name} objects={} rows={rows}",
++                objects.len()
++            )
++        });
++        Some((out, name))
++    }
++}
++
++fn bad_count() -> ! {
++    storage_failure(io::Error::new(
++        io::ErrorKind::InvalidData,
++        "POS tail length disagrees with count",
++    ))
++}
++
++// In ordered mode the minimum head is the least remaining PSO row.
++// Each POS tail is sorted by subject. Iteration in object-ID order
++// breaks ties exactly as the predicate's subject-ordered scan does.
++// The comparison arm walks the same buffer in posting order.
++fn drain(
++    objects: &[TermId],
++    subjects: &[TermId],
++    ends: &[usize; WIDTH],
++    ordered: bool,
++    mut emit: impl FnMut(TermId, TermId),
++    mut check: impl FnMut(),
++) {
++    let mut heads = [0usize; WIDTH];
++    heads[1..].copy_from_slice(&ends[..WIDTH - 1]);
++    if !ordered {
++        for (lane, &object) in objects.iter().enumerate() {
++            for (j, &subject) in subjects[heads[lane]..ends[lane]].iter().enumerate() {
++                if j.is_multiple_of(4096) {
++                    check();
++                }
++                emit(subject, object);
++            }
++        }
++        return;
++    }
++    for k in 0..subjects.len() {
++        if k.is_multiple_of(4096) {
++            check();
++        }
++        let next = (0..objects.len())
++            .filter(|&i| heads[i] != ends[i])
++            .min_by_key(|&i| subjects[heads[i]])
++            .expect("validated POS lengths cover the remaining subjects");
++        emit(subjects[heads[next]], objects[next]);
++        heads[next] += 1;
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use triplelight_rdf::NamedNode;
++
++    fn iri(name: &str) -> Expression {
++        Expression::NamedNode(NamedNode::new(format!("http://example.org/{name}")).unwrap())
++    }
++
++    #[test]
++    fn only_valid_constant_lists_reach_the_dictionary() {
++        let mut calls = 0;
++        let mut read = |_: &Term| {
++            calls += 1;
++            None
++        };
++        assert!(Choices::compile(&[], &mut read).is_none());
++        assert!(Choices::compile(&vec![iri("a"); WIDTH + 1], &mut read).is_none());
++        let literal = Expression::Literal(triplelight_rdf::Literal::new_simple_literal("a"));
++        assert!(Choices::compile(&[iri("a"), literal], &mut read).is_none());
++        assert_eq!(calls, 0);
++    }
++
++    #[test]
++    fn missing_names_and_list_repetition_are_not_bindings() {
++        let known = TermId(17);
++        let absent = iri("absent");
++        let set = Choices::compile(&[iri("a"), absent.clone(), iri("a")], |t| {
++            let Term::NamedNode(name) = t else {
++                unreachable!()
++            };
++            name.as_str().ends_with("/a").then_some(known)
++        })
++        .unwrap();
++        assert_eq!(set.keys(), &[known]);
++        assert_eq!(set.accepts(known), Some(true));
++        assert_eq!(set.accepts(TermId(18)), Some(false));
++        assert_eq!(set.accepts(UNBOUND), Some(false));
++        let scratch = TermId(id_tag::SCRATCH << 60);
++        assert_eq!(set.accepts(scratch), None);
++        assert!(Choices::compile(&[absent], |_| Some(scratch)).is_none());
++    }
++
++    #[test]
++    fn merge_preserves_every_object_per_subject() {
++        // Exhaust every incidence matrix on four subjects and three
++        // objects, including empty tails and repeated subject bindings.
++        let objects = [TermId(11), TermId(13), TermId(29)];
++        for mask in 0..(1usize << 12) {
++            let mut ends = [0; WIDTH];
++            let mut keys = Vec::new();
++            let mut reference = Vec::new();
++            for (i, &object) in objects.iter().enumerate() {
++                for j in 0..4 {
++                    if mask & (1 << (4 * i + j)) != 0 {
++                        let subject = TermId(1 + j as u64);
++                        reference.push((subject, object));
++                        keys.push(subject);
++                    }
++                }
++                ends[i] = keys.len();
++            }
++            for ordered in [false, true] {
++                if ordered {
++                    reference.sort_unstable();
++                }
++                let mut rows = Vec::new();
++                drain(
++                    &objects,
++                    &keys,
++                    &ends,
++                    ordered,
++                    |a, b| rows.push((a, b)),
++                    || {},
++                );
++                assert_eq!(rows, reference);
++            }
++        }
++    }
++}
+diff --git a/crates/triplelight-exec/src/lib.rs b/crates/triplelight-exec/src/lib.rs
+index ca6ef12c0..3cc779da5 100644
+--- a/crates/triplelight-exec/src/lib.rs
++++ b/crates/triplelight-exec/src/lib.rs
+@@ -34,6 +34,7 @@ mod path;
+ mod pattern;
+ mod sequence;
+ mod expr;
++mod iri_in;
+ mod support;
+ #[cfg(feature = "rdf-12")]
+ mod triple_term;
+@@ -600,6 +601,7 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
+     /// BGPs (by the address of their pattern list in the query) whose solution order cannot change the answers:
+     /// the only ones range pushdown may reorder (`range::reorderable_bgps`).
+     range_reorderable: HashSet<usize>,
++    iri_mode: iri_in::Mode,
+     projected_bgp: Option<bgp::ProjectedBgp>,
+     /// A bound on the next ORDER BY, consumed before evaluating its input. An intervening
+     /// DISTINCT can require projection and stable duplicate elimination before the cutoff.
+@@ -678,6 +680,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+             csr: RefCell::new(path::CsrCache::new(opts.csr_paths, csr_limits)),
+             range_checks: RefCell::new(HashMap::new()),
+             range_reorderable,
++            iri_mode: iri_in::for_query(pattern),
+             projected_bgp: match query {
+                 Query::Select { .. } if spec.is_none() => bgp::ProjectedBgp::from_select(pattern),
+                 _ => None,
+diff --git a/crates/triplelight-storage/src/block_codec/mod.rs b/crates/triplelight-storage/src/block_codec/mod.rs
+index d9c5ad50f..4c321c5f4 100644
+--- a/crates/triplelight-storage/src/block_codec/mod.rs
++++ b/crates/triplelight-storage/src/block_codec/mod.rs
+@@ -3,6 +3,8 @@ mod adaptive;
+ mod stratified;
+ mod lagged;
+ mod gap_mask;
++mod subjects;
++pub(super) use subjects::ConsecutiveSubjects;
+ pub(super) use gap_mask::GapMask;
+ pub(super) use adaptive::Policy;
+ use crate::model::TermId;
+@@ -370,6 +372,17 @@ pub(super) fn plain_tail(bytes: &[u8], last: TermId) -> bool {
+         })
+ }
+
++// A plain lane of 256 strictly increasing bytes has a unique encoding.
++const DENSE: [u8; 256] = {
++    let mut bytes = [0; 256];
++    let mut i = 0;
++    while i < 256 {
++        bytes[i] = i as u8;
++        i += 1;
++    }
++    bytes
++};
++
+ /// Consume one checked frame as aligned nonempty 64-bit ID masks. Validate
+ /// all 256 offsets, including the order and upper fence, before publication.
+ /// The caller discards all accumulated words on any error.
+@@ -377,15 +390,6 @@ pub(super) fn tail_words<'a>(
+     bytes: &'a [u8], previous: Option<[TermId; 3]>, last: [TermId; 3],
+     add: &mut impl FnMut(u64, u64) -> io::Result<()>,
+ ) -> io::Result<(u64,u8,&'a [u8])> {
+-    const DENSE: [u8; 256] = {
+-        let mut bytes = [0; 256];
+-        let mut i = 0;
+-        while i < 256 {
+-            bytes[i] = i as u8;
+-            i += 1;
+-        }
+-        bytes
+-    };
+     if !plain_tail(bytes, last[2]) || previous.is_some_and(|p| p >= last) { return Err(invalid("invalid packed tail")) }
+     let [a,b,base] = std::array::from_fn(|i| u64::from_le_bytes(bytes[i*8..i*8+8].try_into().unwrap()));
+     let width = bytes[26] as usize;
+diff --git a/crates/triplelight-storage/src/block_codec/subjects.rs b/crates/triplelight-storage/src/block_codec/subjects.rs
+new file mode 100644
+index 000000000..098db87c5
+--- /dev/null
++++ b/crates/triplelight-storage/src/block_codec/subjects.rs
+@@ -0,0 +1,90 @@
++//! One ordinary V5 frame, one predicate and 256 consecutive subjects.
++//! Matching the complete subject lane proves strict order. Looking at
++//! just its endpoints would permit a duplicate balanced by a hole.
++use super::{DENSE, header_len};
++use crate::model::TermId;
++
++type Row = [TermId; 3];
++const ROWS: usize = DENSE.len();
++
++pub(crate) struct ConsecutiveSubjects<'a> {
++    first: TermId,
++    base: u64,
++    width: usize,
++    mask: u32,
++    body: &'a [u8],
++}
++
++impl<'a> ConsecutiveSubjects<'a> {
++    /// Test the V5 shape and logical invariants. The reader must still
++    /// verify the checksum before using this lane. A refusal requires
++    /// ordinary checked decode of the whole frame.
++    pub(crate) fn recognize(
++        bytes: &'a [u8],
++        n: usize,
++        predicate: TermId,
++        previous: Option<&Row>,
++        last: &Row,
++    ) -> Option<Self> {
++        const HEADER: usize = header_len(3);
++        if predicate.0 == 0 || n != ROWS || bytes.len() < HEADER + ROWS {
++            return None;
++        }
++        let width = usize::from(bytes[26]);
++        if bytes[24] != 0
++            || bytes[25] != 8
++            || width > 16
++            || bytes.len() != HEADER + ROWS + width * (ROWS / 8)
++            || bytes[HEADER..HEADER + ROWS] != DENSE
++        {
++            return None;
++        }
++        let word = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
++        let first = TermId(word(8));
++        let base = word(16);
++        let mask = (1u32 << width) - 1;
++        // Every object is nonzero and representable, including those
++        // never extracted. Strict subjects settle all interior row order.
++        base.checked_add(u64::from(mask))?;
++        let end = TermId(first.0.checked_add((ROWS - 1) as u64)?);
++        if word(0) != predicate.0
++            || first.0 == 0
++            || base == 0
++            || previous.is_some_and(|r| [r[0], r[1]] >= [predicate, first])
++            || [last[0], last[1]] != [predicate, end]
++        {
++            return None;
++        }
++        let lane = Self {
++            first,
++            base,
++            width,
++            mask,
++            body: &bytes[HEADER + ROWS..],
++        };
++        (lane.object(ROWS - 1) == last[2]).then_some(lane)
++    }
++
++    #[inline]
++    fn object(&self, row: usize) -> TermId {
++        let bit = row * self.width;
++        let tail = &self.body[bit / 8..];
++        // At most 16 bits starting at bit 7. Never borrow padding
++        // from a following frame, even at width zero.
++        let word = if let Some(bytes) = tail.first_chunk::<4>() {
++            *bytes
++        } else {
++            let mut bytes = [0; 4];
++            bytes[..tail.len()].copy_from_slice(tail);
++            bytes
++        };
++        let delta = (u32::from_le_bytes(word) >> (bit & 7)) & self.mask;
++        TermId(self.base + u64::from(delta))
++    }
++
++    #[inline]
++    pub(crate) fn get(&self, subject: TermId) -> Option<TermId> {
++        let row = subject.0.checked_sub(self.first.0)?;
++        (row < ROWS as u64).then(|| self.object(row as usize))
++    }
++}
+diff --git a/crates/triplelight-storage/src/disk_index/reader/subjects.rs b/crates/triplelight-storage/src/disk_index/reader/subjects.rs
+index 7ebb29c7e..3368ac6b9 100644
+--- a/crates/triplelight-storage/src/disk_index/reader/subjects.rs
++++ b/crates/triplelight-storage/src/disk_index/reader/subjects.rs
+@@ -1,8 +1,10 @@
+ //! Prune the interior gaps of one sorted PSO merge morsel using only the
+ //! resident directory. The decision itself reads no payload.
++mod matches;
++
+ use super::super::{BLOCK_ROWS, DiskIndex, TermId, push_slice};
+ use crate::model::TripleBatch;
+-use triplelight_core::storage::SubjectScan;
++use triplelight_core::storage::{SubjectAccess, SubjectScan, SubjectWork};
+
+ // A 512-byte mask admits spans through 4,096 logical blocks.
+ const MASK_WORDS: usize = 64;
+@@ -11,18 +13,34 @@ fn pair(row: &[TermId; 3]) -> [TermId; 2] {
+     [row[0], row[1]]
+ }
+
+-impl DiskIndex<3> {
+-    pub(crate) fn scan_subject_candidates(
+-        &self,
++// The directory proof is shared by both scan contracts. Only the older
++// candidate policy applies a benefit threshold to the resulting mask.
++struct Span {
++    first: usize,
++    considered: usize,
++    selected: usize,
++    hits: u64,
++    lo: TermId,
++    hi: TermId,
++    mask: [u64; MASK_WORDS],
++}
++
++impl Span {
++    fn indices(self, all: bool) -> impl Iterator<Item = usize> {
++        (0..self.considered).filter(move |&i| all || self.mask[i / 64] & (1 << (i % 64)) != 0)
++    }
++
++    fn plan(
++        directory: &[[TermId; 3]],
+         predicate: TermId,
+-        subjects: &mut dyn Iterator<Item = TermId>,
+-    ) -> Option<SubjectScan<'_>> {
++        mut subjects: impl Iterator<Item = TermId>,
++    ) -> Option<Self> {
+         let lo = subjects.next()?;
+         if predicate.0 == 0 || lo.0 == 0 {
+             return None;
+         }
+-        let first = self.last_keys.partition_point(|r| pair(r) < [predicate, lo]);
+-        let fences = &self.last_keys[first..];
++        let first = directory.partition_point(|r| pair(r) < [predicate, lo]);
++        let fences = &directory[first..];
+         let mut mask = [0u64; MASK_WORDS];
+         let mut at = 0;
+         let mut hits = 0;
+@@ -60,12 +78,40 @@ impl DiskIndex<3> {
+             .iter()
+             .map(|w| w.count_ones() as usize)
+             .sum();
++        Some(Self {
++            first,
++            considered,
++            selected,
++            hits,
++            lo,
++            hi,
++            mask,
++        })
++    }
++}
++
++impl DiskIndex<3> {
++    pub(crate) fn scan_subject_candidates(
++        &self,
++        predicate: TermId,
++        subjects: &mut dyn Iterator<Item = TermId>,
++    ) -> Option<SubjectScan<'_>> {
++        let span = Span::plan(&self.last_keys, predicate, subjects)?;
++        let Span {
++            first,
++            considered,
++            selected,
++            hits,
++            lo,
++            hi,
++            ..
++        } = span;
+         // Only charge blocks in the positioned merge span.
+         if considered < 4 || selected * 2 > considered {
+             return None;
+         }
+
+-        let mut live = (0..considered).filter(move |&i| mask[i / 64] & (1 << (i % 64)) != 0);
++        let mut live = span.indices(false);
+         let mut remaining = selected;
+         let batches = std::iter::from_fn(move || {
+             while remaining != 0 {
+@@ -110,6 +156,39 @@ impl DiskIndex<3> {
+             batches: Box::new(batches),
+         })
+     }
++
++    pub(crate) fn scan_subject_matches<'a>(
++        &'a self,
++        predicate: TermId,
++        keys: &'a [TermId],
++        mode: SubjectAccess,
++        observe: Option<&'a dyn Fn(SubjectWork)>,
++    ) -> Option<SubjectScan<'a>> {
++        if !self.supports_lanes()
++            || self.projected
++            || !self.validation.allows_subject_projection()
++            || keys.len() > 8192
++            || keys.array_windows().any(|[a, b]| a >= b)
++        {
++            return None;
++        }
++        let span = Span::plan(&self.last_keys, predicate, keys.iter().copied())?;
++        let all = mode == SubjectAccess::DecodeSpan;
++        let first = span.first;
++        let selected = if all { span.considered } else { span.selected };
++        Some(SubjectScan {
++            considered: span.considered as u64,
++            selected: selected as u64,
++            fence_hits: span.hits,
++            batches: self.match_batches(
++                predicate,
++                keys,
++                mode,
++                span.indices(all).map(move |i| first + i),
++                observe,
++            ),
++        })
++    }
+ }
+
+ #[cfg(test)]
+diff --git a/crates/triplelight-storage/src/disk_index/reader/subjects/matches.rs b/crates/triplelight-storage/src/disk_index/reader/subjects/matches.rs
+new file mode 100644
+index 000000000..5ff1ca78f
+--- /dev/null
++++ b/crates/triplelight-storage/src/disk_index/reader/subjects/matches.rs
+@@ -0,0 +1,126 @@
++//! An exact uncached stream shared by span decode, fence decode and
++//! selective V5 object gathering. Only the frame selection and decoder vary.
++use super::{BLOCK_ROWS, DiskIndex, SubjectAccess, SubjectWork, TermId, TripleBatch, pair};
++use crate::{
++    block_codec::ConsecutiveSubjects,
++    disk_index::{READ_INDEX, timed_read},
++};
++use std::io;
++
++#[cfg(test)]
++mod tests;
++
++const ROWS: usize = BLOCK_ROWS as usize;
++const PER_PULL: usize = 4096 / ROWS;
++const READ_LIMIT: usize = 20 << 10;
++type Row = [TermId; 3];
++
++fn push(out: &mut TripleBatch, row: Row) {
++    for (col, value) in out.cols.iter_mut().zip(row) {
++        col.push(value);
++    }
++}
++
++// Stop at this frame's upper key. Retain equality for any continuation
++// in the next frame, including one reached in a later pull.
++fn targets<'a>(keys: &mut &'a [TermId], predicate: TermId, last: &Row) -> &'a [TermId] {
++    let all = *keys;
++    let end = pair(last);
++    let before = all.partition_point(|&key| [predicate, key] < end);
++    *keys = &all[before..];
++    let equal = keys.first().is_some_and(|&key| [predicate, key] == end);
++    &all[..before + usize::from(equal)]
++}
++
++fn filter(rows: &[Row], predicate: TermId, mut keys: &[TermId], out: &mut TripleBatch) {
++    for &row in rows {
++        if row[0] != predicate {
++            continue;
++        }
++        while keys.first().is_some_and(|&key| key < row[1]) {
++            keys = &keys[1..];
++        }
++        if keys.first() == Some(&row[1]) {
++            push(out, row);
++        }
++    }
++}
++
++impl DiskIndex<3> {
++    pub(super) fn match_batches<'a>(
++        &'a self,
++        predicate: TermId,
++        mut keys: &'a [TermId],
++        mode: SubjectAccess,
++        blocks: impl Iterator<Item = usize> + 'a,
++        observe: Option<&'a dyn Fn(SubjectWork)>,
++    ) -> Box<dyn Iterator<Item = io::Result<TripleBatch>> + 'a> {
++        let mut live = blocks.peekable();
++        let mut rows = Vec::with_capacity(ROWS);
++        let mut failed = false;
++        Box::new(std::iter::from_fn(move || {
++            if failed {
++                return None;
++            }
++            live.peek()?;
++            let mut pull = live.by_ref().take(PER_PULL).peekable();
++            let mut batch = TripleBatch {
++                cols: std::array::from_fn(|_| Vec::with_capacity(PER_PULL * ROWS)),
++            };
++            let mut work = SubjectWork::default();
++            while let Some(start) = pull.next() {
++                let mut end = start + 1;
++                while pull.next_if_eq(&end).is_some() {
++                    end += 1;
++                }
++                let result = self.visit_frames(start..end, READ_LIMIT, |i, n, bytes, ahead| {
++                    let last = &self.last_keys[i];
++                    let lane = timed_read(READ_INDEX, || -> io::Result<_> {
++                        if mode == SubjectAccess::Gather
++                            && let Some(lane) = ConsecutiveSubjects::recognize(
++                                bytes,
++                                n,
++                                predicate,
++                                i.checked_sub(1).map(|j| &self.last_keys[j]),
++                                last,
++                            )
++                        {
++                            self.verify_bytes(i, bytes)?;
++                            return Ok(Some(lane));
++                        }
++                        self.decode_checked(i, n, bytes, &mut rows)?;
++                        Ok(None)
++                    })?;
++                    let slice = targets(&mut keys, predicate, last);
++                    if let Some(lane) = lane {
++                        let before = batch.len();
++                        for &key in slice {
++                            if let Some(object) = lane.get(key) {
++                                push(&mut batch, [predicate, key, object]);
++                            }
++                        }
++                        work.projected += 1;
++                        work.gathered += (batch.len() - before) as u64;
++                    } else {
++                        filter(&rows, predicate, slice, &mut batch);
++                        work.decoded += 1;
++                        work.decoded_rows += n as u64;
++                    }
++                    work.frames += 1;
++                    work.read_bytes += bytes.len() as u64;
++                    work.read_calls += u64::from(bytes.len() == ahead.len());
++                    Ok(())
++                });
++                if let Err(error) = result {
++                    failed = true;
++                    return Some(Err(error));
++                }
++            }
++            if let Some(report) = observe {
++                work.emitted = batch.len() as u64;
++                report(work);
++            }
++            Some(Ok(batch))
++        }))
++    }
++}
+diff --git a/crates/triplelight-storage/src/disk_index/reader/subjects/matches/tests.rs b/crates/triplelight-storage/src/disk_index/reader/subjects/matches/tests.rs
+new file mode 100644
+index 000000000..99eb3c70a
+--- /dev/null
++++ b/crates/triplelight-storage/src/disk_index/reader/subjects/matches/tests.rs
+@@ -0,0 +1,356 @@
++use super::*;
++use crate::{
++    block_codec::{self, Packing, Policy},
++    disk_index::{Directory, IndexVersion, write_index_format, write_index_seekable_format},
++};
++use sha2::{Digest, Sha256};
++use std::{
++    cell::RefCell,
++    fs,
++    io::Cursor,
++    sync::atomic::{AtomicU64, Ordering},
++};
++use triplelight_core::storage::SubjectAccess::{Decode, DecodeSpan, Gather};
++
++const P: TermId = TermId(7);
++const V5: IndexVersion = IndexVersion::V5(Packing::Standard);
++const MODES: [SubjectAccess; 3] = [DecodeSpan, Decode, Gather];
++
++fn row(s: u64, o: u64) -> Row {
++    [P, TermId(s), TermId(o)]
++}
++
++fn dense(n: u64) -> Vec<Row> {
++    (0..n).map(|i| row(i + 1, 1 + i % 256)).collect()
++}
++
++fn encode(rows: &[Row], format: IndexVersion) -> Vec<u8> {
++    let mut bytes = Vec::new();
++    write_index_format(
++        &mut bytes,
++        rows.len() as u64,
++        rows.iter().copied().map(Ok),
++        format,
++    )
++    .unwrap();
++    bytes
++}
++
++fn open(bytes: &[u8]) -> DiskIndex<3> {
++    static NEXT: AtomicU64 = AtomicU64::new(0);
++    let path = std::env::temp_dir().join(format!(
++        "triplelight-subject-match-{}-{}",
++        std::process::id(),
++        NEXT.fetch_add(1, Ordering::Relaxed)
++    ));
++    fs::write(&path, bytes).unwrap();
++    let index = DiskIndex::open(&path).unwrap();
++    fs::remove_file(path).unwrap();
++    index
++}
++
++// Compare to the original PSO relation before any encoding. Check every
++// successful pull against its own receipt, including empty ones.
++fn check(
++    index: &DiskIndex<3>,
++    rows: &[Row],
++    keys: &[TermId],
++    mode: SubjectAccess,
++) -> ([u64; 3], Vec<SubjectWork>) {
++    let receipts = RefCell::new(Vec::<SubjectWork>::new());
++    let report = |work| receipts.borrow_mut().push(work);
++    let scan = index
++        .scan_subject_matches(P, keys, mode, Some(&report))
++        .unwrap();
++    assert!(receipts.borrow().is_empty());
++    let mut actual = Vec::new();
++    for (i, batch) in scan.batches.enumerate() {
++        let batch = batch.unwrap();
++        let work = receipts.borrow()[i];
++        assert_eq!(work.emitted, batch.len() as u64);
++        assert_eq!(work.frames, work.projected + work.decoded);
++        assert!((1..=16).contains(&work.frames));
++        assert!((1..=work.frames).contains(&work.read_calls));
++        assert!(batch.len() <= 4096 && batch.cols.iter().all(|c| c.len() == batch.len()));
++        actual
++            .extend((0..batch.len()).map(|i| std::array::from_fn::<_, 3, _>(|c| batch.cols[c][i])));
++    }
++    let work = receipts.take();
++    assert_eq!(work.iter().map(|w| w.frames).sum::<u64>(), scan.selected);
++    let expected: Vec<_> = rows
++        .iter()
++        .copied()
++        .filter(|r| r[0] == P && keys.binary_search(&r[1]).is_ok())
++        .collect();
++    assert_eq!(actual, expected);
++    for i in 0..index.block_count() as u64 {
++        assert!(index.peek_shared(i).is_none());
++        assert!(index.memo_lookup(index.cache_epoch(), i, |_| ()).is_none());
++    }
++    ([scan.considered, scan.selected, scan.fence_hits], work)
++}
++
++#[test]
++fn every_object_width_and_alignment_in_both_v5_writers() {
++    let keys: Vec<_> = (1..=256).map(TermId).collect();
++    for width in 0..=16 {
++        let mask = (1u64 << width) - 1;
++        let rows: Vec<_> = (0..256)
++            .map(|i| {
++                let delta = if i == 255 { mask } else { (2053 * i) & mask };
++                row(i + 1, 3 + delta)
++            })
++            .collect();
++        for packing in [Packing::Standard, Packing::Fast] {
++            let index = open(&encode(&rows, IndexVersion::V5(packing)));
++            assert!(
++                index
++                    .scan_subject_candidates(P, &mut keys.iter().copied())
++                    .is_none()
++            );
++            let (shape, work) = check(&index, &rows, &keys, Gather);
++            assert_eq!(shape, [1, 1, 1]);
++            assert_eq!(
++                work,
++                [SubjectWork {
++                    frames: 1,
++                    projected: 1,
++                    gathered: 256,
++                    emitted: 256,
++                    read_calls: 1,
++                    read_bytes: 283 + 32 * width,
++                    ..SubjectWork::default()
++                }]
++            );
++        }
++    }
++}
++
++#[test]
++fn last_representable_subject_and_object() {
++    let rows: Vec<_> = (u64::MAX - 255..=u64::MAX)
++        .map(|s| row(s, u64::MAX))
++        .collect();
++    let index = open(&encode(&rows, V5));
++    let keys = [1, u64::MAX - 256, u64::MAX - 255, u64::MAX].map(TermId);
++    let (_, work) = check(&index, &rows, &keys, Gather);
++    assert_eq!(work[0].gathered, 2);
++}
++
++#[test]
++fn coalesced_controls_isolate_skip_and_projection() {
++    let rows = dense(70 * 256);
++    let index = open(&encode(&rows, V5));
++    // Equal fence 256 must read both block zero and block one.
++    let keys = [1, 256, 5 * 256 + 1, 69 * 256 + 3].map(TermId);
++    for mode in MODES {
++        let (shape, work) = check(&index, &rows, &keys, mode);
++        let (frames, reads) = if mode == DecodeSpan { (70, 5) } else { (4, 3) };
++        assert_eq!(shape, [70, frames, 1]);
++        assert_eq!(work.iter().map(|w| w.read_calls).sum::<u64>(), reads);
++        assert_eq!(work.iter().map(|w| w.read_bytes).sum::<u64>(), 539 * frames);
++        let projected = if mode == Gather { 4 } else { 0 };
++        assert_eq!(work.iter().map(|w| w.projected).sum::<u64>(), projected);
++        assert_eq!(work.iter().map(|w| w.gathered).sum::<u64>(), projected);
++        assert_eq!(
++            work.iter().map(|w| w.decoded_rows).sum::<u64>(),
++            256 * (frames - projected)
++        );
++    }
++}
++
++#[test]
++fn carry_equal_endpoints_between_pulls_and_across_predicates() {
++    let mut rows = dense(4096);
++    rows.extend((0..256).map(|i| row(4096 + i, 257)));
++    rows.push([8, 1, 1].map(TermId));
++    let index = open(&encode(&rows, V5));
++    let mut keys: Vec<_> = (1..=16).map(|i| TermId(i * 256)).collect();
++    keys.push(TermId(4351));
++    for mode in MODES {
++        let (shape, work) = check(&index, &rows, &keys, mode);
++        assert_eq!(shape, [18, 18, 17]);
++        assert_eq!(work.len(), 2);
++        assert_eq!(work[0].emitted, 16);
++        assert_eq!(work[0].projected, if mode == Gather { 16 } else { 0 });
++        assert_eq!(work[1].decoded_rows, 257);
++        assert_eq!(work[1].emitted, 2);
++    }
++
++    let many: Vec<_> = (1..=4097).map(|o| row(42, o)).collect();
++    let index = open(&encode(&many, V5));
++    let (_, work) = check(&index, &many, &[TermId(42)], Gather);
++    assert_eq!(work[0].emitted, 4096);
++    assert_eq!(work[1].emitted, 1);
++    let empty = dense(17 * 256);
++    let index = open(&encode(&empty, V5));
++    let (_, work) = check(&index, &empty, &keys[..16], Gather);
++    assert_eq!(work[1].emitted, 0);
++}
++
++#[test]
++fn ambiguous_frames_use_full_checked_decode() {
++    let mut duplicate = dense(256);
++    duplicate[1] = row(1, 2); // Same endpoints, interior hole.
++    let mut mixed = dense(256);
++    mixed[0][0] = TermId(6);
++    let mut wide = dense(256);
++    wide[255][2] = TermId(1 << 17);
++    let mut rotated = dense(256);
++    rotated[3][2].0 |= 1 << 60;
++    let near_max: Vec<_> = (1..=256).map(|s| row(s, u64::MAX - s % 3)).collect();
++    for rows in [duplicate, mixed, wide, rotated, near_max] {
++        let index = open(&encode(&rows, V5));
++        let (_, work) = check(&index, &rows, &[1, 2, 3, 4, 256].map(TermId), Gather);
++        assert_eq!(work[0].decoded_rows, 256);
++    }
++}
++
++fn fails_after(index: &DiskIndex<3>, keys: &[TermId], mode: SubjectAccess, ok_pulls: usize) {
++    let calls = std::cell::Cell::new(0);
++    let report = |_: SubjectWork| calls.set(calls.get() + 1);
++    let mut scan = index
++        .scan_subject_matches(P, keys, mode, Some(&report))
++        .unwrap();
++    for _ in 0..ok_pulls {
++        scan.batches.next().unwrap().unwrap();
++    }
++    let err = scan.batches.next().unwrap().unwrap_err();
++    assert_eq!(err.kind(), io::ErrorKind::InvalidData);
++    assert!(scan.batches.next().is_none());
++    assert_eq!(calls.get(), ok_pulls);
++}
++
++#[test]
++fn corrupted_unrequested_object_in_selected_frame_is_terminal() {
++    let rows = dense(33 * 256);
++    let keys: Vec<_> = (0..33).step_by(2).map(|i| TermId(i * 256 + 1)).collect();
++    let mut image = encode(&rows, V5);
++    image[24 + 32 * 539 + 283 + 99] ^= 1;
++    let index = open(&image);
++    for mode in MODES {
++        fails_after(&index, &keys, mode, if mode == DecodeSpan { 2 } else { 1 });
++    }
++    // A corrupt gap is covered only by the all-frame control.
++    let mut image = encode(&rows, V5);
++    image[24 + 539 + 283 + 99] ^= 1;
++    let index = open(&image);
++    fails_after(&index, &keys, DecodeSpan, 0);
++    for mode in [Decode, Gather] {
++        check(&index, &rows, &keys, mode);
++    }
++}
++
++// Recompute a V5 frame checksum and the directory footer after changing
++// payload and fences. This reaches logical validation behind both checks.
++fn reseal_last(image: &mut [u8], frame: usize, blocks: usize) {
++    let end = image.len() - 32;
++    let dir = end - 36 * blocks;
++    let crc = block_codec::crc32c(&image[frame..dir]);
++    image[end - 12..end - 8].copy_from_slice(&crc.to_le_bytes());
++    let mut hash = Sha256::new();
++    hash.update(&image[..24]);
++    hash.update(&image[dir..end]);
++    image[end..].copy_from_slice(&hash.finalize());
++}
++
++#[test]
++fn valid_crc_cannot_hide_bad_interior_zero_overflow_or_wrong_fence() {
++    for fault in 0..5 {
++        let mut image = encode(&dense(256), V5);
++        let dir = image.len() - 32 - 36;
++        match fault {
++            0 => image[24 + 27 + 50] = 0,
++            1 => {
++                image[24 + 16..24 + 24].fill(0);
++                image[dir + 16..dir + 24].copy_from_slice(&255u64.to_le_bytes());
++            }
++            2 => image[24 + 16..24 + 24].fill(255),
++            3 => {
++                image[24 + 8..24 + 16].fill(0);
++                image[dir + 8..dir + 16].copy_from_slice(&255u64.to_le_bytes());
++            }
++            _ => image[dir + 16..dir + 24].copy_from_slice(&257u64.to_le_bytes()),
++        }
++        reseal_last(&mut image, 24, 1);
++        let index = open(&image);
++        for mode in MODES {
++            fails_after(&index, &[TermId(2)], mode, 0);
++        }
++    }
++}
++
++#[test]
++fn overlapping_previous_fence_is_invalid_even_when_query_starts_later() {
++    let mut image = encode(&dense(512), V5);
++    let last = image.len() - 32 - 36;
++    // The second frame begins at (7,256,1), below (7,256,256).
++    let at = 24 + 539;
++    image[at + 8..at + 16].copy_from_slice(&256u64.to_le_bytes());
++    image[last + 8..last + 16].copy_from_slice(&511u64.to_le_bytes());
++    reseal_last(&mut image, at, 2);
++    let index = open(&image);
++    for mode in MODES {
++        fails_after(&index, &[TermId(500)], mode, 0);
++    }
++}
++
++#[test]
++fn strict_key_and_directory_caps_apply_before_reads() {
++    let index = open(&encode(&dense(256), V5));
++    let keys: Vec<_> = (1..=8193).map(TermId).collect();
++    for mode in MODES {
++        for invalid in [&[][..], &[TermId(0)], &[P, P], &[P, TermId(1)], &keys] {
++            assert!(index.scan_subject_matches(P, invalid, mode, None).is_none());
++        }
++        assert!(
++            index
++                .scan_subject_matches(TermId(0), &[P], mode, None)
++                .is_none()
++        );
++        assert!(
++            index
++                .scan_subject_matches(P, &keys[..8192], mode, None)
++                .is_some()
++        );
++        let (shape, work) = check(&index, &dense(256), &[TermId(u64::MAX)], mode);
++        assert_eq!(shape, [0; 3]);
++        assert!(work.is_empty());
++    }
++    let fences: Vec<_> = (1..=4097).map(|i| row(256 * i, 1)).collect();
++    for (n, allowed) in [(4096, true), (4097, false)] {
++        let keys = [1, n * 256 - 1].map(TermId);
++        let span = super::super::Span::plan(&fences, P, keys.into_iter());
++        assert_eq!(span.is_some(), allowed);
++    }
++}
++
++#[test]
++fn never_reinterpret_similar_nonordinary_layouts() {
++    for version in [
++        IndexVersion::V3,
++        IndexVersion::V4,
++        IndexVersion::V6(Policy::All),
++        IndexVersion::V17,
++        IndexVersion::V18,
++    ] {
++        let index = open(&encode(&dense(256), version));
++        for mode in MODES {
++            assert!(index.scan_subject_matches(P, &[P], mode, None).is_none());
++        }
++    }
++    let iri = |id: u64| TermId((1u64 << 60) | id);
++    for layout in [Directory::Literal, Directory::Repeated, Directory::Offsets] {
++        let mut out = Cursor::new(Vec::new());
++        let rows = (1..=256).map(|s| Ok([iri(1), iri(s), iri(s)]));
++        write_index_seekable_format(&mut out, rows, V5, Some(layout)).unwrap();
++        let index = open(&out.into_inner());
++        for mode in MODES {
++            assert!(
++                index
++                    .scan_subject_matches(iri(1), &[iri(1)], mode, None)
++                    .is_none()
++            );
++        }
++    }
++}
+diff --git a/crates/triplelight-storage/src/disk_index/version/slim.rs b/crates/triplelight-storage/src/disk_index/version/slim.rs
+index 49dc4bd83..415c5d170 100644
+--- a/crates/triplelight-storage/src/disk_index/version/slim.rs
++++ b/crates/triplelight-storage/src/disk_index/version/slim.rs
+@@ -357,6 +357,12 @@ impl Validation {
+         Self { layout, mode }
+     }
+
++    /// A consecutive subject lane spans many pairs. Compact directories
++    /// need additional domain and run checks which that reader cannot prove.
++    pub(in crate::disk_index) fn allows_subject_projection(self) -> bool {
++        self.layout.is_none()
++    }
++
+     /// Packed readers check the checksum, strict order and both fences.
+     /// Can those checks alone prove every compact-directory obligation?
+     /// Inside (previous, last] a common pair and tag confine every row
+diff --git a/crates/triplelight-storage/src/disk_snapshot/mod.rs b/crates/triplelight-storage/src/disk_snapshot/mod.rs
+index 8f339296b..6502d57f2 100644
+--- a/crates/triplelight-storage/src/disk_snapshot/mod.rs
++++ b/crates/triplelight-storage/src/disk_snapshot/mod.rs
+@@ -841,6 +841,12 @@ impl Snapshot for DiskSnapshot {
+     ) -> Option<triplelight_core::storage::SubjectScan<'_>> {
+         self.kept(Perm::Pso)?.scan_subject_candidates(predicate, subjects)
+     }
++    fn scan_subject_matches<'a>(
++        &'a self, predicate: TermId, keys: &'a [TermId], mode: triplelight_core::storage::SubjectAccess,
++        observe: Option<&'a dyn Fn(triplelight_core::storage::SubjectWork)>,
++    ) -> Option<triplelight_core::storage::SubjectScan<'a>> {
++        self.kept(Perm::Pso)?.scan_subject_matches(predicate, keys, mode, observe)
++    }
+     /// From the always-kept order that shares `perm`'s first column (SPO, PSO or OSP), block-parallel.
+     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> {
+         let kept = match perm { Perm::Spo | Perm::Sop => Perm::Spo, Perm::Pso | Perm::Pos => Perm::Pso, Perm::Osp | Perm::Ops => Perm::Osp };
+@@ -1096,6 +1102,39 @@ mod verification_tests;
+ mod tests {
+     use super::*;
+     use triplelight_rdf::{Literal, NamedNode, Triple};
++    #[test]
++    fn subject_matches_require_intact_predicate_through_wrappers() {
++        use crate::{model::Change, store::Overlay, wide_tables::{BuildOptions, WithTables}};
++        use triplelight_core::storage::SubjectAccess::{Decode, DecodeSpan, Gather};
++
++        let dir = std::env::temp_dir().join(format!("rdf-subject-overlay-{}", std::process::id()));
++        let iri = |x: &str| NamedNode::new(format!("urn:{x}")).unwrap();
++        let triple = |p: &str, o: &str| Triple::new(iri("s"), iri(p), iri(o));
++        let source = MemorySnapshot::from_triples([triple("p", "a"), triple("p", "b")]);
++        DiskSnapshot::create(&dir, &source).unwrap();
++        let v5 = fs::read(dir.join("pso")).unwrap().starts_with(b"RDFIDX05");
++        let disk = DiskSnapshot::open(&dir).unwrap();
++        let wide = WithTables::build(disk, BuildOptions::default()).unwrap();
++        let base = Overlay::from_base(std::sync::Arc::new(wide));
++        let id = |x: &str| base.lookup(&iri(x).into()).unwrap().unwrap();
++        let (p, keys) = (id("p"), [id("s")]);
++        let (other, _) = base.with_changes(&[(Change::Insert, triple("q", "d"))]).unwrap();
++        let (added, _) = other.with_changes(&[(Change::Insert, triple("p", "c"))]).unwrap();
++        let (deleted, _) = base.with_changes(&[(Change::Delete, triple("p", "a"))]).unwrap();
++        for mode in [DecodeSpan, Decode, Gather] {
++            let count = |s: &dyn Snapshot| {
++                let scan = s.scan_subject_matches(p, &keys, mode, None)?;
++                Some(scan.batches.map(|b| b.unwrap().len()).sum::<usize>())
++            };
++            assert_eq!(count(&source), None);
++            assert_eq!(count(&base), v5.then_some(2));
++            assert_eq!(count(&other), v5.then_some(2));
++            assert_eq!(count(&added), None);
++            assert_eq!(count(&deleted), None);
++        }
++        fs::remove_dir_all(&dir).unwrap();
++    }
++
+     #[test]
+     fn packed_tails_respect_derived_orders_and_overlay_edits() {
+         use crate::{model::Change, store::Overlay};
+diff --git a/crates/triplelight-storage/src/store.rs b/crates/triplelight-storage/src/store.rs
+index 4efdcbe16..f21b74dc8 100644
+--- a/crates/triplelight-storage/src/store.rs
++++ b/crates/triplelight-storage/src/store.rs
+@@ -274,6 +274,12 @@ impl Snapshot for Overlay {
+     ) -> Option<triplelight_core::storage::SubjectScan<'_>> {
+         self.base_for_prefix(Perm::Pso, &[predicate])?.scan_subject_candidates(predicate, subjects)
+     }
++    fn scan_subject_matches<'a>(
++        &'a self, predicate: TermId, keys: &'a [TermId], mode: triplelight_core::storage::SubjectAccess,
++        observe: Option<&'a dyn Fn(triplelight_core::storage::SubjectWork)>,
++    ) -> Option<triplelight_core::storage::SubjectScan<'a>> {
++        self.base_for_prefix(Perm::Pso, &[predicate])?.scan_subject_matches(predicate, keys, mode, observe)
++    }
+
+     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> {
+         if self.delta.is_empty() { return self.base.first_keys(perm) }
+diff --git a/crates/triplelight-storage/src/store/wide_tables.rs b/crates/triplelight-storage/src/store/wide_tables.rs
+index 9f9b74b2c..90f63e618 100644
+--- a/crates/triplelight-storage/src/store/wide_tables.rs
++++ b/crates/triplelight-storage/src/store/wide_tables.rs
+@@ -693,6 +693,12 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
+     ) -> Option<triplelight_core::storage::SubjectScan<'_>> {
+         self.inner.scan_subject_candidates(predicate, subjects)
+     }
++    fn scan_subject_matches<'a>(
++        &'a self, predicate: TermId, keys: &'a [TermId], mode: triplelight_core::storage::SubjectAccess,
++        observe: Option<&'a dyn Fn(triplelight_core::storage::SubjectWork)>,
++    ) -> Option<triplelight_core::storage::SubjectScan<'a>> {
++        self.inner.scan_subject_matches(predicate, keys, mode, observe)
++    }
+     fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<triplelight_core::storage::PrefixProfile> {
+         self.inner.prefix_profile(perm, prefix)
+     }
+diff --git a/tests/iri_callback_order.rs b/tests/iri_callback_order.rs
+new file mode 100644
+index 000000000..a4d9feabe
+--- /dev/null
++++ b/tests/iri_callback_order.rs
+@@ -0,0 +1,116 @@
++//! Standalone integration test for TL_IRI_IN. Run each mode in a fresh process.
++//! A changed answer after a callback is observable even with the final ORDER BY.
++use std::sync::{Arc, Mutex};
++
++use triplelight::exec::udf::{FunctionLookup, QueryExtensions, RegisteredFunction};
++use triplelight::exec::{self, Options, QueryResult};
++use triplelight::extension::FunctionOptions;
++use triplelight::rdf::{Literal, NamedNode, Term};
++use triplelight::storage::{Dictionary, MemorySnapshot};
++
++const FIRST: &str = "urn:example:first";
++const PURE: &str = "SELECT ?s WHERE { ?s <urn:p> ?o . FILTER(?o IN (<urn:a>, <urn:b>)) }";
++const MIXED: &str = "SELECT ?s WHERE { ?s <urn:p> ?o . \
++    FILTER(?o IN (<urn:a>, <urn:b>) && <urn:example:first>(?s)) } ORDER BY ?s";
++
++struct Functions(RegisteredFunction);
++
++impl FunctionLookup for Functions {
++    fn scalar(&self, iri: &str) -> Option<&RegisteredFunction> {
++        (iri == FIRST).then_some(&self.0)
++    }
++}
++
++fn iri(label: &str) -> Term {
++    NamedNode::new(format!("urn:{label}")).unwrap().into()
++}
++
++fn fixture() -> MemorySnapshot {
++    // Introduce a before b without changing p's frequency. The subject
++    // order is s0, s1. Sorted object tails produce s1, s0 instead.
++    let mut nt = String::from(
++        "<urn:init> <urn:seed> <urn:a> .\n\
++         <urn:s0> <urn:p> <urn:b> .\n\
++         <urn:s1> <urn:p> <urn:a> .\n",
++    );
++    for i in 0..14 {
++        nt.push_str(&format!("<urn:z{i}> <urn:p> <urn:z> .\n"));
++    }
++    let snap = MemorySnapshot::from_ntriples(nt.as_bytes()).unwrap();
++    let id = |name| snap.lookup(&iri(name)).unwrap().unwrap();
++    assert!(id("s0") < id("s1"));
++    assert!(id("a") < id("b"));
++    snap
++}
++
++fn run(
++    snap: &MemorySnapshot,
++    sparql: &str,
++    range_pushdown: bool,
++    functions: Option<&dyn FunctionLookup>,
++) -> (Vec<Term>, String) {
++    let extensions = QueryExtensions {
++        functions,
++        ..Default::default()
++    };
++    let options = Options {
++        range_pushdown,
++        ..Default::default()
++    };
++    let (result, trace) = exec::plan_trace::capture(|| {
++        exec::query_with_extensions(snap, None, sparql, &options, extensions).unwrap()
++    });
++    let QueryResult::Solutions { rows, .. } = result else {
++        panic!("expected decoded SELECT rows");
++    };
++    let subjects: Vec<_> = rows
++        .into_iter()
++        .map(|row| row[0].clone().expect("a bound subject"))
++        .collect();
++    let plan = trace.join("\n");
++    eprintln!("range={range_pushdown} {sparql}\n{plan}\nrows={subjects:?}");
++    (subjects, plan)
++}
++
++#[test]
++fn pure_driver_order_identifies_the_plan() {
++    let snap = fixture();
++    let (control, _) = run(&snap, PURE, false, None);
++    assert_eq!(control, [iri("s0"), iri("s1")]);
++    let (candidate, plan) = run(&snap, PURE, true, None);
++    let mode = std::env::var("TL_IRI_IN").unwrap_or_default();
++    if matches!(mode.as_str(), "ordered" | "postings") {
++        assert!(plan.contains(&format!("strategy=iri-in-{mode}")), "{plan}");
++    }
++    if mode == "postings" {
++        assert_eq!(candidate, [iri("s1"), iri("s0")]);
++    } else {
++        assert_eq!(candidate, control);
++    }
++}
++
++#[test]
++fn impure_conjunct_keeps_callback_order_and_answer() {
++    let snap = fixture();
++    for pushdown in [false, true] {
++        let seen = Arc::new(Mutex::new(Vec::new()));
++        let log = Arc::clone(&seen);
++        let registry = Functions(RegisteredFunction::new(
++            FunctionOptions {
++                arity: Some(1),
++                pure: false,
++            },
++            move |args: &[Term]| {
++                let [subject] = args else { return None };
++                let mut calls = log.lock().unwrap();
++                calls.push(subject.clone());
++                Some(Literal::from(calls.len() == 1).into())
++            },
++        ));
++        let (rows, plan) = run(&snap, MIXED, pushdown, Some(&registry));
++        let calls = seen.lock().unwrap().clone();
++        eprintln!("calls={calls:?}");
++        assert_eq!(rows, [iri("s0")], "changed answer, calls={calls:?}\n{plan}");
++        assert_eq!(calls, [iri("s0"), iri("s1")], "{plan}");
++    }
++}
+diff --git a/tests/lane_fault.rs b/tests/lane_fault.rs
+new file mode 100644
+index 000000000..1a1ffaeac
+--- /dev/null
++++ b/tests/lane_fault.rs
+@@ -0,0 +1,205 @@
++//! Query-level seam between the PSO reader, merge cursor and error boundary.
++//! Each mode runs in a fresh process because its selectors are latched.
++#![cfg(unix)]
++use std::{collections::HashSet, env, fs, process::Command, sync::Arc};
++use triplelight::{
++    exec::{MemoryBudget, Options, QueryErrorKind, QueryResult, plan_trace, query_with},
++    model::Change,
++    rdf::{NamedNode, Term, Triple},
++    storage::{DiskSnapshot, MemorySnapshot, Snapshot},
++    store::Overlay,
++};
++
++const Q: &str = "SELECT ?s ?d ?o WHERE { ?s <urn:z> ?d . ?s <urn:p> ?o }";
++const LARGE: u64 = 8 << 20;
++const SMALL: u64 = 1 << 20;
++// One morsel, 4096 driver rows, 12288 p triples and three slots.
++// Includes the 3n allowance for the possible retained sorted copy.
++const ALLOWANCE: u64 = 1_476_608;
++
++fn iri(s: &str) -> NamedNode {
++    NamedNode::new(format!("urn:{s}")).unwrap()
++}
++
++fn subject(i: usize) -> NamedNode {
++    // Reuse the first three IRIs introduced after s0 so every PSO frame
++    // sees consecutive subjects. Object offsets alternate 0 and 1.
++    match i {
++        1 => iri("p"),
++        2 => iri("a"),
++        3 => iri("b"),
++        _ => iri(&format!("s{i}")),
++    }
++}
++
++fn fact(i: usize) -> Triple {
++    Triple::new(
++        subject(i),
++        iri("p"),
++        iri(if i.is_multiple_of(2) { "a" } else { "b" }),
++    )
++}
++
++fn keys() -> impl Iterator<Item = usize> {
++    (0..4096).chain(8192..12288).step_by(2)
++}
++
++fn answers(snap: &impl Snapshot, budget: &MemoryBudget, deleted: bool) {
++    let opts = Options {
++        memory_budget: Some(budget),
++        ..Default::default()
++    };
++    let QueryResult::Solutions { rows, .. } = query_with(snap, Q, &opts).unwrap() else {
++        panic!()
++    };
++    let mut want: HashSet<_> = keys().skip(usize::from(deleted)).map(subject).collect();
++    for row in rows {
++        let [
++            Some(Term::NamedNode(s)),
++            Some(Term::NamedNode(d)),
++            Some(Term::NamedNode(o)),
++        ] = row.as_slice()
++        else {
++            panic!()
++        };
++        assert!(want.remove(s));
++        assert_eq!((d.as_str(), o.as_str()), ("urn:d", "urn:a"));
++    }
++    assert!(want.is_empty());
++    assert_eq!(budget.used(), 0);
++}
++
++fn marker(snap: &impl Snapshot, budget: &MemoryBudget) -> String {
++    let opts = Options {
++        memory_budget: Some(budget),
++        ..Default::default()
++    };
++    let report = plan_trace::explain(snap, Q, &opts).unwrap();
++    assert_eq!(budget.used(), 0);
++    let mut lines = report
++        .lines()
++        .filter(|s| s.starts_with("physical subject-access "));
++    let event = lines.next().unwrap_or_else(|| panic!("{report}"));
++    assert!(lines.next().is_none());
++    event.to_owned()
++}
++
++fn corrupt_read(snap: &DiskSnapshot, bytes: u64) {
++    let budget = MemoryBudget::new(bytes).with_accounting();
++    let opts = Options {
++        memory_budget: Some(&budget),
++        ..Default::default()
++    };
++    let err = query_with(snap, Q, &opts).unwrap_err();
++    assert_eq!(err.kind, QueryErrorKind::Storage);
++    assert!(
++        err.message.contains("index block checksum mismatch"),
++        "{err}"
++    );
++    let ledger = budget.report().unwrap();
++    assert_eq!(ledger.reserved_bytes, 0);
++    if bytes == LARGE {
++        assert!(ledger.unwound_bytes >= ALLOWANCE);
++    } else {
++        assert!(ledger.refused_bytes >= ALLOWANCE);
++    }
++}
++
++fn exercise(mode: &str) {
++    let (method, frames, pulls) = match mode {
++        "gather" => ("Gather", 32, 2),
++        "decode" => ("Decode", 32, 2),
++        "span" => ("DecodeSpan", 48, 3),
++        _ => unreachable!(),
++    };
++    let dir = env::temp_dir().join(format!("triplelight-lane-fault-{}", std::process::id()));
++    let drive = keys().map(|i| Triple::new(subject(i), iri("z"), iri("d")));
++    let source = MemorySnapshot::from_triples((0..12288).map(fact).chain(drive));
++    DiskSnapshot::create(&dir, &source).unwrap();
++    let path = dir.join("pso");
++    let image = fs::read(&path).unwrap();
++    assert_eq!(&image[..8], b"RDFIDX05");
++    for block in 0..48 {
++        let off = 24 + block * 315;
++        assert_eq!(&image[off + 24..off + 27], &[0, 8, 1]);
++    }
++    {
++        let snap = DiskSnapshot::open(&dir).unwrap();
++        let big = MemoryBudget::new(LARGE).with_accounting();
++        let small = MemoryBudget::new(SMALL).with_accounting();
++        let projected = if mode == "gather" { 32 } else { 0 };
++        let decoded = frames - projected;
++        let gathered = if mode == "gather" { 4096 } else { 0 };
++        assert_eq!(
++            marker(&snap, &big),
++            format!(
++                "physical subject-access method={method} accepted=1 declined=0 considered=48 \
++             selected={frames} fence_hits=0 pulls={pulls} frames={frames} projected={projected} \
++             decoded={decoded} decoded_rows={} gathered={gathered} emitted=4096 \
++             read_calls={pulls} read_bytes={} bytes={ALLOWANCE}",
++                256 * decoded,
++                315 * frames
++            )
++        );
++        assert!(big.report().unwrap().peak_reserved_bytes >= ALLOWANCE);
++        assert_eq!(
++            marker(&snap, &small),
++            format!("physical subject-access method={method} outcome=budget bytes={ALLOWANCE}")
++        );
++        assert!(small.report().unwrap().refused_bytes >= ALLOWANCE);
++        answers(&snap, &big, false);
++        answers(&snap, &small, false);
++        let base = Overlay::from_base(Arc::new(snap));
++        let (edited, _) = base.with_changes(&[(Change::Delete, fact(0))]).unwrap();
++        assert!(marker(&edited, &big).contains("accepted=0 declined=1 considered=0 selected=0 "));
++        answers(&edited, &big, true);
++    }
++
++    // Flip only the unrequested object at odd row 99. The packed
++    // certificate and fences remain intact. No open file is modified.
++    for block in [24, 39] {
++        let mut damaged = image.clone();
++        damaged[24 + 315 * block + 283 + 99 / 8] ^= 1 << (99 % 8);
++        fs::write(&path, damaged).unwrap();
++        let snap = DiskSnapshot::open(&dir).unwrap();
++        if block == 24 && mode != "span" {
++            // Refusing the speculative reservation must restore an
++            // ordinary scan covering this otherwise omitted gap.
++            answers(&snap, &MemoryBudget::new(LARGE), false);
++            corrupt_read(&snap, SMALL);
++        } else {
++            // Block 39 is reached after at least one successful pull.
++            corrupt_read(&snap, LARGE);
++        }
++    }
++    fs::remove_dir_all(dir).unwrap();
++}
++
++#[test]
++fn subject_access_fault() {
++    const CHILD: &str = "TL_TEST_SUBJECT_FAULT";
++    if env::var_os(CHILD).is_some() {
++        exercise(&env::var("TL_SUBJECT_ACCESS").unwrap());
++        eprintln!("lane-fault-complete");
++        return;
++    }
++    for mode in ["gather", "decode", "span"] {
++        let run = Command::new(env::current_exe().unwrap())
++            .args(["--exact", "subject_access_fault", "--nocapture"])
++            .env(CHILD, "1")
++            .env("RAYON_NUM_THREADS", "1")
++            .env("TL_SUBJECT_ACCESS", mode)
++            .env_remove("TL_ADAPTIVE")
++            .env_remove("TL_PACKED_BGP")
++            .env_remove("TL_MERGE_STEP")
++            .env_remove("TL_MERGE_SIP")
++            .output()
++            .unwrap();
++        let log = String::from_utf8_lossy(&run.stderr);
++        assert!(
++            run.status.success() && log.contains("lane-fault-complete"),
++            "{mode}\n{log}\n{}",
++            String::from_utf8_lossy(&run.stdout)
++        );
++    }
++}

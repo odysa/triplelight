@@ -1,0 +1,46 @@
+{
+  "graph_sha256": "8fba63461df578e9114ddeaffd86e16c8a613752aa9717c2326b487657b92d6b",
+  "historical_executables": {
+    "candidate": {
+      "http": "50de066ff7b628866cd838a75b657505aa9f5ef75b591896a2f963119575931a",
+      "ids": "a025e7d691bb3907e6124f954f143843f251cb236484882d1e1759f4770061f7",
+      "owned": "69792b91b9bc0838057d2242e97917598febdb61e05b2e8a660f3e2e7bd38e83"
+    },
+    "stock": {
+      "http": "d8a7627e8401df384754bf5d2143dd2f6cf46ed2d875c06780e44921789d108a",
+      "ids": "a7e8af6a17a3067347c2a10b3232451f3f3a2532d0c9f47f72b0257c7468709d",
+      "owned": "9872fc9c4f9e8ef28cf06fd7589b093795681f1c2f319efc43c82bfb35c85074"
+    }
+  },
+  "manifest": "7538e3defd359a7c9dc78e382b3536abbe1be6f6cec4062a710ae41c4824d578",
+  "panels": {
+    "A": {
+      "contract": "7cd931ea6fad21d44b16a2c9c245191660288eb532f82b7c371bc2120f940621",
+      "workers": 450
+    },
+    "B": {
+      "contract": "fc4ebe6567e515862d7f0aba1972cd40e762473df1f5514452b360aaf04c57ad",
+      "workers": 720
+    },
+    "C": {
+      "contract": "c6bba033798f40e57e3a22933d03800fc078e0b28ffbdc103f1595463bd6864d",
+      "workers": 450
+    },
+    "D": {
+      "contract": "bb69b7f9ef18d8a41fbc705dbff9a006b9d6beb45390ad327cdc60d38f2389b0",
+      "workers": 810
+    }
+  },
+  "sample_sha256": "c867dd817ecbbf89ffd035e36c6cd2477b2daf45add20112560048e85730cc98",
+  "sources": {
+    "candidate": {
+      "commit": "adb91d49fff6a42568c1b910b3c25a908b6ee5b0",
+      "overlay": "f8eb84146758dc3b487f2df3ef39eb05a34c43aa183c568cb080eed9164c795f",
+      "tree": "c29b375ef80691f4dc96575d49edddee740dfe7e"
+    },
+    "stock": {
+      "commit": "e2bd37c96d01721388d3878f0d349fba43295bdf",
+      "tree": "6ba4520e290aed681c2b696625ed3139e69e8577"
+    }
+  }
+}

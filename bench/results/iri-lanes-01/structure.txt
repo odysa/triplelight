@@ -1,0 +1,43 @@
+deslop-please: indexing workspace...
+error[module-cycle]: 4 modules in `triplelight_exec` use each other in a circle
+  --> crates/triplelight-exec/src/expr/filter.rs:119:1
+  = note: members: expr, iri_in, pattern, plan_trace
+  = note: crates/triplelight-exec/src/expr/filter.rs:119:1: `expr` uses `iri_in` by 1 item: Ctx::iri_membership
+  = note: crates/triplelight-exec/src/expr/filter.rs:122:1: `expr` uses `plan_trace` by 1 item: physical
+  = note: crates/triplelight-exec/src/iri_in.rs:210:1: `iri_in` uses `plan_trace` by 1 item: physical
+  = note: crates/triplelight-exec/src/pattern/range.rs:105:1: `pattern` uses `expr` by 1 item: range_decimal
+  = note: crates/triplelight-exec/src/plan_trace.rs:306:1: `plan_trace` uses `expr` by 1 item: QueryExtensions
+  = note: crates/triplelight-exec/src/iri_in.rs:121:1: `iri_in` uses `pattern` by 3 items: Slot, Slot::Var, Slot::Const
+    ┌─▶ expr
+    │     ┃ expr/filter.rs:119  Ctx::apply_filters uses Ctx::iri_membership
+    │     ▼
+    │   iri_in
+    │     │ iri_in.rs:210       Ctx::iri_seed uses physical
+    │     ▼
+    │   plan_trace
+    │     │ plan_trace.rs:306   explain_dataset_with_extensions uses QueryExtensions
+    └─────┘
+    not drawn: 1 more module, 3 more ties
+
+error[wide-directory]: `crates/triplelight-exec/src/` is wide: it holds 16 files and directories, more than 15
+  --> crates/triplelight-exec/src/lib.rs:1:1
+  = note: 7 files: id_hash.rs, iri_in.rs, lib.rs, phase.rs, plan_trace.rs, results.rs, support.rs
+  = note: 9 directories: agg/, bgp/, expr/, join/, limits/, path/, pattern/, +2 more
+                         15
+    holds  ███████████████│█ 16
+
+error[wide-directory]: `crates/triplelight-exec/src/bgp/` is wide: it holds 17 files and directories, more than 15
+  --> crates/triplelight-exec/src/bgp/mod.rs:1:1
+  = note: 14 files: degree.rs, expansion.rs, jumps.rs, mod.rs, paired.rs, scan.rs, selection.rs, +7 more
+  = note: 3 directories: flat/, nested/, product/
+                         15
+    holds  ███████████████│██ 17
+
+error[wide-directory]: `tests/` is wide: it holds 17 files and directories, more than 15
+  = note: 12 files: aggregate_functions.rs, embedded.rs, explain.rs, extensions.rs, iri_callback_order.rs, lane_fault.rs, owl_rl.rs, +5 more
+  = note: 5 directories: cli/, graphs/, query/, shacl/, spill/
+                         15
+    holds  ███████████████│██ 17
+
+deslop-please: 4 errors, well done!
+deslop: new structure findings (fix them from first principles, see AGENTS.md)

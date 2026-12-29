@@ -1,0 +1,474 @@
+{
+  "a001": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}}
+  ]}},
+  "a002": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q003"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q004"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q008"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q009"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q013"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q014"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q018"},"t":{"type":"uri","value":"http://example.org/lane/R"}}
+  ]}},
+  "a003": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q003"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q004"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q008"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q009"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q013"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q014"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"},"t":{"type":"uri","value":"http://example.org/lane/C"}}
+  ]}},
+  "a004": {"head":{"vars":["s","t"]},"results":{"bindings":[]}},
+  "a005": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"},"t":{"type":"uri","value":"http://example.org/lane/B"}}
+  ]}},
+  "a006": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"},"t":{"type":"uri","value":"http://example.org/lane/C"}}
+  ]}},
+  "a007": {"head":{"vars":["s"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q020"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q021"}}
+  ]}},
+  "a008": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q003"},"t":{"type":"uri","value":"http://example.org/lane/D"}}
+  ]}},
+  "a009": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}}
+  ]}},
+  "a010": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/missing"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"}}
+  ]}},
+  "a011": {"head":{"vars":["p","t"]},"results":{"bindings":[
+      {"p":{"type":"uri","value":"http://example.org/lane/small"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"p":{"type":"uri","value":"http://example.org/lane/small"},"t":{"type":"uri","value":"http://example.org/lane/C"}}
+  ]}},
+  "a012": {"head":{"vars":["s"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"}}
+  ]}},
+  "a013": {"head":{"vars":["s"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q019"}}
+  ]}},
+  "a014": {"head":{"vars":["t"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/nowhere"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/nowhere"}}
+  ]}},
+  "a015": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}}
+  ]}},
+  "a016": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q021"},"t":{"type":"literal","value":"7","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q022"},"t":{"type":"literal","value":"A","xml:lang":"en"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q023"},"t":{"type":"literal","value":"true","datatype":"http://www.w3.org/2001/XMLSchema#boolean"}}
+  ]}},
+  "a017": {"head":{"vars":["t","n"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"},"n":{"type":"literal","value":"4","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/B"},"n":{"type":"literal","value":"5","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/C"},"n":{"type":"literal","value":"5","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a018": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}}
+  ]}},
+  "a019": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"4605","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"4093","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4605","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a020": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"8702","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"4094","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"8702","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a021": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"12794","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"8186","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"12794","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a022": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"16897","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"8187","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"16897","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a023": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"20994","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"8187","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"16897","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a024": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"16402","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"8191","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"16402","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a025": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","value":"16891","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"8186","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"12794","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a026": {"head":{"vars":["s","v"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/s00000"},"v":{"type":"uri","value":"http://example.org/lane/v00000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00252"},"v":{"type":"uri","value":"http://example.org/lane/v00252"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00254"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00255"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00256"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00765"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00766"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00258"},"v":{"type":"uri","value":"http://example.org/lane/v00775"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00260"},"v":{"type":"uri","value":"http://example.org/lane/v00777"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00498"},"v":{"type":"uri","value":"http://example.org/lane/v01015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00502"},"v":{"type":"uri","value":"http://example.org/lane/v01018"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s03580"},"v":{"type":"uri","value":"http://example.org/lane/v04096"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04094"},"v":{"type":"uri","value":"http://example.org/lane/v04610"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04096"},"v":{"type":"uri","value":"http://example.org/lane/v12816"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s07664"},"v":{"type":"uri","value":"http://example.org/lane/v16384"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08188"},"v":{"type":"uri","value":"http://example.org/lane/v16908"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08196"},"v":{"type":"uri","value":"http://example.org/lane/v16913"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11762"},"v":{"type":"uri","value":"http://example.org/lane/v20479"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11764"},"v":{"type":"uri","value":"http://example.org/lane/v20481"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15858"},"v":{"type":"uri","value":"http://example.org/lane/v24575"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15860"},"v":{"type":"uri","value":"http://example.org/lane/v24577"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16378"},"v":{"type":"uri","value":"http://example.org/lane/v25095"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25098"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25099"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28671"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28672"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28673"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29192"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29193"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29194"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29196"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29197"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v32767"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v32768"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v32769"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33291"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33292"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33297"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33298"}}
+  ]}},
+  "a027": {"head":{"vars":["s","v"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/s00000"},"v":{"type":"uri","value":"http://example.org/lane/v00000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00252"},"v":{"type":"uri","value":"http://example.org/lane/v00252"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00254"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00255"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00256"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00765"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00766"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00258"},"v":{"type":"uri","value":"http://example.org/lane/v00775"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00260"},"v":{"type":"uri","value":"http://example.org/lane/v00777"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00498"},"v":{"type":"uri","value":"http://example.org/lane/v01015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00502"},"v":{"type":"uri","value":"http://example.org/lane/v01018"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s03580"},"v":{"type":"uri","value":"http://example.org/lane/v04096"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04094"},"v":{"type":"uri","value":"http://example.org/lane/v04610"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04096"},"v":{"type":"uri","value":"http://example.org/lane/v12816"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s07664"},"v":{"type":"uri","value":"http://example.org/lane/v16384"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08188"},"v":{"type":"uri","value":"http://example.org/lane/v16908"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08196"},"v":{"type":"uri","value":"http://example.org/lane/v16913"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11762"},"v":{"type":"uri","value":"http://example.org/lane/v20479"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11764"},"v":{"type":"uri","value":"http://example.org/lane/v20481"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15858"},"v":{"type":"uri","value":"http://example.org/lane/v24575"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15860"},"v":{"type":"uri","value":"http://example.org/lane/v24577"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16378"},"v":{"type":"uri","value":"http://example.org/lane/v25095"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25098"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25098"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25099"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25099"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28671"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28671"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28672"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28672"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28673"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28673"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29192"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29192"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29193"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29193"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29194"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29194"}}
+  ]}},
+  "a028": {"head":{"vars":["t","matches","subjects","objects"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"},"matches":{"type":"literal","value":"4605","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"4093","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4605","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/C"},"matches":{"type":"literal","value":"4097","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"1","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4097","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/D"},"matches":{"type":"literal","value":"4092","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"4092","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4092","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/E"},"matches":{"type":"literal","value":"4103","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"1","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4103","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a029": {"head":{"vars":["t","matches","subjects","objects"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"},"matches":{"type":"literal","value":"4605","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"4093","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4605","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/C"},"matches":{"type":"literal","value":"4097","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"1","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4097","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/D"},"matches":{"type":"literal","value":"4092","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"4092","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4092","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/E"},"matches":{"type":"literal","value":"4103","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"1","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4103","datatype":"http://www.w3.org/2001/XMLSchema#integer"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/R"},"matches":{"type":"literal","value":"4097","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"subjects":{"type":"literal","value":"1","datatype":"http://www.w3.org/2001/XMLSchema#integer"},"objects":{"type":"literal","value":"4097","datatype":"http://www.w3.org/2001/XMLSchema#integer"}}
+  ]}},
+  "a030": {"head":{"vars":["s","v"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29193"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29194"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29196"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29197"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29198"}}
+  ]}},
+  "a031": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}}
+  ]}},
+  "a032": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q003"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q004"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q008"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q009"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q013"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q014"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"},"t":{"type":"uri","value":"http://example.org/lane/C"}}
+  ]}},
+  "a033": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q003"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q004"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q008"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q009"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q013"},"t":{"type":"uri","value":"http://example.org/lane/D"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q014"},"t":{"type":"uri","value":"http://example.org/lane/E"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"},"t":{"type":"uri","value":"http://example.org/lane/B"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"},"t":{"type":"uri","value":"http://example.org/lane/C"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"},"t":{"type":"uri","value":"http://example.org/lane/C"}}
+  ]}},
+  "a034": {"head":{"vars":["s"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q001"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q002"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q005"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q006"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q007"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q010"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q011"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q012"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q016"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q017"}}
+  ]}},
+  "a035": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/q021"},"t":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"7"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q022"},"t":{"type":"literal","xml:lang":"en","value":"A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/q023"},"t":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#boolean","value":"true"}}
+  ]}},
+  "a036": {"head":{"vars":["t","n"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"},"n":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/B"},"n":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"5"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/C"},"n":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"5"}}
+  ]}},
+  "a037": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4605"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4093"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4605"}}
+  ]}},
+  "a038": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8702"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4094"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8702"}}
+  ]}},
+  "a039": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"12794"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8186"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"12794"}}
+  ]}},
+  "a040": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"21502"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8187"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16897"}}
+  ]}},
+  "a041": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"20994"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8187"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16897"}}
+  ]}},
+  "a042": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16402"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8191"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16402"}}
+  ]}},
+  "a043": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16891"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8186"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"12794"}}
+  ]}},
+  "a044": {"head":{"vars":["s","v"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/s00000"},"v":{"type":"uri","value":"http://example.org/lane/v00000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00000"},"v":{"type":"uri","value":"http://example.org/lane/v00000"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00252"},"v":{"type":"uri","value":"http://example.org/lane/v00252"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00252"},"v":{"type":"uri","value":"http://example.org/lane/v00252"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00254"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00254"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00255"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00255"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00256"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00256"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00765"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00765"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00766"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00256"},"v":{"type":"uri","value":"http://example.org/lane/v00766"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00258"},"v":{"type":"uri","value":"http://example.org/lane/v00775"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00260"},"v":{"type":"uri","value":"http://example.org/lane/v00777"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00260"},"v":{"type":"uri","value":"http://example.org/lane/v00777"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00498"},"v":{"type":"uri","value":"http://example.org/lane/v01015"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s00502"},"v":{"type":"uri","value":"http://example.org/lane/v01018"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s03580"},"v":{"type":"uri","value":"http://example.org/lane/v04096"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s03580"},"v":{"type":"uri","value":"http://example.org/lane/v04096"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04094"},"v":{"type":"uri","value":"http://example.org/lane/v04610"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04096"},"v":{"type":"uri","value":"http://example.org/lane/v12816"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s04096"},"v":{"type":"uri","value":"http://example.org/lane/v12816"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s07664"},"v":{"type":"uri","value":"http://example.org/lane/v16384"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s07664"},"v":{"type":"uri","value":"http://example.org/lane/v16384"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08188"},"v":{"type":"uri","value":"http://example.org/lane/v16908"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08188"},"v":{"type":"uri","value":"http://example.org/lane/v16908"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08196"},"v":{"type":"uri","value":"http://example.org/lane/v16913"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s08196"},"v":{"type":"uri","value":"http://example.org/lane/v16913"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11762"},"v":{"type":"uri","value":"http://example.org/lane/v20479"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11764"},"v":{"type":"uri","value":"http://example.org/lane/v20481"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s11764"},"v":{"type":"uri","value":"http://example.org/lane/v20481"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15858"},"v":{"type":"uri","value":"http://example.org/lane/v24575"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15860"},"v":{"type":"uri","value":"http://example.org/lane/v24577"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15860"},"v":{"type":"uri","value":"http://example.org/lane/v24577"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16378"},"v":{"type":"uri","value":"http://example.org/lane/v25095"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25098"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v25099"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28671"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28672"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v28673"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29192"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29193"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16382"},"v":{"type":"uri","value":"http://example.org/lane/v29194"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29196"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v29197"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v32767"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v32768"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v32769"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33291"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33292"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33297"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s16384"},"v":{"type":"uri","value":"http://example.org/lane/v33298"}}
+  ]}},
+  "a045": {"head":{"vars":["t","matches","subjects","objects"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4605"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4093"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4605"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/C"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4097"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"1"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4097"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/D"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4092"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4092"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4092"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/E"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4103"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"1"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4103"}}
+  ]}},
+  "a046": {"head":{"vars":["t","matches","subjects","objects"]},"results":{"bindings":[
+      {"t":{"type":"uri","value":"http://example.org/lane/A"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4605"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4093"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4605"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/C"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4097"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"1"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4097"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/D"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4092"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4092"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4092"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/E"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4103"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"1"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4103"}},
+      {"t":{"type":"uri","value":"http://example.org/lane/R"},"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4097"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"1"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"4097"}}
+  ]}},
+  "a047": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"25599"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8187"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16897"}}
+  ]}},
+  "a048": {"head":{"vars":["s","v"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/s15700"},"v":{"type":"uri","value":"http://example.org/lane/v24417"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15700"},"v":{"type":"uri","value":"http://example.org/lane/v24417"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15702"},"v":{"type":"uri","value":"http://example.org/lane/v24419"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15704"},"v":{"type":"uri","value":"http://example.org/lane/v24421"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/s15704"},"v":{"type":"uri","value":"http://example.org/lane/v24421"}}
+  ]}},
+  "a049": {"head":{"vars":["matches","subjects","objects"]},"results":{"bindings":[
+      {"matches":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16897"},"subjects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"8187"},"objects":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"16897"}}
+  ]}},
+  "a050": {"head":{"vars":["s","t"]},"results":{"bindings":[
+      {"s":{"type":"uri","value":"http://example.org/lane/answer"},"t":{"type":"uri","value":"http://example.org/lane/A"}},
+      {"s":{"type":"uri","value":"http://example.org/lane/answer"},"t":{"type":"uri","value":"http://example.org/lane/B"}}
+  ]}}
+}

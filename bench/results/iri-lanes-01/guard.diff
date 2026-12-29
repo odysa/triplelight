@@ -1,0 +1,33 @@
+diff --git a/crates/triplelight-exec/src/iri_in.rs b/crates/triplelight-exec/src/iri_in.rs
+index 7660d05ee..627cd2fdc 100644
+--- a/crates/triplelight-exec/src/iri_in.rs
++++ b/crates/triplelight-exec/src/iri_in.rs
+@@ -13 +13 @@ const WIDTH: usize = 8;
+-enum Mode {
++pub(super) enum Mode {
+@@ -29,0 +30,11 @@ fn mode() -> Mode {
++// Selection can move past the pure conjunct of an impure FILTER. The
++// remaining expression still observes row order (even before ORDER BY).
++// Admit POS generation only for a pure tree. Otherwise test membership
++// on the original stream and leave invocation order alone.
++pub(super) fn for_query(pattern: &crate::GraphPattern) -> Mode {
++    match mode() {
++        Mode::Postings | Mode::Ordered if !crate::memo_safe(pattern) => Mode::Ids,
++        current => current,
++    }
++}
++
+@@ -98 +109 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-        if !matches!(e, Expression::In(..)) || mode() == Mode::Off {
++        if !matches!(e, Expression::In(..)) || self.iri_mode == Mode::Off {
+@@ -121 +132 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-        let strategy = mode();
++        let strategy = self.iri_mode;
+diff --git a/crates/triplelight-exec/src/lib.rs b/crates/triplelight-exec/src/lib.rs
+index 7d80e59a3..3cc779da5 100644
+--- a/crates/triplelight-exec/src/lib.rs
++++ b/crates/triplelight-exec/src/lib.rs
+@@ -603,0 +604 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
++    iri_mode: iri_in::Mode,
+@@ -681,0 +683 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
++            iri_mode: iri_in::for_query(pattern),
