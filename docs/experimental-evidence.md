@@ -422,6 +422,37 @@ checks are separate from the earlier timings. Neither mode changes the default.
 
 ## Reachability and grouped counts
 
+- [When does a projection pay for itself?](../bench/results/bi-pair-fold-01/README.md)
+  compares two counts of reviews per product. When the snapshot could
+  retain only one ordinary column at generated BI scale 11, sharing
+  the product and date values reduced the time for six Q3 calls by
+  a factor of 3.08–3.55 against the same program with the option unset.
+  At scale 1 both ordinary columns fit. Forcing a projection lost all
+  eight comparisons. Each total includes construction on the second call.
+- [Can the engine use the columns it already has?](../bench/results/bi-pair-adaptive-01/README.md)
+  tests that decision in a separate experiment. Compared with leaving
+  the feature off in the same executable, the adaptive policy sped up
+  six calls by 3.33–3.68× at scale 11 but lost six of eight comparisons
+  at scale 1. Each Rust or HTTP estimate has two paired observations
+  per opening condition.
+- [Waiting for cold columns](../bench/results/bi-pair-probation-01/README.md)
+  shows why two misses can mean different things. Giving a cold
+  column one more probe avoided an unnecessary build at 3 of 64
+  starting offsets in a controlled trace. A separate 7 MiB test
+  still admitted a useful projection. These tests do not establish a time
+  saving or explain the small-graph slowdown.
+- [A seven-triple test for floating-point averages](../bench/results/bi-q4-float-01/README.md)
+  isolates a separate numerical difference. For three equal prices,
+  TripleLight returned 5592407.0 and Jena returned 5592406.5. Both
+  studies retain all 80 scale-11 Q4 failures apiece, including baseline
+  failures. Neither reports a speedup for the entire workload.
+- [How much can input order change the answer?](../bench/results/bi-q4-orders-01/README.md)
+  reconstructs all 40 price groups on the larger graph. Both recorded
+  top tens can arise from stepwise binary32 addition if each group
+  chooses its own order. This construction establishes possibility.
+  It does not identify either engine’s actual input order. The equal
+  prices in the small examples remove that source of variation.
+
 - [When an ordered page exceeds one word](../bench/results/ordered-recovery-01/README.md)
   follows three trials from sorting tied prefixes to indexing endpoint
   groups. On twelve deliberately wide pages, median first-pass HTTP

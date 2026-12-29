@@ -1,0 +1,11 @@
+deslop-please: indexing workspace...
+error[field-leak]: `Directory::pair` is known outside `Directory`: 2 places in 1 module
+  --> crates/triplelight-storage/src/disk_snapshot/columns.rs:307:1
+  = note: crates/triplelight-storage/src/disk_snapshot/columns.rs:307:1: `triplelight_storage::disk_snapshot::columns::Columns::pair`
+  = note: crates/triplelight-storage/src/disk_snapshot/columns.rs:324:1: `triplelight_storage::disk_snapshot::columns::Columns::pair`
+    triplelight_storage::disk_snapshot::columns::Directory
+      pair ◀━━━ 2  triplelight_storage::disk_snapshot::columns
+      kept: entries, clock
+
+deslop-please: 1 error, well done!
+deslop: new structure findings (fix them from first principles, see AGENTS.md)

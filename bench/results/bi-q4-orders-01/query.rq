@@ -1,0 +1,13 @@
+
+                PREFIX bsbm: <http://www4.wiwiss.fu-berlin.de/bizer/bsbm/v01/vocabulary/>
+                PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                SELECT ?feature (AVG(xsd:float(xsd:string(?price))) AS ?avgPrice) WHERE {
+                    { SELECT DISTINCT ?feature WHERE {
+                        ?p a <http://bsbm.org/ProductType0> .
+                        ?p bsbm:productFeature ?feature .
+                    } }
+                    ?product a <http://bsbm.org/ProductType0> .
+                    ?offer bsbm:product ?product .
+                    ?offer bsbm:price ?price .
+                    FILTER NOT EXISTS { ?product bsbm:productFeature ?feature }
+                } GROUP BY ?feature ORDER BY DESC(?avgPrice) ?feature LIMIT 10

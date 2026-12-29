@@ -1,0 +1,10 @@
+deslop-please: indexing workspace...
+error[field-leak]: `DiskSnapshot::columns` is known outside `DiskSnapshot`: 1 place in 1 module
+  --> crates/triplelight-storage/src/disk_snapshot/pair_fold.rs:120:1
+  = note: crates/triplelight-storage/src/disk_snapshot/pair_fold.rs:120:1: `triplelight_storage::disk_snapshot::pair_fold::pair_fold_reuses_only_the_two_intact_prefixes`
+    triplelight_storage::disk_snapshot::DiskSnapshot
+      columns ◀━━━ 1  triplelight_storage::disk_snapshot::pair_fold
+      kept: dir, dictionary, text_index, manifest_sha, indexes, named, seek_memo, +3 more
+
+deslop-please: 1 error, well done!
+deslop: new structure findings (fix them from first principles, see AGENTS.md)

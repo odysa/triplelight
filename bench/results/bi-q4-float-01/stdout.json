@@ -1,0 +1,4 @@
+{
+  "triplelight": "{\"head\":{\"vars\":[\"feature\",\"avgPrice\"]},\"results\":{\"bindings\":[{\"feature\":{\"type\":\"uri\",\"value\":\"http://bsbm.org/Feature0\"},\"avgPrice\":{\"type\":\"literal\",\"value\":\"5592407.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#float\"}}]}}\n",
+  "jena": "{ \"head\": {\n    \"vars\": [ \"feature\" , \"avgPrice\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"feature\": { \"type\": \"uri\" , \"value\": \"http://bsbm.org/Feature0\" } ,\n        \"avgPrice\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#float\" , \"value\": \"5592406.5\" }\n      }\n    ]\n  }\n}\n"
+}

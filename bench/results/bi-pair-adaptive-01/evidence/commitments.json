@@ -1,0 +1,46 @@
+{
+  "activations": "87c55f9fe7d3788bfea40bd99c3f78de2d1ccbc10ed4647f5de652f586cb43c4",
+  "base": "e2bd37c96d01721388d3878f0d349fba43295bdf",
+  "binaries": {
+    "stock": {
+      "http": "d8a7627e8401df384754bf5d2143dd2f6cf46ed2d875c06780e44921789d108a",
+      "ids": "9a7a394657ae03ef33b5b45e09d5017bf0caac2fd74a2045089060b79ea19245"
+    },
+    "trial": {
+      "http": "5bd2b88181f335b7e7540fbedb6dbb00a8ea78222119cc6c46c56e5ebb4b791d",
+      "ids": "2a50d9ea0283baf9f93837e54e5cbddfd4f7fe3ab797e94f82ec6eceeb42814a"
+    }
+  },
+  "builds": {
+    "stock": "dbd583d491b57c9168f179868ebdbd23667a71b945ebebc851c22de591bf86dd",
+    "trial": "07024833ada0b15f6e2657c5e6d7cce35ff66b59eb81974e91be64c713b824b5"
+  },
+  "candidate": {
+    "patch_sha": "3b99edf70e94a16b5e2ae2a5acf14bce77b8e14b9d74d68e42f2d343d1945c44",
+    "tree": "28bcec0317c1cb82af12556fa1eb2f882fcb1795"
+  },
+  "captures": "ac1a35482124953971cc5bc891efca70374df8babb6e6cda05856d3635358b9a",
+  "effects": "f6e007b374673cfda3ac045d92e1a1e9cd9c628e9f8a1057ac553119adfb4192",
+  "kit": "94f700366d79c5e64b8c46e5390e406f483c620c037f0da395d08ba5e2f2885b",
+  "preflight": "29b06b23fe6096924c3e0545ab44382325869ac8c60a3beccd715ea7917abb38",
+  "previous_patch": "3090067b7d741b0b3467a2b8e0317ed6434a5d0c60a0e83929cc3e0005dc3092",
+  "registration": "e1a16624a6edcea6259d907a359de7de5b94a72c8f456654a64c0492f3d58601",
+  "rejected": "856d72ddc9c2cf685a3815033946125b55a1f2b8111edf2e0b49693b1a499ba8",
+  "report": "3e66f0c8f63f5b018472b2823a4a457e4edd4fb520c095282e4850617228b9a8",
+  "sessions": "2c85690991a065695bcba4580f5840e53c565ad6427eddf60795f3f5e8710d8a",
+  "specification": "1d4b34b279d15f0cd7fe1a47f5bbb7d7dd144d48af1ca4946b418ddab9dedf18",
+  "stages_ns": [
+    [
+      0,
+      265225165584
+    ],
+    [
+      272481538750,
+      713609584584
+    ]
+  ],
+  "stock_patch": "3ef4d4680cff7105e524b9397171db3cdd574b9f8c726a01b581041f75c8b805",
+  "stock_tree": "efe6326c15f76e8a45bd59ea1eea30cc59f6c2ab",
+  "timed": "9c783337301de9323cefd5539aedf68c1f7bf074fffed7167c0afe0efbe6c520",
+  "validation": "90e4449d58fca772ecde7eb9f3f11d0294daf49bd1ea94db4d26a16aba551c6d"
+}
