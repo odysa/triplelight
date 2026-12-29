@@ -63,52 +63,77 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         }
         let compact = std::env::var("TL_ORDERED_PROJECT").as_deref() == Ok("1");
-        let factor =
-            matches!(inner.as_ref(), GraphPattern::Join { .. }) && self.factor_projection();
-        if !compact && !factor {
+        let factor = match inner.as_ref() {
+            GraphPattern::Join { left, right } => {
+                self.factor_projection().map(|trace| (left, right, trace))
+            }
+            _ => None,
+        };
+        if !compact && factor.is_none() {
             return None;
         }
         let layout = Layout::read(variables, expression, |v| self.var(v))?;
+        // Include speculative work in the observed operator timings. The
+        // join phase includes encoding by the producer's sink, while the
+        // sort phase covers final ranking and emission.
+        let project = self.begin_op(pattern, 1);
+        let ordered = self.begin_op(order, 1);
         // A speculative visitor is allowed only for this exact top-level
         // Join. The path module accepts a pure BGP with one positive path.
         // No nested LIMIT, aggregate, extension call or secondary order
         // can observe the order of this private stream.
-        let groups = if factor && let GraphPattern::Join { left, right } = inner.as_ref() {
+        let groups = if let Some((left, right, trace)) = factor {
             let mode = compact
                 .then(|| std::env::var("TL_GROUP_PROJECT").ok())
                 .flatten();
-            if matches!(mode.as_deref(), Some("mask" | "1")) {
+            let result = if matches!(mode.as_deref(), Some("mask" | "1")) {
                 self.ordered_groups(
                     &layout.keys,
                     &layout.projection,
                     mode.as_deref() == Some("mask"),
-                    |sink| self.visit_bridge(left, right, sink),
+                    |sink| phase::join(|| self.visit_bridge(left, right, sink)),
                 )
             } else {
-                self.materialize_factors(left, right).and_then(|rows| {
-                    let n = rows.len();
-                    let ids = if compact {
-                        self.project_reordered(&rows, &layout.keys, &layout.projection)?
-                    } else {
-                        self.validate_reordered(&rows, &layout.keys)?;
-                        self.sort_project(rows, expression, &layout)
-                    };
-                    Some((n, ids))
+                phase::join(|| self.materialize_factors(left, right)).and_then(|rows| {
+                    phase::sort(|| {
+                        let n = rows.len();
+                        let ids = if compact {
+                            self.project_reordered(&rows, &layout.keys, &layout.projection)?
+                        } else {
+                            self.validate_reordered(&rows, &layout.keys)?;
+                            self.sort_project(rows, expression, &layout)
+                        };
+                        Some((n, ids))
+                    })
                 })
+            };
+            // BRIDGE190 Bits Few records producer work. It can precede a
+            // lexical decline, even when the ordinary stable pack succeeds.
+            // Keep successful trace sequences byte-compatible with replay.
+            let outcome = if result.is_some() {
+                "accepted"
+            } else {
+                "fallback"
+            };
+            crate::plan_trace::physical(|| format!("physical ordered-projection bridge={outcome}"));
+            if result.is_none() && trace {
+                eprintln!("BRIDGE190 fallback");
             }
+            result
         } else {
             None
         };
-        if !compact && groups.is_none() {
-            return None;
-        }
-        let project = self.begin_op(pattern, 1);
-        let ordered = self.begin_op(order, 1);
         let (n, ids) = groups.unwrap_or_else(|| {
             // A refusal means *all* tentative rows have been discarded.
             // Sort the original producer stably, including numeric ties and
             // unequal IDs with identical IRI strings. Evaluate volatile inputs
             // only once, even on a data-dependent compact-sort decline.
+            if !compact {
+                // Reuse the normal ORDER BY while the two outer guards are
+                // live. Re-entering Project would count those operators twice.
+                let sorted = self.eval_order_by(inner, expression, vec![self.empty_row()]);
+                return (sorted.len(), self.collect_columns(sorted, &layout));
+            }
             let rows = self.eval(inner, vec![self.empty_row()]);
             let n = rows.len();
             let ids = phase::sort(|| {
@@ -139,8 +164,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         expression: &[OrderExpression],
         layout: &Layout,
     ) -> Vec<TermId> {
-        let mut ids = Vec::with_capacity(rows.len() * layout.projection.len());
-        let sorted = self.sort_rows(expression, None, rows, None);
+        self.collect_columns(self.sort_rows(expression, None, rows, None), layout)
+    }
+
+    fn collect_columns(&self, sorted: Vec<Row>, layout: &Layout) -> Vec<TermId> {
+        let mut ids = Vec::with_capacity(sorted.len() * layout.projection.len());
         for (i, row) in sorted.into_iter().enumerate() {
             if i.is_multiple_of(1024) {
                 self.check();

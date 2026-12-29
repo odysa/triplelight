@@ -96,6 +96,8 @@ impl Matches {
         order: &[Entry],
         poll: &impl Fn(),
     ) -> Option<Vec<u128>> {
+        // One word can scatter up to 128 positions per iteration.
+        const WORDS_PER_POLL: usize = 2048 / u128::BITS as usize;
         let mut out = Vec::new();
         out.try_reserve_exact(groups).ok()?;
         out.resize(groups, 0u128);
@@ -105,7 +107,7 @@ impl Matches {
                 *positions.get_mut(item.group)? |= 1u128 << j;
             }
             for (j, &word) in self.incident.iter().enumerate() {
-                if j.is_multiple_of(1024) {
+                if j.is_multiple_of(WORDS_PER_POLL) {
                     poll()
                 }
                 for i in Bits(word) {
@@ -114,6 +116,9 @@ impl Matches {
             }
         } else {
             for (j, item) in order.iter().enumerate() {
+                if j.is_multiple_of(WORDS_PER_POLL) {
+                    poll();
+                }
                 for i in Bits(self.incident[item.group]) {
                     out[i] |= 1u128 << j;
                 }
@@ -141,6 +146,26 @@ struct Entry {
     rank: u64,
     key: u64,
     group: usize,
+}
+
+// The prefix has to determine both the complete outer key and its mask.
+// Discover and validate a run together so even a single long tie polls.
+fn run_length(entries: &[Entry], enabled: &[u128], poll: &impl Fn()) -> Option<usize> {
+    let (first, tail) = entries.split_first()?;
+    let mut len = 1usize;
+    for next in tail {
+        if first.rank != next.rank {
+            break;
+        }
+        if len.is_multiple_of(2048) {
+            poll();
+        }
+        if first.key != next.key || enabled[first.group] != enabled[next.group] {
+            return None;
+        }
+        len += 1;
+    }
+    Some(len)
 }
 
 fn sorted(
@@ -214,25 +239,20 @@ impl Output<'_> {
         ids.try_reserve_exact(capacity).ok()?;
         let mut emitted = 0usize;
         let mut runs = 0;
-        for copies in a.chunk_by(|x, y| x.rank == y.rank) {
-            let leader = &copies[0];
+        let mut remaining = a.as_slice();
+        while let Some(leader) = remaining.first() {
+            let copies = run_length(remaining, &enabled, poll)?;
             let select = enabled[leader.group];
-            if copies
-                .iter()
-                .any(|x| x.key != leader.key || enabled[x.group] != select)
-            {
-                return None;
-            }
             for i in Bits(select) {
                 let key = leader.key | b[i].key;
                 let mut values = [TermId(0); WIDTH];
                 for (dst, &k) in values.iter_mut().zip(self.projection) {
                     *dst = *self.ids.get(lane(key, k).checked_sub(1)? as usize)?;
                 }
-                if emitted.checked_add(copies.len())? > self.rows {
+                if emitted.checked_add(copies)? > self.rows {
                     return None;
                 }
-                for _ in copies {
+                for _ in 0..copies {
                     if emitted.is_multiple_of(1024) {
                         poll()
                     }
@@ -241,7 +261,25 @@ impl Output<'_> {
                 }
                 runs += 1;
             }
+            remaining = &remaining[copies..];
         }
         (emitted == self.rows).then_some((ids, b.len(), runs))
     }
+}
+
+#[test]
+fn equal_prefix_polls_and_checks_the_last_mask() {
+    let mut rows: Vec<_> = (0..8193)
+        .map(|_| Entry {
+            rank: 0,
+            key: 1,
+            group: 0,
+        })
+        .collect();
+    let polls = std::cell::Cell::new(0);
+    let poll = || polls.set(polls.get() + 1);
+    assert_eq!(run_length(&rows, &[1, 2], &poll), Some(rows.len()));
+    assert!(polls.get() >= 4);
+    rows.last_mut().unwrap().group = 1;
+    assert_eq!(run_length(&rows, &[1, 2], &poll), None);
 }

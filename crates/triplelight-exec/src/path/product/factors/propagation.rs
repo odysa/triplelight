@@ -70,12 +70,14 @@ impl Propagation {
                 let active = std::mem::take(&mut src.waiting);
                 src.sent |= active;
                 let next = graph.nbrs(u);
+                let before = self.visits;
                 self.visits = self.visits.checked_add(next.len())?;
                 if self.visits > EDGE_BUDGET {
                     return None;
                 }
                 for (k, &v) in next.iter().enumerate() {
-                    if k != 0 && k.is_multiple_of(2048) {
+                    // Many lists can fit below the per-list polling interval.
+                    if (before + k + 1).is_multiple_of(2048) {
                         poll()
                     }
                     let to = &mut state[v as usize];
@@ -89,12 +91,17 @@ impl Propagation {
                     }
                 }
             }
+            let mut hits = 0usize;
             for (ordinal, &(j, v)) in ends.iter().enumerate() {
                 if ordinal.is_multiple_of(128) {
                     poll()
                 }
                 let mut reached = state[v as usize].arrived;
                 while reached != 0 {
+                    hits += 1;
+                    if hits.is_multiple_of(2048) {
+                        poll();
+                    }
                     emit(128 * block + reached.trailing_zeros() as usize, j)?;
                     reached &= reached - 1;
                 }

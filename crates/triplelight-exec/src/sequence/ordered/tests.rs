@@ -3,6 +3,8 @@ use crate::results::{JsonQuery, query_for_json, serialize_ids};
 use crate::views::fixture::{MemSnap, int, iri};
 use crate::{MemoryBudget, Options, QueryResult, query_with};
 
+mod dispatch;
+
 fn store() -> MemSnap {
     let mut triples = Vec::new();
     for (i, event) in ["urn:z", "urn:a0", "urn:a", "urn:a"].iter().enumerate() {

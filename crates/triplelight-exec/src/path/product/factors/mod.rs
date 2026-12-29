@@ -9,7 +9,7 @@ use crate::path::{
 use crate::triple_term_free;
 use std::sync::Arc;
 mod arms;
-use arms::{Pattern, Witnesses};
+use arms::{Pattern, RowSpace, Witnesses};
 use std::sync::OnceLock;
 
 mod propagation;
@@ -107,14 +107,36 @@ struct Factor<'a> {
     ids: Vec<TermId>,
     groups: Vec<&'a [Row]>,
 }
+
+fn sort_endpoints<T>(items: &mut [T], id: impl Fn(&T) -> TermId, poll: &impl Fn()) {
+    poll();
+    let mut comparisons = 0usize;
+    items.sort_unstable_by(|a, b| {
+        comparisons += 1;
+        if comparisons.is_multiple_of(2048) {
+            poll();
+        }
+        id(a).cmp(&id(b))
+    });
+}
+
 impl<'a> Factor<'a> {
-    fn group(rows: &'a mut [Row], column: usize) -> Option<Self> {
-        rows.sort_unstable_by_key(|row| row[column]);
+    fn group(rows: &'a mut [Row], column: usize, poll: &impl Fn()) -> Option<Self> {
+        sort_endpoints(rows, |row| row[column], poll);
         let mut result = Self {
             ids: Vec::new(),
             groups: Vec::new(),
         };
-        for members in rows.chunk_by(|a, b| a[column] == b[column]) {
+        // A single endpoint can own the entire bag. Poll on comparisons
+        // so a long equal run can still be interrupted.
+        let mut compared = 0usize;
+        for members in rows.chunk_by(|a, b| {
+            compared += 1;
+            if compared.is_multiple_of(2048) {
+                poll();
+            }
+            a[column] == b[column]
+        }) {
             let id = members[0][column];
             if id == UNBOUND {
                 return None;
@@ -203,13 +225,19 @@ impl Products {
 }
 // The only overlap is the identical seed. The merge is independent of
 // physical traversal direction, even if the projection drops witnesses.
-fn product(rows: &mut Vec<Row>, a: &[Row], b: &[Row], poll: impl Fn()) {
+fn product(
+    space: &mut RowSpace,
+    rows: &mut Vec<Row>,
+    a: &[Row],
+    b: &[Row],
+    poll: impl Fn(),
+) -> Option<()> {
     for u in a {
         for v in b {
             if rows.len().is_multiple_of(1024) {
                 poll()
             }
-            let mut row = u.clone();
+            let row = space.push(rows, u)?;
             for (dst, &src) in row.iter_mut().zip(v) {
                 if *dst == UNBOUND {
                     *dst = src;
@@ -217,9 +245,9 @@ fn product(rows: &mut Vec<Row>, a: &[Row], b: &[Row], poll: impl Fn()) {
                     debug_assert!(src == UNBOUND || *dst == src);
                 }
             }
-            rows.push(row);
         }
     }
+    Some(())
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -231,8 +259,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         self.csr(id, reverse, true)
     }
 
-    pub(crate) fn factor_projection(&self) -> bool {
-        selected(Input::Factors).is_some() && self.csr.borrow().enabled
+    // Return the producer's tracing choice only when the arm is enabled.
+    pub(crate) fn factor_projection(&self) -> Option<bool> {
+        selected(Input::Factors).filter(|_| self.csr.borrow().enabled)
     }
 
     pub(crate) fn materialize_factors(
@@ -241,14 +270,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         right: &GraphPattern,
     ) -> Option<Vec<Row>> {
         let mut rows = Vec::new();
+        let mut space = RowSpace::default();
         self.visit_bridge(left, right, |_, (_, a), (_, b)| {
+            // Decline a known oversized product before copying any of it.
+            // RowSpace also enforces the limit on retained spare capacity.
             let next = rows.len().checked_add(a.len().checked_mul(b.len())?)?;
-            if self.row_bytes().checked_mul(next as u64)? > 32 << 20 {
+            if self.row_bytes().checked_mul(next as u64)? > arms::WITNESS_BYTES as u64 {
                 return None;
             }
-            rows.try_reserve(next - rows.len()).ok()?;
-            product(&mut rows, a, b, || self.check());
-            Some(())
+            product(&mut space, &mut rows, a, b, || self.check())
         })?;
         Some(rows)
     }
@@ -312,7 +342,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }));
         }
         let plan = split(&compiled, &masks, [x, y])?;
-        let mut work = Witnesses::new(self.snap, self.vars.len(), || self.check());
+        let mut work = Witnesses::new(self.snap, || self.check());
         let seeds = work.read(&plan.anchor, self.empty_row(), 96)?;
         let partitions = seeds.into_iter().map(|seed| {
             let u = work.read(&plan.arms[0], seed.clone(), 1 << 19)?;
@@ -412,8 +442,8 @@ impl Relation {
                 continue;
             }
             products.accept_slots(u.len(), v.len())?;
-            let (sources, targets, swapped) =
-                Factor::group(&mut u, x)?.orient(Factor::group(&mut v, y)?, &mut products);
+            let (sources, targets, swapped) = Factor::group(&mut u, x, &poll)?
+                .orient(Factor::group(&mut v, y, &poll)?, &mut products);
             let rev = reverse ^ swapped;
             let slot = &mut graphs[usize::from(rev)];
             if slot.is_none() {
@@ -452,23 +482,34 @@ impl Relation {
                 }
                 distinct.insert(r[i]);
             }
-            let mut ids: Vec<_> = distinct.into_iter().collect();
-            ids.sort_unstable();
+            let mut ids = Vec::new();
+            ids.try_reserve_exact(distinct.len()).ok()?;
+            for (k, id) in distinct.into_iter().enumerate() {
+                if k.is_multiple_of(2048) {
+                    poll();
+                }
+                ids.push(id);
+            }
+            sort_endpoints(&mut ids, |&id| id, &poll);
             Some(ids)
         };
         let a = axis(x)?;
         let b = axis(y)?;
-        let turn = flip(&a, &b);
-        let (roots, goals, u, v) = if turn { (&b, &a, y, x) } else { (&a, &b, x, y) };
-        if roots.len() > 128 {
+        if a.len().min(b.len()) > 128 {
             return None;
         }
+        let turn = flip(&a, &b);
+        let (roots, goals, u, v) = if turn { (&b, &a, y, x) } else { (&a, &b, x, y) };
         let mut by_root = FastMap::default();
         let mut by_goal = FastMap::default();
+        by_goal.try_reserve(goals.len()).ok()?;
         for (i, g) in roots.iter().enumerate() {
             by_root.insert(*g, 1u128 << i);
         }
         for (j, g) in goals.iter().enumerate() {
+            if j.is_multiple_of(2048) {
+                poll();
+            }
             by_goal.insert(*g, j);
         }
         let graph = load(reverse ^ turn)?;
@@ -487,6 +528,7 @@ impl Relation {
             n += 1;
             yes[by_goal[&r[v]]] & by_root[&r[u]] != 0
         });
+        poll();
         if trace {
             let (visits, blocks) = work.counts();
             eprintln!(

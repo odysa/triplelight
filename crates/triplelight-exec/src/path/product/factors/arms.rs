@@ -4,7 +4,57 @@ use crate::bgp::choose_perm;
 use crate::path::{Row, Slot, Snapshot, TermId, UNBOUND, storage_failure};
 
 const STEPS: usize = 1 << 20;
-const WITNESS_BYTES: usize = 32 << 20;
+pub(super) const WITNESS_BYTES: usize = 32 << 20;
+
+// Charge retained row-buffer capacities, including spare outer headers.
+// Seeds and both arms share one allowance across the attempt. The expanded
+// control has its own. Neither allowance covers indexes or allocator overhead.
+pub(super) struct RowSpace {
+    remaining: usize,
+}
+
+impl Default for RowSpace {
+    fn default() -> Self {
+        Self {
+            remaining: WITNESS_BYTES,
+        }
+    }
+}
+
+impl RowSpace {
+    pub(super) fn push<'a>(
+        &mut self,
+        rows: &'a mut Vec<Row>,
+        values: &[TermId],
+    ) -> Option<&'a mut Row> {
+        let payload = size_of_val(values);
+        let old = rows.capacity();
+        if rows.len() == old {
+            // Start with four headers as in the old Vec growth path.
+            // Clamp doubling to leave room for the IDs of each new row.
+            let room = self.remaining / (size_of::<Row>() + payload);
+            let grow = old.max(4).min(room);
+            if grow == 0 {
+                return None;
+            }
+            rows.try_reserve_exact(grow).ok()?;
+            self.remaining = self
+                .remaining
+                .checked_sub((rows.capacity() - old) * size_of::<Row>())?;
+        }
+        if payload > self.remaining {
+            return None;
+        }
+        let mut copy = Row::new();
+        copy.try_reserve_exact(values.len()).ok()?;
+        copy.extend_from_slice(values);
+        self.remaining = self
+            .remaining
+            .checked_sub(copy.capacity() * size_of::<TermId>())?;
+        rows.push(copy);
+        rows.last_mut()
+    }
+}
 
 pub(super) type Pattern = [Slot; 3];
 
@@ -12,17 +62,16 @@ pub(super) struct Witnesses<'a, S: ?Sized, C> {
     graph: &'a S,
     poll: C,
     remaining: usize,
-    rows: usize,
+    space: RowSpace,
 }
 
 impl<'a, S: Snapshot + ?Sized, C: Fn()> Witnesses<'a, S, C> {
-    pub(super) fn new(graph: &'a S, width: usize, poll: C) -> Self {
-        let stride = size_of::<Row>() + width * size_of::<TermId>();
+    pub(super) fn new(graph: &'a S, poll: C) -> Self {
         Self {
             graph,
             poll,
             remaining: STEPS,
-            rows: WITNESS_BYTES / stride,
+            space: RowSpace::default(),
         }
     }
 
@@ -48,9 +97,7 @@ impl<'a, S: Snapshot + ?Sized, C: Fn()> Witnesses<'a, S, C> {
             if out.len() == limit {
                 return None;
             }
-            self.rows = self.rows.checked_sub(1)?;
-            out.try_reserve(1).ok()?;
-            out.push(row.clone());
+            self.space.push(out, row)?;
             return Some(());
         };
         self.remaining = self.remaining.checked_sub(1)?;
@@ -123,7 +170,7 @@ mod tests {
         ]);
         let id = |s| graph.lookup(&s).unwrap().unwrap();
         let (a, b, p) = (id(a), id(b), id(p));
-        let mut query = Witnesses::new(&graph, 3, || {});
+        let mut query = Witnesses::new(&graph, || {});
         let seed = vec![UNBOUND; 3];
         let same = [[Var(0), Const(Some(p)), Var(0)]];
         let rows = query.read(&same, seed.clone(), 2).unwrap();
@@ -143,10 +190,37 @@ mod tests {
             query.read(&[[Var(2), Const(None), Var(1)]], seed.clone(), 0),
             Some(vec![])
         );
-        query.rows = 1;
+        query.space.remaining = size_of::<Row>() + size_of_val(seed.as_slice());
         assert!(query.read(&same, seed.clone(), 2).is_none());
-        query.rows = 2;
+        query.space = RowSpace::default();
         query.remaining = 1;
         assert!(query.read(&same, seed, 2).is_none());
+    }
+
+    #[test]
+    fn spare_headers_reduce_the_other_arms_allowance() {
+        let row = [TermId(1); 6];
+        let cap = 10 * (size_of::<Row>() + size_of_val(&row));
+        let mut space = RowSpace { remaining: cap };
+        let mut left = Vec::new();
+        let mut right = Vec::new();
+        for _ in 0..5 {
+            space.push(&mut left, &row).unwrap();
+        }
+        assert!(left.capacity() > left.len());
+        while space.push(&mut right, &row).is_some() {}
+        let held = [&left, &right]
+            .into_iter()
+            .map(|bag| {
+                bag.capacity() * size_of::<Row>()
+                    + bag
+                        .iter()
+                        .map(|r| r.capacity() * size_of::<TermId>())
+                        .sum::<usize>()
+            })
+            .sum::<usize>();
+        assert_eq!(held + space.remaining, cap);
+        assert!(left.len() + right.len() < 10);
+        assert!(right.iter().all(|r| r.as_slice() == row));
     }
 }

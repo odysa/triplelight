@@ -1,4 +1,4 @@
-use super::{Csr, Factor, Products, Propagation, TermId, UNBOUND};
+use super::{Csr, Factor, Products, Propagation, RowSpace, TermId, UNBOUND};
 fn graph(mask: usize) -> Csr {
     let mut offsets = vec![0];
     let mut targets = Vec::new();
@@ -90,28 +90,26 @@ fn factors_preserve_the_bag_under_both_orientations() {
         }
         let mut result = Products::default();
         result.accept_slots(src.len(), dst.len()).unwrap();
-        let (s, t, reversed) = Factor::group(&mut src, 1)
+        let (s, t, reversed) = Factor::group(&mut src, 1, &|| {})
             .unwrap()
-            .orient(Factor::group(&mut dst, 2).unwrap(), &mut result);
+            .orient(Factor::group(&mut dst, 2, &|| {}).unwrap(), &mut result);
         assert_eq!(reversed, flip);
         let g = if flip { graph(2).transpose() } else { graph(2) };
         let mut wave = Propagation::default();
         let mut out = Vec::new();
+        let mut space = RowSpace::default();
         s.propagate(
             &t,
             &g,
             &mut wave,
             || {},
-            |(_, a), (_, b)| {
-                super::product(&mut out, a, b, || {});
-                Some(())
-            },
+            |(_, a), (_, b)| super::product(&mut space, &mut out, a, b, || {}),
         )
         .unwrap();
         assert_eq!(out, vec![vec![TermId(11), TermId(1), TermId(2)]; 6]);
     }
     let mut bad = vec![vec![TermId(1)], vec![UNBOUND]];
-    assert!(Factor::group(&mut bad, 0).is_none());
+    assert!(Factor::group(&mut bad, 0, &|| {}).is_none());
     assert!(Products::default().accept_slots(1 << 18, 3).is_none());
     assert!(Products::default().accept_slots(usize::MAX, 2).is_none());
 }
@@ -151,15 +149,13 @@ fn late_and_early_agree_and_never_mutate_input_on_fallback() {
             .into_iter()
             .map(|[x, y]| Some(if reverse { [y, x] } else { [x, y] }));
         let mut out = Vec::new();
+        let mut space = RowSpace::default();
         relation()
             .expand(
                 iter,
                 load,
                 || {},
-                |_, (_, a), (_, b)| {
-                    super::product(&mut out, a, b, || {});
-                    Some(())
-                },
+                |_, (_, a), (_, b)| super::product(&mut space, &mut out, a, b, || {}),
             )
             .unwrap();
         assert_eq!(out, rows);
@@ -224,4 +220,55 @@ fn sparse_goals_allow_interruption_during_output() {
         .unwrap();
     assert_eq!(got, expected);
     assert!(interrupted.get());
+}
+
+#[test]
+fn cancellation_during_endpoint_comparisons_is_observed() {
+    let interrupt = crate::Interrupt::new();
+    let mut ids: Vec<_> = (1..=8192).rev().map(TermId).collect();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        super::sort_endpoints(
+            &mut ids,
+            |&id| {
+                interrupt.cancel();
+                id
+            },
+            &|| interrupt.check(),
+        );
+    }));
+    assert!(result.unwrap_err().is::<crate::limits::Interrupted>());
+}
+
+#[test]
+fn equal_endpoints_poll_during_grouping() {
+    let mut rows = vec![vec![TermId(1)]; 8193];
+    let polls = std::cell::Cell::new(0);
+    let poll = || polls.set(polls.get() + 1);
+    super::sort_endpoints(&mut rows, |r| r[0], &poll);
+    let sorting = polls.replace(0);
+    let factor = Factor::group(&mut rows, 0, &poll).unwrap();
+    assert_eq!(factor.groups.len(), 1);
+    assert!(polls.get() >= sorting + 4);
+}
+
+#[test]
+fn many_short_adjacencies_poll_by_total_visits() {
+    // Fewer than 1024 queue pops and no adjacency reaches 2048 entries.
+    let graph = Csr {
+        nodes: (1..=128).map(TermId).collect::<Vec<_>>().into(),
+        offsets: (0..=128).map(|i| i * 128).collect(),
+        targets: (0..128).cycle().take(128 * 128).collect(),
+    };
+    let polls = std::cell::Cell::new(0);
+    let mut work = Propagation::default();
+    work.run(
+        &graph,
+        &[TermId(1)],
+        &[],
+        || polls.set(polls.get() + 1),
+        |_, _| panic!("no goals"),
+    )
+    .unwrap();
+    assert_eq!(work.counts().0, 128 * 128);
+    assert!(polls.get() >= 8);
 }

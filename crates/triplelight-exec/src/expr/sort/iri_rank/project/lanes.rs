@@ -235,11 +235,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if stream {
             let mut plan = MaskBuilder::default();
             visit(&mut |i, a, b| plan.hit(i, a, b, keys, &poll))?;
-            return plan.finish(self.snap, keys, projection, &poll);
+            return crate::phase::sort(|| plan.finish(self.snap, keys, projection, &poll));
         }
         let mut plan = Builder::default();
         visit(&mut |i, a, b| plan.hit(i, a, b, keys, &poll))?;
-        plan.finish(self.snap, keys, projection, &poll)
+        crate::phase::sort(|| plan.finish(self.snap, keys, projection, &poll))
     }
 }
 #[cfg(test)]
