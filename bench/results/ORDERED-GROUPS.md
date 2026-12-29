@@ -137,3 +137,18 @@ assert all("-review-rg-" in key for _, _, _, key in both)
 print("26 recurring losses, all on ripgrep, including 19 matched losses.")
 PY
 ```
+
+## What happens when the outer keys tie?
+
+The [tied-key study](ordered-groups-04/README.md) separates counting
+duplicate matches from proving that a hidden sort field cannot disturb
+the visible answer. On eight large synthetic requests where counting
+alone declined, the visibility check took 91–94% of the embedded time
+of the simpler group packer **F**. Relative HTTP time ranged from
+95% to 104% across two campaigns. The small cases include regressions.
+
+The [proof](ordered-groups-04/theory/README.md) gives a concrete failure
+case for repeating a list of answers in the wrong order. The
+[driver](ordered-groups-04/driver/README.md) and
+[answer kit](ordered-groups-04/answers/README.md) cover both studies.
+The counting and visibility changes remain experimental patches.

@@ -1,0 +1,356 @@
+{
+  "arithmetic": {
+    "mixed": 74834,
+    "uniform": 120
+  },
+  "dispatch_example": {
+    "tag_tied_tier_x_desc_y": {
+      "accepted": [],
+      "candidate": [
+        [
+          1,
+          "z0"
+        ],
+        [
+          1,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ],
+      "reference": [
+        [
+          1,
+          "z0"
+        ],
+        [
+          1,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ]
+    },
+    "tag_tier_x_desc_y": {
+      "accepted": [
+        "visible"
+      ],
+      "candidate": [
+        [
+          1,
+          "z0"
+        ],
+        [
+          1,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ],
+      "reference": [
+        [
+          1,
+          "z0"
+        ],
+        [
+          1,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ]
+    },
+    "tag_y": {
+      "accepted": [
+        "counts",
+        "visible"
+      ],
+      "candidate": [
+        [
+          1,
+          "z"
+        ],
+        [
+          1,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ],
+      "reference": [
+        [
+          1,
+          "z"
+        ],
+        [
+          1,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ]
+    },
+    "tag_y_x": {
+      "accepted": [
+        "visible"
+      ],
+      "candidate": [
+        [
+          1,
+          "z"
+        ],
+        [
+          1,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ],
+      "reference": [
+        [
+          1,
+          "z"
+        ],
+        [
+          1,
+          "z0"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z"
+        ],
+        [
+          2,
+          "z0"
+        ],
+        [
+          2,
+          "\u03b2"
+        ]
+      ]
+    }
+  },
+  "limits": {
+    "empty_cut": {
+      "candidate": [
+        1,
+        2,
+        1
+      ],
+      "reference": [
+        1,
+        2,
+        1
+      ]
+    },
+    "five_fields": {
+      "candidate": [
+        1,
+        2,
+        1,
+        1
+      ],
+      "reference": [
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "maximal_cut": {
+      "candidate": [
+        1,
+        1,
+        2
+      ],
+      "reference": [
+        1,
+        2,
+        1
+      ]
+    },
+    "reverse_orientation": {
+      "candidate": [
+        1,
+        2,
+        1
+      ],
+      "reference": [
+        1,
+        2,
+        1
+      ]
+    },
+    "usual_orientation": {
+      "candidate": [
+        1,
+        1,
+        1
+      ],
+      "reference": [
+        1,
+        2,
+        1
+      ]
+    }
+  },
+  "observed": {
+    "additional_observed": 2717,
+    "additional_visible": 7766,
+    "cases": 25837,
+    "complete_outer_code": 9786,
+    "identical_masks": 1321,
+    "rejected": 5568,
+    "with_inactive_positions": 11220
+  },
+  "orientations": {
+    "admitted_instances": 18217,
+    "admitted_routes": 39804,
+    "instances": 21465,
+    "legal_routes": 78216
+  },
+  "universal_panels": {
+    "2x2_through_4": {
+      "additional_visible": 1678,
+      "complete_outer_code": 1434,
+      "key_projection_instances": 10330,
+      "refuted_by_complete_product": 7218,
+      "relation_trials": 72310,
+      "sparse_agreements_outside_guard": 2364
+    },
+    "2x3_through_3": {
+      "additional_visible": 550,
+      "complete_outer_code": 2555,
+      "key_projection_instances": 5355,
+      "refuted_by_complete_product": 2250,
+      "relation_trials": 133875,
+      "sparse_agreements_outside_guard": 4092
+    },
+    "3x2_through_3": {
+      "additional_visible": 546,
+      "complete_outer_code": 219,
+      "key_projection_instances": 5355,
+      "refuted_by_complete_product": 4590,
+      "relation_trials": 133875,
+      "sparse_agreements_outside_guard": 2508
+    },
+    "3x3_through_2": {
+      "additional_visible": 48,
+      "complete_outer_code": 154,
+      "key_projection_instances": 520,
+      "refuted_by_complete_product": 318,
+      "relation_trials": 137800,
+      "sparse_agreements_outside_guard": 2916
+    }
+  },
+  "universal_total": {
+    "additional_visible": 2822,
+    "complete_outer_code": 4362,
+    "key_projection_instances": 21560,
+    "refuted_by_complete_product": 14376,
+    "relation_trials": 477860,
+    "sparse_agreements_outside_guard": 11880
+  }
+}

@@ -1,0 +1,22 @@
+{
+ "study": "visible",
+ "question": "Can a check of projected values admit a varying hidden outer key without changing the ordered result or losing to the simpler packed path?",
+ "source": "One build of commit 91c502c8e2642c21c49e9d14afc89ba291ed8dae plus visible.patch.gz. Keep this experiment separate from the original counting study.",
+ "arms": {
+  "V": "visible",
+  "F": "1",
+  "M": "mask",
+  "U": "counts"
+ },
+ "controls": "All arms set TL_ORDERED_PROJECT=1 and TL_BRIDGE=bits-few. One caller, one requested Rayon thread, 128 MiB cache, fresh immutable store copy per process, statistics readiness, first and repeat pass in the same order. No OS cache flush or concurrency inference.",
+ "primary": "V/U in the large synthetic blocked category. This adds a hidden sort key after the target. Include all eight synthetic forms in this stratum and all eight paired blocks per API and sweep. Take the geometric mean of block-total ratios. Less than one favors V. No pooling or default decision.",
+ "interaction": "For each case compute the geometric mean of (V/U blocked)/(V/U grouped) within each API and sweep. Matched forms must return byte-identical bodies. The blocked key can change sort work as well as route. Grouped and resolved are secondary controls. Separate repeated dependency controls.",
+ "secondary": "All six contrasts, small scale, controls for equal masks, blocked ordering and resolved ordering, every case loss, launch-position and opposite-order sensitivity. Report Cargo cases separately at each scale. Repetitions of the same Cargo text are correlated. Report raw p50/p95/p99, n and max, service throughput and whole-child peak RSS. The nearest-rank p99 of a short block is the maximum.",
+ "diagnostic": "Require a verified full disk graph export and exact grade of the Jena replay per scale. Require every body to match its independent byte commitment, every native row count and every transport check. Match the complete marker sequence to the independent per-request expressions, including intended guard fallbacks. No timed request may emit a marker. A traced diagnostic does not prove individual untraced activation.",
+ "schedule": "Two scales small and large, two APIs ids and http. Each diagnostic takes all four arms, two passes. Then 8 timed blocks per scale and API. Adjacent blocks reverse Williams rows W F U M, F M W U, M U F W, U W M F. HTTP reverses IDs. Rotate deterministic synthetic order by a quarter each pair. Rotate the separate trailing Cargo subset. Hold query order and leading API fixed within a matched block pair. Balance API lead and scale lead over all eight blocks.",
+ "clocks": "Rust query_ids through complete row traversal, then file export and separately timed destruction. Loopback HTTP from before opening a fresh connection for a pre-encoded POST through the last byte read. Response checks are outside query clocks. Worker interval spans child launch, statistics, requests, export and exit. Peak RSS covers both passes together. Worker wall excludes native receipt processing. HTTP includes client work between requests.",
+ "failure": "No substitutions, retries or censoring. Preserve incomplete workers, logs, declined routes and rejected bytes. Any failed phase disqualifies a speed conclusion. Deadline, source/host drift or disk below 1.5 billion bytes stops new dispatch. HTTP 20 s socket timeout. Per-worker ceiling 90 s under the operator's absolute end.",
+ "comparison": "Require separate V/F reporting on all synthetic and Cargo and separately on the primary subset, including the four API by sweep cells even on losses. The practical test is whether V beats the simpler packed alternative, regardless of a large fallback effect relative to U. No default on these data.",
+ "derivation": "For each blocked query the entire inner key is y. Name fixes the projected suffix. Thus V has the sorted support and multiplicities of grouped U. Check that prediction in the physical model, independently of Rust. U declines blocked. Require every emission marker, body and trace count.",
+ "prior": "W/F/M/U experiment campaign A and its archival status predate this design. This targets queries already seen, including costly blocked cases. No independent workload claim."
+}

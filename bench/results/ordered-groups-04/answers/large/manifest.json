@@ -1,0 +1,19 @@
+{
+  "body_bytes": 35017563,
+  "cargo_lock_sha256": "a458d6b3515f7a5609b2824b2881637392b36939f8796003b29a35b3e7d83c5c",
+  "cases": 27,
+  "categories": {
+    "blocked": 9,
+    "equal": 4,
+    "mixed": 5,
+    "resolved": 9
+  },
+  "diagnostics_sha256": "c6a2f378c8f78a540aaafc1a65c2cd58fb0e4e286538ddff43a7c082c980dcbd",
+  "expected_sha256": "55c3f1bb7ebe7a806e092997de16c005b0eb7c77404e384aa3578eb861ec4e75",
+  "graph_bytes": 732028,
+  "graph_sha256": "dcb562f090bd1724ab718a750d1e0589ce0e99359ad8ab7b1a968bbdd35bd3eb",
+  "requests_sha256": "87b6fdf27b9853f3b82189ab5c6969081f95655a5a3db2c4d3401a274f02813e",
+  "rows": 250836,
+  "scale": "large",
+  "triples": 14184
+}

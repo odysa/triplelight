@@ -1,0 +1,19 @@
+{
+ "study": "count",
+ "question": "Does counting matches within tied outer keys avoid expensive refusals without slowing accepted masks?",
+ "source": "One build of commit 76f65594c748b46f2fdf55487949f77fc8361a87 plus counts.patch.gz. All arms use the same patched release for HTTP and for embedded_bench in passes file mode. Archive inputs, executable digests, independent answers, graph and store commitments before dispatch.",
+ "arms": {
+  "W": null,
+  "F": "1",
+  "M": "mask",
+  "U": "counts"
+ },
+ "controls": "All arms set TL_ORDERED_PROJECT=1 and TL_BRIDGE=bits-few. One caller, one requested Rayon thread, 128 MiB cache, fresh immutable store copy per process, statistics readiness, first and repeat pass in the same order. No OS cache flush or concurrency inference.",
+ "primary": "U/M on the large synthetic grouped mixed-mask category. Report all four API by pass cells. Candidate/control below one favors the candidate. Use the geometric mean of the eight paired block total ratios within each cell. No inference from independent requests, pooled APIs or scales, no default decision.",
+ "interaction": "Within each profile and mask, grouped and blocked orderings must share the identical ordered body commitment. Report the paired block geometric mean of (U/M grouped)/(U/M blocked). This controls for response length and contents, while a hidden ordering key changes admissibility and can also change other work. Compare the resolved ordering separately as a same-bag control. No causal isolation of a single operation is implied.",
+ "secondary": "All six contrasts, small scale, controls for equal masks, blocked ordering and resolved ordering, every case loss, launch-position and opposite-order sensitivity. Report Cargo cases separately at each scale. Repetitions of the same Cargo text are correlated. Report raw p50/p95/p99, n and max, service throughput and whole-child peak RSS. The nearest-rank p99 of a short block is the maximum.",
+ "diagnostic": "Require a verified full disk graph export and exact grade of the Jena replay per scale. Require every body to match its independent byte commitment, every native row count and every transport check. Match the complete marker sequence to the independent per-request expressions, including intended guard fallbacks. No timed request may emit a marker. A traced diagnostic does not prove individual untraced activation.",
+ "schedule": "Two scales small and large, two APIs ids and http. Each diagnostic takes all four arms, two passes. Then 8 timed blocks per scale and API. Adjacent blocks reverse Williams rows W F U M, F M W U, M U F W, U W M F. HTTP reverses IDs. Rotate deterministic synthetic order by a quarter each pair. Rotate the separate trailing Cargo subset. Hold query order and leading API fixed within a matched block pair. Balance API lead and scale lead over all eight blocks.",
+ "clocks": "Rust query_ids through complete row traversal, then file export and separately timed destruction. Loopback HTTP from before opening a fresh connection for a pre-encoded POST through the last byte read. Response checks are outside query clocks. Worker interval spans child launch, statistics, requests, export and exit. Peak RSS covers both passes together. Worker wall excludes native receipt processing. HTTP includes client work between requests.",
+ "failure": "No substitutions, retries or censoring. Preserve incomplete workers, logs, declined routes and rejected bytes. Any failed phase disqualifies a speed conclusion. Deadline, source/host drift or disk below 1.5 billion bytes stops new dispatch. HTTP 20 s socket timeout. Per-worker ceiling 90 s under the operator's absolute end."
+}
