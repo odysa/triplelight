@@ -392,6 +392,11 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           bash verify.sh
+      - name: Recheck directional counts, build costs and lookup losses on mapped Wikidata
+        working-directory: bench/results/pivot-counts-01
+        run: |
+          sha256sum -c SHA256SUMS
+          bash verify.sh
       - name: Check WDBench return paths, independent answers and source history
         working-directory: bench/results/path-union-wd-01
         run: |
