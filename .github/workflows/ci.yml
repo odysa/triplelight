@@ -394,7 +394,7 @@ jobs:
         working-directory: bench/results/path-union-sparse-01
         run: |
           sha256sum -c SHA256SUMS
-          bash verify.sh
+          bash verify.sh python3
       - name: Replay the compact reader controls, answers, clocks and validation trade-offs
         working-directory: bench/results/slim-reader-modes-01
         run: |
