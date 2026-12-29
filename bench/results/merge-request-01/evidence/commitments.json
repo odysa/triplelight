@@ -1,0 +1,19 @@
+{
+  "candidate_patch": "8f9496f726636ec5cb0f65f6fa16eb39e69068c1b7000c51c66a3df67191d901",
+  "early_kit": "10e3ecb4043807b25c61eab4a61f4774453c6be192b7ebffb53cbac01489e7d4",
+  "elapsed_ns": 227002645042,
+  "index": "ad50778907e37b848b448ff02abcf9fded528d4504bf4cfb8feae12084556a7a",
+  "original_begin": "f260315dd0ca4b581bc985232f26fd87ace6ebd05c0d63609896031140c5e5c0",
+  "original_builds": {
+    "candidate": "be5a56c38bc0bb6acbfabb5bfa2f1596d6ce773ba45a1122582382a32b8b0b1b",
+    "stock": "644651d96727f45cc33f8fddab2621996075fa2884708719a662df59eaf7bdae"
+  },
+  "original_calls": "70d7593af213eb5dbfbd57bceb6a35f40978161117795947907286dceb04feea",
+  "original_close": "fee068055c09e3d62875a4455d4b4e54ae1b314ec7d10abc8b0fb39f673f8366",
+  "original_kit": "90cc57d0692d0c8e0e52656c99da7a0cd9189d382173e4cdce13876c686721cf",
+  "original_pairs": "80fdad92396ec6d50a07193c799e6fc1984dc5dc6053f027f2bad84ac8c94ac8",
+  "original_plan": "517ce2d2c4c1069c531d275c93fc23c2f21fe4d01cda3f9d3f0234fd27063a89",
+  "original_report": "5a3c3e2317ba5a4b929a8726dbf881aa870090b2e1ac47da5bf40cde6af7c7f3",
+  "public_kit": "2e758b8d30d5a4594bfc1f77ae7a1fc13e547a6abae73166d4416ddccd29b20d",
+  "schedule": "bd52a9ead2a095bd8d3dae7ac1f30524c4805d92db83d44bad654c945d7fe648"
+}

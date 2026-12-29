@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 724" width="1120" height="724" role="img" aria-labelledby="title details">
+<title id="title">ID time ratios when changing the earlier or current policy</title>
+<desc id="details">Fence versus off. With a 256 MiB cache target, changing the earlier policy gives a ratio of 0.9671 for types4, 1.3453 for the next feature7 and 0.9880 for the sum. Changing the current policy gives 0.9963 for that feature7. Dots show all sixteen blocks.</desc>
+<rect width="1120" height="724" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#172b3e">
+<text x="28.00" y="38" text-anchor="start" font-size="26" font-weight="700" fill="#172b3e">ID time when the earlier or current policy changes</text>
+<text x="28.00" y="67" text-anchor="start" font-size="16" font-weight="400" fill="#46596a">Fence / off   ·   256 MiB cache target   ·   logarithmic scale</text>
+<circle cx="771" cy="61" r="4" fill="#8099ad"/>
+<text x="783.00" y="67" text-anchor="start" font-size="16" font-weight="400" fill="#172b3e">16 blocks</text>
+<path d="M 910.00 53 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="925.00" y="67" text-anchor="start" font-size="16" font-weight="400" fill="#172b3e">Geometric mean</text>
+<text x="28.00" y="107" text-anchor="start" font-size="18" font-weight="700" fill="#172b3e">A · Earlier policy</text>
+<text x="28.00" y="451" text-anchor="start" font-size="18" font-weight="700" fill="#172b3e">B · Current policy</text>
+<text x="991.00" y="107" text-anchor="end" font-size="16" font-weight="700" fill="#172b3e">Ratio</text>
+<text x="1090.00" y="107" text-anchor="end" font-size="16" font-weight="700" fill="#172b3e">Above 1</text>
+<path d="M 28 118 H 1092" stroke="#ccd6df"/>
+<path d="M 28 422 H 1092" stroke="#ccd6df"/>
+<path d="M 28 464 H 1092" stroke="#ccd6df"/>
+<path d="M 28 644 H 1092" stroke="#ccd6df"/>
+<path d="M 28 679 H 1092" stroke="#ccd6df"/>
+<path d="M 306.00 118 V 422 M 306.00 464 V 644" stroke="#dee4ea"/>
+<text x="306.00" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">0.7</text>
+<text x="306.00" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">0.7</text>
+<path d="M 380.31 118 V 422 M 380.31 464 V 644" stroke="#dee4ea"/>
+<text x="380.31" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">0.8</text>
+<text x="380.31" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">0.8</text>
+<path d="M 445.86 118 V 422 M 445.86 464 V 644" stroke="#dee4ea"/>
+<text x="445.86" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">0.9</text>
+<text x="445.86" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">0.9</text>
+<path d="M 504.50 118 V 422 M 504.50 464 V 644" stroke="#48627a"/>
+<text x="504.50" y="107" text-anchor="middle" font-size="15" font-weight="700" fill="#415769">1</text>
+<text x="504.50" y="668" text-anchor="middle" font-size="15" font-weight="700" fill="#415769">1</text>
+<path d="M 605.97 118 V 422 M 605.97 464 V 644" stroke="#dee4ea"/>
+<text x="605.97" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.2</text>
+<text x="605.97" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.2</text>
+<path d="M 691.76 118 V 422 M 691.76 464 V 644" stroke="#dee4ea"/>
+<text x="691.76" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.4</text>
+<text x="691.76" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.4</text>
+<path d="M 766.07 118 V 422 M 766.07 464 V 644" stroke="#dee4ea"/>
+<text x="766.07" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.6</text>
+<text x="766.07" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.6</text>
+<path d="M 831.62 118 V 422 M 831.62 464 V 644" stroke="#dee4ea"/>
+<text x="831.62" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.8</text>
+<text x="831.62" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">1.8</text>
+<path d="M 890.26 118 V 422 M 890.26 464 V 644" stroke="#dee4ea"/>
+<text x="890.26" y="107" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">2</text>
+<text x="890.26" y="668" text-anchor="middle" font-size="15" font-weight="400" fill="#415769">2</text>
+<text x="28.00" y="149" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">types4</text>
+<circle cx="481.37" cy="132.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 0.95930</title></circle>
+<circle cx="487.94" cy="143.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 0.97068</title></circle>
+<circle cx="487.80" cy="153.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 0.97043</title></circle>
+<circle cx="494.52" cy="140.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 0.98223</title></circle>
+<circle cx="488.76" cy="150.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 0.97212</title></circle>
+<circle cx="437.15" cy="137.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.88601</title></circle>
+<circle cx="492.08" cy="147.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 0.97794</title></circle>
+<circle cx="499.25" cy="134.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 0.99061</title></circle>
+<circle cx="490.76" cy="144.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 0.97561</title></circle>
+<circle cx="483.02" cy="155.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 0.96214</title></circle>
+<circle cx="486.31" cy="141.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 0.96785</title></circle>
+<circle cx="486.68" cy="152.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 0.96849</title></circle>
+<circle cx="489.82" cy="138.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 0.97397</title></circle>
+<circle cx="491.83" cy="149.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.97750</title></circle>
+<circle cx="486.17" cy="135.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 0.96760</title></circle>
+<circle cx="490.83" cy="146.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 0.97573</title></circle>
+<path d="M 485.89 136 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="149" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">0.9671</text>
+<text x="1090.00" y="149" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">0 / 16</text>
+<text x="28.00" y="191" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Next feature7</text>
+<circle cx="578.74" cy="174.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 1.14270</title></circle>
+<circle cx="585.95" cy="185.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.15760</title></circle>
+<circle cx="640.79" cy="195.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 1.27747</title></circle>
+<circle cx="642.88" cy="182.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 1.28229</title></circle>
+<circle cx="731.64" cy="192.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.50401</title></circle>
+<circle cx="890.12" cy="179.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 1.99950</title></circle>
+<circle cx="743.61" cy="189.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 1.53670</title></circle>
+<circle cx="689.51" cy="176.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.39435</title></circle>
+<circle cx="682.88" cy="186.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 1.37785</title></circle>
+<circle cx="669.41" cy="197.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.34490</title></circle>
+<circle cx="644.42" cy="183.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.28584</title></circle>
+<circle cx="694.41" cy="194.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 1.40669</title></circle>
+<circle cx="666.33" cy="180.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 1.33747</title></circle>
+<circle cx="603.73" cy="191.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 1.19517</title></circle>
+<circle cx="585.92" cy="177.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.15755</title></circle>
+<circle cx="663.01" cy="188.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.32952</title></circle>
+<path d="M 669.58 178 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="191" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">1.3453</text>
+<text x="1090.00" y="191" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">16 / 16</text>
+<text x="28.00" y="233" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Sum of the two</text>
+<circle cx="487.77" cy="216.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 0.97038</title></circle>
+<circle cx="493.81" cy="227.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 0.98097</title></circle>
+<circle cx="496.97" cy="237.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 0.98656</title></circle>
+<circle cx="503.77" cy="224.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 0.99869</title></circle>
+<circle cx="504.68" cy="234.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.00032</title></circle>
+<circle cx="472.65" cy="221.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.94438</title></circle>
+<circle cx="508.59" cy="231.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 1.00737</title></circle>
+<circle cx="510.58" cy="218.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.01099</title></circle>
+<circle cx="502.96" cy="228.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 0.99724</title></circle>
+<circle cx="495.10" cy="239.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 0.98325</title></circle>
+<circle cx="496.29" cy="225.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 0.98535</title></circle>
+<circle cx="499.72" cy="236.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 0.99145</title></circle>
+<circle cx="500.40" cy="222.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 0.99266</title></circle>
+<circle cx="498.42" cy="233.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.98914</title></circle>
+<circle cx="492.14" cy="219.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 0.97804</title></circle>
+<circle cx="500.73" cy="230.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 0.99324</title></circle>
+<path d="M 497.79 220 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="233" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">0.9880</text>
+<text x="1090.00" y="233" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">3 / 16</text>
+<text x="28.00" y="275" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Repeated feature7</text>
+<circle cx="502.22" cy="258.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 0.99590</title></circle>
+<circle cx="509.07" cy="269.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.00824</title></circle>
+<circle cx="531.17" cy="279.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 1.04909</title></circle>
+<circle cx="519.87" cy="266.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 1.02799</title></circle>
+<circle cx="513.02" cy="276.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.01542</title></circle>
+<circle cx="573.79" cy="263.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 1.13258</title></circle>
+<circle cx="481.15" cy="273.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 0.95890</title></circle>
+<circle cx="521.89" cy="260.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.03174</title></circle>
+<circle cx="520.11" cy="270.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 1.02845</title></circle>
+<circle cx="518.71" cy="281.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.02587</title></circle>
+<circle cx="520.12" cy="267.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.02847</title></circle>
+<circle cx="463.63" cy="278.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 0.92919</title></circle>
+<circle cx="529.67" cy="264.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 1.04627</title></circle>
+<circle cx="519.77" cy="275.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 1.02783</title></circle>
+<circle cx="524.49" cy="261.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.03656</title></circle>
+<circle cx="484.40" cy="272.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 0.96452</title></circle>
+<path d="M 514.57 262 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="275" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">1.0183</text>
+<text x="1090.00" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">12 / 16</text>
+<text x="28.00" y="317" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Next feature7, prewarmed</text>
+<circle cx="731.45" cy="300.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 1.50349</title></circle>
+<circle cx="704.97" cy="311.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.43364</title></circle>
+<circle cx="693.97" cy="321.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 1.40558</title></circle>
+<circle cx="691.20" cy="308.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 1.39861</title></circle>
+<circle cx="640.76" cy="318.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.27742</title></circle>
+<circle cx="721.03" cy="305.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 1.47560</title></circle>
+<circle cx="660.73" cy="315.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 1.32408</title></circle>
+<circle cx="642.22" cy="302.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.28076</title></circle>
+<circle cx="692.52" cy="312.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 1.40191</title></circle>
+<circle cx="714.22" cy="323.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.45765</title></circle>
+<circle cx="743.18" cy="309.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.53551</title></circle>
+<circle cx="713.96" cy="320.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 1.45698</title></circle>
+<circle cx="676.91" cy="306.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 1.36315</title></circle>
+<circle cx="657.83" cy="317.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 1.31721</title></circle>
+<circle cx="634.89" cy="303.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.26400</title></circle>
+<circle cx="685.12" cy="314.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.38341</title></circle>
+<path d="M 687.81 304 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="317" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">1.3901</text>
+<text x="1090.00" y="317" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">16 / 16</text>
+<text x="28.00" y="359" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">After types3, no merge</text>
+<circle cx="498.28" cy="342.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 0.98889</title></circle>
+<circle cx="397.58" cy="353.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 0.82520</title></circle>
+<circle cx="458.89" cy="363.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 0.92131</title></circle>
+<circle cx="429.24" cy="350.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 0.87352</title></circle>
+<circle cx="538.00" cy="360.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.06203</title></circle>
+<circle cx="466.80" cy="347.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.93451</title></circle>
+<circle cx="523.71" cy="357.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 1.03512</title></circle>
+<circle cx="521.13" cy="344.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.03033</title></circle>
+<circle cx="484.84" cy="354.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 0.96529</title></circle>
+<circle cx="497.77" cy="365.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 0.98798</title></circle>
+<circle cx="519.59" cy="351.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.02748</title></circle>
+<circle cx="515.05" cy="362.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 1.01914</title></circle>
+<circle cx="514.71" cy="348.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 1.01851</title></circle>
+<circle cx="524.66" cy="359.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 1.03688</title></circle>
+<circle cx="526.49" cy="345.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.04030</title></circle>
+<circle cx="521.20" cy="356.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.03046</title></circle>
+<path d="M 496.12 346 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="359" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">0.9851</text>
+<text x="1090.00" y="359" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">9 / 16</text>
+<text x="28.00" y="401" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Fresh open, sham label</text>
+<circle cx="509.32" cy="384.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 1.00870</title></circle>
+<circle cx="483.71" cy="395.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 0.96334</title></circle>
+<circle cx="498.41" cy="405.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 0.98911</title></circle>
+<circle cx="485.23" cy="392.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 0.96597</title></circle>
+<circle cx="507.80" cy="402.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.00595</title></circle>
+<circle cx="488.04" cy="389.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.97086</title></circle>
+<circle cx="482.78" cy="399.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 0.96173</title></circle>
+<circle cx="493.57" cy="386.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 0.98055</title></circle>
+<circle cx="511.24" cy="396.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 1.01218</title></circle>
+<circle cx="603.30" cy="407.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.19426</title></circle>
+<circle cx="507.96" cy="393.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.00623</title></circle>
+<circle cx="512.46" cy="404.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 1.01440</title></circle>
+<circle cx="502.34" cy="390.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 0.99612</title></circle>
+<circle cx="501.69" cy="401.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.99495</title></circle>
+<circle cx="522.87" cy="387.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.03356</title></circle>
+<circle cx="510.57" cy="398.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.01097</title></circle>
+<path d="M 507.58 388 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="401" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">1.0056</text>
+<text x="1090.00" y="401" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">8 / 16</text>
+<text x="28.00" y="497" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Next feature7</text>
+<circle cx="502.75" cy="480.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 0.99686</title></circle>
+<circle cx="561.78" cy="491.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.10841</title></circle>
+<circle cx="544.17" cy="501.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 1.07389</title></circle>
+<circle cx="540.71" cy="488.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 1.06723</title></circle>
+<circle cx="474.11" cy="498.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 0.94686</title></circle>
+<circle cx="319.22" cy="485.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.71683</title></circle>
+<circle cx="543.30" cy="495.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 1.07221</title></circle>
+<circle cx="515.41" cy="482.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.01980</title></circle>
+<circle cx="480.29" cy="492.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 0.95743</title></circle>
+<circle cx="545.48" cy="503.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.07641</title></circle>
+<circle cx="542.41" cy="489.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.07048</title></circle>
+<circle cx="487.07" cy="500.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 0.96916</title></circle>
+<circle cx="502.15" cy="486.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 0.99578</title></circle>
+<circle cx="466.54" cy="497.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.93406</title></circle>
+<circle cx="491.71" cy="483.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 0.97727</title></circle>
+<circle cx="521.73" cy="494.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.03144</title></circle>
+<path d="M 502.43 484 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="497" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">0.9963</text>
+<text x="1090.00" y="497" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">8 / 16</text>
+<text x="28.00" y="539" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Next feature7, prewarmed</text>
+<circle cx="583.98" cy="522.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 1.15351</title></circle>
+<circle cx="523.46" cy="533.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.03465</title></circle>
+<circle cx="515.95" cy="543.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 1.02079</title></circle>
+<circle cx="497.09" cy="530.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 0.98677</title></circle>
+<circle cx="529.05" cy="540.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.04510</title></circle>
+<circle cx="474.68" cy="527.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.94783</title></circle>
+<circle cx="485.35" cy="537.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 0.96617</title></circle>
+<circle cx="516.32" cy="524.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.02146</title></circle>
+<circle cx="488.50" cy="534.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 0.97166</title></circle>
+<circle cx="542.04" cy="545.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.06979</title></circle>
+<circle cx="531.56" cy="531.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.04982</title></circle>
+<circle cx="501.55" cy="542.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 0.99471</title></circle>
+<circle cx="530.57" cy="528.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 1.04796</title></circle>
+<circle cx="479.24" cy="539.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.95562</title></circle>
+<circle cx="517.34" cy="525.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.02334</title></circle>
+<circle cx="471.98" cy="536.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 0.94325</title></circle>
+<path d="M 511.79 526 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="539" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">1.0132</text>
+<text x="1090.00" y="539" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">9 / 16</text>
+<text x="28.00" y="581" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">After types3, no merge</text>
+<circle cx="688.90" cy="564.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 1.39282</title></circle>
+<circle cx="536.93" cy="575.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.06000</title></circle>
+<circle cx="447.31" cy="585.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 0.90234</title></circle>
+<circle cx="445.99" cy="572.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 0.90020</title></circle>
+<circle cx="456.47" cy="582.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 0.91732</title></circle>
+<circle cx="572.59" cy="569.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 1.13014</title></circle>
+<circle cx="432.40" cy="579.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 0.87849</title></circle>
+<circle cx="509.73" cy="566.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 1.00943</title></circle>
+<circle cx="495.24" cy="576.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 0.98349</title></circle>
+<circle cx="505.39" cy="587.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.00160</title></circle>
+<circle cx="432.88" cy="573.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 0.87925</title></circle>
+<circle cx="472.99" cy="584.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 0.94495</title></circle>
+<circle cx="518.36" cy="570.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 1.02521</title></circle>
+<circle cx="492.41" cy="581.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.97850</title></circle>
+<circle cx="491.33" cy="567.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 0.97661</title></circle>
+<circle cx="520.82" cy="578.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.02976</title></circle>
+<path d="M 501.23 568 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="581" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">0.9941</text>
+<text x="1090.00" y="581" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">7 / 16</text>
+<text x="28.00" y="623" text-anchor="start" font-size="17" font-weight="400" fill="#172b3e">Fresh open</text>
+<circle cx="508.17" cy="606.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 0, ratio 1.00661</title></circle>
+<circle cx="510.81" cy="617.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 1, ratio 1.01141</title></circle>
+<circle cx="529.50" cy="627.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 2, ratio 1.04594</title></circle>
+<circle cx="513.85" cy="614.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 3, ratio 1.01695</title></circle>
+<circle cx="505.82" cy="624.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 4, ratio 1.00237</title></circle>
+<circle cx="503.79" cy="611.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 5, ratio 0.99872</title></circle>
+<circle cx="539.90" cy="621.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 6, ratio 1.06567</title></circle>
+<circle cx="502.68" cy="608.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 7, ratio 0.99673</title></circle>
+<circle cx="510.89" cy="618.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 8, ratio 1.01155</title></circle>
+<circle cx="547.23" cy="629.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 9, ratio 1.07980</title></circle>
+<circle cx="511.43" cy="615.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 10, ratio 1.01253</title></circle>
+<circle cx="527.19" cy="626.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 11, ratio 1.04162</title></circle>
+<circle cx="481.83" cy="612.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 12, ratio 0.96009</title></circle>
+<circle cx="493.66" cy="623.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 13, ratio 0.98071</title></circle>
+<circle cx="539.74" cy="609.75" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 14, ratio 1.06536</title></circle>
+<circle cx="518.38" cy="620.25" r="3.3" fill="#7893a8" fill-opacity="0.75"><title>Block 15, ratio 1.02525</title></circle>
+<path d="M 515.30 610 l 8 8 -8 8 -8 -8 z" stroke="white" stroke-width="1.6" fill="#173d61"/>
+<text x="991.00" y="623" text-anchor="end" font-size="17" font-weight="700" fill="#172b3e">1.0196</text>
+<text x="1090.00" y="623" text-anchor="end" font-size="16" font-weight="400" fill="#172b3e">12 / 16</text>
+<text x="28.00" y="707" text-anchor="start" font-size="16" font-weight="400" fill="#46596a">Below 1 means less time. Above 1 means more time. Each block has equal weight.</text>
+</g>
+</svg>

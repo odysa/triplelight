@@ -1,0 +1,4 @@
+0972f4e694f7d30926985b69743c81d10f4d7c43a1e2388493d04fa2e638bbf8  bench/vldb/workload.py
+04c43de3afca11681659384df7415d0017a165d33be17c13b65e3decbf8ef497  bench/vldb/wdbench/worker.py
+cd84538a349599d778ea5fdc6216c35ab383c2845707d127d3771b11db36ce29  bench/vldb/wdbench/framed.py
+f993f1165b89d51ff52de92b25f66f8c45ca784c1cab04b87e341d5d2337bfb3  bench/results/merge-placement-01/acquire/ASSIGNMENT.md

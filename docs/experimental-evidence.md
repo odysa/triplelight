@@ -539,6 +539,31 @@ sidecar and do not change the production planner.
 
 ## Skipping PSO blocks during merge joins
 
+### What did the skipped read cost the next query?
+
+- [Three merge queries](../bench/results/merge-request-01/README.md)
+  test Rust IDs, owned Rust terms and HTTP on 101,277,080 generated
+  triples. With clustered keys the filter skipped 2,352 of 3,443
+  candidate block visits. Request times fell by 1.96–2.75%. The
+  dispersed query declined the filter and took 7.13–15.46% longer.
+  A separate generator checked all 1,008 answers.
+- [A split by request order](../bench/results/merge-predecessor-01/README.md)
+  shows that all 30 paired calls to the dispersed query lost immediately
+  after the clustered query. This exploratory analysis reuses the same
+  observations. The policy applied to the whole process.
+- [Changing the two policies separately](../bench/results/merge-crossover-01/README.md)
+  isolates the effect of the previous request on a fresh Rust ID worker.
+  At 256 MiB the earlier filter saved 3.29% on that request. The next
+  query took 34.53% longer. The two times together fell by 1.20%.
+  These are geometric means over 16 matched blocks.
+- [A prediction at three cache capacities](../bench/results/merge-forecast-01/README.md)
+  reproduced 1,152 raw counter values. At 128 MiB the target missed
+  855 fewer times after the filtered request. At 256 and 384 MiB it
+  missed 2,353 and 2,352 more times. The forecast was fixed locally
+  before those diagnostics and covers neither bytes nor elapsed time.
+
+### What does the filter do?
+
 With `TL_MERGE_SIP=fence`, an eligible merge join uses sorted subject IDs
 to skip compressed predicate–subject–object blocks. It tests the existing
 directory before reading payloads. The exact join still checks the decoded

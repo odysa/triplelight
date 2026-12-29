@@ -1,0 +1,166 @@
+{
+  "feature7": {
+    "merge_eligible": true,
+    "morsels": [
+      {
+        "D": true,
+        "E": false,
+        "F": true,
+        "accepted": false,
+        "considered": 641,
+        "first": 210160,
+        "hits": 31,
+        "last": 210800,
+        "rows": 8192,
+        "selected": 641
+      },
+      {
+        "D": true,
+        "E": false,
+        "F": true,
+        "accepted": false,
+        "considered": 641,
+        "first": 210800,
+        "hits": 30,
+        "last": 211440,
+        "rows": 8192,
+        "selected": 641
+      },
+      {
+        "D": true,
+        "E": false,
+        "F": true,
+        "accepted": false,
+        "considered": 641,
+        "first": 211440,
+        "hits": 32,
+        "last": 212080,
+        "rows": 8192,
+        "selected": 641
+      },
+      {
+        "D": true,
+        "E": false,
+        "F": true,
+        "accepted": false,
+        "considered": 641,
+        "first": 212080,
+        "hits": 36,
+        "last": 212720,
+        "rows": 8192,
+        "selected": 641
+      },
+      {
+        "D": true,
+        "E": true,
+        "F": true,
+        "accepted": false,
+        "considered": 641,
+        "first": 212720,
+        "hits": 31,
+        "last": 213360,
+        "rows": 8192,
+        "selected": 641
+      },
+      {
+        "D": true,
+        "E": true,
+        "F": true,
+        "accepted": false,
+        "considered": 238,
+        "first": 213360,
+        "hits": 15,
+        "last": 213597,
+        "rows": 3040,
+        "selected": 238
+      }
+    ],
+    "producer_rows": 880000,
+    "products": 44000
+  },
+  "types3": {
+    "merge_eligible": false,
+    "morsels": [],
+    "producer_rows": 880000,
+    "products": 33000
+  },
+  "types4": {
+    "merge_eligible": true,
+    "morsels": [
+      {
+        "D": false,
+        "E": false,
+        "F": true,
+        "accepted": true,
+        "considered": 609,
+        "first": 210160,
+        "hits": 35,
+        "last": 210768,
+        "rows": 8192,
+        "selected": 194
+      },
+      {
+        "D": false,
+        "E": false,
+        "F": true,
+        "accepted": true,
+        "considered": 695,
+        "first": 210768,
+        "hits": 31,
+        "last": 211462,
+        "rows": 8192,
+        "selected": 190
+      },
+      {
+        "D": false,
+        "E": false,
+        "F": true,
+        "accepted": true,
+        "considered": 609,
+        "first": 211462,
+        "hits": 32,
+        "last": 212070,
+        "rows": 8192,
+        "selected": 194
+      },
+      {
+        "D": false,
+        "E": false,
+        "F": true,
+        "accepted": true,
+        "considered": 609,
+        "first": 212070,
+        "hits": 35,
+        "last": 212678,
+        "rows": 8192,
+        "selected": 197
+      },
+      {
+        "D": false,
+        "E": false,
+        "F": true,
+        "accepted": true,
+        "considered": 609,
+        "first": 212678,
+        "hits": 31,
+        "last": 213286,
+        "rows": 8192,
+        "selected": 195
+      },
+      {
+        "D": false,
+        "E": false,
+        "F": true,
+        "accepted": true,
+        "considered": 312,
+        "first": 213286,
+        "hits": 12,
+        "last": 213597,
+        "rows": 3040,
+        "selected": 121
+      }
+    ],
+    "producer_rows": 880000,
+    "products": 44000
+  }
+}

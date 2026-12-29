@@ -1,0 +1,224 @@
+[
+  {
+    "batch": "focused01",
+    "check": "deslop",
+    "exit": 1,
+    "log_sha256": "e8c7bd58407291c362f6cb7561a5f1fdf057d759a31fd47d7864400a9dc4f34e"
+  },
+  {
+    "batch": "focused01",
+    "check": "lint",
+    "exit": 0,
+    "log_sha256": "7abf62a8913fc9db09af227b3d73faff7885fa2e3f6a841aac0f32b740089466"
+  },
+  {
+    "batch": "focused01",
+    "check": "workercheck",
+    "exit": 0,
+    "log_sha256": "6d3d63d263f138bdea733ef3e848e4e787fbf2a01c625ceb03eb096e25d1e817"
+  },
+  {
+    "batch": "focused02",
+    "check": "bins",
+    "exit": 0,
+    "log_sha256": "9361808fcb9e45f8c7d9293f9ce3b0f7ad3b84ed6f41b016f6f81ebe5fe7ee15"
+  },
+  {
+    "batch": "focused02",
+    "check": "deslop",
+    "exit": 0,
+    "log_sha256": "8ba310d61d47c8f785cdd45fc34ed145fd9be53f02ea0b7e8b7566babc157520"
+  },
+  {
+    "batch": "focused02",
+    "check": "lint",
+    "exit": 0,
+    "log_sha256": "f7745549e4948951310e9ab37f96710ecff46f226c2fc9fa3868ec21c1ca4063"
+  },
+  {
+    "batch": "focused02",
+    "check": "plan",
+    "exit": 0,
+    "log_sha256": "2e21826701d1d748de9cc3f565e08bd7285740c22d7c4b3891f73120ce5ac5ac"
+  },
+  {
+    "batch": "focused02",
+    "check": "runtime",
+    "exit": 0,
+    "log_sha256": "acbceb5bedf13a51dc48fada1323c8ee3ab9861275b738feee10259871b72ede"
+  },
+  {
+    "batch": "focused02",
+    "check": "workercheck",
+    "exit": 0,
+    "log_sha256": "7d77102ef537ad2702209a697ce463d972fb5ae27f52113436dd9d958a410ddc"
+  },
+  {
+    "batch": "focused02",
+    "check": "workers",
+    "exit": 0,
+    "log_sha256": "02f22fd2cd186ea427212b9d63009034aefcc87e865f69c39c1f0e2583e75319"
+  },
+  {
+    "batch": "focused03",
+    "check": "deslop",
+    "exit": 1,
+    "log_sha256": "04d1428503a84b2cc0c44af7235dbe50da66dde70a7cdb789ab24c4a83939599"
+  },
+  {
+    "batch": "focused03",
+    "check": "lint",
+    "exit": 0,
+    "log_sha256": "35d13819e85ebec3ca026929384d5f7ea8b1e59d23a6422ca9f7323ec1f8f145"
+  },
+  {
+    "batch": "focused03",
+    "check": "workercheck",
+    "exit": 0,
+    "log_sha256": "3579076d8b2816c73e436a652940cc7c4ec517528b53fb43954fd5f8003148dd"
+  },
+  {
+    "batch": "focused04",
+    "check": "deslop",
+    "exit": 1,
+    "log_sha256": "9e9bb254cc9db751fd3457aa99cd7c8a9eb66691138401ea676f3d4a239dd00d"
+  },
+  {
+    "batch": "focused04",
+    "check": "lint",
+    "exit": 0,
+    "log_sha256": "8642b0dce529c83480091833f23770ae6e37e4f9569ba86a6d4a84441a580269"
+  },
+  {
+    "batch": "focused04",
+    "check": "workercheck",
+    "exit": 0,
+    "log_sha256": "e30c44f7ef5a25078fa6486a7856167f7b0821772e95c652ee61b5a03fd77249"
+  },
+  {
+    "batch": "focused05",
+    "check": "bins",
+    "exit": 0,
+    "log_sha256": "a2498cd70814aa658d9cb08addeaf19a388bae404019bcdb62ee3f962da4d1cc"
+  },
+  {
+    "batch": "focused05",
+    "check": "deslop",
+    "exit": 0,
+    "log_sha256": "8ba310d61d47c8f785cdd45fc34ed145fd9be53f02ea0b7e8b7566babc157520"
+  },
+  {
+    "batch": "focused05",
+    "check": "lint",
+    "exit": 0,
+    "log_sha256": "c11fc463f82568b5be8368cedff1b962d431e06f1befe4e3da3a355a7ef1c1bd"
+  },
+  {
+    "batch": "focused05",
+    "check": "plan",
+    "exit": 0,
+    "log_sha256": "a97ff12ff465de3aad9e4ff24468d0d3c98c085477b24f25bee5c324daf2e7ea"
+  },
+  {
+    "batch": "focused05",
+    "check": "runtime",
+    "exit": 0,
+    "log_sha256": "add78ef05f92ce1ae4d0ff2858b6e09b2773d3483df60a6fdd0a74fa156ebd24"
+  },
+  {
+    "batch": "focused05",
+    "check": "workercheck",
+    "exit": 0,
+    "log_sha256": "a2f1ab253f23a7dbdd5e3555f9b0a037b6690c72fb6a8709b7f8669b72e0fd5c"
+  },
+  {
+    "batch": "focused05",
+    "check": "workers",
+    "exit": 0,
+    "log_sha256": "c3d1efc491aec584cee0c77bf72cb5728d56232cf7f6b1debaa2b499f9188e86"
+  },
+  {
+    "batch": "focused08",
+    "check": "lint",
+    "exit": 101,
+    "log_sha256": "70bb48a80140dd900dd0920f1154bb76d957196417549a850f8a7fd2e1465cab"
+  },
+  {
+    "batch": "focused08b",
+    "check": "bins",
+    "exit": 0,
+    "log_sha256": "b39dca65aed336af1f242c771e696b0422516c10a5ec320e198295a2c767689c"
+  },
+  {
+    "batch": "focused08b",
+    "check": "cli",
+    "exit": 0,
+    "log_sha256": "3eb1e05ddf8c20dcbaf97571fe4c475bd321e1b16039d450abf38dfc5df7c7ae"
+  },
+  {
+    "batch": "focused08b",
+    "check": "deslop",
+    "exit": 0,
+    "log_sha256": "8ba310d61d47c8f785cdd45fc34ed145fd9be53f02ea0b7e8b7566babc157520"
+  },
+  {
+    "batch": "focused08b",
+    "check": "lint",
+    "exit": 0,
+    "log_sha256": "d9e6b881bdb6453b425ae4b94b58531f9a3d787e36f128c78a20552f9a6277c6"
+  },
+  {
+    "batch": "focused08b",
+    "check": "plan",
+    "exit": 0,
+    "log_sha256": "9974c9f8ed4282e9a46dce64ba06e5bb72c6a6fc30f0a1d4e6dfd3604f1ae141"
+  },
+  {
+    "batch": "focused08b",
+    "check": "runtime",
+    "exit": 0,
+    "log_sha256": "16ab7ced6be4db5535bed436efbd5da9cbd628a50e6c8c9de3f0d3ddef28dec9"
+  },
+  {
+    "batch": "focused08b",
+    "check": "workercheck",
+    "exit": 0,
+    "log_sha256": "2be0bd9924c59b44c17bcf4515d5b21990992ac80712e060e1e4039fef826b5e"
+  },
+  {
+    "batch": "focused08b",
+    "check": "workers",
+    "exit": 0,
+    "log_sha256": "b3ec261a6b17662648a7f98db42472ec8c46765bd7a2f0bb77623bf6e071fadd"
+  },
+  {
+    "batch": "python03",
+    "check": "tests3.12",
+    "exit": 1,
+    "log_sha256": "a369d5441e9f5482de01e101d0d35f6ab71a144c6ffa50bfd7f9e55b2f72ecb6"
+  },
+  {
+    "batch": "python03b",
+    "check": "tests3.12",
+    "exit": 0,
+    "log_sha256": "cdbe2703faa0d91f81888df83eddab92b2446256f4a8035b0bc6555f1aa9865a"
+  },
+  {
+    "batch": "python03b",
+    "check": "tests3.14",
+    "exit": 0,
+    "log_sha256": "168444dac514e4af783681017c81cb8fc0c9f302a69517626f1140add77136b4"
+  },
+  {
+    "batch": "python08",
+    "check": "tests3.12",
+    "exit": 0,
+    "log_sha256": "09470ff134dde31dd6025b5622989aede3e2781811d045fb01a8c79f68373d2e"
+  },
+  {
+    "batch": "python08",
+    "check": "tests3.14",
+    "exit": 0,
+    "log_sha256": "ad9ccf5e5641f068aa4a2b06645a10386912713eaebf2585388c030eeb1d81ea"
+  }
+]

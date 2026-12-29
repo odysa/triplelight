@@ -1,0 +1,33 @@
+{
+  "files": {
+    "MANIFEST": {
+      "bytes": 170,
+      "sha": "7538e3defd359a7c9dc78e382b3536abbe1be6f6cec4062a710ae41c4824d578"
+    },
+    "dictionary.unified": {
+      "bytes": 151002516,
+      "sha": "5177b1684443d615590b8b89be594bd94fccba41ca14510b270d3d752c3ff8a1"
+    },
+    "osp": {
+      "bytes": 279297104,
+      "sha": "9b2c3df4aeece37b031414ca03651e05dafe41993b3b54ea56878ed767da5257"
+    },
+    "pos": {
+      "bytes": 282759342,
+      "sha": "6b4a15298141a3af0fde114bf97a95aed3e359a4567d752adfc6a215929b4415"
+    },
+    "pso": {
+      "bytes": 294742414,
+      "sha": "d22c2c5cfa18d99bbaa53d3d1ed313aa5af4cb170fc1fee94560368c681f11f5"
+    },
+    "spo": {
+      "bytes": 441746649,
+      "sha": "18eee52953ca407ed3710e38d7a1ed1c086214bb6405b18dbb32faccf511efdd"
+    }
+  },
+  "generator": "0972f4e694f7d30926985b69743c81d10f4d7c43a1e2388493d04fa2e638bbf8",
+  "nt_bytes": 13974446481,
+  "nt_sha256": "9f39847f0d8dd263991e47b8147121fe54b6a67e2aad1cc6f7a925b59fd23ca9",
+  "scale": 11,
+  "triples": 101277080
+}
