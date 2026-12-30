@@ -152,6 +152,14 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Verify degree-pair counts, compressed views and fixed-list witnesses
+        run: |
+          export PYTHON=python3
+          PIN=1ecac8f8ed87a9e1ee476a3b781a7d3c26a25b104588c7efb9da48a93f269b7a PYTHON="$PYTHON" bash bench/results/incidence-joint-source-01/verify.sh
+          PIN=1ecac8f8ed87a9e1ee476a3b781a7d3c26a25b104588c7efb9da48a93f269b7a PYTHON="$PYTHON" bash bench/results/incidence-joint-source-01/verify.sh --evidence "$(pwd -P)/bench/results/incidence-joint-01/data" --evidence-pin cc00c6453bda1891d027110352d141a6d3f8aa7329b39c5b3cd89bbe95819911 --acquire-pin 007eadc987bc3924fdde12c9576f27ecf2f20edcd586bb279f5206daa5942ec1 --time-pin 85e7ccef296d29b55f8383e05a2aa2471484c1d7e2158fae4ec6a99c5314a41f
+          "${PYTHON}" -IBS -Werror bench/results/incidence-joint-switches-01/tests.py --full --pin 18413524ac5c8d223e8a1725daf003c811e7076cbf12f5da84e37fddd23dddad
+          "$PYTHON" -IBS -Werror bench/results/incidence-joint-controls-source-01/release.py check
+          "$PYTHON" -IBS -Werror bench/results/incidence-joint-controls-01/publish.py verify --pin 23e1ab9e75f39f529a1d51ef3ea9f12c4d028b0c4676d021bcb549a272aad031
       - name: Price compressed adjacency windows and replay measured probes
         run: |
           export PYTHON=python3

@@ -1,0 +1,204 @@
+use super::*;
+use model::Cell;
+
+fn input(cells: &[Cell]) -> Vec<u8> {
+    let mut raw = b"TLJDM001".to_vec();
+    raw.extend(1u32.to_le_bytes());
+    raw.extend(0u32.to_le_bytes());
+    raw.extend((cells.len() as u32).to_le_bytes());
+    raw.extend(cells.iter().map(|c| c.2).sum::<u64>().to_le_bytes());
+    for &(d, e, h) in cells {
+        raw.extend(d.to_le_bytes());
+        raw.extend(e.to_le_bytes());
+        raw.extend(h.to_le_bytes());
+    }
+    raw
+}
+
+fn wire(magic: &[u8; 8], frame: &[u8]) -> Vec<u8> {
+    let mut bytes = magic.to_vec();
+    bytes.extend(1u32.to_le_bytes());
+    bytes.extend(frame);
+    bytes
+}
+
+fn oracle(cells: &[Cell]) -> String {
+    let mut totals = [0u128; 10];
+    for &(d, e, h) in cells {
+        let a = u128::from(d);
+        let b = u128::from(e);
+        let m = u128::from(h);
+        let terms = [
+            1,
+            a * b,
+            a * a * b,
+            a * b * b,
+            a * a * b * b,
+            (a - 1) * (b - 1),
+            u128::from(d == e),
+            u128::from(d < e),
+            u128::from(d >= 16 && e >= 16),
+        ];
+        for (x, t) in totals.iter_mut().zip(terms) {
+            *x += t * m;
+        }
+        totals[9] = totals[9].max(a * b);
+    }
+    let mut s = format!("0\t{}\t{}", totals[0], cells.len());
+    for value in &totals[1..] {
+        s.push_str(&format!("\t{value}"));
+    }
+    s + "\n"
+}
+
+fn roundtrip(cells: &[Cell]) -> &'static str {
+    let expected = oracle(cells);
+    let base = Frame::checked(cells).unwrap();
+    let code = encode(&base);
+    assert!(code.selected().len() <= code.baseline.len());
+    let raw = input(cells);
+    let mut receipt = Vec::new();
+    consume(&mut raw.as_slice(), &mut receipt, None).unwrap();
+    assert_eq!(receipt, format!("{TABLE}\n{expected}").into_bytes());
+    for bytes in [
+        wire(SPARSE, &code.baseline),
+        wire(ADAPTIVE, code.selected()),
+    ] {
+        compare(&mut raw.as_slice(), &bytes).unwrap();
+        let image = Image::validated(&bytes).unwrap();
+        let mut work = Scratch::default();
+        let mut values = [Summary::default()];
+        image.sweep::<true>(&mut work, &mut values).unwrap();
+        assert_eq!(values[0].q11, base.summary.q11);
+        if code.kind != "pivot_dense" {
+            assert_eq!(work.bytes(), 0);
+        }
+        image.sweep::<false>(&mut work, &mut values).unwrap();
+        let mut tab = Vec::new();
+        values[0].write(0, &mut tab).unwrap();
+        assert_eq!(tab, expected.as_bytes());
+    }
+    code.kind
+}
+
+fn border(corner: bool) -> Vec<Cell> {
+    let mut rows = Vec::new();
+    if corner {
+        rows.push((1, 1, 7));
+    }
+    for j in 2..=24 {
+        rows.push((1, j, j.into()));
+        rows.push((j, 1, j.into()));
+    }
+    rows.push((2, 2, 4));
+    rows.sort_unstable();
+    rows
+}
+
+#[test]
+fn all_codecs_and_multiplicities() {
+    assert_eq!(roundtrip(&[]), "sparse");
+    assert_eq!(roundtrip(&[(1, 1, 1)]), "sparse");
+    assert_eq!(roundtrip(&border(false)), "pivot_sparse");
+    assert_eq!(roundtrip(&border(true)), "pivot_sparse");
+    let mut cells = Vec::new();
+    for d in 1..=8 {
+        for e in 1..=8 {
+            cells.push((d, e, u64::from(d * e)));
+        }
+    }
+    assert_eq!(roundtrip(&cells), "pivot_dense");
+    let fan = (1..=34).map(|i| (1, i, u64::from(i))).collect::<Vec<_>>();
+    assert_eq!(roundtrip(&fan), "pivot_dense");
+    let reverse = fan.iter().map(|&(d, e, h)| (e, d, h)).collect::<Vec<_>>();
+    assert_eq!(roundtrip(&reverse), "pivot_dense");
+}
+
+#[test]
+fn every_three_by_three_support_with_gaps() {
+    for mask in 0u16..512 {
+        let mut cells = Vec::new();
+        for d in [2, 16, 63] {
+            for e in [3, 16, 2048] {
+                let i = match d {
+                    2 => 0,
+                    16 => 1,
+                    _ => 2,
+                };
+                let j = match e {
+                    3 => 0,
+                    16 => 1,
+                    _ => 2,
+                };
+                if mask & (1 << (3 * i + j)) != 0 {
+                    cells.push((d, e, u64::from(d * e)));
+                }
+            }
+        }
+        roundtrip(&cells);
+    }
+}
+
+#[test]
+fn extremes_and_refusals() {
+    roundtrip(&[(1, 1, u64::MAX)]);
+    roundtrip(&[(u32::MAX, 1, u64::from(u32::MAX))]);
+    roundtrip(&[(1, u32::MAX, u64::from(u32::MAX))]);
+    let huge = u32::MAX;
+    assert!(Frame::checked(&[(huge, huge, u64::from(huge))]).is_err());
+    assert!(Frame::checked(&[(1, 1, u64::MAX), (1, 2, 2)]).is_err());
+    for bad in [
+        vec![(1, 2, 1)],
+        vec![(8, 1, 7)],
+        vec![(0, 2, 2)],
+        vec![(1, 0, 7)],
+        vec![(1, 2, 0)],
+        vec![(1, 1, 1), (1, 1, 1)],
+        vec![(2, 1, 2), (1, 1, 1)],
+    ] {
+        assert!(Frame::checked(&bad).is_err());
+    }
+}
+
+#[test]
+fn reject_truncation_drift_and_bad_markers() {
+    let data = border(false);
+    let raw = input(&data);
+    let frame = encode(&Frame::checked(&data).unwrap());
+    let bytes = wire(ADAPTIVE, frame.selected());
+    for n in 0..bytes.len() {
+        assert!(Image::validated(&bytes[..n]).is_err());
+    }
+    for n in 0..bytes.len() {
+        let mut changed = bytes.clone();
+        changed[n] ^= 1;
+        assert!(compare(&mut raw.as_slice(), &changed).is_err());
+    }
+    let mut longer = bytes.clone();
+    longer.push(0);
+    assert!(Image::validated(&longer).is_err());
+    for n in 0..raw.len() {
+        let mut changed = raw.clone();
+        changed[n] ^= 1;
+        assert!(compare(&mut changed.as_slice(), &bytes).is_err());
+    }
+    let mut longer = raw.clone();
+    longer.push(0);
+    assert!(compare(&mut longer.as_slice(), &bytes).is_err());
+    assert!(consume(&mut longer.as_slice(), &mut Vec::new(), None).is_err());
+    assert!(Image::validated(&wire(ADAPTIVE, &frame.baseline)).is_err());
+    assert!(Image::validated(&wire(SPARSE, frame.selected())).is_err());
+    for tail in [
+        vec![1, 2],
+        vec![1, 4],
+        vec![1, 5, 0],
+        vec![1, 7, 1, 0],
+        vec![128, 0],
+        vec![1, 255, 255, 255, 255, 255, 255, 255, 255, 255, 2],
+        vec![1, 1, 0],
+        vec![2, 1, 2, 2, 2, 2, 2, 2, 3],
+        vec![2, 1, 2, 2, 2, 2, 2, 2, 0],
+    ] {
+        assert!(Image::validated(&wire(ADAPTIVE, &tail)).is_err());
+    }
+}

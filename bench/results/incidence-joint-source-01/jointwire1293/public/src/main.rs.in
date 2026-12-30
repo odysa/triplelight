@@ -1,0 +1,241 @@
+//! Offline joint-degree matrix codec. The caller authenticates all input bytes.
+#![forbid(unsafe_code)]
+
+mod decode;
+mod encode;
+mod model;
+#[cfg(test)]
+mod tests;
+
+use decode::{Image, Scratch};
+use encode::{ADAPTIVE, COSTS, SPARSE, encode};
+use model::{Frame, MAX_BYTES, MAX_CELLS, MAX_FRAMES, Summary, TABLE, add};
+use std::env;
+use std::fs::{self, File};
+use std::hint::black_box;
+use std::io::{self, BufReader, BufWriter, Error, ErrorKind, Read, Result, Write};
+use std::path::Path;
+use std::process::ExitCode;
+use std::time::Instant;
+
+fn error(msg: &'static str) -> Error {
+    Error::new(ErrorKind::InvalidData, msg)
+}
+fn need(ok: bool, msg: &'static str) -> Result<()> {
+    if ok { Ok(()) } else { Err(error(msg)) }
+}
+
+fn create(path: &Path) -> Result<BufWriter<File>> {
+    Ok(BufWriter::new(File::create_new(path)?))
+}
+
+fn number(src: &mut impl Read) -> Result<u32> {
+    let mut b = [0; 4];
+    src.read_exact(&mut b)?;
+    Ok(u32::from_le_bytes(b))
+}
+
+fn wide(src: &mut impl Read) -> Result<u64> {
+    let mut b = [0; 8];
+    src.read_exact(&mut b)?;
+    Ok(u64::from_le_bytes(b))
+}
+
+fn consume(src: &mut impl Read, summary: &mut impl Write, folder: Option<&Path>) -> Result<()> {
+    let mut magic = [0; 8];
+    src.read_exact(&mut magic)?;
+    need(&magic == b"TLJDM001", "bad raw magic")?;
+    let count = number(src)?;
+    need(count as usize <= MAX_FRAMES, "too many frames")?;
+    let mut output = if let Some(dir) = folder {
+        let mut baseline = create(&dir.join("sparse.bin"))?;
+        let mut chosen = create(&dir.join("adaptive.bin"))?;
+        let mut costs = create(&dir.join("frames.tsv"))?;
+        baseline.write_all(SPARSE)?;
+        chosen.write_all(ADAPTIVE)?;
+        for writer in [&mut baseline, &mut chosen] {
+            writer.write_all(&count.to_le_bytes())?;
+        }
+        writeln!(costs, "{COSTS}")?;
+        Some((baseline, chosen, costs))
+    } else {
+        None
+    };
+    writeln!(summary, "{TABLE}")?;
+    let mut cells = Vec::new();
+    let mut sparse_size = 12;
+    for i in 0..count {
+        need(number(src)? == i, "bad raw frame index")?;
+        let len = number(src)? as usize;
+        let n = wide(src)?;
+        need(len <= MAX_CELLS && n >= len as u64, "bad raw frame length")?;
+        cells.clear();
+        for _ in 0..len {
+            cells.push((number(src)?, number(src)?, wide(src)?));
+        }
+        let frame = Frame::checked(&cells)?;
+        need(frame.summary.n == n, "incorrect edge mass")?;
+        frame.summary.write(i as usize, summary)?;
+        if let Some((baseline, chosen, costs)) = output.as_mut() {
+            let parts = encode(&frame);
+            sparse_size += parts.baseline.len();
+            need(sparse_size <= MAX_BYTES, "wire exceeds accepted file size")?;
+            baseline.write_all(&parts.baseline)?;
+            chosen.write_all(parts.selected())?;
+            parts.report(i as usize, &frame, costs)?;
+        }
+    }
+    need(src.read(&mut [0])? == 0, "trailing raw data")?;
+    if let Some((mut baseline, mut chosen, mut costs)) = output {
+        baseline.flush()?;
+        chosen.flush()?;
+        costs.flush()?;
+    }
+    summary.flush()
+}
+
+// Raw fields have one fixed-width LE representation. Comparing each value,
+// frame number, header and EOF therefore compares the complete raw byte stream.
+fn compare(src: &mut impl Read, encoded: &[u8]) -> Result<()> {
+    let mut magic = [0; 8];
+    src.read_exact(&mut magic)?;
+    need(&magic == b"TLJDM001", "bad raw magic")?;
+    let count = number(src)? as usize;
+    let image = Image::inspect(encoded, |i, frame| {
+        need(number(src)? as usize == i, "wrong raw frame")?;
+        need(
+            number(src)? == frame.summary.nnz && wide(src)? == frame.summary.n,
+            "wrong raw header",
+        )?;
+        for &cell in frame.cells {
+            need(
+                (number(src)?, number(src)?, wide(src)?) == cell,
+                "wrong raw cell",
+            )?;
+        }
+        Ok(())
+    })?;
+    need(
+        image.expected().len() == count && src.read(&mut [0])? == 0,
+        "wrong frame count or raw suffix",
+    )
+}
+
+fn read_image(path: &Path) -> Result<Vec<u8>> {
+    let file = File::open(path)?;
+    let meta = file.metadata()?;
+    need(
+        meta.is_file() && meta.len() <= MAX_BYTES as u64,
+        "invalid wire file",
+    )?;
+    let mut data = Vec::new();
+    data.try_reserve_exact(meta.len() as usize)
+        .map_err(Error::other)?;
+    file.take(meta.len() + 1).read_to_end(&mut data)?;
+    need(data.len() as u64 == meta.len(), "unstable wire length")?;
+    Ok(data)
+}
+
+fn replay<const ONE: bool>(data: &[u8], reps: usize, out: &mut impl Write) -> Result<()> {
+    let image = Image::validated(data)?;
+    let expected = image.expected();
+    let mut q11 = 0;
+    let mut n = 0u128;
+    let mut nnz = 0u128;
+    for frame in expected {
+        add(&mut q11, frame.q11)?;
+        add(&mut n, frame.n.into())?;
+        add(&mut nnz, frame.nnz.into())?;
+    }
+    let mode = if ONE { "q11" } else { "batch" };
+    let mut results = vec![Summary::default(); expected.len()];
+    let mut scratch = Scratch::default();
+    writeln!(
+        out,
+        "trial\tmode\tframes\tn\tnnz\tq11\tdecode_ns\tbytes\tscratch_bytes"
+    )?;
+    for i in 0..=reps {
+        let initial = scratch.bytes();
+        let start = Instant::now();
+        black_box(&image).sweep::<ONE>(&mut scratch, black_box(&mut results))?;
+        black_box(&results);
+        let elapsed = start.elapsed().as_nanos();
+        need(
+            i == 0 || initial == scratch.bytes(),
+            "scratch grew after warmup",
+        )?;
+        let matches = if ONE {
+            results.iter().zip(expected).all(|(a, b)| a.q11 == b.q11)
+        } else {
+            results == expected
+        };
+        need(matches, "decoded output changed")?;
+        writeln!(
+            out,
+            "{i}\t{mode}\t{}\t{n}\t{nnz}\t{q11}\t{elapsed}\t{}\t{}",
+            results.len(),
+            data.len(),
+            scratch.bytes()
+        )?;
+        out.flush()?;
+    }
+    Ok(())
+}
+
+fn cli(args: &[String]) -> Result<()> {
+    match args {
+        [command, input, dir] if command == "build" => {
+            let mut src = BufReader::new(File::open(input)?);
+            let dest = Path::new(dir);
+            fs::create_dir(dest)?;
+            consume(&mut src, &mut create(&dest.join("direct.tsv"))?, Some(dest))
+        }
+        [command, input, out] if command == "direct" => {
+            let mut src = BufReader::new(File::open(input)?);
+            consume(&mut src, &mut create(Path::new(out))?, None)
+        }
+        [command, input, wire] if command == "compare" => {
+            let mut src = BufReader::new(File::open(input)?);
+            compare(&mut src, &read_image(Path::new(wire))?)
+        }
+        [command, input, out] if command == "check" => {
+            let raw = read_image(Path::new(input))?;
+            let image = Image::validated(&raw)?;
+            let mut sink = create(Path::new(out))?;
+            writeln!(sink, "{TABLE}")?;
+            for (i, row) in image.expected().iter().enumerate() {
+                row.write(i, &mut sink)?;
+            }
+            sink.flush()
+        }
+        [command, input, mode, reps] if command == "run" => {
+            let times = reps
+                .parse::<usize>()
+                .map_err(|_| error("invalid repetition count"))?;
+            need(
+                (1..=100_000).contains(&times) && times.to_string() == *reps,
+                "invalid repetition count",
+            )?;
+            let bytes = read_image(Path::new(input))?;
+            let mut out = io::stdout().lock();
+            match mode.as_str() {
+                "q11" => replay::<true>(&bytes, times, &mut out),
+                "batch" => replay::<false>(&bytes, times, &mut out),
+                _ => Err(error("mode must be q11 or batch")),
+            }
+        }
+        _ => Err(error(
+            "jointwire build RAW DIR | direct RAW TSV | compare RAW WIRE | check WIRE TSV | run WIRE q11|batch REPETITIONS",
+        )),
+    }
+}
+
+fn main() -> ExitCode {
+    match cli(&env::args().skip(1).collect::<Vec<_>>()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("jointwire\t{e}");
+            ExitCode::FAILURE
+        }
+    }
+}

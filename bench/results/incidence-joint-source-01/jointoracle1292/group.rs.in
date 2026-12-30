@@ -1,0 +1,233 @@
+//! Check independent edge and occupied-cell reductions before emitting a frame.
+use crate::{check, invalid};
+use std::{
+    collections::BTreeMap,
+    io::{self, Write},
+};
+
+pub(crate) const HEADER: &[u8] =
+    b"frame\tn\tnnz\tq11\tq21\tq12\tq22\twedge\tbalanced\tupper\thubs\tmaxprod\n";
+
+fn add(sum: &mut u128, term: u128) -> io::Result<()> {
+    *sum = sum
+        .checked_add(term)
+        .ok_or_else(|| invalid("moment overflow"))?;
+    Ok(())
+}
+
+#[derive(Default, Debug, PartialEq)]
+struct Totals {
+    n: u64,
+    q11: u128,
+    q21: u128,
+    q12: u128,
+    q22: u128,
+    wedge: u128,
+    balanced: u64,
+    upper: u64,
+    hubs: u64,
+    maxprod: u64,
+}
+
+impl Totals {
+    fn observe(&mut self, d: u32, e: u32) -> io::Result<()> {
+        let p = u64::from(d) * u64::from(e);
+        let w = u128::from(p);
+        // Each term is a product of at most four u32 values, hence fits u128.
+        add(&mut self.q11, w)?;
+        add(&mut self.q21, w * u128::from(d))?;
+        add(&mut self.q12, w * u128::from(e))?;
+        add(&mut self.q22, w * w)?;
+        add(&mut self.wedge, u128::from(d - 1) * u128::from(e - 1))?;
+        self.n += 1;
+        self.balanced += u64::from(d == e);
+        self.upper += u64::from(d < e);
+        self.hubs += u64::from(d >= 16 && e >= 16);
+        self.maxprod = self.maxprod.max(p);
+        Ok(())
+    }
+}
+
+type Cells = BTreeMap<(u32, u32), u64>;
+
+/// Direct-mapped partial sums. Distinct keys with both coordinates in 1..=64
+/// never collide. Larger degrees may collide, which only flushes a partial sum.
+#[derive(Clone, Copy, Default)]
+struct Bin {
+    key: (u32, u32),
+    count: u32,
+}
+
+impl Bin {
+    fn drain(self, cells: &mut Cells) {
+        if self.count != 0 {
+            *cells.entry(self.key).or_default() += u64::from(self.count);
+        }
+    }
+}
+
+pub(crate) struct Accumulator {
+    direct: Totals,
+    bins: Vec<Bin>,
+    cells: Cells,
+}
+
+impl Accumulator {
+    pub(crate) fn new() -> Self {
+        Self {
+            direct: Totals::default(),
+            bins: vec![Bin::default(); 64 * 64],
+            cells: Cells::new(),
+        }
+    }
+
+    pub(crate) fn edge(&mut self, d: u32, e: u32) -> io::Result<()> {
+        check(d != 0 && e != 0, "zero degree")?;
+        self.direct.observe(d, e)?;
+        let index = ((d & 63) << 6) | (e & 63);
+        let bin = &mut self.bins[index as usize];
+        if bin.key != (d, e) {
+            bin.drain(&mut self.cells);
+            *bin = Bin {
+                key: (d, e),
+                count: 0,
+            };
+        }
+        // n <= 300 million, and every edge visits exactly one bin.
+        bin.count += 1;
+        Ok(())
+    }
+
+    pub(crate) fn finish(
+        mut self,
+        n: u64,
+        row_squares: u64,
+        col_squares: u64,
+    ) -> io::Result<Report> {
+        for bin in self.bins {
+            bin.drain(&mut self.cells);
+        }
+        check(self.direct.n == n, "incidence mass")?;
+        let grouped = reduce(&self.cells, row_squares, col_squares)?;
+        check(grouped == self.direct, "grouped/direct disagreement")?;
+        Ok(Report {
+            direct: self.direct,
+            cells: self.cells,
+        })
+    }
+}
+
+fn reduce(cells: &Cells, row_squares: u64, col_squares: u64) -> io::Result<Totals> {
+    let mut out = Totals::default();
+    let (mut left, mut right) = (0u128, 0u128);
+    for (&(d, e), &h) in cells {
+        check(d > 0 && e > 0 && h > 0, "unoccupied cell")?;
+        let (a, b, k) = (u128::from(d), u128::from(e), u128::from(h));
+        let x = a * k;
+        let y = b * k;
+        add(&mut left, x)?;
+        add(&mut right, y)?;
+        let weighted = x * b; // u64 times two u32 factors
+        let q21 = weighted
+            .checked_mul(a)
+            .ok_or_else(|| invalid("q21 overflow"))?;
+        let q12 = weighted
+            .checked_mul(b)
+            .ok_or_else(|| invalid("q12 overflow"))?;
+        let q22 = q12.checked_mul(a).ok_or_else(|| invalid("q22 overflow"))?;
+        add(&mut out.q11, weighted)?;
+        add(&mut out.q21, q21)?;
+        add(&mut out.q12, q12)?;
+        add(&mut out.q22, q22)?;
+        out.n += h;
+        match d.cmp(&e) {
+            std::cmp::Ordering::Less => out.upper += h,
+            std::cmp::Ordering::Equal => out.balanced += h,
+            std::cmp::Ordering::Greater => {}
+        }
+        if d.min(e) > 15 {
+            out.hubs += h;
+        }
+        out.maxprod = out.maxprod.max(u64::from(d) * u64::from(e));
+    }
+    check(
+        left == u128::from(row_squares) && right == u128::from(col_squares),
+        "axis moments",
+    )?;
+    out.wedge = out
+        .q11
+        .checked_add(u128::from(out.n))
+        .and_then(|t| t.checked_sub(left))
+        .and_then(|t| t.checked_sub(right))
+        .ok_or_else(|| invalid("wedge identity"))?;
+    Ok(out)
+}
+
+pub(crate) struct Report {
+    direct: Totals,
+    cells: Cells,
+}
+
+impl Report {
+    pub(crate) fn write(
+        &self,
+        id: u32,
+        joint: &mut impl Write,
+        direct: &mut impl Write,
+    ) -> io::Result<()> {
+        let n = self.direct.n;
+        let nnz = u32::try_from(self.cells.len()).map_err(|_| invalid("too many cells"))?;
+        joint.write_all(&id.to_le_bytes())?;
+        joint.write_all(&nnz.to_le_bytes())?;
+        joint.write_all(&n.to_le_bytes())?;
+        for (&(d, e), &h) in &self.cells {
+            joint.write_all(&d.to_le_bytes())?;
+            joint.write_all(&e.to_le_bytes())?;
+            joint.write_all(&h.to_le_bytes())?;
+        }
+        let t = &self.direct;
+        writeln!(
+            direct,
+            "{id}\t{n}\t{nnz}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            t.q11, t.q21, t.q12, t.q22, t.wedge, t.balanced, t.upper, t.hubs, t.maxprod
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn evictions_and_multiplicities() {
+        let mut a = Accumulator::new();
+        for pair in [(1, 2), (65, 66), (1, 2), (16, 16), (129, 130)] {
+            a.edge(pair.0, pair.1).unwrap();
+        }
+        let r = a.finish(5, 212, 216).unwrap();
+        assert_eq!(r.cells[&(1, 2)], 2);
+        assert_eq!(r.cells.len(), 4);
+        assert_eq!(
+            (r.direct.upper, r.direct.balanced, r.direct.hubs),
+            (4, 1, 3)
+        );
+        assert_eq!(r.direct.maxprod, 129 * 130);
+        assert!(r.direct.q12 > r.direct.q21);
+    }
+
+    #[test]
+    fn strict_arithmetic() {
+        let mut t = Totals::default();
+        t.observe(u32::MAX, u32::MAX).unwrap();
+        assert_eq!(t.q22, u128::from(u32::MAX).pow(4));
+        assert!(t.observe(u32::MAX, u32::MAX).is_err());
+        let cells = Cells::from([((u32::MAX, u32::MAX), 2)]);
+        assert!(reduce(&cells, 0, 0).is_err());
+        let mut a = Accumulator::new();
+        assert!(a.edge(0, 2).is_err());
+        a.edge(2, 3).unwrap();
+        assert!(a.finish(1, 3, 2).is_err());
+        let t = Accumulator::new().finish(0, 0, 0).unwrap();
+        assert_eq!(t.direct.maxprod, 0);
+    }
+}

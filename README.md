@@ -206,6 +206,12 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+[When can a join use a degree table?](bench/results/incidence-joint-01/README.md)
+Grouping 1.25 billion edges by the degrees at their ends gives 3.28 million
+occupied pairs. A 6.08 MB auxiliary table answers a family of counts. A
+smaller cache suffices for a fixed menu. The experiment measures both the
+benefit of grouping and the cost of decoding a denser representation.
+
 [Why a join can read more entries and fewer bytes](bench/results/incidence-page-01/README.md)
 Charging whole compressed pages changed the plan for 360 predicates.
 It saved 6.39% of requested adjacency bytes against the same reader.

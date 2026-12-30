@@ -1,0 +1,23 @@
+{
+  "api": {
+    "build": null,
+    "evidence": "e28c0cbda72c3d58e3586739af08cc1395cf88e98b28e47f6d4895038a2a45af",
+    "http": "b70eaad5df066c77dc39f8d915251f3be22a1c55538fdb72b96e6c7d1491b323",
+    "ids": "cefb2f82aeaff5923a4e695743d220981ca3cc6082a9c8b10c6ce55f9a6446df"
+  },
+  "corrected_census": {
+    "files_sha256": "8334db1080182f29bec98c474fb83092fd4af35ac7ef1f64f62d11583c539bf4",
+    "outcome": "completed"
+  },
+  "failed_census": {
+    "files_sha256": "8334db1080182f29bec98c474fb83092fd4af35ac7ef1f64f62d11583c539bf4",
+    "outcome": "failed_after_write",
+    "stderr_sha256": "c0a25e53c29bb92efeabffaf288907510dfec57321f06c31cba1b20ec32f34ca"
+  },
+  "kits": {
+    "jointapi1312": "d3152a2903e4ef456fd5112ff3387c8076d92baa9207e30e02f1ed56d1140cd8",
+    "jointqueries1298": "3f407eabf46913994dee6df688cc58bd2cf29538c390392af5645f3f94a33ccd",
+    "jointqueries1314": "40375442385edae3ab5b0d81652c5e5c906b589339d14e2eacd98df01c251039"
+  },
+  "protocol": "incidence-joint-controls-01"
+}

@@ -1,0 +1,371 @@
+//! An immutable validated image. Sweep paths parse encoded bytes afresh.
+use crate::encode::{ADAPTIVE, SPARSE, encode};
+use crate::model::{Cell, Frame, MAX_BYTES, MAX_CELLS, MAX_CLASSES, MAX_FRAMES, Summary, add};
+use crate::{Result, error, need};
+use std::mem::size_of;
+
+struct Reader<'a>(&'a [u8]);
+
+impl Reader<'_> {
+    fn byte(&mut self) -> Result<u8> {
+        let (&head, tail) = self.0.split_first().ok_or_else(|| error("short wire"))?;
+        self.0 = tail;
+        Ok(head)
+    }
+
+    fn var(&mut self) -> Result<u64> {
+        let mut x = 0;
+        for shift in (0..=63).step_by(7) {
+            let b = self.byte()?;
+            need(shift < 63 || b <= 1, "integer overflow")?;
+            x |= u64::from(b & 127) << shift;
+            if b < 128 {
+                need(b != 0 || shift == 0, "nonminimal integer")?;
+                return Ok(x);
+            }
+        }
+        Err(error("oversized integer"))
+    }
+
+    fn bounded(&mut self, limit: usize) -> Result<usize> {
+        let x = self.var()?;
+        need(x <= limit as u64, "field too large")?;
+        Ok(x as usize)
+    }
+
+    fn mass(&mut self, extra: bool) -> Result<u64> {
+        if !extra {
+            return Ok(1);
+        }
+        let x = self.var()?;
+        need(x != 0, "noncanonical singleton")?;
+        x.checked_add(1)
+            .ok_or_else(|| error("multiplicity overflow"))
+    }
+
+    fn axis<const ONE: bool>(
+        &mut self,
+        nnz: usize,
+        store: bool,
+        items: &mut Vec<Bin>,
+    ) -> Result<Axis> {
+        items.clear();
+        let len = self.bounded(nnz.min(MAX_CLASSES))?;
+        need(len != 0 && len <= self.0.len(), "empty or short axis")?;
+        if store {
+            items
+                .try_reserve_exact(len)
+                .map_err(std::io::Error::other)?;
+        }
+        let mut totals = Axis::default();
+        let mut d = 0;
+        for _ in 0..len {
+            let code = self.var()?;
+            d = increment(d, code >> 1)?;
+            if totals.first == 0 {
+                totals.first = d;
+            }
+            let h = self
+                .mass(code & 1 != 0)?
+                .checked_mul(d.into())
+                .ok_or_else(|| error("axis mass overflow"))?;
+            totals.n = totals
+                .n
+                .checked_add(h)
+                .ok_or_else(|| error("axis total overflow"))?;
+            if ONE {
+                add(
+                    &mut totals.delta,
+                    u128::from(h) * u128::from(d - totals.first),
+                )?;
+            }
+            if store {
+                items.push(Bin {
+                    degree: d,
+                    remaining: h,
+                });
+            }
+        }
+        Ok(totals)
+    }
+
+    fn sparse(&mut self, count: usize, mut apply: impl FnMut(Cell) -> Result<()>) -> Result<()> {
+        let (mut d, mut e) = (0, 0);
+        for _ in 0..count {
+            let code = self.var()?;
+            if code & 1 != 0 {
+                d = increment(d, self.var()?)?;
+                e = 0;
+            }
+            need(d != 0, "missing first row")?;
+            e = increment(e, code >> 2)?;
+            apply((d, e, self.mass(code & 2 != 0)?))?;
+        }
+        Ok(())
+    }
+}
+
+fn increment(prior: u32, step: u64) -> Result<u32> {
+    need(
+        step != 0 && step <= u64::from(u32::MAX - prior),
+        "nonpositive or oversized gap",
+    )?;
+    Ok(prior + step as u32)
+}
+
+#[derive(Default)]
+struct Axis {
+    first: u32,
+    n: u64,
+    delta: u128,
+}
+
+struct Bin {
+    degree: u32,
+    remaining: u64,
+}
+
+impl Bin {
+    fn consume(&mut self, h: u64) -> Result<()> {
+        self.remaining = self
+            .remaining
+            .checked_sub(h)
+            .ok_or_else(|| error("negative residual"))?;
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct Scratch {
+    rows: Vec<Bin>,
+    cols: Vec<Bin>,
+}
+
+impl Scratch {
+    pub fn bytes(&self) -> usize {
+        (self.rows.capacity() + self.cols.capacity()) * size_of::<Bin>()
+    }
+
+    fn consume(&mut self, d: u32, e: u32, h: u64) -> Result<()> {
+        fn locate(bins: &mut [Bin], x: u32, h: u64) -> Result<()> {
+            let i = bins
+                .binary_search_by_key(&x, |bin| bin.degree)
+                .map_err(|_| error("absent class"))?;
+            bins[i].consume(h)
+        }
+        locate(&mut self.rows, d, h)?;
+        locate(&mut self.cols, e, h)
+    }
+
+    // Internal cells have been charged against both axes. Each unspent
+    // off-pivot margin has exactly one possible opposite endpoint.
+    fn border(&mut self, mut emit: impl FnMut(Cell) -> Result<()>) -> Result<()> {
+        let (r0, rows) = self
+            .rows
+            .split_first_mut()
+            .ok_or_else(|| error("missing pivot row"))?;
+        let (c0, cols) = self
+            .cols
+            .split_first_mut()
+            .ok_or_else(|| error("missing pivot column"))?;
+        for r in rows {
+            if r.remaining > 0 {
+                c0.consume(r.remaining)?;
+                emit((r.degree, c0.degree, r.remaining))?;
+            }
+        }
+        for c in cols {
+            if c.remaining > 0 {
+                r0.consume(c.remaining)?;
+                emit((r0.degree, c.degree, c.remaining))?;
+            }
+        }
+        need(r0.remaining == c0.remaining, "unequal pivot remainders")?;
+        if r0.remaining > 0 {
+            emit((r0.degree, c0.degree, r0.remaining))?;
+        }
+        Ok(())
+    }
+}
+
+fn contribution((d, e, h): Cell) -> u128 {
+    u128::from(d) * u128::from(e) * u128::from(h)
+}
+
+impl Reader<'_> {
+    // ONE is monomorphized. For Q11 the sparse residual needs neither axis
+    // allocation nor border synthesis. Dense coordinates still need degrees.
+    fn frame<const ONE: bool>(
+        &mut self,
+        scratch: &mut Scratch,
+        adaptive: bool,
+        mut output: impl FnMut(Cell) -> Result<()>,
+    ) -> Result<u128> {
+        let nnz = self.bounded(MAX_CELLS)?;
+        if nnz == 0 {
+            return Ok(0);
+        }
+        let mut q11 = 0;
+        let marker = *self.0.first().ok_or_else(|| error("missing body"))?;
+        if marker >= 4 {
+            self.sparse(nnz, |c| {
+                if ONE {
+                    add(&mut q11, contribution(c))
+                } else {
+                    output(c)
+                }
+            })?;
+            return Ok(q11);
+        }
+        need(adaptive && marker <= 1, "unknown or disabled pivot tag")?;
+        self.byte()?;
+        let dense = marker == 1;
+        let r = self.axis::<ONE>(nnz, !ONE || dense, &mut scratch.rows)?;
+        let c = self.axis::<ONE>(nnz, !ONE || dense, &mut scratch.cols)?;
+        need(r.n == c.n, "disagreeing margin sums")?;
+        let (d0, e0) = (r.first, c.first);
+        if ONE {
+            // d*e=d0*e0+(d-d0)*e0+(e-e0)*d0+(d-d0)*(e-e0).
+            // Each summand is nonnegative, and every term fits u64*u32*u32.
+            q11 = contribution((d0, e0, r.n));
+            add(&mut q11, r.delta * u128::from(e0))?;
+            add(&mut q11, c.delta * u128::from(d0))?;
+        }
+        let mut left = nnz;
+        let mut emit = |cell| {
+            left = left
+                .checked_sub(1)
+                .ok_or_else(|| error("too many occupied cells"))?;
+            output(cell)
+        };
+        if dense {
+            let area = (scratch.rows.len() - 1)
+                .checked_mul(scratch.cols.len() - 1)
+                .ok_or_else(|| error("area overflow"))?;
+            need(area <= self.0.len(), "short dense body")?;
+            for row in scratch.rows.iter_mut().skip(1) {
+                for col in scratch.cols.iter_mut().skip(1) {
+                    let h = self.var()?;
+                    if h == 0 {
+                        continue;
+                    }
+                    if ONE {
+                        add(
+                            &mut q11,
+                            contribution((row.degree - d0, col.degree - e0, h)),
+                        )?;
+                    } else {
+                        row.consume(h)?;
+                        col.consume(h)?;
+                        emit((row.degree, col.degree, h))?;
+                    }
+                }
+            }
+        } else {
+            let count = self.bounded(nnz)?;
+            self.sparse(count, |(dr, dc, h)| {
+                if ONE {
+                    return add(&mut q11, contribution((dr, dc, h)));
+                }
+                let d = increment(d0, dr.into())?;
+                let e = increment(e0, dc.into())?;
+                scratch.consume(d, e, h)?;
+                emit((d, e, h))
+            })?;
+        }
+        if !ONE {
+            scratch.border(emit)?;
+            need(left == 0, "missing occupied cells")?;
+        }
+        Ok(q11)
+    }
+}
+
+pub struct Image<'a> {
+    body: &'a [u8],
+    adaptive: bool,
+    expected: Vec<Summary>,
+}
+
+impl<'a> Image<'a> {
+    pub fn validated(raw: &'a [u8]) -> Result<Self> {
+        Self::inspect(raw, |_, _| Ok(()))
+    }
+
+    pub fn inspect(
+        raw: &'a [u8],
+        mut visit: impl FnMut(usize, &Frame<'_>) -> Result<()>,
+    ) -> Result<Self> {
+        need((12..=MAX_BYTES).contains(&raw.len()), "wire size")?;
+        let adaptive = match &raw[..8] {
+            x if x == ADAPTIVE => true,
+            x if x == SPARSE => false,
+            _ => return Err(error("bad wire magic")),
+        };
+        let frames = u32::from_le_bytes(raw[8..12].try_into().unwrap()) as usize;
+        let body = &raw[12..];
+        need(
+            frames <= MAX_FRAMES && frames <= body.len(),
+            "bad wire frame count",
+        )?;
+        let mut expected = Vec::with_capacity(frames);
+        let mut scratch = Scratch::default();
+        let mut read = Reader(body);
+        let mut cells = Vec::new();
+        for i in 0..frames {
+            cells.clear();
+            let start = read.0;
+            read.frame::<false>(&mut scratch, adaptive, |cell| {
+                cells.push(cell);
+                Ok(())
+            })?;
+            cells.sort_unstable();
+            let frame = Frame::checked(&cells)?;
+            let encoded = encode(&frame);
+            let canonical = if adaptive {
+                encoded.selected()
+            } else {
+                &encoded.baseline
+            };
+            need(
+                canonical == &start[..start.len() - read.0.len()],
+                "noncanonical frame",
+            )?;
+            visit(i, &frame)?;
+            expected.push(frame.summary);
+        }
+        need(read.0.is_empty(), "trailing wire data")?;
+        Ok(Self {
+            body,
+            adaptive,
+            expected,
+        })
+    }
+
+    pub fn expected(&self) -> &[Summary] {
+        &self.expected
+    }
+
+    pub fn sweep<const ONE: bool>(
+        &self,
+        scratch: &mut Scratch,
+        output: &mut [Summary],
+    ) -> Result<()> {
+        need(
+            output.len() == self.expected.len(),
+            "wrong destination length",
+        )?;
+        let mut read = Reader(self.body);
+        for out in output {
+            if ONE {
+                out.q11 =
+                    read.frame::<true>(scratch, self.adaptive, |_| Err(error("unexpected rows")))?;
+            } else {
+                let mut s = Summary::default();
+                read.frame::<false>(scratch, self.adaptive, |cell| s.observe(cell))?;
+                *out = s;
+            }
+        }
+        need(read.0.is_empty(), "incomplete sweep")
+    }
+}

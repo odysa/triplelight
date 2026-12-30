@@ -1,0 +1,14 @@
+#!/bin/sh
+# Use a fresh external directory. The worker has no external crates.
+set -eu
+umask 077
+test "$#" -eq 1 || { printf '%s\n' 'usage: sh build.sh FRESH_ABSOLUTE_DIRECTORY' >&2; exit 1; }
+case "$1" in /*) ;; *) printf '%s\n' 'absolute output directory required' >&2; exit 1;; esac
+cd "$(dirname "$0")"
+shasum -a 256 -c SOURCE.sha256
+mkdir -m 700 "$1"
+rustc +1.100.0 -vV > "$1/toolchain.txt"
+rustc +1.100.0 --edition 2024 -Dwarnings -Coverflow-checks=yes --test main.rs -o "$1/unit"
+"$1/unit"
+rustc +1.100.0 --edition 2024 -Dwarnings -Coverflow-checks=yes -Ccodegen-units=1 -O main.rs -o "$1/jointbuild"
+(cd "$1" && shasum -a 256 jointbuild unit toolchain.txt > SHA256SUMS && shasum -a 256 SHA256SUMS)

@@ -1,0 +1,156 @@
+use crate::Result;
+use crate::model::{Cell, Frame};
+use std::collections::BTreeMap;
+use std::io::Write;
+
+pub const SPARSE: &[u8; 8] = b"TLJDS001";
+pub const ADAPTIVE: &[u8; 8] = b"TLJDA001";
+pub const COSTS: &str = "frame\tn\tnnz\trows\tcols\tinner\tsparse\tmargins\tpivot_sparse\tpivot_dense\tadaptive\tselected";
+
+fn put(out: &mut Vec<u8>, mut x: u64) {
+    while x >= 128 {
+        out.push((x as u8 & 127) | 128);
+        x >>= 7;
+    }
+    out.push(x as u8);
+}
+
+// Low two bits indicate a new row and a nonsingleton. Column gaps
+// restart at zero at every new row. All tokens are at least four.
+fn sparse(out: &mut Vec<u8>, cells: impl Iterator<Item = Cell>) {
+    let (mut row, mut col) = (0, 0);
+    for (d, e, h) in cells {
+        let next = d != row;
+        if next {
+            col = 0;
+        }
+        put(
+            out,
+            (u64::from(e - col) << 2) | u64::from(next) | (u64::from(h > 1) << 1),
+        );
+        if next {
+            put(out, u64::from(d - row));
+        }
+        if h > 1 {
+            put(out, h - 1);
+        }
+        (row, col) = (d, e);
+    }
+}
+
+fn axis(out: &mut Vec<u8>, entries: &BTreeMap<u32, u64>) {
+    put(out, entries.len() as u64);
+    let mut prior = 0;
+    for (&degree, &mass) in entries {
+        let count = mass / u64::from(degree);
+        put(out, (u64::from(degree - prior) << 1) | u64::from(count > 1));
+        if count > 1 {
+            put(out, count - 1);
+        }
+        prior = degree;
+    }
+}
+
+// Increasing every remaining value can only increase its encoded cost.
+// Even zeros use one byte. Never visit a rectangle when area alone loses.
+fn dense(frame: &Frame<'_>, prefix: &[u8], limit: usize) -> Option<Vec<u8>> {
+    let area = (frame.rows.len() - 1).checked_mul(frame.cols.len() - 1)?;
+    if prefix.len().checked_add(area)? >= limit {
+        return None;
+    }
+    let mut out = prefix.to_vec();
+    let mut it = frame.cells.iter().copied().peekable();
+    for &d in frame.rows.keys().skip(1) {
+        for &e in frame.cols.keys().skip(1) {
+            while it.peek().is_some_and(|&(i, j, _)| (i, j) < (d, e)) {
+                it.next();
+            }
+            let h = it
+                .next_if(|&(i, j, _)| (i, j) == (d, e))
+                .map_or(0, |(_, _, h)| h);
+            put(&mut out, h);
+        }
+    }
+    Some(out)
+}
+
+pub struct Encoded {
+    pub baseline: Vec<u8>,
+    best: Option<Vec<u8>>,
+    pub kind: &'static str,
+    inner: usize,
+    margins: usize,
+    pivot_sparse: Option<usize>,
+    pivot_dense: Option<usize>,
+}
+
+impl Encoded {
+    pub fn selected(&self) -> &[u8] {
+        self.best.as_deref().unwrap_or(&self.baseline)
+    }
+    pub fn report(&self, i: usize, frame: &Frame<'_>, out: &mut impl Write) -> Result<()> {
+        let cost = |bytes: Option<usize>| bytes.map_or_else(|| "-".to_owned(), |v| v.to_string());
+        writeln!(
+            out,
+            "{i}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            frame.summary.n,
+            frame.cells.len(),
+            frame.rows.len(),
+            frame.cols.len(),
+            self.inner,
+            self.baseline.len(),
+            self.margins,
+            cost(self.pivot_sparse),
+            cost(self.pivot_dense),
+            self.selected().len(),
+            self.kind
+        )
+    }
+}
+
+pub fn encode(frame: &Frame<'_>) -> Encoded {
+    let mut baseline = Vec::new();
+    put(&mut baseline, frame.cells.len() as u64);
+    let head = baseline.len();
+    sparse(&mut baseline, frame.cells.iter().copied());
+    let mut image = Encoded {
+        baseline,
+        best: None,
+        kind: "sparse",
+        inner: 0,
+        margins: 0,
+        pivot_sparse: None,
+        pivot_dense: None,
+    };
+    let (Some(&d0), Some(&e0)) = (frame.rows.keys().next(), frame.cols.keys().next()) else {
+        return image;
+    };
+    let mut common = image.baseline[..head].to_vec();
+    common.push(0); // sparse pivot remainder
+    axis(&mut common, &frame.rows);
+    axis(&mut common, &frame.cols);
+    image.margins = common.len() - head - 1;
+    let inside = frame
+        .cells
+        .iter()
+        .copied()
+        .filter(move |&(d, e, _)| d > d0 && e > e0);
+    image.inner = inside.clone().count();
+    let mut pivot = common.clone();
+    put(&mut pivot, image.inner as u64);
+    sparse(&mut pivot, inside.map(|(d, e, h)| (d - d0, e - e0, h)));
+    image.pivot_sparse = Some(pivot.len());
+    if pivot.len() < image.baseline.len() {
+        image.best = Some(pivot);
+        image.kind = "pivot_sparse";
+    }
+    common[head] = 1; // dense pivot remainder
+    if let Some(full) = dense(frame, &common, image.selected().len()) {
+        image.pivot_dense = Some(full.len());
+        if full.len() < image.selected().len() {
+            image.best = Some(full);
+            image.kind = "pivot_dense";
+        }
+    }
+    image
+}

@@ -1,0 +1,95 @@
+"""Exercise only the standalone synthetic jointoracle1292 fixture."""
+from hashlib import sha256
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+TRIAL="trial mode frames n q11 decode_ns bytes scratch_bytes axis_bytes lookup_bytes"
+PINS={
+    "graph.seg":"daf7093922e592d5d3487e162197cd76f41fe29fc0324990aef7ad9378d8cbdb",
+    "joint.bin":"1ecb4b19c98402aeb7bb16fd3e34679dde0eae5b58de8ff2c765dd7074ad0e58",
+    "direct.tsv":"c59473e35642d6825bee52dab03cef21a45e1ad9232a650281b7fa590eeed821",
+}
+
+
+def need(test,label):
+    if not test:
+        raise ValueError(label)
+
+
+def line(items):
+    return ("\t".join(map(str,items))+"\n").encode("ascii")
+
+
+def exercise(worker,path,dest):
+    os.umask(0o077)
+    worker=Path(worker).resolve(strict=True)
+    src=Path(path).resolve(strict=True)
+    folder=Path(dest)
+    folder.mkdir(mode=0o700)
+    graph=src/"graph.seg"
+    expected=src/"direct.tsv"
+    for name,mark in PINS.items():
+        p=src/name
+        need(not p.is_symlink() and p.stat().st_size<=4<<20 and
+             sha256(p.read_bytes()).hexdigest()==mark,"paired fixture pin")
+    snapshot=graph.read_bytes()
+    control=expected.read_bytes().splitlines(keepends=True)
+    rows=[list(map(int,r.split())) for r in control[1:]]
+    need(len(rows)==521,"fixture shape")
+
+    def invoke(label,*args,error=False):
+        p=subprocess.run([worker,*args],capture_output=True,timeout=60)
+        (folder/(label+".out")).write_bytes(p.stdout)
+        (folder/(label+".err")).write_bytes(p.stderr)
+        if error:
+            need(p.returncode==1 and p.stderr.startswith(b"Error:"),label)
+        else:
+            need(p.returncode==0 and p.stderr==b"",label)
+        return p.stdout
+
+    out=folder/"built"
+    need(not invoke("first","build",graph,out),"unexpected build stdout")
+    invoke("existing","build",graph,out,error=True)
+    need({p.name:p.read_bytes() for p in out.iterdir()}==
+         {k:(src/k).read_bytes() for k in ("joint.bin","direct.tsv")},"pair disagreement")
+    need(not invoke("preflight","check",graph,expected),"unexpected check stdout")
+    total=sum(r[1] for r in rows)
+    q11=sum(r[3] for r in rows)
+    memory=None
+    for mode in ("batch","q11"):
+        data=invoke(mode,"run",graph,mode,"2",expected).splitlines(keepends=True)
+        need(data[0]==line(TRIAL.split()) and len(data)==4,"trial schema")
+        for i,r in enumerate(data[1:]):
+            fields=r.decode().rstrip("\n").split("\t")
+            need(fields[:5]==list(map(str,[i,mode,len(rows),total,q11])),"trial counts")
+            ns,size,scratch,bill,lookup=map(int,fields[5:])
+            need(ns>0 and size==len(snapshot) and 0<lookup<=scratch and 0<bill<size,"resources")
+            if memory is None:
+                memory=fields[6:]
+            need(memory==fields[6:] and r==line(fields),"stable exposure")
+    invoke("zero","run",graph,"batch","0",expected,error=True)
+    invoke("prefix","run",graph,"batch","02",expected,error=True)
+    for i in range(12):
+        changed=folder/f"bad-control-{i}.tsv"
+        row=rows[0].copy()
+        row[i]=0 if i==2 else row[i]+1
+        changed.write_bytes(control[0]+line(row)+b"".join(control[2:]))
+        invoke(f"bad-{i}","check",graph,changed,error=True)
+        if i in (3,11):
+            invoke(f"bad-run-{i}","run",graph,"q11" if i==3 else "batch","1",changed,error=True)
+
+    for label in ("unused-f","bad-row-order","bad-row-wide","bad-short","bad-long","bad-empty"):
+        file=src/(label+".seg")
+        need(not file.is_symlink() and file.stat().st_size<=4<<20,"fixture fault size")
+        invoke(label,"build",file,folder/(label+"-result"),error=True)
+    no_footer=folder/"truncated.seg"
+    no_footer.write_bytes(snapshot[:-1])
+    invoke("truncated","build",no_footer,folder/"invalid",error=True)
+    need(snapshot==graph.read_bytes(),"fixture drift")
+    print("forward mini passed",len(rows),total,q11)
+
+
+if __name__=="__main__":
+    exercise(*sys.argv[1:])

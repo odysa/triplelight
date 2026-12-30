@@ -1,0 +1,53 @@
+#![forbid(unsafe_code)]
+//! Build a degree-pair histogram or evaluate scores directly from SEG.
+mod degrees;
+mod forward;
+mod joint;
+mod score;
+mod seg;
+mod sweep;
+
+use std::{env, io, path::Path};
+
+fn invalid(reason: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, reason)
+}
+
+fn check(ok: bool, why: &'static str) -> io::Result<()> {
+    if ok { Ok(()) } else { Err(invalid(why)) }
+}
+
+fn main() -> io::Result<()> {
+    let args = env::args_os().collect::<Vec<_>>();
+    let usage = "expected build SEG NEW_DIR | check SEG DIRECT.tsv | run SEG q11|batch REPETITIONS DIRECT.tsv";
+    let command = args
+        .get(1)
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| invalid(usage))?;
+    match (command, args.len()) {
+        ("build", 4) => seg::inspect(Path::new(&args[2]), |frames, _| {
+            joint::build(&frames, Path::new(&args[3]))
+        }),
+        ("check", 4) => seg::inspect(Path::new(&args[2]), |frames, _| {
+            sweep::precheck(&frames, Path::new(&args[3]))
+        }),
+        ("run", 6) => {
+            let input = Path::new(&args[2]);
+            let mode = args[3].to_str().ok_or_else(|| invalid(usage))?;
+            let raw = args[4].to_str().ok_or_else(|| invalid(usage))?;
+            let count = raw.parse::<u32>().map_err(|_| invalid("repetitions"))?;
+            check(
+                (1..=64).contains(&count) && count.to_string() == raw,
+                "repetitions",
+            )?;
+            let control = Path::new(&args[5]);
+            let bytes = std::fs::symlink_metadata(input)?.len();
+            seg::inspect(input, |frames, n| match mode {
+                "q11" => sweep::run::<false>(&frames, n, bytes, control, count),
+                "batch" => sweep::run::<true>(&frames, n, bytes, control, count),
+                _ => Err(invalid(usage)),
+            })
+        }
+        _ => Err(invalid(usage)),
+    }
+}

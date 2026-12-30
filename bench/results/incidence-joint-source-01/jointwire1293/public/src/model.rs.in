@@ -1,0 +1,132 @@
+use crate::{Result, error, need};
+use std::collections::BTreeMap;
+use std::io::Write;
+
+pub const MAX_CLASSES: usize = 131_072;
+pub const MAX_CELLS: usize = 8_388_608;
+pub const MAX_FRAMES: usize = 65_536;
+pub const MAX_BYTES: usize = 512 << 20;
+pub const TABLE: &str = "frame\tn\tnnz\tq11\tq21\tq12\tq22\twedge\tbalanced\tupper\thubs\tmaxprod";
+pub type Cell = (u32, u32, u64);
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
+pub struct Summary {
+    pub n: u64,
+    pub nnz: u32,
+    pub q11: u128,
+    q21: u128,
+    q12: u128,
+    q22: u128,
+    wedge: u128,
+    balanced: u64,
+    upper: u64,
+    hubs: u64,
+    maxprod: u64,
+}
+
+pub fn add(sum: &mut u128, value: u128) -> Result<()> {
+    *sum = sum
+        .checked_add(value)
+        .ok_or_else(|| error("moment overflow"))?;
+    Ok(())
+}
+
+impl Summary {
+    pub fn observe(&mut self, (d, e, h): Cell) -> Result<()> {
+        let prod = u64::from(d) * u64::from(e);
+        let mass = u128::from(h) * u128::from(prod);
+        self.n = self
+            .n
+            .checked_add(h)
+            .ok_or_else(|| error("edge overflow"))?;
+        self.nnz = self
+            .nnz
+            .checked_add(1)
+            .ok_or_else(|| error("cell overflow"))?;
+        add(&mut self.q11, mass)?;
+        add(
+            &mut self.q21,
+            mass.checked_mul(d.into())
+                .ok_or_else(|| error("q21 overflow"))?,
+        )?;
+        add(
+            &mut self.q12,
+            mass.checked_mul(e.into())
+                .ok_or_else(|| error("q12 overflow"))?,
+        )?;
+        add(
+            &mut self.q22,
+            mass.checked_mul(prod.into())
+                .ok_or_else(|| error("q22 overflow"))?,
+        )?;
+        add(
+            &mut self.wedge,
+            u128::from(d - 1) * u128::from(e - 1) * u128::from(h),
+        )?;
+        // Each predicate mass is a subset of the checked running n.
+        self.balanced += if d == e { h } else { 0 };
+        self.upper += if d < e { h } else { 0 };
+        self.hubs += if d >= 16 && e >= 16 { h } else { 0 };
+        self.maxprod = self.maxprod.max(prod);
+        Ok(())
+    }
+
+    pub fn write(&self, index: usize, out: &mut impl Write) -> Result<()> {
+        writeln!(
+            out,
+            "{index}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            self.n,
+            self.nnz,
+            self.q11,
+            self.q21,
+            self.q12,
+            self.q22,
+            self.wedge,
+            self.balanced,
+            self.upper,
+            self.hubs,
+            self.maxprod
+        )
+    }
+}
+
+pub struct Frame<'a> {
+    pub cells: &'a [Cell],
+    pub rows: BTreeMap<u32, u64>,
+    pub cols: BTreeMap<u32, u64>,
+    pub summary: Summary,
+}
+
+impl<'a> Frame<'a> {
+    pub fn checked(cells: &'a [Cell]) -> Result<Self> {
+        need(cells.len() <= MAX_CELLS, "frame too wide")?;
+        let mut summary = Summary::default();
+        let mut rows = BTreeMap::<u32, u64>::new();
+        let mut cols = BTreeMap::<u32, u64>::new();
+        let mut last = (0, 0);
+        for &(d, e, h) in cells {
+            need(
+                d > 0 && e > 0 && h > 0 && last < (d, e),
+                "nonpositive or unordered cell",
+            )?;
+            last = (d, e);
+            summary.observe((d, e, h))?;
+            // Subset sums are bounded by Summary::n.
+            *rows.entry(d).or_default() += h;
+            *cols.entry(e).or_default() += h;
+            need(
+                rows.len().max(cols.len()) <= MAX_CLASSES,
+                "too many degree classes",
+            )?;
+        }
+        for (&degree, &mass) in rows.iter().chain(&cols) {
+            need(mass.is_multiple_of(u64::from(degree)), "nonintegral margin")?;
+        }
+        Ok(Self {
+            cells,
+            rows,
+            cols,
+            summary,
+        })
+    }
+}

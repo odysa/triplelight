@@ -1,0 +1,164 @@
+//! Per-incidence query accumulator. No access to the joint table.
+use crate::{check, invalid};
+use std::{
+    fs::File,
+    io::{self, BufRead, Write},
+    path::Path,
+};
+
+pub(crate) const HEADER: &str =
+    "frame\tn\tnnz\tq11\tq21\tq12\tq22\twedge\tbalanced\tupper\thubs\tmaxprod\n";
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Scores {
+    pub(crate) q11: u128,
+    q21: u128,
+    q12: u128,
+    q22: u128,
+    wedge: u128,
+    balanced: u128,
+    upper: u128,
+    hubs: u128,
+    maxprod: u128,
+}
+
+#[inline]
+fn add(dst: &mut u128, value: u128) -> io::Result<()> {
+    *dst = dst
+        .checked_add(value)
+        .ok_or_else(|| invalid("score overflow"))?;
+    Ok(())
+}
+
+impl Scores {
+    #[inline]
+    pub(crate) fn edge<const BATCH: bool>(&mut self, d: u32, e: u32) -> io::Result<()> {
+        // Products of at most four u32 factors fit u128. Check the
+        // potentially larger sum before committing each contribution.
+        let product = u128::from(d) * u128::from(e);
+        add(&mut self.q11, product)?;
+        if BATCH {
+            add(&mut self.q21, product * u128::from(d))?;
+            add(&mut self.q12, product * u128::from(e))?;
+            add(&mut self.q22, product * product)?;
+            add(&mut self.wedge, u128::from(d - 1) * u128::from(e - 1))?;
+            add(&mut self.balanced, u128::from(d == e))?;
+            add(&mut self.upper, u128::from(d < e))?;
+            add(&mut self.hubs, u128::from(d >= 16 && e >= 16))?;
+            self.maxprod = self.maxprod.max(product);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn write(&self, out: &mut impl Write, i: usize, n: u64, nnz: u32) -> io::Result<()> {
+        writeln!(
+            out,
+            "{i}\t{n}\t{nnz}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            self.q11,
+            self.q21,
+            self.q12,
+            self.q22,
+            self.wedge,
+            self.balanced,
+            self.upper,
+            self.hubs,
+            self.maxprod
+        )
+    }
+}
+
+fn number(s: &str) -> io::Result<u128> {
+    let value = s.parse::<u128>().map_err(|_| invalid("control integer"))?;
+    check(value.to_string() == s, "noncanonical integer")?;
+    Ok(value)
+}
+
+/// Occupancy belongs to construction. Validate its syntax here without
+/// computing any cells in the direct-query executable paths.
+pub(crate) fn controls(path: &Path, counts: impl Iterator<Item = u64>) -> io::Result<Vec<Scores>> {
+    let stat = std::fs::symlink_metadata(path)?;
+    check(stat.is_file() && stat.len() <= 64 << 20, "control file")?;
+    let mut source = io::BufReader::new(File::open(path)?);
+    let mut line = String::new();
+    source.read_line(&mut line)?;
+    check(line == HEADER, "control header")?;
+    let mut rows = Vec::new();
+    for (i, n) in counts.enumerate() {
+        line.clear();
+        source.read_line(&mut line)?;
+        let body = line
+            .strip_suffix('\n')
+            .ok_or_else(|| invalid("control line"))?;
+        let mut fields = body.split('\t');
+        let mut next = || number(fields.next().ok_or_else(|| invalid("short control"))?);
+        check(
+            next()? == i as u128 && next()? == u128::from(n),
+            "control frame",
+        )?;
+        let occupancy = next()?;
+        check(
+            (1..=u128::from(n)).contains(&occupancy),
+            "control occupancy",
+        )?;
+        let score = Scores {
+            q11: next()?,
+            q21: next()?,
+            q12: next()?,
+            q22: next()?,
+            wedge: next()?,
+            balanced: next()?,
+            upper: next()?,
+            hubs: next()?,
+            maxprod: next()?,
+        };
+        check(fields.next().is_none(), "trailing control field")?;
+        rows.push(score);
+    }
+    check(source.fill_buf()?.is_empty(), "trailing control records")?;
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn asymmetric_exponents_and_thresholds() {
+        let mut s = Scores::default();
+        for (d, e) in [(3, 2), (1, 4), (16, 16)] {
+            s.edge::<true>(d, e).unwrap();
+        }
+        assert_eq!(
+            s,
+            Scores {
+                q11: 266,
+                q21: 4118,
+                q12: 4124,
+                q22: 65588,
+                wedge: 227,
+                balanced: 1,
+                upper: 1,
+                hubs: 1,
+                maxprod: 256
+            }
+        );
+        let mut q = Scores::default();
+        for (d, e) in [(3, 2), (1, 4), (16, 16)] {
+            q.edge::<false>(d, e).unwrap();
+        }
+        assert_eq!(
+            q,
+            Scores {
+                q11: s.q11,
+                ..Scores::default()
+            }
+        );
+    }
+    #[test]
+    fn checked_moment_and_long_lists() {
+        let mut s = Scores::default();
+        s.edge::<true>(300_000_000, 300_000_000).unwrap();
+        assert_eq!(s.q22, 300_000_000_u128.pow(4));
+        s.q22 = u128::MAX;
+        assert!(s.edge::<true>(1, 1).is_err());
+    }
+}

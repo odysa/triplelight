@@ -1,0 +1,195 @@
+//! Walk object postings in rank order. Each inverse slot claims one original
+//! forward position. Subject run ends supply its row degree without reading F.
+use crate::{
+    check,
+    group::{Accumulator, Report},
+    seg::Frame,
+};
+use std::io;
+
+#[derive(Default, Clone)]
+struct Word {
+    ends: u64,    // Bit k marks the last position of a subject.
+    claimed: u64, // Each position must be reached exactly once from V.
+    before: u32,  // End exclusive of the last run ending in a prior word.
+    after: u32,   // End exclusive of the first run ending in a later word.
+}
+
+struct Rows {
+    words: Vec<Word>,
+    n: u32,
+    through: u32,
+    squares: u64,
+}
+
+impl Rows {
+    fn new(n: u32) -> io::Result<Self> {
+        let size = (n as usize).div_ceil(64);
+        let mut words = Vec::new();
+        words.try_reserve_exact(size).map_err(io::Error::other)?;
+        words.resize(size, Word::default());
+        Ok(Self {
+            words,
+            n,
+            through: 0,
+            squares: 0,
+        })
+    }
+
+    fn push(&mut self, end: u32, objects: u32) -> io::Result<()> {
+        check(self.through < end && end <= self.n, "row extent")?;
+        let d = end - self.through;
+        check(d <= objects, "row exceeds object count")?;
+        self.squares += u64::from(d) * u64::from(d);
+        let i = end - 1;
+        self.words[(i >> 6) as usize].ends |= 1u64 << (i & 63);
+        self.through = end;
+        Ok(())
+    }
+
+    fn seal(&mut self) -> io::Result<()> {
+        check(self.through == self.n, "subject coverage")?;
+        let mut previous = 0;
+        for (b, w) in self.words.iter_mut().enumerate() {
+            w.before = previous;
+            if w.ends != 0 {
+                previous = 64 * b as u32 + 64 - w.ends.leading_zeros();
+            }
+        }
+        let mut next = self.n;
+        for (b, w) in self.words.iter_mut().enumerate().rev() {
+            w.after = next;
+            if w.ends != 0 {
+                next = 64 * b as u32 + w.ends.trailing_zeros() + 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn load(frame: &Frame<'_>) -> io::Result<Self> {
+        let n = frame.n as u32;
+        let mut rows = Self::new(n)?;
+        let mut src = frame.subjects.cursor();
+        let mut prev = src.value()?;
+        for position in 1..n {
+            let key = src.value()?;
+            if key != prev {
+                check(key > prev, "subject order")?;
+                rows.push(position, frame.g as u32)?;
+                prev = key;
+            }
+        }
+        src.close()?;
+        rows.push(n, frame.g as u32)?;
+        rows.seal()?;
+        Ok(rows)
+    }
+
+    fn claim(&mut self, slot: u64, previous: Option<u64>) -> io::Result<u32> {
+        check(slot < u64::from(self.n), "inverse slot")?;
+        let i = slot as u32;
+        let w = &mut self.words[(i >> 6) as usize];
+        let bit = 1u64 << (i & 63);
+        check(w.claimed & bit == 0, "reused inverse slot")?;
+        w.claimed |= bit;
+        let base = i & !63;
+        let earlier = w.ends & (bit - 1);
+        let later = w.ends & !(bit - 1);
+        let start = if earlier == 0 {
+            w.before
+        } else {
+            base + 64 - earlier.leading_zeros()
+        };
+        let stop = if later == 0 {
+            w.after
+        } else {
+            base + later.trailing_zeros() + 1
+        };
+        // Testing the previous slot against the row START also rejects a
+        // second distinct slot of the same subject in one object posting.
+        check(
+            previous.is_none_or(|p| p < u64::from(start)),
+            "duplicate or descending subject",
+        )?;
+        Ok(stop - start)
+    }
+}
+
+pub(crate) fn scan(frame: &Frame<'_>) -> io::Result<Report> {
+    let mut rows = Rows::load(frame)?;
+    let mut ends = frame.ends.cursor();
+    let mut inverse = frame.inverse.map(|column| column.cursor());
+    let mut acc = Accumulator::new();
+    let mut col_squares = 0;
+    let mut start = 0;
+    let mut moved = false;
+    for _ in 0..frame.g {
+        let end = ends.value()?;
+        check(start < end && end <= frame.n, "object extent")?;
+        let e = end - start;
+        col_squares += e * e;
+        let mut previous = None;
+        for at in start..end {
+            let slot = match inverse.as_mut() {
+                Some(cursor) => cursor.value()?,
+                None => at,
+            };
+            moved |= slot != at;
+            let d = rows.claim(slot, previous)?;
+            acc.edge(d, e as u32)?;
+            previous = Some(slot);
+        }
+        start = end;
+    }
+    ends.close()?;
+    check(start == frame.n, "object coverage")?;
+    if let Some(cursor) = inverse {
+        cursor.close()?;
+        check(moved, "redundant identity inverse")?;
+    }
+    // n distinct claims in 0..n prove coverage without another bitmap scan.
+    let row_squares = rows.squares;
+    drop(rows);
+    acc.finish(frame.n, row_squares, col_squares)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_word_offsets() {
+        for initial in 1u32..=64 {
+            let widths = [initial, 1, 63, 2, 64, 65, 127, 128, 129, 1025, 3, 7, 1];
+            let n = widths.iter().sum();
+            let mut lookup = Rows::new(n).unwrap();
+            let mut expected = Vec::new();
+            for d in widths {
+                expected.extend(std::iter::repeat_n(d, d as usize));
+                lookup.push(expected.len() as u32, n).unwrap();
+            }
+            lookup.seal().unwrap();
+            for i in (0..n).rev() {
+                assert_eq!(
+                    lookup.claim(u64::from(i), None).unwrap(),
+                    expected[i as usize]
+                );
+            }
+            assert!(lookup.claim(0, None).is_err());
+            assert!(lookup.claim(u64::from(n), None).is_err());
+            assert!(lookup.claim(u64::MAX, None).is_err());
+        }
+    }
+
+    #[test]
+    fn distinct_slots_of_a_single_row() {
+        let mut lookup = Rows::new(200).unwrap();
+        lookup.push(130, 200).unwrap();
+        lookup.push(200, 200).unwrap();
+        lookup.seal().unwrap();
+        assert_eq!(lookup.claim(0, None).unwrap(), 130);
+        assert!(lookup.claim(129, Some(0)).is_err());
+        assert_eq!(lookup.claim(130, Some(129)).unwrap(), 70);
+        assert!(lookup.claim(1, Some(130)).is_err());
+    }
+}

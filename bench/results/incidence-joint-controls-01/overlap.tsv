@@ -1,0 +1,7 @@
+suite	left_only_pair	right_only_pair	fresh_same	fresh_same_shared_leaf	same_anchor	same_alias	fresh_mixed	other_mixed
+single_bgps	0	0	0	0	0	0	0	0
+multiple_bgps	14	13	0	1	2	0	7	18
+opts	0	0	0	0	0	0	0	0
+paths	0	0	0	0	0	0	0	0
+c2rpqs	0	0	0	0	0	0	0	0
+all	14	13	0	1	2	0	7	18

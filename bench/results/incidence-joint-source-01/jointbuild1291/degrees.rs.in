@@ -1,0 +1,99 @@
+//! Intern only observed degrees. A frame with M distinct positive
+//! lengths uses at least M(M+1)/2 incidences, so u16 suffices for the
+//! registered per-frame cap of 300 million, even for u32 list lengths.
+use crate::{check, invalid};
+use std::io;
+
+const SMALL: usize = 2048;
+const EMPTY: u16 = u16::MAX;
+
+pub(crate) struct Degrees {
+    small: Vec<u16>,
+    large: Vec<u16>,
+    values: Vec<u32>,
+}
+
+impl Degrees {
+    pub(crate) fn new(maximum: u64) -> Self {
+        let size = SMALL.min(maximum as usize + 1);
+        Self {
+            small: vec![EMPTY; size],
+            large: vec![],
+            values: vec![],
+        }
+    }
+    fn append(&mut self, d: u32) -> io::Result<u16> {
+        let id = u16::try_from(self.values.len()).map_err(|_| invalid("degree classes"))?;
+        check(id != EMPTY && d > 0, "degree class bound")?;
+        self.values.push(d);
+        Ok(id)
+    }
+    #[inline]
+    pub(crate) fn id(&mut self, d: u32) -> io::Result<u16> {
+        let j = d as usize;
+        if j < self.small.len() {
+            let prev = self.small[j];
+            if prev != EMPTY {
+                return Ok(prev);
+            }
+            let id = self.append(d)?;
+            self.small[j] = id;
+            return Ok(id);
+        }
+        match self.large.binary_search_by_key(&d, |&k| self.degree(k)) {
+            Ok(i) => Ok(self.large[i]),
+            Err(i) => {
+                let id = self.append(d)?;
+                self.large.insert(i, id);
+                Ok(id)
+            }
+        }
+    }
+    #[inline]
+    pub(crate) fn degree(&self, id: u16) -> u32 {
+        self.values[id as usize]
+    }
+    pub(crate) fn len(&self) -> usize {
+        self.values.len()
+    }
+    pub(crate) fn sorted(&self) -> Vec<u16> {
+        let mut out = (0..self.len() as u16).collect::<Vec<_>>();
+        out.sort_unstable_by_key(|&k| self.degree(k));
+        out
+    }
+    pub(crate) fn bytes(&self) -> usize {
+        2 * (self.small.capacity() + self.large.capacity()) + 4 * self.values.capacity()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn degree_id_stays_stable_across_sparse_insertions() {
+        let mut classes = Degrees::new(300_000_000);
+        let input = [4096, 1, 2047, 300_000_000, 2048, 4096, 1, 2049];
+        for d in input {
+            let k = classes.id(d).unwrap();
+            assert_eq!(classes.degree(k), d);
+        }
+        let keys = classes
+            .sorted()
+            .into_iter()
+            .map(|i| classes.degree(i))
+            .collect::<Vec<_>>();
+        assert_eq!(keys, [1, 2047, 2048, 2049, 4096, 300_000_000]);
+        assert_eq!(classes.id(4096).unwrap(), 0);
+        assert_eq!(classes.id(1).unwrap(), 1);
+        assert!(classes.id(0).is_err());
+    }
+    #[test]
+    fn more_than_one_byte_of_classes() {
+        let mut classes = Degrees::new(300_000_000);
+        for d in 1..=24_494 {
+            let k = classes.id(d).unwrap();
+            assert_eq!(classes.degree(k), d);
+        }
+        assert_eq!(classes.len(), 24_494);
+    }
+}

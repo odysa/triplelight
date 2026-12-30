@@ -1,0 +1,134 @@
+//! Only degree classes form a product. R(R+1)/2 <= n and C(C+1)/2 <= n,
+//! hence a dense R by C counter table costs fewer than 2n u32s. Only
+//! occupied cells cross the wire, sorted by their original positive degrees.
+use crate::{
+    check,
+    degrees::Degrees,
+    forward::{self, Observer},
+    score,
+    seg::Frame,
+};
+use std::{
+    fs::File,
+    io::{self, BufWriter, Write},
+    path::Path,
+};
+
+struct Matrix {
+    rows: Degrees,
+    counts: Vec<Vec<u32>>,
+    current: usize,
+    nnz: u32,
+}
+
+impl Matrix {
+    fn new(n: u64) -> Self {
+        Self {
+            rows: Degrees::new(n),
+            counts: vec![],
+            current: 0,
+            nnz: 0,
+        }
+    }
+    fn write(&self, index: u32, n: u64, cols: &Degrees, out: &mut impl Write) -> io::Result<()> {
+        check(
+            self.rows.len() == self.counts.len() && self.rows.len() * cols.len() <= 2 * n as usize,
+            "degree matrix shape",
+        )?;
+        out.write_all(&index.to_le_bytes())?;
+        out.write_all(&self.nnz.to_le_bytes())?;
+        out.write_all(&n.to_le_bytes())?;
+        let mut cells = 0;
+        let mut total = 0_u64;
+        let order = cols.sorted();
+        for r in self.rows.sorted() {
+            let d = self.rows.degree(r);
+            let row = &self.counts[r as usize];
+            for &c in &order {
+                let h = row[c as usize];
+                if h == 0 {
+                    continue;
+                }
+                let e = cols.degree(c);
+                out.write_all(&d.to_le_bytes())?;
+                out.write_all(&e.to_le_bytes())?;
+                out.write_all(&u64::from(h).to_le_bytes())?;
+                cells += 1;
+                total += u64::from(h);
+            }
+        }
+        check(cells == self.nnz && total == n, "matrix coverage")
+    }
+}
+
+impl Observer for Matrix {
+    #[inline]
+    fn row(&mut self, d: u32, width: usize) -> io::Result<()> {
+        let id = self.rows.id(d)? as usize;
+        if id == self.counts.len() {
+            self.counts.push(vec![0; width]);
+        }
+        self.current = id;
+        Ok(())
+    }
+    #[inline]
+    fn edge(&mut self, c: u16) {
+        let cell = &mut self.counts[self.current][c as usize];
+        self.nnz += u32::from(*cell == 0);
+        *cell += 1;
+    }
+}
+
+pub(crate) fn build(frames: &[Frame<'_>], out: &Path) -> io::Result<()> {
+    std::fs::create_dir(out)?;
+    let mut binary = BufWriter::new(File::create_new(out.join("joint.bin"))?);
+    let mut direct = BufWriter::new(File::create_new(out.join("direct.tsv"))?);
+    binary.write_all(b"TLJDM001")?;
+    binary.write_all(&(frames.len() as u32).to_le_bytes())?;
+    direct.write_all(score::HEADER.as_bytes())?;
+    for (i, f) in frames.iter().enumerate() {
+        let mut matrix = Matrix::new(f.n);
+        let answer = forward::evaluate::<true>(f, &mut matrix)?;
+        matrix.write(i as u32, f.n, &answer.columns, &mut binary)?;
+        answer.score.write(&mut direct, i, f.n, matrix.nnz)?;
+    }
+    binary.flush()?;
+    direct.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nonmonotone_discovery_order_is_canonical_on_wire() {
+        let mut cols = Degrees::new(7);
+        let a = cols.id(3).unwrap();
+        let b = cols.id(1).unwrap();
+        let mut m = Matrix::new(7);
+        for (d, ids) in [
+            (2, vec![a, b]),
+            (1, vec![b]),
+            (2, vec![a, b]),
+            (2, vec![a, b]),
+        ] {
+            m.row(d, 2).unwrap();
+            for id in ids {
+                m.edge(id);
+            }
+        }
+        let mut expected = Vec::new();
+        expected.extend(12u32.to_le_bytes());
+        expected.extend(3u32.to_le_bytes());
+        expected.extend(7u64.to_le_bytes());
+        for (d, e, h) in [(1u32, 1u32, 1u64), (2, 1, 3), (2, 3, 3)] {
+            expected.extend(d.to_le_bytes());
+            expected.extend(e.to_le_bytes());
+            expected.extend(h.to_le_bytes());
+        }
+        let mut seen = Vec::new();
+        m.write(12, 7, &cols, &mut seen).unwrap();
+        assert_eq!(seen, expected);
+        assert!(m.write(12, 8, &cols, &mut Vec::new()).is_err());
+    }
+}
