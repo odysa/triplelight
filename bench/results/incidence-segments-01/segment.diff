@@ -1,0 +1,738 @@
+--- a/SHA256SUMS
++++ b/SHA256SUMS
+@@ -8 +8 @@
+-68d3e581a0dfe800036f85aab3e170cf58a013bc361a9fda35d7d39f3b6881d1  main.rs
++0e6f162e4a6a4bf1688009fd290ccf17a06bbf34d3f63ad9e24d89e41ce528f1  main.rs
+@@ -13,2 +13,2 @@
+-e8a83dadc9b9a5a9bebff8a34f128f592f23be92e41d7d1eec29feb6a4ec0014  publish.rs
+-6def9fbd6d492688a356000458aea967e7347a31c11e360a7367e45796f4971e  rank.rs
++070328c44cfd5fbb0d91a65b0bb94537bfa929f6fb4ac2402b7a710e6dbb720d  publish.rs
++a104a943adb47cac6f007c0c522a9ffec0f05fcde2074830dea00fc387557abd  rank.rs
+@@ -19,0 +20 @@
++79b7fbbbbf0bfa4061f3fa31a84788eca8fdf23c5f49f94dc73b1cbc1b98eb70  segment.rs
+@@ -23,0 +25,2 @@
++b0fc5eba784ce1e1e67e0892c1d065736f9d7127af8a50dd39350589663e6bec  segment/layout.rs
++dbebe9e6b0cabfccb101127fd70fcdf3c18f2639c73fd4518891d68081a94f7c  segment/tests.rs
+--- a/main.rs
++++ b/main.rs
+@@ -19,0 +20 @@
++mod segment;
+@@ -211,0 +213 @@
++        [cmd, tail @ ..] if cmd == "segment" => segment::run(limits, tail),
+--- a/publish.rs
++++ b/publish.rs
+@@ -47,0 +48,3 @@
++pub fn synced<T>(path: &str, write: impl FnOnce(&mut BufWriter<File>) -> Result<T>) -> Result<T> {
++    publish(path, true, write)
++}
+@@ -49 +52 @@
+-    publish(path, true, |out| out.write_all(bytes))
++    synced(path, |out| out.write_all(bytes))
+--- a/rank.rs
++++ b/rank.rs
+@@ -147,0 +148,24 @@
++    /// A sorted predicate slice needs one batch, independent of the outer
++    /// order used to acquire it. Share the adaptive encoder with SPO builds.
++    pub(crate) fn predicate(
++        p: u64,
++        pairs: impl Iterator<Item = Result<(u64, u64)>>,
++        limits: Limits,
++    ) -> Result<Image> {
++        let mut input = Batch::default();
++        let mut last = None;
++        for (i, pair) in pairs.enumerate() {
++            let next = pair?;
++            ensure(i < limits.rows, "predicate row limit")?;
++            ensure(last.is_none_or(|old| old < next), "expected strict PSO")?;
++            input.push(next.0, next.1);
++            last = Some(next);
++        }
++        ensure(last.is_some(), "empty predicate")?;
++        Self {
++            relations: BTreeMap::from([(p, input)]),
++            limits,
++        }
++        .finish(Codec::Auto, RankMode::Adaptive)
++    }
++
+--- /dev/null
++++ b/segment/layout.rs
+@@ -0,0 +1,294 @@
++//! Sequential TLRECT02 frames followed by sorted, gapless extents and one
++//! fixed-size footer. Every offset is relative to byte zero. Both the
++//! writer and the reader apply the same row, byte and coverage checks.
++use super::{Image, Limits, Result, Summary, ensure, integer, invalid, words};
++use std::{
++    fs::File,
++    io::{self, BufReader, Read, Seek, SeekFrom, Write},
++};
++
++pub(super) const MAX_FILE_BYTES: u64 = 16 << 30;
++const MAX_PREDICATES: usize = 1_000_000;
++const FRAME: u64 = u64::from_le_bytes(*b"TLRECT02");
++const FOOTER: u64 = u64::from_le_bytes(*b"TLSEG001");
++const RECORD: u64 = 32; // both extent and footer use four words
++const HEADER: u64 = 24; // common TLRECT02 prefix, including relation count
++
++#[derive(Clone, Copy)]
++struct Extent {
++    predicate: u64,
++    rows: u64,
++    offset: u64,
++    length: u64,
++}
++
++impl Extent {
++    /// Admit the nested header before reserving the rest of its bytes.
++    /// Full column, inverse permutation and cardinality checks belong to
++    /// the existing image decoder.
++    fn load(self, file: &mut impl Read, limits: Limits) -> Result<(Image, Vec<u8>)> {
++        let mut head = [0; 56];
++        file.read_exact(&mut head)?;
++        let [magic, n, count, id, rows, groups, mode] = words(&mut &head[..])?;
++        ensure(
++            magic == FRAME
++                && n == 1
++                && id == self.predicate
++                && count == self.rows
++                && rows == count
++                && groups > 0
++                && groups <= rows
++                && mode == 3,
++            "wrong nested relation",
++        )?;
++        let mut data = Vec::new();
++        data.try_reserve_exact(self.length as usize)
++            .map_err(io::Error::other)?;
++        data.extend_from_slice(&head);
++        data.resize(self.length as usize, 0);
++        file.read_exact(&mut data[head.len()..])?;
++        let image = Image::admit(&data, limits)?;
++        let relation = &image.relations()[0];
++        ensure(
++            relation.aligned_object_star() && relation.side(false).len() as u64 == rows,
++            "expected aligned object stars",
++        )?;
++        Ok((image, data))
++    }
++
++    fn describe(self, img: &Image, out: &mut impl Write) -> Result<()> {
++        let rel = &img.relations()[0];
++        let s = rel.side(false);
++        let o = rel.side(true);
++        writeln!(
++            out,
++            concat!(
++                "{{\"predicate\":\"{}\",\"rows\":{},\"subject_memberships\":{},\"object_memberships\":{},",
++                "\"subject_bytes\":{},\"object_bytes\":{},\"subject_navigation\":{},\"object_navigation\":{},",
++                "\"offset\":{},\"length\":{}}}"
++            ),
++            self.predicate,
++            self.rows,
++            s.len(),
++            o.len(),
++            s.bytes(),
++            o.bytes(),
++            s.navigation(),
++            o.navigation(),
++            self.offset,
++            self.length
++        )
++    }
++}
++
++pub(super) struct Directory {
++    parts: Vec<Extent>,
++    rows: u64,
++    payload: u64,
++    limits: Limits,
++    cap: u64,
++}
++
++impl Directory {
++    pub(super) fn new(limits: Limits, cap: u64) -> Result<Self> {
++        ensure(
++            limits.rows <= 300_000_000 && limits.bytes <= 3 << 30,
++            "segment limits exceed hard bounds",
++        )?;
++        ensure((RECORD..=MAX_FILE_BYTES).contains(&cap), "segment file cap")?;
++        Ok(Self {
++            parts: Vec::new(),
++            rows: 0,
++            payload: 0,
++            limits,
++            cap,
++        })
++    }
++
++    /// Reject an extra predicate before constructing its batch.
++    pub(super) fn accepts(&self, p: u64) -> Result<()> {
++        ensure(self.bytes() + RECORD + 248 <= self.cap, "segment file cap")?;
++        ensure(
++            self.parts.len() < MAX_PREDICATES && self.parts.last().is_none_or(|e| e.predicate < p),
++            "predicate limit or order",
++        )
++    }
++
++    fn bytes(&self) -> u64 {
++        self.payload + RECORD * (1 + self.parts.len() as u64)
++    }
++
++    fn record(&mut self, entry: Extent) -> Result<()> {
++        self.accepts(entry.predicate)?;
++        ensure(
++            entry.rows > 0
++                && entry.rows <= self.limits.rows as u64
++                && self.rows + entry.rows <= u32::MAX as u64,
++            "segment row limit",
++        )?;
++        // 56 bytes of headers and eight columns, each with a 24-byte
++        // header. Five columns at most carry payload (the object labels
++        // and ends are identity runs, the object inverse is empty).
++        // Auto never costs more than one full word per supplied value.
++        ensure(
++            entry.offset == self.payload
++                && entry.length.is_multiple_of(8)
++                && (248..=248 + 40 * entry.rows).contains(&entry.length)
++                && entry.length <= self.limits.bytes as u64
++                && self.bytes() + RECORD + entry.length <= self.cap,
++            "segment extent or byte limit",
++        )?;
++        self.parts.try_reserve(1).map_err(io::Error::other)?;
++        self.parts.push(entry);
++        self.payload += entry.length;
++        self.rows += entry.rows;
++        Ok(())
++    }
++
++    fn summary(&self) -> Summary {
++        Summary {
++            predicates: self.parts.len(),
++            rows: self.rows,
++            bytes: self.bytes(),
++        }
++    }
++
++    pub(super) fn append(&mut self, output: &mut impl Write, image: Image) -> Result<()> {
++        let [rel] = image.relations() else {
++            return Err(invalid("expected one predicate"));
++        };
++        let remaining = self.cap.saturating_sub(self.bytes() + RECORD) as usize;
++        let bytes = image.encode(self.limits.bytes.min(remaining))?;
++        self.record(Extent {
++            predicate: rel.id(),
++            rows: rel.side(false).len() as u64,
++            offset: self.payload,
++            length: bytes.len() as u64,
++        })?;
++        output.write_all(&bytes)
++    }
++
++    pub(super) fn finish(self, out: &mut impl Write, expected: u64) -> Result<Summary> {
++        ensure(self.rows == expected, "incomplete graph")?;
++        for e in &self.parts {
++            write_words(out, [e.predicate, e.rows, e.offset, e.length])?;
++        }
++        write_words(
++            out,
++            [FOOTER, self.parts.len() as u64, self.rows, self.payload],
++        )?;
++        Ok(self.summary())
++    }
++
++    pub(super) fn open(file: &mut File, limits: Limits) -> Result<Self> {
++        let meta = file.metadata()?;
++        ensure(meta.is_file(), "expected regular file")?;
++        Self::parse(file, meta.len(), limits)
++    }
++
++    pub(super) fn parse(file: &mut (impl Read + Seek), len: u64, limits: Limits) -> Result<Self> {
++        let mut table = Self::new(limits, len)?;
++        file.seek(SeekFrom::Start(len - RECORD))?;
++        let [magic, n, rows, start] = words(file)?;
++        ensure(
++            magic == FOOTER
++                && n <= MAX_PREDICATES as u64
++                && n <= rows
++                && rows <= u32::MAX as u64
++                && start <= len
++                && len - start == (n + 1) * RECORD,
++            "bad segment footer",
++        )?;
++        file.seek(SeekFrom::Start(start))?;
++        let mut dir = BufReader::new(&mut *file);
++        for _ in 0..n {
++            let [predicate, rows, offset, length] = words(&mut dir)?;
++            table.record(Extent {
++                predicate,
++                rows,
++                offset,
++                length,
++            })?;
++        }
++        ensure(
++            table.payload == start && table.rows == rows,
++            "directory totals",
++        )?;
++        file.rewind()?;
++        Ok(table)
++    }
++
++    fn visit(
++        &self,
++        input: &mut impl Read,
++        mut see: impl FnMut(Extent, &Image) -> Result<()>,
++    ) -> Result<Summary> {
++        for &item in &self.parts {
++            let (img, data) = item.load(input, self.limits)?;
++            drop(data);
++            see(item, &img)?;
++        }
++        Ok(self.summary())
++    }
++
++    pub(super) fn scan(
++        &self,
++        input: &mut impl Read,
++        mut read: impl FnMut(&Image) -> Result<()>,
++    ) -> Result<Summary> {
++        self.visit(input, |_, image| read(image))
++    }
++
++    pub(super) fn check(&self, input: &mut impl Read, out: &mut impl Write) -> Result<Summary> {
++        self.visit(input, |item, image| item.describe(image, out))
++    }
++
++    /// Validate the entire directory, then seek only to selected frames.
++    /// Strip their TLRECT02 prefixes and prepend a single common prefix.
++    /// This concatenation uses O(largest selected predicate) payload space.
++    pub(super) fn extract(
++        &self,
++        file: &mut (impl Read + Seek),
++        list: &str,
++        out: &mut impl Write,
++    ) -> Result<Summary> {
++        let mut selected = Vec::new();
++        let mut rows = 0;
++        let mut bytes = HEADER;
++        for name in list.split(',') {
++            ensure(selected.len() < self.parts.len(), "too many predicates")?;
++            let id = integer(name)?;
++            let i = self
++                .parts
++                .binary_search_by_key(&id, |e| e.predicate)
++                .map_err(|_| invalid("unknown predicate"))?;
++            let item = self.parts[i];
++            rows += item.rows;
++            bytes += item.length - HEADER;
++            selected.push(item);
++        }
++        selected.sort_unstable_by_key(|e| e.predicate);
++        ensure(
++            selected.windows(2).all(|w| w[0].predicate < w[1].predicate),
++            "duplicate predicate",
++        )?;
++        write_words(out, [FRAME, selected.len() as u64, rows])?;
++        for &item in &selected {
++            file.seek(SeekFrom::Start(item.offset))?;
++            let (_, data) = item.load(file, self.limits)?;
++            out.write_all(&data[HEADER as usize..])?;
++        }
++        Ok(Summary {
++            rows,
++            predicates: selected.len(),
++            bytes,
++        })
++    }
++}
++
++fn write_words(out: &mut impl Write, values: impl IntoIterator<Item = u64>) -> Result<()> {
++    for x in values {
++        out.write_all(&x.to_le_bytes())?;
++    }
++    Ok(())
++}
+--- /dev/null
++++ b/segment/tests.rs
+@@ -0,0 +1,227 @@
++use super::*;
++use crate::Facts;
++use std::io::Cursor;
++
++fn encode(rows: &[[u64; 3]]) -> Vec<u8> {
++    rows.iter()
++        .flatten()
++        .flat_map(|w| w.to_le_bytes())
++        .collect()
++}
++
++fn joined(input: &[[u64; 3]]) -> Vec<u8> {
++    let mut facts = Facts::new();
++    for &[p, s, o] in input {
++        facts.entry(p).or_default().push((s, o));
++    }
++    Image::build(&facts, "dual-stars").unwrap().pack()
++}
++
++fn frame(rows: &[[u64; 3]]) -> Vec<u8> {
++    let mut bytes = Vec::new();
++    let count = rows.len() as u64;
++    let stats = build(
++        &encode(rows)[..],
++        Limits::default(),
++        count,
++        MAX_FILE_BYTES,
++        &mut bytes,
++    )
++    .unwrap();
++    assert_eq!(stats.rows, count);
++    assert_eq!(stats.bytes, bytes.len() as u64);
++    assert_eq!(stats.predicates, rows.chunk_by(|a, b| a[0] == b[0]).count());
++    bytes
++}
++
++fn full_scan(bytes: &[u8], name: &str) -> Result<Vec<u8>> {
++    let mut source = Cursor::new(bytes);
++    let table = Directory::parse(&mut source, bytes.len() as u64, Limits::default())?;
++    let mut buf = Vec::new();
++    table.scan(&mut source, |img| emit(img, name, &mut buf))?;
++    Ok(buf)
++}
++
++fn exact(rows: &[[u64; 3]]) {
++    let bytes = frame(rows);
++    let count = rows.len() as u64;
++    assert_eq!(full_scan(&bytes, "PSO").unwrap(), encode(rows));
++    let mut object: Vec<_> = rows.iter().map(|&[p, s, o]| [p, o, s]).collect();
++    object.sort_unstable();
++    assert_eq!(full_scan(&bytes, "POS").unwrap(), encode(&object));
++    let mut selected = Vec::new();
++    let mut position = 0;
++    for group in rows.chunk_by(|a, b| a[0] == b[0]) {
++        selected.push(group[0][0].to_string());
++        let controls = joined(group);
++        assert_eq!(bytes[position..position + controls.len()], controls);
++        position += controls.len();
++    }
++    assert_eq!(bytes.len(), position + 32 * (selected.len() + 1));
++    if !rows.is_empty() {
++        let mut input = Cursor::new(&bytes);
++        let table = Directory::parse(&mut input, bytes.len() as u64, Limits::default()).unwrap();
++        let mut data = Vec::new();
++        selected.reverse();
++        let stats = table
++            .extract(&mut input, &selected.join(","), &mut data)
++            .unwrap();
++        assert_eq!((stats.rows, stats.bytes), (count, data.len() as u64));
++        assert_eq!(data, joined(rows));
++    }
++}
++
++#[test]
++fn every_three_by_three() {
++    exact(&[]);
++    for mask in 0..512 {
++        let mut rows = vec![[0, 0, u64::MAX]];
++        for (i, &s) in [0, u32::MAX as u64, u64::MAX].iter().enumerate() {
++            for (j, &o) in [1, 1 << 60, u64::MAX].iter().enumerate() {
++                if mask & (1 << (3 * i + j)) != 0 {
++                    rows.push([7, s, o]);
++                }
++            }
++        }
++        rows.push([u64::MAX, u64::MAX, 0]);
++        exact(&rows);
++    }
++}
++
++#[test]
++fn adaptive_branches_and_boundary_lengths() {
++    let mut rows = Vec::new();
++    for length in [1u64, 63, 64, 65, 127, 128, 129, 1025, 65537] {
++        for i in 0..length {
++            let o = match length {
++                63 | 127 => u64::MAX,
++                64 | 128 => i,
++                1025 => 1 << 60 | ((i * 13) % 500),
++                129 => (i % 3) << 61,
++                _ => i.wrapping_mul(11400714819323198485),
++            };
++            rows.push([length, 1 << 60 | i, o]);
++        }
++    }
++    exact(&rows);
++}
++
++#[test]
++fn failed_inputs_and_disk_budget() {
++    let rows = [[0, 8, 0], [1, 1, 0], [1, 1, 3], [1, 5, 0]];
++    let bytes = encode(&rows);
++    let size = frame(&rows).len() as u64;
++    let limits = Limits::default();
++    let attempt = |buf: &[u8], n, cap, l| build(buf, l, n, cap, &mut Vec::new());
++    assert!(attempt(&bytes, 4, size, limits).is_ok());
++    assert!(attempt(&bytes, 4, size - 1, limits).is_err());
++    assert!(attempt(&bytes, 4, MAX_FILE_BYTES + 1, limits).is_err());
++    assert!(attempt(&bytes, 4, size, Limits { rows: 2, ..limits }).is_err());
++    assert!(
++        attempt(
++            &bytes,
++            4,
++            size,
++            Limits {
++                bytes: 247,
++                ..limits
++            }
++        )
++        .is_err()
++    );
++    assert!(
++        attempt(
++            &bytes,
++            4,
++            size,
++            Limits {
++                rows: 300_000_001,
++                ..limits
++            }
++        )
++        .is_err()
++    );
++    assert!(
++        attempt(
++            &bytes,
++            4,
++            size,
++            Limits {
++                bytes: 1 + (3 << 30),
++                ..limits
++            }
++        )
++        .is_err()
++    );
++    assert!(attempt(&bytes, u32::MAX as u64 + 1, size, limits).is_err());
++    assert!(attempt(&bytes, 3, size, limits).is_err());
++    for end in 0..bytes.len() {
++        assert!(attempt(&bytes[..end], 4, size, limits).is_err());
++    }
++    for (a, b) in [(0, 1), (1, 2), (2, 3)] {
++        let mut bad = rows;
++        bad.swap(a, b);
++        assert!(attempt(&encode(&bad), 4, size, limits).is_err());
++        bad[a] = bad[b];
++        assert!(attempt(&encode(&bad), 4, size, limits).is_err());
++    }
++}
++
++struct Fail;
++impl Read for Fail {
++    fn read(&mut self, _: &mut [u8]) -> Result<usize> {
++        Err(io::Error::other("source failed"))
++    }
++}
++
++#[test]
++fn exact_length_still_requires_clean_eof_and_successful_writes() {
++    let bytes = encode(&[[0, 0, 0], [1, 2, 3]]);
++    for n in [0, 23, 24, 48] {
++        let input = bytes[..n].chain(Fail);
++        let error = build(input, Limits::default(), 2, MAX_FILE_BYTES, &mut Vec::new())
++            .err()
++            .unwrap();
++        assert_eq!(error.to_string(), "source failed");
++    }
++    let mut sink = [0u8; 32];
++    let err = build(
++        &bytes[..],
++        Limits::default(),
++        2,
++        MAX_FILE_BYTES,
++        &mut &mut sink[..],
++    )
++    .err()
++    .unwrap();
++    assert_eq!(err.kind(), io::ErrorKind::WriteZero);
++}
++
++#[test]
++fn reject_all_truncations_and_inconsistent_envelopes() {
++    let bytes = frame(&[[2, 1, 6], [2, 2, 4], [4, 6, 5]]);
++    for len in 0..bytes.len() {
++        assert!(full_scan(&bytes[..len], "PSO").is_err());
++    }
++    let start = bytes.len() - 96;
++    for i in (0..56).step_by(8).chain((start..bytes.len()).step_by(8)) {
++        let mut bad = bytes.clone();
++        bad[i..i + 8].copy_from_slice(&u64::MAX.to_le_bytes());
++        assert!(full_scan(&bad, "PSO").is_err(), "offset {i}");
++    }
++    // Overlap or gaps, a duplicate predicate and impossible cardinalities.
++    for (word, value) in [
++        (4, 2u64),
++        (6, 0),
++        (6, 128),
++        (6, 512),
++        (7, 0),
++        (10, 4),
++        (11, 0),
++    ] {
++        let mut bad = bytes.clone();
++        let pos = start + 8 * word;
++        bad[pos..pos + 8].copy_from_slice(&value.to_le_bytes());
++        assert!(full_scan(&bad, "POS").is_err(), "word {word}");
++    }
++}
+--- /dev/null
++++ b/segment.rs
+@@ -0,0 +1,151 @@
++//! One immutable predicate at a time. Keep the original TLRECT02 images
++//! usable for standalone count, page and cycle experiments.
++mod layout;
++#[cfg(test)]
++mod tests;
++
++use crate::{Image, Limits, Result, aligned::RankBuilder, ensure, integer, invalid, publish, scan};
++use layout::{Directory, MAX_FILE_BYTES};
++use std::{
++    fs::File,
++    io::{self, BufReader, BufWriter, Read, Write},
++    time::Instant,
++};
++struct Summary {
++    predicates: usize,
++    rows: u64,
++    bytes: u64,
++}
++
++fn words<const N: usize>(input: &mut impl Read) -> Result<[u64; N]> {
++    let mut fields = [[0; 8]; N];
++    input.read_exact(fields.as_flattened_mut())?;
++    Ok(fields.map(u64::from_le_bytes))
++}
++
++fn build(
++    mut input: impl Read,
++    limits: Limits,
++    rows: u64,
++    cap: u64,
++    out: &mut impl Write,
++) -> Result<Summary> {
++    ensure(rows <= u32::MAX as u64, "total row limit")?;
++    let mut table = Directory::new(limits, cap)?;
++    {
++        // The first row of the next predicate may arrive while packing
++        // this one. No pair array from the previous predicate survives.
++        let mut feed = (0..rows).map(|_| words::<3>(&mut input));
++        let mut head = feed.next().transpose()?;
++        while let Some([p, ..]) = head {
++            table.accepts(p)?;
++            let pairs = std::iter::from_fn(|| {
++                let [_, s, o] = head.filter(|row| row[0] == p)?;
++                head = match feed.next().transpose() {
++                    Ok(next) => next,
++                    Err(e) => return Some(Err(e)),
++                };
++                Some(Ok((s, o)))
++            });
++            let img = RankBuilder::predicate(p, pairs, limits)?;
++            table.append(out, img)?;
++        }
++    }
++    ensure(input.read(&mut [0])? == 0, "trailing PSO data")?;
++    table.finish(out, rows)
++}
++
++fn emit(img: &Image, order: &str, out: &mut impl Write) -> Result<()> {
++    let mut prev = None;
++    let stats = scan::walk_mode(img, order, &[], scan::Mode::Direct, |row| {
++        ensure(prev.is_none_or(|last| last < row), "scan disorder")?;
++        prev = Some(row);
++        for key in row {
++            out.write_all(&key.to_le_bytes())?;
++        }
++        Ok(())
++    })?;
++    ensure(
++        stats.aligned && stats.rows == img.relations()[0].side(false).len() as u64,
++        "incomplete scan",
++    )
++}
++
++// The experiment expects a frozen source. Check for ordinary concurrent
++// changes while reading, including before publishing an extraction.
++fn access(
++    file: &str,
++    limits: Limits,
++    inspect: impl FnOnce(&mut File, &Directory) -> Result<Summary>,
++) -> Result<Summary> {
++    let mut source = File::open(file)?;
++    let before = source.metadata()?;
++    let table = Directory::open(&mut source, limits)?;
++    let summary = inspect(&mut source, &table)?;
++    let after = source.metadata()?;
++    ensure(
++        before.len() == after.len() && before.modified()? == after.modified()?,
++        "segment file changed",
++    )?;
++    Ok(summary)
++}
++
++fn inspect(file: &str, limits: Limits, order: Option<&str>) -> Result<Summary> {
++    let mut out = BufWriter::with_capacity(1 << 20, io::stdout().lock());
++    let mut summary = access(file, limits, |source, table| {
++        if let Some(name) = order {
++            ensure(matches!(name, "PSO" | "POS"), "expected PSO or POS")?;
++            table.scan(source, |img| emit(img, name, &mut out))
++        } else {
++            table.check(source, &mut out)
++        }
++    })?;
++    out.flush()?;
++    if order.is_some() {
++        summary.bytes = summary.rows * 24;
++    }
++    Ok(summary)
++}
++
++pub fn run(limits: Limits, args: &[String]) -> Result<()> {
++    let start = Instant::now();
++    let mut physical = "-";
++    let summary = match args {
++        [cmd, n, target, rest @ ..] if cmd == "build" && rest.len() <= 1 => {
++            let count = integer(n)?;
++            let cap = rest
++                .first()
++                .map(|s| integer(s))
++                .transpose()?
++                .unwrap_or(MAX_FILE_BYTES);
++            let bytes = BufReader::with_capacity(1 << 20, io::stdin().lock());
++            publish::synced(target, |out| build(bytes, limits, count, cap, out))?
++        }
++        [cmd, path, order] if cmd == "read" => {
++            physical = order;
++            inspect(path, limits, Some(order))?
++        }
++        [cmd, path] if cmd == "check" => inspect(path, limits, None)?,
++        [cmd, path, list, target] if cmd == "extract" => publish::synced(target, |out| {
++            access(path, limits, |file, table| table.extract(file, list, out))
++        })?,
++        _ => {
++            return Err(invalid(
++                "segment build ROWS TARGET [MAX_FILE_BYTES] | read FILE PSO|POS | check FILE | extract FILE P[,Q...] TARGET",
++            ));
++        }
++    };
++    writeln!(
++        io::stderr().lock(),
++        concat!(
++            "{{\"ok\":true,\"command\":\"{}\",\"order\":\"{}\",",
++            "\"rows\":{},\"predicates\":{},\"bytes\":{},\"elapsed_ns\":{}}}"
++        ),
++        args[0],
++        physical,
++        summary.rows,
++        summary.predicates,
++        summary.bytes,
++        start.elapsed().as_nanos()
++    )
++}

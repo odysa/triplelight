@@ -1,0 +1,58 @@
+{
+  "evidence": {
+    "archive": "2501b17d1e1c6b368995b7c3a2b2e2df6d35fd7bd55270acaac7aa173f5c4362",
+    "calibration": "9f55c91f54a7521e45dfd3740fd0b52691c1537d506e08a61acff41b1e2c2391",
+    "feed_binary": "38e0548e50d5950afdac08f678b36dd59c33e99ded824abe4bbf61b969bee8e4",
+    "feed_inputs": "6aac5c033a63c1479e6e3be8e6b4ac83b4bc20de1efeeaac858a04548358d6d9",
+    "meter": "6577595c546cbdf92565be1b6d1c66997bd2c3eb83a2253f0a657955a6d94bc6",
+    "observations": "da36e784817a15bd42d870578b77e9d2115108b0f370067de58759bb3ade9319",
+    "probe": "1a925472f2b707dbff9d1d8853bd581a8222e3bbefcb3edcb48068f22b353fb3",
+    "producer": "8a080ff05a99a3b8e8538e1da18ec52fe243c37d624072b152f3b2d4bf8a57de",
+    "published_calibration": "93ad867ab8c6bd014b4ede72889789e9d2de0bf3f8fa9211381cf09896cd8be3",
+    "record": "fc989fa5b8fb983feac87938ff9d5e670aab2bd923863fc544a03f189d9f7c61",
+    "rect": "c52ddab18183b4bb853d28934798dbe9727a9e4f55724718d48495b0b0184242",
+    "segment_source": "93d989c79281434211936531947a8eabcc320cca76ea3131305bfba64d4a4401",
+    "snapshot_source": "37569c4438a9cfeb98b6551814b034a64def9c1c",
+    "toolchain": "a2da4be6c73d2f2dc580f86fdaf0f85737a50ca21cfd443094d646425d23866a"
+  },
+  "smoke": {
+    "bytes": 55018696,
+    "capture": "d4da1da2d6416cefa29c28a36a633c2ad5a1a1330d2f6ce483d5a69d40739701",
+    "driver": "8f93f1d7234c151a2bf62fd801172172ed064f53d3847a059828fd436fdff8a5",
+    "extraction": "9e3f46fa7655ac74254d936e517dc289afdc08035ef18df0c5b8ecef573dd159",
+    "image": "6e3592d66b8a489d2001f4d78a0e9ce27bab6b62fa655f9458906ac33fd5d0e2",
+    "predicates": 2,
+    "rows": 11659405,
+    "streams": {
+      "POS": "84fb9b244f022a17046516a7b1bfa01d5e5ec9b908c0398627bd33d343e40104",
+      "PSO": "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f"
+    },
+    "wall_ms": {
+      "check": 432,
+      "compare-POS": 5161,
+      "compare-PSO": 5296,
+      "encode": 5516,
+      "extract": 442
+    }
+  },
+  "whole": {
+    "bytes": 8004449712,
+    "capture": "7ddaa4ed567f1a89443dbfb3372686b2d34ef33916cf0a3cd725c94e8a02317d",
+    "driver": "13ad3e137d86fdf3314b0fd4cda0eff874a9125cf80ca8f3c3f4b0564edfe98d",
+    "extraction": "9e3f46fa7655ac74254d936e517dc289afdc08035ef18df0c5b8ecef573dd159",
+    "image": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8",
+    "predicates": 8604,
+    "rows": 1253567798,
+    "streams": {
+      "POS": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e",
+      "PSO": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c"
+    },
+    "wall_ms": {
+      "check": 89430,
+      "compare-POS": 308424,
+      "compare-PSO": 293620,
+      "encode": 317320,
+      "extract": 402
+    }
+  }
+}

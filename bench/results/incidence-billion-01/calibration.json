@@ -1,0 +1,21 @@
+{
+  "relations": [
+    {
+      "centers": 16096,
+      "edges": 8531447,
+      "max_degree": 1694827,
+      "pos_sha256": "0cafef0aeab4cf51e7457c00866035a4e856c387764dc2caad820ca16c674305",
+      "predicate": 1152921504966480111,
+      "pso_sha256": "70f83eba0e4cbdd73ccd257cf2d18aafb7ccc223922a81385959dcaf4a600f60"
+    },
+    {
+      "centers": 131063,
+      "edges": 3127958,
+      "max_degree": 942004,
+      "pos_sha256": "9f6e1a607ddcaf27c7c08d7d6c77b274746153d541453449a2fd57e8b4c86a0b",
+      "predicate": 1152921504966481735,
+      "pso_sha256": "f0c76df8be8207c59c111a3e94a48d4d872e8824097f298426edfbd404578aed"
+    }
+  ],
+  "triples": 1253567798
+}

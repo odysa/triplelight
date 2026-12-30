@@ -1,0 +1,5 @@
+scope,layout,rows,predicates,bytes,bytes_per_triple,memberships,navigation_bytes,frame_headers_bytes,directory_footer_bytes,subject_bytes,object_bytes,max_predicate_rows,max_frame_bytes
+smoke,segmented,11659405,2,55018696,4.718825,11806564,18941296,112,96,54724744,293744,8531447,40571760
+whole,segmented,1253567798,8604,8004449712,6.385335,1623254545,3394426056,481824,275360,7718485232,285207296,252406041,1876134832
+whole,two-predicate-first,1253567798,8604,10418465663,8.311051,,,,,,,,
+whole,four-index,1253567798,8604,23365420672,18.639136,,,,,,,,
