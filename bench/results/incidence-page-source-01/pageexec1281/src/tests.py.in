@@ -1,0 +1,42 @@
+"""Reject impossible byte, access and answer receipts. No input graph."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import trial
+import replay
+
+
+class Replay(unittest.TestCase):
+    def setUp(self):
+        self.f=dict(frame=0,n=8,rows=4,cols=4,answer=43,r_single=1,c_single=1,r_sq=18,c_sq=18)
+        self.c=dict(uniform=4,local=4,mixed=4,variable=1,row_only=4,col_only=4)
+        self.d=dict.fromkeys(replay.HEAD,0)
+        self.d.update(self.f)
+        self.d.update(uniform=4,local=4,r_read=4,residual=4,r_data=1,r_desc=2,
+                      pages=1,bytes=4096,selected=1,selected_bytes=4096,
+                      metadata=1,metadata_bytes=4096,shared=1,bank_bytes=8192,
+                      predicted_entries=4,predicted_bytes=4096,choice=1,active=1,
+                      stop=4,classes=6,corners=0,row_bytes=16,col_bytes=16)
+        for k in replay.PRICE:
+            self.d[k]=4096
+
+    def test_exact_overlap(self):
+        replay.aligned(self.d,self.f,self.c,"page",8192)
+
+    def test_malformed_receipts(self):
+        for key in ("pages","bytes","selected_bytes","metadata_bytes","cross","predicted_bytes",
+                    "predicted_entries","rank_bytes","answer","r_read","active","residual"):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                replay.aligned(self.d|{key:self.d[key]+1},self.f,self.c,"page",8192)
+
+    def test_reverse_order(self):
+        order=[arm for key,arm in trial.schedule("time")]
+        self.assertEqual(order,order[::-1])
+        self.assertEqual(len(set(order)),4)
+        self.assertEqual(len(trial.schedule("trace")),7)
+
+
+if __name__=="__main__":
+    unittest.main()
