@@ -1,0 +1,15 @@
+{
+  "results": {
+    "weave": {
+      "lanes": 25,
+      "points": 71,
+      "invalid_exit": 101
+    },
+    "adaptive": {
+      "lanes": 25,
+      "points": 71,
+      "invalid_exit": 101
+    }
+  },
+  "exe": "190e10aa01dacd6cddc8e62736e3e70b10830907700819bcf56af3233f59b25b"
+}

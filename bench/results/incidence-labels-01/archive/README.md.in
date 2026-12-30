@@ -1,0 +1,192 @@
+# Exact inverse probes and bounded incoming-star windows
+
+This is a follow-up to a negative point-access result. It reuses the original
+arguments without sampling new points. The algorithm was designed after
+seeing the original measurements. The registration fixes these new arms
+before any new full-image acquisition. All tools use one process, read-only
+inputs and no timers.
+
+## Replay
+
+Keep the sibling directories `accessmatrix1087` and `coarse1079` intact.
+The dependency tree and access-reader digests are checked by the pinned
+matrix registration. Standard CPython 3.12 and Unix are sufficient.
+Use fresh output directories outside the image and control folders.
+
+```sh
+sh verify.sh "$NATIVE_TESTS" "$FRESH_TINY"
+python3.12 -IBS -Werror measure.py real "$DIST" "$IMAGE" "$FRESH"
+python3.12 -IBS -Werror measure.py real --grid "$DIST" "$IMAGE" "$FRESH_GRID"
+python3.12 -IBS -Werror measure.py audit "$DIST" "$FRESH_GRID" "$PRINTED_RECEIPT_SHA"
+```
+
+`DIST` is the original `points-01/dist` and `IMAGE` is `full-01/image.coarse`.
+The first real command runs the no-advice arms. The second includes both
+no-advice arms and both advice arms, so it suffices on its own. Audit uses
+the appropriate output path and its previously saved receipt digest.
+No live SEG or Rust build is required.
+
+The source receipt is pinned to
+`440523bad3a7cab2fc3a26f5c468ecd369014d6cc16a128e76b5003ff378ed85`.
+The original ledger has 1,154 requests on 62 frames including 248 negatives.
+All arguments, SEG answers, legacy inverse cross-checks and SEG read costs
+come from that sealed, re-audited ledger. The original coarse reader runs
+again on every request. Its entire answer and cost record must match.
+Each candidate must match the original oracle including result type and
+ordered triple/tuple. A refusal or discrepancy invalidates the run. On
+unexpected interruption retain the partial output and use a new folder.
+
+Each acquisition sequentially hashes the original 4,814,939,928 bytes
+through the descriptor used for queries. Source identity, size and
+timestamps are checked again. This admission read is separate from query
+cost. Reserve 64 MiB free disk. The grid option adds a bounded sequential
+builder over 316,030,989 F/H slots, with actual requested source bytes and
+calls in `build.json`, plus validation hashes of the 22,395,734-byte output.
+It runs in Python and can consume substantial CPU. Core-only mode avoids
+this pass. Audit verifies report arithmetic, commitments and the side file
+when present. Repeat acquisition to check real data offsets independently.
+
+## Registered analysis
+
+The primary comparison is `window` against `coarse` on the 763 F/H requests.
+Inspect bytes, summed per-request distinct 4 KiB pages, and calls together.
+Also retain SEG as a separate baseline, all 391 I controls, 16 KiB pages,
+per-mode splits, proposed controls `point`, `grid`, `large`, and every adverse
+request. `summary.tsv` reports totals, directions and the worst signed
+increase per stratum. `paired.tsv` includes read costs per candidate, along
+with the advice portion. `regions.tsv` separates read regions. `ledger.jsonl`
+retains physical read counters and answers for replay. A page accessed in
+both files counts twice. Within one file a repeated page counts once per
+request. Every returned byte of every pread counts, including revisits.
+
+**Do not pool endpoint gains into a general select claim.** Of 121 measured
+F/H POS accesses, 82 ask for the first or last record. `pos_edge` and
+`pos_interior` are disjoint subsets. `uniform_select` chooses a label then
+its middle occurrence, and `select` chooses an occurrence via a hashed PSO
+slot. The original F/H POS bytes were 3,796,209 versus 85,488 on SEG. Its
+39 interior requests alone cost 1,122,795 versus 27,586. The 166 bounded
+count and star operations cost 6,270,242 versus 218,926. These are selected
+cases on a numeric image, with no inference about RDF latency, transfer
+time, OS page faults or a population-weighted workload.
+
+## Arms and exactness
+
+Each operation obtains a fresh reader. No inter-request memoization or
+query argument index is present. The existing I reader remains the exact
+control whenever I is the outer frame, including cross probes.
+
+1. **point** uses the existing bytes only. The label histogram is addressed
+   from the nearer endpoint of its 64-label group. Prefix or suffix sums of
+   deterministic record lengths locate one Elias–Fano vector without loading
+   adjacent vectors. Strict integer axes E and O have nondecreasing residual
+   after subtracting a slope of zero or one. Their page minimum therefore
+   identifies the first key, so only one candidate payload page needs binary
+   search following directory search. This argument is not used for S.
+   Given a block occurrence interval [a,z), rank counts from the shorter
+   PSO end and uses z minus the suffix count when going backward. Select
+   searches from the nearer occurrence ordinal, stopping in the first chunk
+   containing that occurrence. Zero and uniform counts need no payload.
+   Packed comparisons OR exactly w consecutive XOR bits at each field start.
+   The scan chunks end near file page boundaries, folding fragments below
+   64 bytes into the next chunk when available. Individual scalar reads and
+   unfavorable clustered layouts remain charged.
+2. **window** adds direct interval counts, membership, and answer selection.
+   At most one block's worth of outer slots is inspected directly, even if
+   the interval crosses a block boundary. Equal-field masks expose counts
+   and local occurrence addresses without two global ranks and a global
+   outer select. A fixed subject has at most g unique labels. Membership
+   uses that bound and either a clipped match or a binary search within a
+   longer run. A center with m outer occurrences and d inner neighbors has
+   exactly md answers, diagonal pairs included. Rank k selects outer
+   occurrence floor(k/d) and inner occurrence k mod d. A shared source
+   may reuse the window for inner selection only if it covers the entire
+   posting. A zero product or rank at least md never demands a select.
+   Longer intervals fall back to the underlying rank path.
+3. **grid** additionally stores a sampled inverse for every F/H frame with
+   n>512. No I records are encoded. See the proof below. All metadata,
+   including the file header and offset pair, is read through the meter.
+4. **large** uses that same fully charged grid, suppressing all advice reads
+   for a frame when even the worst single main-plus-tail block is at most
+   8 KiB of encoded fields. This two-page threshold tests a conservative
+   guard against directory traffic. It does not reduce the file size.
+
+On H the tag lane is independent of cold label values. A cold window with
+zero mask Z contains exactly popcount(Z) consecutive entries in the tail.
+Compute one endpoint's cold rank from the nearer available cut, recover the
+other by the popcount and search just that tail interval. The h-th selected
+cold slot maps through select-zero in the main lane. A hot target never
+opens the tail. Only the grid arms have additional cold cuts.
+
+## Arithmetic sample layout
+
+For label x with occurrence interval [a,z) in POS order, put
+
+    begin = 2x + floor(a/64)
+    end   = 2(x+1) + floor(z/64)
+    c     = end − begin
+    d     = z − a
+    sample(t) = floor(t(d−1)/(c−1))  for 0 ≤ t < c
+
+The samples store exact PSO slot numbers. Consecutive labels abut because
+the preceding end equals the next begin. No per-label offset or selector
+bytes are needed. Both endpoints occur even for a singleton, where they
+coincide and the duplicate is charged. The widest occurrence gap is at most
+64 because c−1 ≥ 1+floor(d/64). Thus two consecutive samples leave at most
+63 unknown occurrences, although their physical span can be arbitrarily
+large. For d>1 the first sample index with occurrence ≥ k is
+ceil(k(c−1)/(d−1)). Exact hits need no histogram. Otherwise intersect
+the open bracket between its predecessor and itself with the original
+histogram cell when the bracket spans multiple blocks. Rank narrows a
+cell by predecessor and successor samples and searches only the shorter
+remaining side. The B-bit packed sample fields have B=ceil(log2 n).
+
+The side file contains a 64-byte header and one 64-bit offset for each
+original predicate ordinal plus a terminal offset. The ordinal is obtained
+from the actual footer lookup. Within each eligible frame all address
+fields are concatenated, then rounded to a byte. On H with blocks larger
+than 1,024, append the absolute cold prefix in 32 bits before each internal
+1,024-slot cut. This includes any redundant coarse cuts. The frozen full
+population gives 559 eligible frames. Header 64 + offsets 68,840 + slots
+21,468,662 + cuts 858,168 = **22,395,734 bytes**, 0.4651% extra over the
+coarse image. This gives 3.85885 total bytes per numeric triple on the
+registered accounting boundary. The directory is a testable storage
+tradeoff. No extra file is needed in the first two arms.
+
+Build visits the existing PSO label lanes and E once per eligible frame.
+It tracks next sample targets and occurrence counts per label, never a
+full inverse. Temporary integer arrays are bounded by one frame and the
+largest summed array payload is below 8.7 MB by the plan. `max_array_payload`
+excludes Python runtime, spare allocation capacity and buffers. It is not a
+process peak. The query meter caps one read at 8 MiB, 32 MiB per role,
+65,536 calls and checks the combined main-plus-side total.
+
+## Limits and checks
+
+With distinct subjects, a block containing one target label and otherwise
+a second label can move that target arbitrarily without changing the
+block histogram. Any deterministic exact field-probe algorithm without
+additional information can be forced to inspect all but one field before
+locating it. A batched read can inspect many fields at once. This explains
+why the existing format permits a bad case for both directions. Even the
+sampled grid can leave a lone unknown occurrence in a wide spatial gap.
+No competitive or novelty claim is made.
+
+The original native miniature has 174 requests and all 696 candidate
+answers matched. Its 82 F/H requests cost 62,593 bytes, 187 pages and
+1,669 calls on original coarse. The no-advice window arm used 46,417
+bytes, the same 187 pages and 1,338 calls. Grid used 42,241 bytes and
+1,350 calls but **increased pages to 210**. The grid file was 3,097 bytes.
+The large guard declined advice on this small panel. Keep those losses.
+
+A separate 143,992-byte synthetic image exercises 682 direct-array checks
+per arm, dense runs, short final blocks, repeated subjects, zero-width
+fields, both histogram encodings and cold checkpoints. A second meter
+wraps actual pread calls, independently counting offsets, returned bytes
+and pages across files. Coarse used 4,371,760 bytes, 3,065 pages and 23,084
+calls. The window arm used 755,211 bytes, 2,605 pages and 16,893 calls.
+Grid reduced bytes to 517,415 but used 2,827 pages and 17,320 calls. The
+synthetic results cannot replace full-image acquisition.
+
+The first development smoke test exposed a missing Directory import before
+a result was recorded. It was fixed and the complete pilot rerun. No
+full-image measurement was performed during registration.

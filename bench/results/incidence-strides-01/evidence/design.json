@@ -1,0 +1,92 @@
+{
+  "navigation": {
+    "cases_sha256": "8e0e88731a562998b3409f1e1c97b151a0125b861f9f190a6c2cc2216cd1184c",
+    "directory": "known extents",
+    "measures": [
+      "bytes",
+      "calls",
+      "origin_pages",
+      "image_pages"
+    ],
+    "missing": "retain failure, no complete verdict",
+    "operations": [
+      "pso",
+      "pos",
+      "select",
+      "rank"
+    ],
+    "pages": 4096,
+    "pairs": 192,
+    "per_frame_and_operation": 24,
+    "quantile": "nearest rank",
+    "reader": "coarse1079/access",
+    "seed_hex": "544c2d5354524944452d303100"
+  },
+  "storage": {
+    "baseline_image_sha256": "61068f8448415f67e2f9585ca8bf236f4c5253257d17c30efbbcc298005fcb50",
+    "directory": 275360,
+    "disk_budget": 2500000000,
+    "full_plan_sha256": "2af80880c54db7b0c4f9f9db3ca9214f95d1807548fb9faa942dbb71978d22d3",
+    "pins": "c0b4018e7e479bac3cf95bcdf5b7b67cb6bccaa82e597b09f6ef7e31d2cbcc05",
+    "planned_ceiling": 4918029072,
+    "planned_numeric_bytes": 4718697808,
+    "predicted_saving": 96242120,
+    "prior_bytes": 4814939928,
+    "reference_pos_bytes": 4723253938,
+    "selected_rows": 387074945,
+    "selected_with_local_directory": 1565719928,
+    "selection": [
+      {
+        "R": [
+          1024,
+          4096
+        ],
+        "actual": [
+          598099264,
+          577212976
+        ],
+        "b": 18,
+        "frame": 998,
+        "g": 23208788,
+        "n": 134668904,
+        "q": 514,
+        "samples": [
+          27667080,
+          6916776
+        ],
+        "walk": [
+          181312,
+          45328
+        ]
+      },
+      {
+        "R": [
+          512,
+          4096
+        ],
+        "actual": [
+          1063862688,
+          988506856
+        ],
+        "b": 18,
+        "frame": 1749,
+        "g": 19212198,
+        "n": 252406041,
+        "q": 963,
+        "samples": [
+          85819792,
+          10726624
+        ],
+        "walk": [
+          300184,
+          37520
+        ]
+      }
+    ],
+    "source_sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8",
+    "subset_plan_sha256": "88353765ed02226f8de6ca6dec79fdc8fba1a31fef1b0da7a29f4b43caece1f9",
+    "total_rows": 1253567798,
+    "unchanged_count": 8602,
+    "unmodified_body": 3152702616
+  }
+}

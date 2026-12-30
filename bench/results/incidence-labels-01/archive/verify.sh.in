@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+umask 077
+if [ "$#" != 2 ] || [ -e "$2" ] || [ -L "$2" ]; then
+  echo "usage: sh verify.sh TEST_FIXTURES ABSOLUTE_FRESH" >&2
+  exit 64
+fi
+case "$2" in /*) ;; *) exit 64 ;; esac
+kit=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+fixtures=$(CDPATH='' cd "$1" && pwd)
+out=$2
+py=$(command -v "${PYTHON:-python3.12}")
+cd "$kit"
+if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c SHA256SUMS
+else
+    shasum -a 256 -c SHA256SUMS
+fi
+mkdir "$out"
+"$py" -IBS -Werror ../accessmatrix1087/study.py tiny "$fixtures" "$out/base"
+"$py" -IBS -Werror measure.py tiny "$out/base" "$fixtures/mini.coarse" "$out/trial"
+pin=$("$py" -IBS -Werror -c 'import sys,hashlib,pathlib; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$out/trial/receipt.json")
+"$py" -IBS -Werror measure.py audit "$out/base" "$out/trial" "$pin"
+cmp "$out/trial/summary.tsv" evidence/tiny.tsv
+cmp "$out/trial/build.json" evidence/tiny-build.json
+"$py" -IBS -Werror stress.py "$out" > "$out/stress.json"
+cmp "$out/stress.json" evidence/stress.json
+echo 'tiny schedule, independent stress and sealed reports matched'

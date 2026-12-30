@@ -1,0 +1,38 @@
+{
+  "image_sha256": "61068f8448415f67e2f9585ca8bf236f4c5253257d17c30efbbcc298005fcb50",
+  "mode": "weave",
+  "numeric": 5013453920,
+  "numeric_cap": 5014271192,
+  "package_sha256": "2fec102aa6ad45a7ffa17d7b651ce40c1b832dbb527350a3d4ceebf1d5a742a2",
+  "sidecar_bytes": 198513992,
+  "sidecar_sha256": "729a15cabda12a316a3c2f97ce290b9432fab014637c9b7ca778aa9ceb569e24",
+  "sidecar_upper": 198931080,
+  "slots_by_stride": {
+    "14": 937257820
+  },
+  "totals": {
+    "all_lane_pages_16384": 2776356643,
+    "all_lane_pages_4096": 8293658116,
+    "check_reads": 14309554,
+    "checked": 13095324738,
+    "checks": 1037034,
+    "landmarks": 66803533,
+    "matched_slots": 937257820,
+    "peak_16384": 16,
+    "peak_4096": 16,
+    "pivots": 189157,
+    "residual_pages_16384": 7806975789,
+    "residual_pages_4096": 10510022386,
+    "scan_fields": 68290418771692,
+    "scan_pages_16384": 10188665152,
+    "scan_pages_4096": 37516594449,
+    "segments": 68510117,
+    "slots_in_residual_page_losing_lanes_16384": 508194416,
+    "slots_in_residual_page_losing_lanes_4096": 237027037,
+    "switched_lanes": 29728,
+    "trusted": 12160436602,
+    "words": 24790291,
+    "worst": 14
+  },
+  "worker_sha256": "190e10aa01dacd6cddc8e62736e3e70b10830907700819bcf56af3233f59b25b"
+}

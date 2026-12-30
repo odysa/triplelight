@@ -1,0 +1,2264 @@
+{
+  "build/built.json": {
+    "exe": "8674734300654f5b2d3c16c7da38f32f8a63e768ec6f9aa8118726b482c7a160",
+    "sources": {
+      "audit.rs": "5e806fb89f2938254f0a89ad03a751c202472db0fb1bfc9d0f6149a03abfc918",
+      "axes.rs": "0509db974c5ebb06578973c39f3d03844f74e6cc1842f7a7e8e6b89a25c3695f",
+      "base.rs": "a51cdcb37ceef2b373f1e7b297a2d66c8db9fdacba6e37988bfbd4a876c43ab8",
+      "main.rs": "8e4d85497c07ab5142428a527cbf10f04f899f36b02a8eef0b33b4262bae7e4f",
+      "pack.rs": "40a63ac82782673a16f98c9eafc941aa944ea022e49b1ac3b241341f8e76867c",
+      "selector.rs": "ffc8c8fe2ab302e294f3d03591e1714f916f5b114520ffda201c4a0cd3288ca8"
+    }
+  },
+  "build/compiler.usage.json": {
+    "children": 161792000,
+    "direct": 161792000,
+    "exit": 0,
+    "parent": 62980096,
+    "stage": "build/compiler",
+    "workspace": {
+      "allocated": 663552,
+      "logical": 635822
+    }
+  },
+  "build/toolchain.usage.json": {
+    "children": 32423936,
+    "direct": 32423936,
+    "exit": 0,
+    "parent": 62980096,
+    "stage": "build/toolchain",
+    "workspace": {
+      "allocated": 77824,
+      "logical": 56649
+    }
+  },
+  "full/1749/POS.json": {
+    "body_bytes": 6057744984,
+    "digest": "6048fa3c8437160ebf1fc7fbdbf0e67d38da99bc51cc24bd2cc2e6bb1ae7dade"
+  },
+  "full/1749/PSO.json": {
+    "body_bytes": 6057744984,
+    "digest": "5e4688e7c8789393e18e1c1e0412a3b9c304620a50009647277992b8ec898a32"
+  },
+  "full/1749/audit.usage.json": {
+    "children": 2001403904,
+    "direct": 2001403904,
+    "exit": 0,
+    "parent": 64487424,
+    "stage": "full/1749/audit",
+    "workspace": {
+      "allocated": 998686720,
+      "logical": 989278633
+    }
+  },
+  "full/1749/charges.json": {
+    "bytes": 988506920,
+    "charge_audit": 2276306404,
+    "charge_pack": 2077461424,
+    "components": {
+      "axes": 203944632,
+      "descriptor": 64,
+      "directory": 64,
+      "hist_bytes": 205884288,
+      "main": 567913600,
+      "prior_fixed": 128,
+      "samples": 10726624,
+      "tail": 0,
+      "walk": 37520
+    },
+    "frames": 1,
+    "modes": {
+      "F": {},
+      "H": {},
+      "I": {
+        "bytes": 988506856,
+        "frames": 1,
+        "triples": 252406041
+      }
+    },
+    "triples": 252406041
+  },
+  "full/1749/equality.json": {
+    "body": "b345ebcbe329f97efee4623c396f580a899cd8585b1ebbd2d66c59b84136e00b",
+    "bytes": 988506920,
+    "one": "abdbb162ef021a866b00ff88d08c50728d7e08264fa942f820b5cc7697c59879"
+  },
+  "full/1749/pack.usage.json": {
+    "children": 1895284736,
+    "direct": 1895284736,
+    "exit": 0,
+    "parent": 64487424,
+    "stage": "full/1749/pack",
+    "workspace": {
+      "allocated": 998666240,
+      "logical": 989277560
+    }
+  },
+  "full/1749/release.json": {
+    "checked": "60f0597dc3c719a9f2fac6257e10e8f468b283dc4512d0d6fd8a7c96e6ee9527",
+    "workspace": {
+      "allocated": 998690816,
+      "logical": 989278826
+    }
+  },
+  "full/1749/request.json": {
+    "auditor": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+    "encoder": "8674734300654f5b2d3c16c7da38f32f8a63e768ec6f9aa8118726b482c7a160",
+    "expected": {
+      "POS": "6048fa3c8437160ebf1fc7fbdbf0e67d38da99bc51cc24bd2cc2e6bb1ae7dade",
+      "PSO": "5e4688e7c8789393e18e1c1e0412a3b9c304620a50009647277992b8ec898a32",
+      "body_bytes": 988506856,
+      "body_sha256": "b345ebcbe329f97efee4623c396f580a899cd8585b1ebbd2d66c59b84136e00b",
+      "charge_audit": 2276306404,
+      "charge_pack": 2077461424,
+      "frame": 1749,
+      "physical_bytes": 988506920,
+      "plan_sha256": "b2758fb62a8ae772111830847707dbf0a92255e9da62d8984c748d1a5022b732",
+      "rows": 252406041
+    },
+    "frame": 1749,
+    "plan": "b2758fb62a8ae772111830847707dbf0a92255e9da62d8984c748d1a5022b732"
+  },
+  "full/998/POS.json": {
+    "body_bytes": 3232053696,
+    "digest": "df3e91e8f20c261e02fc42364814decf1c82f1e016916696ea50a673101642e7"
+  },
+  "full/998/PSO.json": {
+    "body_bytes": 3232053696,
+    "digest": "8f375da3b2f66deb73080204aafd6340bc317df65d0848dae536ab904b9ff7b3"
+  },
+  "full/998/audit.usage.json": {
+    "children": 1119174656,
+    "direct": 1119174656,
+    "exit": 0,
+    "parent": 64487424,
+    "stage": "full/998/audit",
+    "workspace": {
+      "allocated": 582713344,
+      "logical": 577982177
+    }
+  },
+  "full/998/charges.json": {
+    "bytes": 577213040,
+    "charge_audit": 1410050336,
+    "charge_pack": 1241729936,
+    "components": {
+      "axes": 156711640,
+      "descriptor": 64,
+      "directory": 64,
+      "hist_bytes": 110534000,
+      "main": 303005040,
+      "prior_fixed": 128,
+      "samples": 6916776,
+      "tail": 0,
+      "walk": 45328
+    },
+    "frames": 1,
+    "modes": {
+      "F": {},
+      "H": {},
+      "I": {
+        "bytes": 577212976,
+        "frames": 1,
+        "triples": 134668904
+      }
+    },
+    "triples": 134668904
+  },
+  "full/998/equality.json": {
+    "body": "a0884e89bed696d16d04fc41512e1af3e53487c114d70fe011063c54359a7bed",
+    "bytes": 577213040,
+    "one": "ec96625ebef1444540d4c4f2f3c25616268728cdef7daaa2555638670a39c866"
+  },
+  "full/998/pack.usage.json": {
+    "children": 1051770880,
+    "direct": 1051770880,
+    "exit": 0,
+    "parent": 64487424,
+    "stage": "full/998/pack",
+    "workspace": {
+      "allocated": 582692864,
+      "logical": 577981106
+    }
+  },
+  "full/998/release.json": {
+    "checked": "1834c4a1dc735c0a754d2fd904bfa7ed6902f0f52f0cd7ca4488c8e3f591725c",
+    "workspace": {
+      "allocated": 582717440,
+      "logical": 577982369
+    }
+  },
+  "full/998/request.json": {
+    "auditor": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+    "encoder": "8674734300654f5b2d3c16c7da38f32f8a63e768ec6f9aa8118726b482c7a160",
+    "expected": {
+      "POS": "df3e91e8f20c261e02fc42364814decf1c82f1e016916696ea50a673101642e7",
+      "PSO": "8f375da3b2f66deb73080204aafd6340bc317df65d0848dae536ab904b9ff7b3",
+      "body_bytes": 577212976,
+      "body_sha256": "a0884e89bed696d16d04fc41512e1af3e53487c114d70fe011063c54359a7bed",
+      "charge_audit": 1410050336,
+      "charge_pack": 1241729936,
+      "frame": 998,
+      "physical_bytes": 577213040,
+      "plan_sha256": "f60661fb9330fa2ffd935e22205b3781c9e6e6e02f93b03309c6defb5186198f",
+      "rows": 134668904
+    },
+    "frame": 998,
+    "plan": "f60661fb9330fa2ffd935e22205b3781c9e6e6e02f93b03309c6defb5186198f"
+  },
+  "full/combined-orders.json": {
+    "POS": "11277b2e964d2ef0fd1949e7e4715f70d1f342c656752eb1fe2a05e54e138174",
+    "PSO": "25bb80fbccb96c41abc3c112e4733cb5dc74a6966f0788a6d73514a25c9dc325",
+    "bytes_per_order": 9289798680,
+    "predicates": 2,
+    "rows": 387074945
+  },
+  "full/composition.json": {
+    "directory_bytes": 275360,
+    "directory_sha256": "1e7754bbeafa26b9c5e4f242a8b7dd6bb1088336e51318a63f6334e598aae331",
+    "materialized_full": false,
+    "old_sha256": "61068f8448415f67e2f9585ca8bf236f4c5253257d17c30efbbcc298005fcb50",
+    "replaced": [
+      {
+        "bytes": 577212976,
+        "frame": 998,
+        "sha256": "a0884e89bed696d16d04fc41512e1af3e53487c114d70fe011063c54359a7bed",
+        "source_offset": 767040488,
+        "subfile_offset": 0,
+        "virtual_offset": 767040488
+      },
+      {
+        "bytes": 988506856,
+        "frame": 1749,
+        "sha256": "b345ebcbe329f97efee4623c396f580a899cd8585b1ebbd2d66c59b84136e00b",
+        "source_offset": 1672356456,
+        "subfile_offset": 577212976,
+        "virtual_offset": 1651470168
+      }
+    ],
+    "selected_sha256": "3481e752a295456bdf2039b6db065790f0ea797c2e52158d2ce13243396d38d6",
+    "virtual_bytes": 4718697808,
+    "virtual_sha256": "a078346c3d73071507556a97d54fd08f3080e49813508d31e67ba828d86dfbaa"
+  },
+  "full/navigation.json": {
+    "1749/pos": {
+      "A_regions": {
+        "axes": 28619,
+        "headers": 6336,
+        "histogram": 142875,
+        "main": 72,
+        "samples": 74,
+        "walk": 352
+      },
+      "B_regions": {
+        "axes": 144926,
+        "headers": 6336,
+        "histogram": 1078261,
+        "main": 72,
+        "samples": 72,
+        "walk": 352
+      },
+      "bytes": {
+        "A": {
+          "maximum": 16833,
+          "p50": 7121,
+          "p95": 16832,
+          "total": 178328
+        },
+        "B": {
+          "maximum": 98017,
+          "p50": 50949,
+          "p95": 98017,
+          "total": 1230019
+        },
+        "B_minus_A": {
+          "maximum": 81185,
+          "p50": 43846,
+          "p95": 81185,
+          "total": 1051691
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 84,
+          "p50": 82,
+          "p95": 84,
+          "total": 1923
+        },
+        "B": {
+          "maximum": 196,
+          "p50": 194,
+          "p95": 196,
+          "total": 4476
+        },
+        "B_minus_A": {
+          "maximum": 112,
+          "p50": 112,
+          "p95": 112,
+          "total": 2553
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 38,
+          "p50": 36,
+          "p95": 38,
+          "total": 854
+        },
+        "B": {
+          "maximum": 56,
+          "p50": 46,
+          "p95": 56,
+          "total": 1084
+        },
+        "B_minus_A": {
+          "maximum": 19,
+          "p50": 10,
+          "p95": 19,
+          "total": 230
+        },
+        "larger": 22,
+        "same": 0,
+        "smaller": 2
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 38,
+          "p50": 36,
+          "p95": 38,
+          "total": 855
+        },
+        "B": {
+          "maximum": 56,
+          "p50": 45,
+          "p95": 56,
+          "total": 1087
+        },
+        "B_minus_A": {
+          "maximum": 18,
+          "p50": 9,
+          "p95": 18,
+          "total": 232
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "1749/pso": {
+      "A_regions": {
+        "axes": 19540,
+        "headers": 6336,
+        "histogram": 273831,
+        "main": 13981938,
+        "samples": 1265,
+        "walk": 368
+      },
+      "B_regions": {
+        "axes": 146717,
+        "headers": 6336,
+        "histogram": 1716029,
+        "main": 13981938,
+        "samples": 1034,
+        "walk": 368
+      },
+      "bytes": {
+        "A": {
+          "maximum": 737339,
+          "p50": 596361,
+          "p95": 602723,
+          "total": 14283278
+        },
+        "B": {
+          "maximum": 1297199,
+          "p50": 638153,
+          "p95": 686753,
+          "total": 15852422
+        },
+        "B_minus_A": {
+          "maximum": 559860,
+          "p50": 41792,
+          "p95": 85254,
+          "total": 1569144
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 48,
+          "p50": 47,
+          "p95": 48,
+          "total": 1130
+        },
+        "B": {
+          "maximum": 157,
+          "p50": 156,
+          "p95": 157,
+          "total": 3745
+        },
+        "B_minus_A": {
+          "maximum": 110,
+          "p50": 109,
+          "p95": 110,
+          "total": 2615
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 207,
+          "p50": 173,
+          "p95": 174,
+          "total": 4134
+        },
+        "B": {
+          "maximum": 341,
+          "p50": 180,
+          "p95": 191,
+          "total": 4446
+        },
+        "B_minus_A": {
+          "maximum": 134,
+          "p50": 7,
+          "p95": 18,
+          "total": 312
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 208,
+          "p50": 173,
+          "p95": 175,
+          "total": 4130
+        },
+        "B": {
+          "maximum": 341,
+          "p50": 180,
+          "p95": 191,
+          "total": 4447
+        },
+        "B_minus_A": {
+          "maximum": 133,
+          "p50": 7,
+          "p95": 18,
+          "total": 317
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "1749/rank": {
+      "A_regions": {
+        "axes": 14993,
+        "headers": 6336,
+        "histogram": 86685,
+        "walk": 336
+      },
+      "B_regions": {
+        "axes": 119058,
+        "headers": 6336,
+        "histogram": 699186,
+        "walk": 320
+      },
+      "bytes": {
+        "A": {
+          "maximum": 8381,
+          "p50": 4748,
+          "p95": 8146,
+          "total": 108350
+        },
+        "B": {
+          "maximum": 65601,
+          "p50": 36942,
+          "p95": 65503,
+          "total": 824900
+        },
+        "B_minus_A": {
+          "maximum": 57703,
+          "p50": 32194,
+          "p95": 57357,
+          "total": 716550
+        },
+        "larger": 23,
+        "same": 1,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 26,
+          "p50": 26,
+          "p95": 26,
+          "total": 575
+        },
+        "B": {
+          "maximum": 138,
+          "p50": 138,
+          "p95": 138,
+          "total": 3013
+        },
+        "B_minus_A": {
+          "maximum": 112,
+          "p50": 112,
+          "p95": 112,
+          "total": 2438
+        },
+        "larger": 23,
+        "same": 1,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 11,
+          "p50": 9,
+          "p95": 10,
+          "total": 202
+        },
+        "B": {
+          "maximum": 25,
+          "p50": 17,
+          "p95": 23,
+          "total": 375
+        },
+        "B_minus_A": {
+          "maximum": 15,
+          "p50": 8,
+          "p95": 13,
+          "total": 173
+        },
+        "larger": 21,
+        "same": 3,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 11,
+          "p50": 9,
+          "p95": 11,
+          "total": 204
+        },
+        "B": {
+          "maximum": 25,
+          "p50": 17,
+          "p95": 23,
+          "total": 376
+        },
+        "B_minus_A": {
+          "maximum": 15,
+          "p50": 8,
+          "p95": 13,
+          "total": 172
+        },
+        "larger": 23,
+        "same": 1,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "1749/select": {
+      "A_regions": {
+        "axes": 16330,
+        "headers": 6336,
+        "histogram": 87859,
+        "main": 72,
+        "samples": 69,
+        "walk": 344
+      },
+      "B_regions": {
+        "axes": 124203,
+        "headers": 6336,
+        "histogram": 710527,
+        "main": 72,
+        "samples": 64,
+        "walk": 328
+      },
+      "bytes": {
+        "A": {
+          "maximum": 8423,
+          "p50": 4790,
+          "p95": 8188,
+          "total": 111010
+        },
+        "B": {
+          "maximum": 65644,
+          "p50": 36984,
+          "p95": 65545,
+          "total": 841530
+        },
+        "B_minus_A": {
+          "maximum": 57704,
+          "p50": 32194,
+          "p95": 57357,
+          "total": 730520
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 32,
+          "p50": 32,
+          "p95": 32,
+          "total": 728
+        },
+        "B": {
+          "maximum": 144,
+          "p50": 144,
+          "p95": 144,
+          "total": 3276
+        },
+        "B_minus_A": {
+          "maximum": 112,
+          "p50": 112,
+          "p95": 112,
+          "total": 2548
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 13,
+          "p50": 11,
+          "p95": 12,
+          "total": 249
+        },
+        "B": {
+          "maximum": 27,
+          "p50": 19,
+          "p95": 25,
+          "total": 424
+        },
+        "B_minus_A": {
+          "maximum": 15,
+          "p50": 8,
+          "p95": 13,
+          "total": 175
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 13,
+          "p50": 11,
+          "p95": 13,
+          "total": 251
+        },
+        "B": {
+          "maximum": 27,
+          "p50": 19,
+          "p95": 25,
+          "total": 425
+        },
+        "B_minus_A": {
+          "maximum": 15,
+          "p50": 8,
+          "p95": 13,
+          "total": 174
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "998/pos": {
+      "A_regions": {
+        "axes": 41258,
+        "headers": 6336,
+        "histogram": 104216,
+        "main": 72,
+        "samples": 69,
+        "walk": 352
+      },
+      "B_regions": {
+        "axes": 127135,
+        "headers": 6336,
+        "histogram": 408026,
+        "main": 72,
+        "samples": 68,
+        "walk": 352
+      },
+      "bytes": {
+        "A": {
+          "maximum": 8566,
+          "p50": 6741,
+          "p95": 8504,
+          "total": 152303
+        },
+        "B": {
+          "maximum": 31205,
+          "p50": 25084,
+          "p95": 29609,
+          "total": 541989
+        },
+        "B_minus_A": {
+          "maximum": 22701,
+          "p50": 17839,
+          "p95": 21635,
+          "total": 389686
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 100,
+          "p50": 98,
+          "p95": 100,
+          "total": 2312
+        },
+        "B": {
+          "maximum": 196,
+          "p50": 194,
+          "p95": 196,
+          "total": 4422
+        },
+        "B_minus_A": {
+          "maximum": 96,
+          "p50": 96,
+          "p95": 96,
+          "total": 2110
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 37,
+          "p50": 35,
+          "p95": 37,
+          "total": 852
+        },
+        "B": {
+          "maximum": 41,
+          "p50": 39,
+          "p95": 41,
+          "total": 927
+        },
+        "B_minus_A": {
+          "maximum": 5,
+          "p50": 3,
+          "p95": 5,
+          "total": 75
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 38,
+          "p50": 35,
+          "p95": 37,
+          "total": 852
+        },
+        "B": {
+          "maximum": 42,
+          "p50": 39,
+          "p95": 41,
+          "total": 930
+        },
+        "B_minus_A": {
+          "maximum": 6,
+          "p50": 4,
+          "p95": 5,
+          "total": 78
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "998/pso": {
+      "A_regions": {
+        "axes": 33651,
+        "headers": 6336,
+        "histogram": 127663,
+        "main": 13826772,
+        "samples": 1221,
+        "walk": 384
+      },
+      "B_regions": {
+        "axes": 130826,
+        "headers": 6336,
+        "histogram": 508563,
+        "main": 13826772,
+        "samples": 1048,
+        "walk": 384
+      },
+      "bytes": {
+        "A": {
+          "maximum": 600011,
+          "p50": 596503,
+          "p95": 599320,
+          "total": 13996027
+        },
+        "B": {
+          "maximum": 626424,
+          "p50": 614178,
+          "p95": 624582,
+          "total": 14473929
+        },
+        "B_minus_A": {
+          "maximum": 28074,
+          "p50": 18306,
+          "p95": 27381,
+          "total": 477902
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 63,
+          "p50": 63,
+          "p95": 63,
+          "total": 1500
+        },
+        "B": {
+          "maximum": 157,
+          "p50": 156,
+          "p95": 157,
+          "total": 3749
+        },
+        "B_minus_A": {
+          "maximum": 95,
+          "p50": 94,
+          "p95": 95,
+          "total": 2249
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 173,
+          "p50": 171,
+          "p95": 173,
+          "total": 4025
+        },
+        "B": {
+          "maximum": 177,
+          "p50": 174,
+          "p95": 176,
+          "total": 4093
+        },
+        "B_minus_A": {
+          "maximum": 5,
+          "p50": 3,
+          "p95": 5,
+          "total": 68
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 172,
+          "p50": 171,
+          "p95": 172,
+          "total": 4022
+        },
+        "B": {
+          "maximum": 177,
+          "p50": 174,
+          "p95": 177,
+          "total": 4091
+        },
+        "B_minus_A": {
+          "maximum": 6,
+          "p50": 3,
+          "p95": 5,
+          "total": 69
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "998/rank": {
+      "A_regions": {
+        "axes": 27818,
+        "headers": 6336,
+        "histogram": 90187,
+        "walk": 336
+      },
+      "B_regions": {
+        "axes": 106797,
+        "headers": 6336,
+        "histogram": 360179,
+        "walk": 320
+      },
+      "bytes": {
+        "A": {
+          "maximum": 8845,
+          "p50": 5475,
+          "p95": 7264,
+          "total": 124677
+        },
+        "B": {
+          "maximum": 32718,
+          "p50": 22847,
+          "p95": 26874,
+          "total": 473632
+        },
+        "B_minus_A": {
+          "maximum": 23873,
+          "p50": 16766,
+          "p95": 21451,
+          "total": 348955
+        },
+        "larger": 21,
+        "same": 3,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 42,
+          "p50": 42,
+          "p95": 42,
+          "total": 942
+        },
+        "B": {
+          "maximum": 138,
+          "p50": 138,
+          "p95": 138,
+          "total": 2937
+        },
+        "B_minus_A": {
+          "maximum": 96,
+          "p50": 96,
+          "p95": 96,
+          "total": 1995
+        },
+        "larger": 21,
+        "same": 3,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 10,
+          "p50": 9,
+          "p95": 10,
+          "total": 204
+        },
+        "B": {
+          "maximum": 16,
+          "p50": 13,
+          "p95": 15,
+          "total": 293
+        },
+        "B_minus_A": {
+          "maximum": 6,
+          "p50": 4,
+          "p95": 6,
+          "total": 89
+        },
+        "larger": 21,
+        "same": 3,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 11,
+          "p50": 9,
+          "p95": 10,
+          "total": 206
+        },
+        "B": {
+          "maximum": 17,
+          "p50": 13,
+          "p95": 15,
+          "total": 289
+        },
+        "B_minus_A": {
+          "maximum": 7,
+          "p50": 4,
+          "p95": 7,
+          "total": 83
+        },
+        "larger": 21,
+        "same": 3,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "998/select": {
+      "A_regions": {
+        "axes": 29338,
+        "headers": 6336,
+        "histogram": 92007,
+        "main": 72,
+        "samples": 66,
+        "walk": 344
+      },
+      "B_regions": {
+        "axes": 111333,
+        "headers": 6336,
+        "histogram": 369085,
+        "main": 72,
+        "samples": 62,
+        "walk": 328
+      },
+      "bytes": {
+        "A": {
+          "maximum": 8887,
+          "p50": 5517,
+          "p95": 7307,
+          "total": 128163
+        },
+        "B": {
+          "maximum": 32760,
+          "p50": 22889,
+          "p95": 26914,
+          "total": 487216
+        },
+        "B_minus_A": {
+          "maximum": 23873,
+          "p50": 16767,
+          "p95": 21451,
+          "total": 359053
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 48,
+          "p50": 48,
+          "p95": 48,
+          "total": 1106
+        },
+        "B": {
+          "maximum": 144,
+          "p50": 144,
+          "p95": 144,
+          "total": 3194
+        },
+        "B_minus_A": {
+          "maximum": 96,
+          "p50": 96,
+          "p95": 96,
+          "total": 2088
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 12,
+          "p50": 11,
+          "p95": 12,
+          "total": 251
+        },
+        "B": {
+          "maximum": 18,
+          "p50": 15,
+          "p95": 17,
+          "total": 341
+        },
+        "B_minus_A": {
+          "maximum": 6,
+          "p50": 4,
+          "p95": 6,
+          "total": 90
+        },
+        "larger": 20,
+        "same": 4,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 13,
+          "p50": 11,
+          "p95": 12,
+          "total": 254
+        },
+        "B": {
+          "maximum": 19,
+          "p50": 15,
+          "p95": 17,
+          "total": 336
+        },
+        "B_minus_A": {
+          "maximum": 7,
+          "p50": 4,
+          "p95": 7,
+          "total": 82
+        },
+        "larger": 20,
+        "same": 4,
+        "smaller": 0
+      },
+      "pairs": 24
+    }
+  },
+  "full/result.json": {
+    "fresh_body_pair_sha256": "3481e752a295456bdf2039b6db065790f0ea797c2e52158d2ce13243396d38d6",
+    "inherited_rows_per_order": 866492853,
+    "probes": 192,
+    "recomputed_rows_per_order": 387074945,
+    "status": "awaiting global resource gate",
+    "virtual_bytes": 4718697808,
+    "virtual_sha256": "a078346c3d73071507556a97d54fd08f3080e49813508d31e67ba828d86dfbaa"
+  },
+  "memory.json": {
+    "summary": {
+      "children": 2001403904,
+      "direct_max": 2001403904,
+      "largest_direct_stage": "full/1749/audit",
+      "largest_stage_workspace": 998686720,
+      "original_upper": 2184953856,
+      "parent": 183549952,
+      "phase_rss": {
+        "build/compiler": 161792000,
+        "build/toolchain": 32423936,
+        "full/1749/audit": 2001403904,
+        "full/1749/pack": 1895284736,
+        "full/998/audit": 1119174656,
+        "full/998/pack": 1051770880,
+        "tiny/2/audit": 2113536,
+        "tiny/2/pack": 2048000,
+        "tiny/7/audit": 3309568,
+        "tiny/7/pack": 3342336
+      },
+      "strict_upper": 2184953856
+    },
+    "tail": {
+      "children": 2001403904,
+      "parent": 183549952
+    }
+  },
+  "tiny/2/POS.json": {
+    "body_bytes": 24552,
+    "digest": "1a5f86148f027a8b1489f56f260ea965733e2f5f0dfe895b6f765c31b6e22e2c"
+  },
+  "tiny/2/PSO.json": {
+    "body_bytes": 24552,
+    "digest": "5ff2012e72d0f8eeb12d251b3289fb310f90091b031f6532441e10d7095f6890"
+  },
+  "tiny/2/audit.usage.json": {
+    "children": 161792000,
+    "direct": 2113536,
+    "exit": 0,
+    "parent": 62980096,
+    "stage": "tiny/2/audit",
+    "workspace": {
+      "allocated": 708608,
+      "logical": 641274
+    }
+  },
+  "tiny/2/charges.json": {
+    "bytes": 2672,
+    "charge_audit": 201333816,
+    "charge_pack": 201330496,
+    "components": {
+      "axes": 1168,
+      "descriptor": 64,
+      "directory": 64,
+      "hist_bytes": 80,
+      "main": 1152,
+      "prior_fixed": 128,
+      "samples": 8,
+      "tail": 0,
+      "walk": 8
+    },
+    "frames": 1,
+    "modes": {
+      "F": {},
+      "H": {},
+      "I": {
+        "bytes": 2608,
+        "frames": 1,
+        "triples": 1023
+      }
+    },
+    "triples": 1023
+  },
+  "tiny/2/equality.json": {
+    "body": "04f1f2524aaf15a3a07e7d86174a343499e862ecab366dd33954fd55d32feabf",
+    "bytes": 2672,
+    "one": "47adf0a3e52f5170a12402cddca48b8bfa97cd5d5d4ffdf167190242904270c2"
+  },
+  "tiny/2/pack.usage.json": {
+    "children": 161792000,
+    "direct": 2048000,
+    "exit": 0,
+    "parent": 62980096,
+    "stage": "tiny/2/pack",
+    "workspace": {
+      "allocated": 688128,
+      "logical": 640279
+    }
+  },
+  "tiny/2/release.json": {
+    "checked": "6d53dfc72a6c21b9696c6a23c7865b4800cb83ae2ee1c93e617cc0799e5c4495",
+    "workspace": {
+      "allocated": 712704,
+      "logical": 641454
+    }
+  },
+  "tiny/2/request.json": {
+    "auditor": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+    "encoder": "8674734300654f5b2d3c16c7da38f32f8a63e768ec6f9aa8118726b482c7a160",
+    "expected": {
+      "POS": "1a5f86148f027a8b1489f56f260ea965733e2f5f0dfe895b6f765c31b6e22e2c",
+      "PSO": "5ff2012e72d0f8eeb12d251b3289fb310f90091b031f6532441e10d7095f6890",
+      "body_bytes": 2608,
+      "body_sha256": "04f1f2524aaf15a3a07e7d86174a343499e862ecab366dd33954fd55d32feabf",
+      "charge_audit": 201333816,
+      "charge_pack": 201330496,
+      "frame": 2,
+      "physical_bytes": 2672,
+      "plan_sha256": "1957c62b17072052f0b45011f978ce969fae03cd109fc490e6a0961e29e060e7",
+      "rows": 1023
+    },
+    "frame": 2,
+    "plan": "1957c62b17072052f0b45011f978ce969fae03cd109fc490e6a0961e29e060e7"
+  },
+  "tiny/7/POS.json": {
+    "body_bytes": 863304,
+    "digest": "22f4939b2676ff256e5e3e76c6a860ca81fd8e7fb1387ff8f42efece5d817092"
+  },
+  "tiny/7/PSO.json": {
+    "body_bytes": 863304,
+    "digest": "b8b31912ff114770b4f0466bb2e37e69fa459da116fb1e99836d93fcb2aad558"
+  },
+  "tiny/7/audit.usage.json": {
+    "children": 161792000,
+    "direct": 3309568,
+    "exit": 0,
+    "parent": 62980096,
+    "stage": "tiny/7/audit",
+    "workspace": {
+      "allocated": 790528,
+      "logical": 685031
+    }
+  },
+  "tiny/7/charges.json": {
+    "bytes": 44064,
+    "charge_audit": 201518980,
+    "charge_pack": 201397488,
+    "components": {
+      "axes": 1912,
+      "descriptor": 64,
+      "directory": 64,
+      "hist_bytes": 1224,
+      "main": 40472,
+      "prior_fixed": 128,
+      "samples": 184,
+      "tail": 0,
+      "walk": 16
+    },
+    "frames": 1,
+    "modes": {
+      "F": {},
+      "H": {},
+      "I": {
+        "bytes": 44000,
+        "frames": 1,
+        "triples": 35971
+      }
+    },
+    "triples": 35971
+  },
+  "tiny/7/equality.json": {
+    "body": "347941a768d025c7a41b008985d33cb305cf77ee6715bca1aea8cc3b8344bc02",
+    "bytes": 44064,
+    "one": "8c8fd64e71a9513ddec2f6105ecbb8836a953fb232998438388aaa37cc29e0e8"
+  },
+  "tiny/7/pack.usage.json": {
+    "children": 161792000,
+    "direct": 3342336,
+    "exit": 0,
+    "parent": 62980096,
+    "stage": "tiny/7/pack",
+    "workspace": {
+      "allocated": 770048,
+      "logical": 684023
+    }
+  },
+  "tiny/7/release.json": {
+    "checked": "4925972104b7521c6406ed942adedaca56fbe282245a563797fba2f5b20733b1",
+    "workspace": {
+      "allocated": 794624,
+      "logical": 685211
+    }
+  },
+  "tiny/7/request.json": {
+    "auditor": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+    "encoder": "8674734300654f5b2d3c16c7da38f32f8a63e768ec6f9aa8118726b482c7a160",
+    "expected": {
+      "POS": "22f4939b2676ff256e5e3e76c6a860ca81fd8e7fb1387ff8f42efece5d817092",
+      "PSO": "b8b31912ff114770b4f0466bb2e37e69fa459da116fb1e99836d93fcb2aad558",
+      "body_bytes": 44000,
+      "body_sha256": "347941a768d025c7a41b008985d33cb305cf77ee6715bca1aea8cc3b8344bc02",
+      "charge_audit": 201518980,
+      "charge_pack": 201397488,
+      "frame": 7,
+      "physical_bytes": 44064,
+      "plan_sha256": "20d18045648a7a8477203fbc85d8318b22ec146e096ef557947c00856e967387",
+      "rows": 35971
+    },
+    "frame": 7,
+    "plan": "20d18045648a7a8477203fbc85d8318b22ec146e096ef557947c00856e967387"
+  },
+  "tiny/combined-orders.json": {
+    "POS": "3830a6028f42b08fa3eb39a86b8eb47f17439787384aa8c7506b9880416b0c42",
+    "PSO": "afe0d2323565a16bd5e07fb6c3de68566c06a1a7183a38767fce365f4fe9dcf5",
+    "bytes_per_order": 887856,
+    "predicates": 2,
+    "rows": 36994
+  },
+  "tiny/composition.json": {
+    "directory_bytes": 352,
+    "directory_sha256": "bb010825a2ce8c62564582abd8d907e764709bc66455dcd19140eb9677582c2d",
+    "materialized_full": false,
+    "old_sha256": "091f8fa7be8b094e5ab68b4534631a84f9cd058631f0983db2e6c5bef590dfb3",
+    "replaced": [
+      {
+        "bytes": 2608,
+        "frame": 2,
+        "sha256": "04f1f2524aaf15a3a07e7d86174a343499e862ecab366dd33954fd55d32feabf",
+        "source_offset": 688,
+        "subfile_offset": 0,
+        "virtual_offset": 688
+      },
+      {
+        "bytes": 44000,
+        "frame": 7,
+        "sha256": "347941a768d025c7a41b008985d33cb305cf77ee6715bca1aea8cc3b8344bc02",
+        "source_offset": 16664,
+        "subfile_offset": 2608,
+        "virtual_offset": 16656
+      }
+    ],
+    "selected_sha256": "83eb9483ee428c435921fa37120f30cec863e17d6d98d1fa108219134888072d",
+    "virtual_bytes": 61584,
+    "virtual_sha256": "40c92fb77dfcbef6f4638c57997de1d58f3c02de02a89065f1d5f4d881516047"
+  },
+  "tiny/navigation.json": {
+    "2/pos": {
+      "A_regions": {
+        "axes": 6072,
+        "headers": 6336,
+        "histogram": 864,
+        "main": 48,
+        "samples": 24,
+        "walk": 272
+      },
+      "B_regions": {
+        "axes": 7828,
+        "headers": 6336,
+        "histogram": 1700,
+        "main": 48,
+        "samples": 4,
+        "walk": 192
+      },
+      "bytes": {
+        "A": {
+          "maximum": 591,
+          "p50": 563,
+          "p95": 591,
+          "total": 13616
+        },
+        "B": {
+          "maximum": 706,
+          "p50": 688,
+          "p95": 689,
+          "total": 16108
+        },
+        "B_minus_A": {
+          "maximum": 126,
+          "p50": 98,
+          "p95": 126,
+          "total": 2492
+        },
+        "larger": 22,
+        "same": 2,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 32,
+          "p50": 30,
+          "p95": 32,
+          "total": 720
+        },
+        "B": {
+          "maximum": 32,
+          "p50": 30,
+          "p95": 31,
+          "total": 724
+        },
+        "B_minus_A": {
+          "maximum": 2,
+          "p50": 0,
+          "p95": 2,
+          "total": 4
+        },
+        "larger": 12,
+        "same": 2,
+        "smaller": 10
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "2/pso": {
+      "A_regions": {
+        "axes": 2802,
+        "headers": 6336,
+        "histogram": 936,
+        "main": 13815,
+        "samples": 126,
+        "walk": 312
+      },
+      "B_regions": {
+        "axes": 4644,
+        "headers": 6336,
+        "histogram": 1848,
+        "main": 13815,
+        "samples": 48,
+        "walk": 192
+      },
+      "bytes": {
+        "A": {
+          "maximum": 1025,
+          "p50": 1024,
+          "p95": 1025,
+          "total": 24327
+        },
+        "B": {
+          "maximum": 1121,
+          "p50": 1120,
+          "p95": 1121,
+          "total": 26883
+        },
+        "B_minus_A": {
+          "maximum": 124,
+          "p50": 96,
+          "p95": 124,
+          "total": 2556
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 18,
+          "p50": 18,
+          "p95": 18,
+          "total": 396
+        },
+        "B": {
+          "maximum": 15,
+          "p50": 15,
+          "p95": 15,
+          "total": 360
+        },
+        "B_minus_A": {
+          "maximum": 1,
+          "p50": -3,
+          "p95": 1,
+          "total": -36
+        },
+        "larger": 9,
+        "same": 0,
+        "smaller": 15
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "2/rank": {
+      "A_regions": {
+        "axes": 2084,
+        "headers": 6336,
+        "histogram": 789,
+        "main": 104,
+        "samples": 28,
+        "walk": 280
+      },
+      "B_regions": {
+        "axes": 3628,
+        "headers": 6336,
+        "histogram": 1549,
+        "main": 104,
+        "samples": 6,
+        "walk": 184
+      },
+      "bytes": {
+        "A": {
+          "maximum": 433,
+          "p50": 405,
+          "p95": 433,
+          "total": 9621
+        },
+        "B": {
+          "maximum": 531,
+          "p50": 529,
+          "p95": 531,
+          "total": 11807
+        },
+        "B_minus_A": {
+          "maximum": 126,
+          "p50": 98,
+          "p95": 126,
+          "total": 2186
+        },
+        "larger": 20,
+        "same": 4,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 16,
+          "p50": 14,
+          "p95": 16,
+          "total": 320
+        },
+        "B": {
+          "maximum": 14,
+          "p50": 13,
+          "p95": 14,
+          "total": 313
+        },
+        "B_minus_A": {
+          "maximum": 2,
+          "p50": -1,
+          "p95": 2,
+          "total": -7
+        },
+        "larger": 8,
+        "same": 4,
+        "smaller": 12
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "2/select": {
+      "A_regions": {
+        "axes": 3013,
+        "headers": 6336,
+        "histogram": 828,
+        "main": 48,
+        "samples": 30,
+        "walk": 288
+      },
+      "B_regions": {
+        "axes": 4645,
+        "headers": 6336,
+        "histogram": 1626,
+        "main": 48,
+        "samples": 6,
+        "walk": 192
+      },
+      "bytes": {
+        "A": {
+          "maximum": 465,
+          "p50": 437,
+          "p95": 465,
+          "total": 10543
+        },
+        "B": {
+          "maximum": 563,
+          "p50": 563,
+          "p95": 563,
+          "total": 12853
+        },
+        "B_minus_A": {
+          "maximum": 126,
+          "p50": 98,
+          "p95": 126,
+          "total": 2310
+        },
+        "larger": 21,
+        "same": 3,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 18,
+          "p50": 17,
+          "p95": 18,
+          "total": 391
+        },
+        "B": {
+          "maximum": 17,
+          "p50": 16,
+          "p95": 17,
+          "total": 385
+        },
+        "B_minus_A": {
+          "maximum": 2,
+          "p50": -2,
+          "p95": 2,
+          "total": -6
+        },
+        "larger": 9,
+        "same": 3,
+        "smaller": 12
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B": {
+          "maximum": 1,
+          "p50": 1,
+          "p95": 1,
+          "total": 24
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "pairs": 24
+    },
+    "7/pos": {
+      "A_regions": {
+        "axes": 433,
+        "headers": 6336,
+        "histogram": 3576,
+        "main": 48,
+        "samples": 4,
+        "walk": 192
+      },
+      "B_regions": {
+        "axes": 433,
+        "headers": 6336,
+        "histogram": 13560,
+        "main": 48,
+        "samples": 4,
+        "walk": 192
+      },
+      "bytes": {
+        "A": {
+          "maximum": 451,
+          "p50": 451,
+          "p95": 451,
+          "total": 10589
+        },
+        "B": {
+          "maximum": 899,
+          "p50": 899,
+          "p95": 899,
+          "total": 20573
+        },
+        "B_minus_A": {
+          "maximum": 448,
+          "p50": 448,
+          "p95": 448,
+          "total": 9984
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 11,
+          "p50": 10,
+          "p95": 11,
+          "total": 242
+        },
+        "B": {
+          "maximum": 11,
+          "p50": 10,
+          "p95": 11,
+          "total": 242
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": 0
+        },
+        "larger": 0,
+        "same": 24,
+        "smaller": 0
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 3,
+          "p50": 2,
+          "p95": 3,
+          "total": 50
+        },
+        "B": {
+          "maximum": 2,
+          "p50": 2,
+          "p95": 2,
+          "total": 46
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": -4
+        },
+        "larger": 0,
+        "same": 20,
+        "smaller": 4
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 3,
+          "p50": 2,
+          "p95": 3,
+          "total": 50
+        },
+        "B": {
+          "maximum": 2,
+          "p50": 2,
+          "p95": 2,
+          "total": 46
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": -4
+        },
+        "larger": 0,
+        "same": 20,
+        "smaller": 4
+      },
+      "pairs": 24
+    },
+    "7/pso": {
+      "A_regions": {
+        "axes": 432,
+        "headers": 6336,
+        "histogram": 3816,
+        "main": 12968,
+        "samples": 240,
+        "walk": 192
+      },
+      "B_regions": {
+        "axes": 432,
+        "headers": 6336,
+        "histogram": 14568,
+        "main": 12968,
+        "samples": 96,
+        "walk": 192
+      },
+      "bytes": {
+        "A": {
+          "maximum": 1035,
+          "p50": 1035,
+          "p95": 1035,
+          "total": 23984
+        },
+        "B": {
+          "maximum": 1477,
+          "p50": 1477,
+          "p95": 1477,
+          "total": 34592
+        },
+        "B_minus_A": {
+          "maximum": 442,
+          "p50": 442,
+          "p95": 442,
+          "total": 10608
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 15,
+          "p50": 15,
+          "p95": 15,
+          "total": 360
+        },
+        "B": {
+          "maximum": 12,
+          "p50": 12,
+          "p95": 12,
+          "total": 288
+        },
+        "B_minus_A": {
+          "maximum": -3,
+          "p50": -3,
+          "p95": -3,
+          "total": -72
+        },
+        "larger": 0,
+        "same": 0,
+        "smaller": 24
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 4,
+          "p50": 3,
+          "p95": 4,
+          "total": 68
+        },
+        "B": {
+          "maximum": 3,
+          "p50": 2,
+          "p95": 3,
+          "total": 50
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": -1,
+          "p95": 0,
+          "total": -18
+        },
+        "larger": 0,
+        "same": 8,
+        "smaller": 16
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 4,
+          "p50": 3,
+          "p95": 3,
+          "total": 67
+        },
+        "B": {
+          "maximum": 3,
+          "p50": 2,
+          "p95": 3,
+          "total": 52
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": -1,
+          "p95": 0,
+          "total": -15
+        },
+        "larger": 0,
+        "same": 10,
+        "smaller": 14
+      },
+      "pairs": 24
+    },
+    "7/rank": {
+      "A_regions": {
+        "headers": 6336,
+        "histogram": 1605,
+        "main": 6,
+        "samples": 4,
+        "walk": 328
+      },
+      "B_regions": {
+        "headers": 6336,
+        "histogram": 11509,
+        "main": 6,
+        "samples": 4,
+        "walk": 264
+      },
+      "bytes": {
+        "A": {
+          "maximum": 433,
+          "p50": 345,
+          "p95": 431,
+          "total": 8279
+        },
+        "B": {
+          "maximum": 881,
+          "p50": 793,
+          "p95": 879,
+          "total": 18119
+        },
+        "B_minus_A": {
+          "maximum": 534,
+          "p50": 448,
+          "p95": 534,
+          "total": 9840
+        },
+        "larger": 23,
+        "same": 1,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 9,
+          "p50": 8,
+          "p95": 9,
+          "total": 189
+        },
+        "B": {
+          "maximum": 9,
+          "p50": 8,
+          "p95": 9,
+          "total": 181
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": -8
+        },
+        "larger": 0,
+        "same": 16,
+        "smaller": 8
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 3,
+          "p50": 1,
+          "p95": 3,
+          "total": 29
+        },
+        "B": {
+          "maximum": 2,
+          "p50": 1,
+          "p95": 2,
+          "total": 27
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": -2
+        },
+        "larger": 0,
+        "same": 22,
+        "smaller": 2
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 3,
+          "p50": 1,
+          "p95": 3,
+          "total": 29
+        },
+        "B": {
+          "maximum": 2,
+          "p50": 1,
+          "p95": 2,
+          "total": 26
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": -3
+        },
+        "larger": 0,
+        "same": 21,
+        "smaller": 3
+      },
+      "pairs": 24
+    },
+    "7/select": {
+      "A_regions": {
+        "headers": 6336,
+        "histogram": 1764,
+        "main": 48,
+        "samples": 42,
+        "walk": 336
+      },
+      "B_regions": {
+        "headers": 6336,
+        "histogram": 12116,
+        "main": 48,
+        "samples": 26,
+        "walk": 272
+      },
+      "bytes": {
+        "A": {
+          "maximum": 433,
+          "p50": 349,
+          "p95": 433,
+          "total": 8526
+        },
+        "B": {
+          "maximum": 881,
+          "p50": 797,
+          "p95": 881,
+          "total": 18798
+        },
+        "B_minus_A": {
+          "maximum": 532,
+          "p50": 448,
+          "p95": 532,
+          "total": 10272
+        },
+        "larger": 24,
+        "same": 0,
+        "smaller": 0
+      },
+      "calls": {
+        "A": {
+          "maximum": 10,
+          "p50": 10,
+          "p95": 10,
+          "total": 231
+        },
+        "B": {
+          "maximum": 10,
+          "p50": 9,
+          "p95": 10,
+          "total": 215
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": 0,
+          "p95": 0,
+          "total": -16
+        },
+        "larger": 0,
+        "same": 16,
+        "smaller": 8
+      },
+      "image_pages": {
+        "A": {
+          "maximum": 3,
+          "p50": 3,
+          "p95": 3,
+          "total": 63
+        },
+        "B": {
+          "maximum": 2,
+          "p50": 2,
+          "p95": 2,
+          "total": 48
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": -1,
+          "p95": 0,
+          "total": -15
+        },
+        "larger": 0,
+        "same": 9,
+        "smaller": 15
+      },
+      "origin_pages": {
+        "A": {
+          "maximum": 3,
+          "p50": 3,
+          "p95": 3,
+          "total": 61
+        },
+        "B": {
+          "maximum": 2,
+          "p50": 2,
+          "p95": 2,
+          "total": 47
+        },
+        "B_minus_A": {
+          "maximum": 0,
+          "p50": -1,
+          "p95": 0,
+          "total": -14
+        },
+        "larger": 0,
+        "same": 10,
+        "smaller": 14
+      },
+      "pairs": 24
+    }
+  },
+  "tiny/result.json": {
+    "fresh_body_pair_sha256": "83eb9483ee428c435921fa37120f30cec863e17d6d98d1fa108219134888072d",
+    "inherited_rows_per_order": 8974,
+    "probes": 192,
+    "recomputed_rows_per_order": 36994,
+    "status": "awaiting global resource gate",
+    "virtual_bytes": 61584,
+    "virtual_sha256": "40c92fb77dfcbef6f4638c57997de1d58f3c02de02a89065f1d5f4d881516047"
+  }
+}

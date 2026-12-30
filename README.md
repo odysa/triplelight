@@ -193,6 +193,14 @@ Across 1,154 paired probes, its reader requested 22.93× the logical bytes of
 SEG1 and touched 1.20× as many distinct 4 KiB pages per request in aggregate.
 These are reader counters. The HTTP results below use SEG1.
 
+The same two orders admit different space and read costs. With
+[less sampling](bench/results/incidence-strides-01/README.md), the reconstructed stream
+saves 96 MB but makes 184 of 192 test probes read more. With a
+[192.7 MB directory](bench/results/incidence-inverse-01/README.md), the reader can invert a
+local position in at most 14 checked fields. On a separate subset,
+[bounded reads](bench/results/incidence-labels-01/README.md) cut requested bytes
+74% with no extra storage. Each experiment starts from the same base.
+
 **The smaller store lost coverage on the [full WDBench workload](bench/results/incidence-wd-01/README.md).**
 With paging off, SEG1 delivered 1,178 of 2,658 HTTP requests against 1,252 for
 four-order V5. All 74 losses hit the client deadline. The embedded SEG1 worker

@@ -1,0 +1,47 @@
+{
+  "available": 199331264,
+  "components": {
+    "directory": 191664,
+    "headers": 489888,
+    "landmark_highs": 15857096,
+    "landmark_lows": 33634816,
+    "landmark_prefix": 3664000,
+    "pivot_nibbles": 31418232,
+    "previous": 112885416,
+    "successor": 789968
+  },
+  "free_after": 400184,
+  "geometry_max": 262144,
+  "independent_cycle_upper": {
+    "14": 316156080,
+    "15": 282333512,
+    "18": 239792536,
+    "20": 218133056,
+    "21": 208761552,
+    "22": 200216760,
+    "23": 192347344,
+    "24": 185094800
+  },
+  "lanes": 30673,
+  "locality": {
+    "16384": {
+      "fallback_pages_upper": 35,
+      "point_pages_upper": 35,
+      "slots_in_lanes_beating_full_scan_cached": 386885913,
+      "slots_in_lanes_beating_full_scan_cold": 386662400,
+      "whole_lane_pages_upper": 37
+    },
+    "4096": {
+      "fallback_pages_upper": 46,
+      "point_pages_upper": 46,
+      "slots_in_lanes_beating_full_scan_cached": 682162852,
+      "slots_in_lanes_beating_full_scan_cold": 682070608,
+      "whole_lane_pages_upper": 145
+    }
+  },
+  "measured": 4814939928,
+  "numeric_upper": 5013871008,
+  "rows": 1253567798,
+  "slots": 937257820,
+  "woven_upper": 198931080
+}

@@ -1,0 +1,57 @@
+{
+  "build": {
+    "by_region": {
+      "axes": 709,
+      "directory": 512,
+      "headers": 1320,
+      "main": 42913,
+      "tail": 21484
+    },
+    "calls": 76,
+    "digest": "8f1a55d9f5551f7007ad30e3f71ddedc9a865db72eebff83f92de2eb2e2fcd29",
+    "max_array_payload": 5988,
+    "read": 66938,
+    "space": {
+      "cold": 144,
+      "frames": 5,
+      "header": 64,
+      "offsets": 48,
+      "selected": 73257,
+      "slots": 3361,
+      "total": 3617
+    }
+  },
+  "checks": 682,
+  "image": 143992,
+  "laws": {
+    "brackets": 82816,
+    "masks": 120
+  },
+  "totals": {
+    "coarse": {
+      "bytes": 4371760,
+      "calls": 23084,
+      "pages": 3065
+    },
+    "grid": {
+      "bytes": 517415,
+      "calls": 17320,
+      "pages": 2827
+    },
+    "large": {
+      "bytes": 535119,
+      "calls": 17072,
+      "pages": 2698
+    },
+    "point": {
+      "bytes": 1303635,
+      "calls": 20557,
+      "pages": 2672
+    },
+    "window": {
+      "bytes": 755211,
+      "calls": 16893,
+      "pages": 2605
+    }
+  }
+}
