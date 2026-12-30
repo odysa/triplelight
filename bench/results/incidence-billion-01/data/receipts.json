@@ -1,0 +1,849 @@
+{
+  "build": {
+    "feed": "38e0548e50d5950afdac08f678b36dd59c33e99ded824abe4bbf61b969bee8e4",
+    "limits": [
+      12884901888,
+      12884901888
+    ],
+    "manifest_warnings": 8,
+    "rect": "c52ddab18183b4bb853d28934798dbe9727a9e4f55724718d48495b0b0184242",
+    "results": {
+      "build": {
+        "exit": 0,
+        "stderr_bytes": 4547,
+        "stderr_sha256": "bcf039b401ec8fc3d678a7db04241244f6e3d27acf216d64925efe26e4eaef12"
+      },
+      "rect": {
+        "exit": 0,
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "suite": {
+        "exit": 0,
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "tests": {
+        "exit": 0,
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "tests_passed": 52
+  },
+  "same_identity": true,
+  "scopes": {
+    "smoke": {
+      "exit": 0,
+      "image": {
+        "bytes": 55018696,
+        "sha256": "6e3592d66b8a489d2001f4d78a0e9ce27bab6b62fa655f9458906ac33fd5d0e2"
+      },
+      "matched": [
+        [
+          "PSO",
+          "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f"
+        ],
+        [
+          "POS",
+          "84fb9b244f022a17046516a7b1bfa01d5e5ec9b908c0398627bd33d343e40104"
+        ]
+      ],
+      "predicates": 2,
+      "rows": 11659405,
+      "selected": {
+        "bytes": 55018576,
+        "sha256": "9e3f46fa7655ac74254d936e517dc289afdc08035ef18df0c5b8ecef573dd159"
+      },
+      "stages": {
+        "check": {
+          "cache": {
+            "pages": [
+              {
+                "file": "graph.seg",
+                "pages": 13433,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": null,
+          "meter": {
+            "arm": "check",
+            "elapsed_ns": 432060572,
+            "match": null,
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 107464,
+                "maj": 0,
+                "min": 38395,
+                "outblk": 16,
+                "returncode": 0,
+                "rss": 117833728,
+                "sys": 0.146594,
+                "user": 0.283217
+              }
+            ],
+            "samples": 43,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 55018696,
+            "command": "check",
+            "elapsed_ns": 429912089,
+            "ok": true,
+            "order": "-",
+            "predicates": 2,
+            "rows": 11659405
+          }
+        },
+        "compare-POS": {
+          "cache": {
+            "pages": [
+              {
+                "file": "graph.seg",
+                "pages": 13433,
+                "resident": 0
+              },
+              {
+                "file": "MANIFEST",
+                "pages": 1,
+                "resident": 0
+              },
+              {
+                "file": "dictionary.unified",
+                "pages": 753462,
+                "resident": 0
+              },
+              {
+                "file": "osp",
+                "pages": 1277009,
+                "resident": 0
+              },
+              {
+                "file": "pos",
+                "pages": 1153139,
+                "resident": 0
+              },
+              {
+                "file": "pso",
+                "pages": 1390433,
+                "resident": 0
+              },
+              {
+                "file": "spo",
+                "pages": 1883870,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": {
+            "batches": 2847,
+            "bytes": 279825720,
+            "calibration": [
+              "0cafef0aeab4cf51e7457c00866035a4e856c387764dc2caad820ca16c674305",
+              "9f6e1a607ddcaf27c7c08d7d6c77b274746153d541453449a2fd57e8b4c86a0b"
+            ],
+            "elapsed_ns": 5140498112,
+            "largest": 8531447,
+            "order": "POS",
+            "predicate_count": 2,
+            "rows": 11659405,
+            "sha256": "84fb9b244f022a17046516a7b1bfa01d5e5ec9b908c0398627bd33d343e40104",
+            "sum64": "bb51e86170005977",
+            "xor64": "75066296fac5b9f3"
+          },
+          "meter": {
+            "arm": "compare-POS",
+            "elapsed_ns": 5160667481,
+            "match": {
+              "bytes": 279825720,
+              "sha256": "84fb9b244f022a17046516a7b1bfa01d5e5ec9b908c0398627bd33d343e40104"
+            },
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 1703072,
+                "maj": 0,
+                "min": 433140,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 1236348928,
+                "sys": 1.722205,
+                "user": 2.017988
+              },
+              {
+                "arm": 1,
+                "inblk": 107464,
+                "maj": 0,
+                "min": 38654,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 117833728,
+                "sys": 0.271188,
+                "user": 0.758119
+              }
+            ],
+            "samples": 504,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 279825720,
+            "command": "read",
+            "elapsed_ns": 5157402571,
+            "ok": true,
+            "order": "POS",
+            "predicates": 2,
+            "rows": 11659405
+          }
+        },
+        "compare-PSO": {
+          "cache": {
+            "pages": [
+              {
+                "file": "graph.seg",
+                "pages": 13433,
+                "resident": 0
+              },
+              {
+                "file": "MANIFEST",
+                "pages": 1,
+                "resident": 0
+              },
+              {
+                "file": "dictionary.unified",
+                "pages": 753462,
+                "resident": 0
+              },
+              {
+                "file": "osp",
+                "pages": 1277009,
+                "resident": 0
+              },
+              {
+                "file": "pos",
+                "pages": 1153139,
+                "resident": 0
+              },
+              {
+                "file": "pso",
+                "pages": 1390433,
+                "resident": 0
+              },
+              {
+                "file": "spo",
+                "pages": 1883870,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": {
+            "batches": 2847,
+            "bytes": 279825720,
+            "calibration": [
+              "70f83eba0e4cbdd73ccd257cf2d18aafb7ccc223922a81385959dcaf4a600f60",
+              "f0c76df8be8207c59c111a3e94a48d4d872e8824097f298426edfbd404578aed"
+            ],
+            "elapsed_ns": 5275223959,
+            "largest": 8531447,
+            "order": "PSO",
+            "predicate_count": 2,
+            "rows": 11659405,
+            "sha256": "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f",
+            "sum64": "bb51e86170005977",
+            "xor64": "75066296fac5b9f3"
+          },
+          "meter": {
+            "arm": "compare-PSO",
+            "elapsed_ns": 5296155357,
+            "match": {
+              "bytes": 279825720,
+              "sha256": "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f"
+            },
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 1758880,
+                "maj": 0,
+                "min": 432842,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 1236377600,
+                "sys": 1.800903,
+                "user": 2.07874
+              },
+              {
+                "arm": 1,
+                "inblk": 107464,
+                "maj": 0,
+                "min": 38651,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 117833728,
+                "sys": 0.237898,
+                "user": 0.7360629999999999
+              }
+            ],
+            "samples": 518,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 279825720,
+            "command": "read",
+            "elapsed_ns": 5292328545,
+            "ok": true,
+            "order": "PSO",
+            "predicates": 2,
+            "rows": 11659405
+          }
+        },
+        "encode": {
+          "cache": {
+            "pages": [
+              {
+                "file": "MANIFEST",
+                "pages": 1,
+                "resident": 0
+              },
+              {
+                "file": "dictionary.unified",
+                "pages": 753462,
+                "resident": 0
+              },
+              {
+                "file": "osp",
+                "pages": 1277009,
+                "resident": 0
+              },
+              {
+                "file": "pos",
+                "pages": 1153139,
+                "resident": 0
+              },
+              {
+                "file": "pso",
+                "pages": 1390433,
+                "resident": 0
+              },
+              {
+                "file": "spo",
+                "pages": 1883870,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": {
+            "batches": 2847,
+            "bytes": 279825720,
+            "calibration": [
+              "70f83eba0e4cbdd73ccd257cf2d18aafb7ccc223922a81385959dcaf4a600f60",
+              "f0c76df8be8207c59c111a3e94a48d4d872e8824097f298426edfbd404578aed"
+            ],
+            "elapsed_ns": 5473042623,
+            "largest": 8531447,
+            "order": "PSO",
+            "predicate_count": 2,
+            "rows": 11659405,
+            "sha256": "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f",
+            "sum64": "bb51e86170005977",
+            "xor64": "75066296fac5b9f3"
+          },
+          "meter": {
+            "arm": "encode",
+            "elapsed_ns": 5516387763,
+            "match": null,
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 1758880,
+                "maj": 0,
+                "min": 432840,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 1236463616,
+                "sys": 1.792777,
+                "user": 2.110459
+              },
+              {
+                "arm": 1,
+                "inblk": 8,
+                "maj": 0,
+                "min": 91041,
+                "outblk": 107472,
+                "returncode": 0,
+                "rss": 156631040,
+                "sys": 0.42938,
+                "user": 0.901798
+              }
+            ],
+            "samples": 539,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 55018696,
+            "command": "build",
+            "elapsed_ns": 5513987357,
+            "ok": true,
+            "order": "-",
+            "predicates": 2,
+            "rows": 11659405
+          }
+        },
+        "extract": {
+          "cache": {
+            "state": "unknown"
+          },
+          "feed": null,
+          "meter": {
+            "arm": "extract",
+            "elapsed_ns": 442496090,
+            "match": null,
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 0,
+                "maj": 0,
+                "min": 38397,
+                "outblk": 107472,
+                "returncode": 0,
+                "rss": 117964800,
+                "sys": 0.20332799999999998,
+                "user": 0.23638199999999998
+              }
+            ],
+            "samples": 44,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 55018576,
+            "command": "extract",
+            "elapsed_ns": 440384115,
+            "ok": true,
+            "order": "-",
+            "predicates": 2,
+            "rows": 11659405
+          }
+        }
+      }
+    },
+    "whole": {
+      "exit": 0,
+      "image": {
+        "bytes": 8004449712,
+        "sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8"
+      },
+      "matched": [
+        [
+          "PSO",
+          "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c"
+        ],
+        [
+          "POS",
+          "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e"
+        ]
+      ],
+      "predicates": 8604,
+      "rows": 1253567798,
+      "selected": {
+        "bytes": 55018576,
+        "sha256": "9e3f46fa7655ac74254d936e517dc289afdc08035ef18df0c5b8ecef573dd159"
+      },
+      "stages": {
+        "check": {
+          "cache": {
+            "pages": [
+              {
+                "file": "graph.seg",
+                "pages": 1954212,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": null,
+          "meter": {
+            "arm": "check",
+            "elapsed_ns": 89430048277,
+            "match": null,
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 15633696,
+                "maj": 0,
+                "min": 2972364,
+                "outblk": 3752,
+                "returncode": 0,
+                "rss": 3760472064,
+                "sys": 11.195632,
+                "user": 71.78146
+              }
+            ],
+            "samples": 8745,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 8004449712,
+            "command": "check",
+            "elapsed_ns": 89426571853,
+            "ok": true,
+            "order": "-",
+            "predicates": 8604,
+            "rows": 1253567798
+          }
+        },
+        "compare-POS": {
+          "cache": {
+            "pages": [
+              {
+                "file": "graph.seg",
+                "pages": 1954212,
+                "resident": 0
+              },
+              {
+                "file": "MANIFEST",
+                "pages": 1,
+                "resident": 0
+              },
+              {
+                "file": "dictionary.unified",
+                "pages": 753462,
+                "resident": 0
+              },
+              {
+                "file": "osp",
+                "pages": 1277009,
+                "resident": 0
+              },
+              {
+                "file": "pos",
+                "pages": 1153139,
+                "resident": 0
+              },
+              {
+                "file": "pso",
+                "pages": 1390433,
+                "resident": 0
+              },
+              {
+                "file": "spo",
+                "pages": 1883870,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": {
+            "batches": 306047,
+            "bytes": 30085627152,
+            "calibration": [
+              "0cafef0aeab4cf51e7457c00866035a4e856c387764dc2caad820ca16c674305",
+              "9f6e1a607ddcaf27c7c08d7d6c77b274746153d541453449a2fd57e8b4c86a0b"
+            ],
+            "elapsed_ns": 308401454213,
+            "largest": 252406041,
+            "order": "POS",
+            "predicate_count": 8604,
+            "rows": 1253567798,
+            "sha256": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e",
+            "sum64": "c78059d9ee2f19b8",
+            "xor64": "ce6bbedf5d2b74e6"
+          },
+          "meter": {
+            "arm": "compare-POS",
+            "elapsed_ns": 308424341151,
+            "match": {
+              "bytes": 30085627152,
+              "sha256": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e"
+            },
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 10546296,
+                "maj": 0,
+                "min": 434887,
+                "outblk": 3824,
+                "returncode": 0,
+                "rss": 1236344832,
+                "sys": 20.094968,
+                "user": 87.856365
+              },
+              {
+                "arm": 1,
+                "inblk": 15634240,
+                "maj": 0,
+                "min": 3005084,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 3760422912,
+                "sys": 22.920369,
+                "user": 183.492983
+              }
+            ],
+            "samples": 30148,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 30085627152,
+            "command": "read",
+            "elapsed_ns": 308419248979,
+            "ok": true,
+            "order": "POS",
+            "predicates": 8604,
+            "rows": 1253567798
+          }
+        },
+        "compare-PSO": {
+          "cache": {
+            "pages": [
+              {
+                "file": "graph.seg",
+                "pages": 1954212,
+                "resident": 0
+              },
+              {
+                "file": "MANIFEST",
+                "pages": 1,
+                "resident": 0
+              },
+              {
+                "file": "dictionary.unified",
+                "pages": 753462,
+                "resident": 0
+              },
+              {
+                "file": "osp",
+                "pages": 1277009,
+                "resident": 0
+              },
+              {
+                "file": "pos",
+                "pages": 1153139,
+                "resident": 0
+              },
+              {
+                "file": "pso",
+                "pages": 1390433,
+                "resident": 0
+              },
+              {
+                "file": "spo",
+                "pages": 1883870,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": {
+            "batches": 306047,
+            "bytes": 30085627152,
+            "calibration": [
+              "70f83eba0e4cbdd73ccd257cf2d18aafb7ccc223922a81385959dcaf4a600f60",
+              "f0c76df8be8207c59c111a3e94a48d4d872e8824097f298426edfbd404578aed"
+            ],
+            "elapsed_ns": 293597058161,
+            "largest": 252406041,
+            "order": "PSO",
+            "predicate_count": 8604,
+            "rows": 1253567798,
+            "sha256": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c",
+            "sum64": "c78059d9ee2f19b8",
+            "xor64": "ce6bbedf5d2b74e6"
+          },
+          "meter": {
+            "arm": "compare-PSO",
+            "elapsed_ns": 293620002378,
+            "match": {
+              "bytes": 30085627152,
+              "sha256": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c"
+            },
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 12455592,
+                "maj": 1,
+                "min": 434596,
+                "outblk": 3824,
+                "returncode": 0,
+                "rss": 1236471808,
+                "sys": 20.769947,
+                "user": 88.708003
+              },
+              {
+                "arm": 1,
+                "inblk": 15634240,
+                "maj": 0,
+                "min": 3005043,
+                "outblk": 8,
+                "returncode": 0,
+                "rss": 3760504832,
+                "sys": 23.100347,
+                "user": 152.438671
+              }
+            ],
+            "samples": 28695,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 30085627152,
+            "command": "read",
+            "elapsed_ns": 293614891505,
+            "ok": true,
+            "order": "PSO",
+            "predicates": 8604,
+            "rows": 1253567798
+          }
+        },
+        "encode": {
+          "cache": {
+            "pages": [
+              {
+                "file": "MANIFEST",
+                "pages": 1,
+                "resident": 0
+              },
+              {
+                "file": "dictionary.unified",
+                "pages": 753462,
+                "resident": 0
+              },
+              {
+                "file": "osp",
+                "pages": 1277009,
+                "resident": 0
+              },
+              {
+                "file": "pos",
+                "pages": 1153139,
+                "resident": 0
+              },
+              {
+                "file": "pso",
+                "pages": 1390433,
+                "resident": 0
+              },
+              {
+                "file": "spo",
+                "pages": 1883870,
+                "resident": 0
+              }
+            ],
+            "state": "cold",
+            "verified": true
+          },
+          "feed": {
+            "batches": 306047,
+            "bytes": 30085627152,
+            "calibration": [
+              "70f83eba0e4cbdd73ccd257cf2d18aafb7ccc223922a81385959dcaf4a600f60",
+              "f0c76df8be8207c59c111a3e94a48d4d872e8824097f298426edfbd404578aed"
+            ],
+            "elapsed_ns": 315969816903,
+            "largest": 252406041,
+            "order": "PSO",
+            "predicate_count": 8604,
+            "rows": 1253567798,
+            "sha256": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c",
+            "sum64": "c78059d9ee2f19b8",
+            "xor64": "ce6bbedf5d2b74e6"
+          },
+          "meter": {
+            "arm": "encode",
+            "elapsed_ns": 317319935297,
+            "match": null,
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 12453640,
+                "maj": 0,
+                "min": 434600,
+                "outblk": 3824,
+                "returncode": 0,
+                "rss": 1236418560,
+                "sys": 17.614371,
+                "user": 84.511168
+              },
+              {
+                "arm": 1,
+                "inblk": 184,
+                "maj": 0,
+                "min": 10300018,
+                "outblk": 15633776,
+                "returncode": 0,
+                "rss": 4451184640,
+                "sys": 45.568206,
+                "user": 182.403013
+              }
+            ],
+            "samples": 31026,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 8004449712,
+            "command": "build",
+            "elapsed_ns": 317310990597,
+            "ok": true,
+            "order": "-",
+            "predicates": 8604,
+            "rows": 1253567798
+          }
+        },
+        "extract": {
+          "cache": {
+            "state": "unknown"
+          },
+          "feed": null,
+          "meter": {
+            "arm": "extract",
+            "elapsed_ns": 402015268,
+            "match": null,
+            "processes": [
+              {
+                "arm": 0,
+                "inblk": 16,
+                "maj": 0,
+                "min": 38461,
+                "outblk": 107472,
+                "returncode": 0,
+                "rss": 118226944,
+                "sys": 0.17093799999999998,
+                "user": 0.22591899999999998
+              }
+            ],
+            "samples": 40,
+            "scratch_end": 0,
+            "scratch_sampled": 0
+          },
+          "reader": {
+            "bytes": 55018576,
+            "command": "extract",
+            "elapsed_ns": 400124901,
+            "ok": true,
+            "order": "-",
+            "predicates": 2,
+            "rows": 11659405
+          }
+        }
+      }
+    }
+  }
+}

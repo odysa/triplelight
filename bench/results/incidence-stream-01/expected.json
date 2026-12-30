@@ -1,0 +1,35 @@
+[
+  {
+    "bytes": 32,
+    "name": "empty",
+    "ordinary": "46460f3d7c687171cdc4e5f17a97cd45fa247896f4221af2a297f7bfafef6792",
+    "pos": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "predicates": 0,
+    "pso": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "refusals": 9,
+    "rows": 0,
+    "segmented": "90694c5fc334c863c53dd11984d82a37f40869770c319f1553076a2c34099e33"
+  },
+  {
+    "bytes": 181896,
+    "name": "subsets",
+    "ordinary": "65a678ecb7d0626646b32bd921a4c8f6e718533ec6cebe87ad0a172ef36aa9eb",
+    "pos": "3a6b2d7d3ff73d21a4e0bed68c929298e70765395c66e7a30ece216880090586",
+    "predicates": 513,
+    "pso": "10a9d3763abcbce145e957a155e2cb7c31ac52b4e4dc9d2ba15738f1963b5dfa",
+    "refusals": 9,
+    "rows": 2306,
+    "segmented": "03b5df2431099a7e9efb47276d50974d6def48e7f41a7eeb525152db101e5c62"
+  },
+  {
+    "bytes": 851760,
+    "name": "full-width",
+    "ordinary": "baafe2d5394ad5e7770e0243cb8dd4474a487f39c20fb413a5852601fca398e8",
+    "pos": "b649a1a288a0b8eb279c9b6b97679f6cf2f52cbac1ab8f1165599d99ecfd4313",
+    "predicates": 5,
+    "pso": "75c769053bea6cbf10f3c3b1953d7df77346e32b1c5d388e7662a46442e4d74f",
+    "refusals": 9,
+    "rows": 67201,
+    "segmented": "a3006fedde2619dee206dc0f9c01557dbaf81e0e167c1644518080acded5f5c9"
+  }
+]

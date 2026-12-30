@@ -688,6 +688,19 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+### Can one compressed graph recover both predicate orders?
+
+The [1.25 billion triple conversion](../bench/results/incidence-billion-01/README.md)
+uses 6.385 numeric bytes per triple, 23.17% less than PSO and POS together.
+Both ordered streams match the input store byte for byte. Construction
+starts from numbered PSO triples. The measurement excludes the dictionary,
+parsing and producing the source stream's index.
+
+[Segmented storage](../bench/results/incidence-segments-01/README.md),
+[streamed writes](../bench/results/incidence-stream-01/README.md) and
+[bounded reads](../bench/results/incidence-reader-01/README.md) are
+independently reproducible. None changes the default engine.
+
 ### What does one bidirectional index cost at 100 million rows?
 
 [Linux measurements](../bench/results/incidence-linux-01/README.md)

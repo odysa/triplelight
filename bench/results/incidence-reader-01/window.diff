@@ -1,0 +1,402 @@
+--- a/SHA256SUMS
++++ b/SHA256SUMS
+@@ -5,2 +5,2 @@
+-8c12bdd98b5c408ef6a4b272873c8dec543247666c1f53214091a6ce097f8a06  incidence.rs
+-cd807319baae032ceb122345123ad2f445a4f0448e936caf117b2bba15a7597d  index.rs
++ac64ae558b06b89cd5aa12da612cff475b59e90e996cba2885279e91e3d25f06  incidence.rs
++08f215d206baa3bcde09dbbdb0ae2ab35157eb67f066dd1454e7d203e5c523fe  index.rs
+@@ -10 +10 @@
+-ff1c46ae85d5636239e913a5417bacb91071104bcd801853c05d5c94cbb806a4  packed.rs
++6801ee0a569682416bdf12ab0e8a8557b4be733c7aeb2975ccb1890b0e1ed5b3  packed.rs
+@@ -25,2 +25,2 @@
+-7ccdef24efd1bcfe05ccaf55a5d36c6f3276710068d4b3d936e660a9fd444efc  segment/layout.rs
+-0d04c42c7c1280e4f6234cd740c7a53c92f60df08c981a0e0d32ee1009e0f695  segment/tests.rs
++ed8d51fa1dbc1bc42fac6d9bee128aa9bc2175ea61579afc164be8c1417f3705  segment/layout.rs
++d0a86ea9823ef1cdf290a0de06a0f456012344d78d5e7c42f6ced02185f5f903  segment/tests.rs
+--- a/incidence.rs
++++ b/incidence.rs
+@@ -6 +6,4 @@
+-use std::{io::Write, ops::Range};
++use std::{
++    io::{BufRead, Take, Write},
++    ops::Range,
++};
+@@ -248 +251 @@
+-        src: &mut &[u8],
++        src: &mut Take<impl BufRead>,
+--- a/index.rs
++++ b/index.rs
+@@ -12 +12 @@
+-    io::{BufReader, Read, Write},
++    io::{self, BufRead, BufReader, Read, Take, Write},
+@@ -143 +143,16 @@
+-    fn read(src: &mut &[u8], remaining: usize, scratch: usize) -> Result<Self> {
++    /// Emit the admitted packed words as-is, without recomputing frames.
++    /// A selected relation shares its outer header with the other results.
++    pub(crate) fn write_body(&self, out: &mut impl Write, length: usize) -> Result<()> {
++        ensure(self.bytes() == length, "wrong body length")?;
++        let mut frame = Frame::start(length, length, |_| Ok(out))?;
++        self.pack(&mut frame)?;
++        frame.finish()?;
++        Ok(())
++    }
++
++    fn read(
++        src: &mut Take<impl BufRead>,
++        remaining: usize,
++        scratch: usize,
++        required: Option<u64>,
++    ) -> Result<Self> {
+@@ -151,0 +167,6 @@
++        if let Some(p) = required {
++            ensure(
++                id == p && rows == remaining && mode == 3,
++                "wrong nested relation",
++            )?;
++        }
+@@ -286,4 +307,30 @@
+-        ensure(input.len() <= limits.bytes, "image byte limit")?;
+-        let mut src = input
+-            .strip_prefix(b"TLRECT02")
+-            .ok_or_else(|| invalid("expected TLRECT02"))?;
++        Self::decode(input.take(input.len() as u64), limits, None)
++    }
++
++    /// Schema and cardinality are fixed by the previously checked directory.
++    pub(crate) fn read_predicate(
++        input: &mut impl BufRead,
++        length: u64,
++        predicate: u64,
++        rows: u64,
++        limits: Limits,
++    ) -> Result<Self> {
++        let image = Self::decode(input.take(length), limits, Some((predicate, rows)))?;
++        let rel = &image.relations[0];
++        ensure(
++            rel.aligned_object_star() && rel.side(false).len() as u64 == rows,
++            "expected aligned object stars",
++        )?;
++        Ok(image)
++    }
++
++    fn decode(
++        mut src: Take<impl BufRead>,
++        limits: Limits,
++        expected: Option<(u64, u64)>,
++    ) -> Result<Self> {
++        ensure(src.limit() <= limits.bytes as u64, "image byte limit")?;
++        ensure(
++            take(&mut src)? == u64::from_le_bytes(*b"TLRECT02"),
++            "expected TLRECT02",
++        )?;
+@@ -296 +343,7 @@
+-        ensure(n <= rows && n <= src.len() / 224, "bad image dimensions")?;
++        ensure(
++            n <= rows && n as u64 <= src.limit() / 224,
++            "bad image dimensions",
++        )?;
++        if let Some((_, count)) = expected {
++            ensure(n == 1 && rows as u64 == count, "wrong nested count")?;
++        }
+@@ -298 +351,2 @@
+-        let mut relations = Vec::with_capacity(n);
++        let mut relations = Vec::new();
++        relations.try_reserve_exact(n).map_err(io::Error::other)?;
+@@ -301 +355 @@
+-            let rel = Relation::read(&mut src, remaining, limits.cells)?;
++            let rel = Relation::read(&mut src, remaining, limits.cells, expected.map(|(p, _)| p))?;
+@@ -308 +362 @@
+-            src.is_empty() && remaining == 0,
++            src.limit() == 0 && remaining == 0,
+--- a/packed.rs
++++ b/packed.rs
+@@ -3 +3 @@
+-use std::io::Write;
++use std::io::{self, BufRead, Read, Take, Write};
+@@ -54,6 +54,28 @@
+-pub fn take(src: &mut &[u8]) -> Result<u64> {
+-    let (first, next) = src
+-        .split_at_checked(8)
+-        .ok_or_else(|| invalid("short header"))?;
+-    *src = next;
+-    Ok(u64::from_le_bytes(first.try_into().unwrap()))
++pub fn take(src: &mut impl Read) -> Result<u64> {
++    let mut word = [0; 8];
++    src.read_exact(&mut word)?;
++    Ok(u64::from_le_bytes(word))
++}
++
++/// The logical frame boundary is inside the shared file buffer. Copy
++/// complete words from each borrowed window into their final allocation.
++/// Short, unaligned fragments are legal even on a word-oriented wire.
++fn payload(src: &mut Take<impl BufRead>, count: usize) -> Result<Vec<u64>> {
++    ensure(count as u64 <= src.limit() / 8, "truncated column")?;
++    let mut data = Vec::new();
++    data.try_reserve_exact(count).map_err(io::Error::other)?;
++    while data.len() < count {
++        let window = match src.fill_buf() {
++            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
++            result => result?,
++        };
++        let words = window.as_chunks::<8>().0;
++        let n = words.len().min(count - data.len());
++        if n == 0 {
++            data.push(take(src)?);
++        } else {
++            data.extend(words[..n].iter().copied().map(u64::from_le_bytes));
++            src.consume(n * 8);
++        }
++    }
++    Ok(data)
+@@ -347 +369 @@
+-    pub fn read(src: &mut &[u8], bound: usize) -> Result<Self> {
++    pub fn read(src: &mut Take<impl BufRead>, bound: usize) -> Result<Self> {
+@@ -374 +396,5 @@
+-                ensure(num <= src.len() / 16, "short page directory")?;
++                let available = src.limit();
++                ensure(
++                    num as u64 <= available / 16 && base <= (available - 16 * num as u64) / 8,
++                    "short page directory or payload",
++                )?;
+@@ -376 +402 @@
+-                c.pages.reserve(num);
++                c.pages.try_reserve_exact(num).map_err(io::Error::other)?;
+@@ -393,7 +419 @@
+-        ensure(count <= src.len() / 8, "truncated column")?;
+-        let (payload, rest) = src.split_at(8 * count);
+-        c.words = payload
+-            .chunks_exact(8)
+-            .map(|w| u64::from_le_bytes(w.try_into().unwrap()))
+-            .collect();
+-        *src = rest;
++        c.words = payload(src, count)?;
+@@ -479 +499 @@
+-        let v = Column::read(&mut bytes.as_slice(), values.len()).unwrap();
++        let v = Column::read(&mut bytes.as_slice().take(bytes.len() as u64), values.len()).unwrap();
+@@ -534 +554 @@
+-                let mut s = f.as_slice();
++                let mut s = f.as_slice().take(f.len() as u64);
+@@ -536 +556 @@
+-                assert!(s.is_empty());
++                assert_eq!(s.limit(), 0);
+@@ -554 +574 @@
+-        Column::read(&mut bytes.as_slice(), 3).is_ok()
++        Column::read(&mut bytes.as_slice().take(bytes.len() as u64), 3).is_ok()
+@@ -620,0 +641,32 @@
++
++#[test]
++fn logical_limit_survives_every_byte_alignment() {
++    let answers = (0..1539u64)
++        .map(|v| v.wrapping_mul(0x8ca9_fb76_c25d_e735))
++        .collect::<Vec<_>>();
++    let bytes = answers
++        .iter()
++        .copied()
++        .flat_map(u64::to_le_bytes)
++        .collect::<Vec<_>>();
++    let n = bytes.len() as u64;
++    for width in [1, 2, 3, 7, 8, 9, 13, 16, 31, 32, 33, 511, 512, 513, 65536] {
++        let mut source = io::BufReader::with_capacity(width, bytes.as_slice());
++        let mut body = source.by_ref().take(n - 8);
++        assert!(payload(&mut body, usize::MAX).is_err());
++        assert!(payload(&mut body, answers.len()).is_err());
++        assert_eq!(body.limit(), n - 8);
++        assert_eq!(
++            payload(&mut body, answers.len() - 1).unwrap(),
++            answers[..answers.len() - 1]
++        );
++        assert_eq!(body.limit(), 0);
++        assert!(take(&mut body).is_err());
++        assert_eq!(take(&mut source).unwrap(), *answers.last().unwrap());
++        let mut short = bytes[..bytes.len() - 1].take(n);
++        assert_eq!(
++            payload(&mut short, answers.len()).unwrap_err().kind(),
++            io::ErrorKind::UnexpectedEof
++        );
++    }
++}
+--- a/segment/layout.rs
++++ b/segment/layout.rs
+@@ -7 +7 @@
+-    io::{self, BufReader, Read, Seek, SeekFrom, Write},
++    io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
+@@ -13,0 +14 @@
++const WINDOW: usize = 64 << 10;
+@@ -26,31 +27,2 @@
+-    /// Admit the nested header before reserving the rest of its bytes.
+-    /// Full column, inverse permutation and cardinality checks belong to
+-    /// the existing image decoder.
+-    fn load(self, file: &mut impl Read, limits: Limits) -> Result<(Image, Vec<u8>)> {
+-        let mut head = [0; 56];
+-        file.read_exact(&mut head)?;
+-        let [magic, n, count, id, rows, groups, mode] = words(&mut &head[..])?;
+-        ensure(
+-            magic == FRAME
+-                && n == 1
+-                && id == self.predicate
+-                && count == self.rows
+-                && rows == count
+-                && groups > 0
+-                && groups <= rows
+-                && mode == 3,
+-            "wrong nested relation",
+-        )?;
+-        let mut data = Vec::new();
+-        data.try_reserve_exact(self.length as usize)
+-            .map_err(io::Error::other)?;
+-        data.extend_from_slice(&head);
+-        data.resize(self.length as usize, 0);
+-        file.read_exact(&mut data[head.len()..])?;
+-        let image = Image::admit(&data, limits)?;
+-        let relation = &image.relations()[0];
+-        ensure(
+-            relation.aligned_object_star() && relation.side(false).len() as u64 == rows,
+-            "expected aligned object stars",
+-        )?;
+-        Ok((image, data))
++    fn load(self, file: &mut impl BufRead, limits: Limits) -> Result<Image> {
++        Image::read_predicate(file, self.length, self.predicate, self.rows, limits)
+@@ -249,0 +222,3 @@
++        // Bound the underlying prefetch to the payload. Each frame
++        // separately limits logical consumption through that same buffer.
++        let mut stream = BufReader::with_capacity(WINDOW, input.take(self.payload));
+@@ -251,2 +226 @@
+-            let (img, data) = item.load(input, self.limits)?;
+-            drop(data);
++            let img = item.load(&mut stream, self.limits)?;
+@@ -302,2 +276,4 @@
+-            let (_, data) = item.load(file, self.limits)?;
+-            out.write_all(&data[HEADER as usize..])?;
++            // A selective read must not prefetch into an unselected extent.
++            let mut stream = BufReader::with_capacity(WINDOW, file.by_ref().take(item.length));
++            let img = item.load(&mut stream, self.limits)?;
++            img.relations()[0].write_body(out, (item.length - HEADER) as usize)?;
+--- a/segment/tests.rs
++++ b/segment/tests.rs
+@@ -309,0 +310,126 @@
++
++/// Reject even a read request that *could* include an unselected byte.
++/// Short reads and occasional interruptions occur at arbitrary boundaries.
++struct Bounded {
++    file: Cursor<Vec<u8>>,
++    allowed: std::ops::Range<u64>,
++    largest: usize,
++    delivered: usize,
++    attempts: usize,
++}
++impl Read for Bounded {
++    fn read(&mut self, buf: &mut [u8]) -> Result<usize> {
++        let start = self.file.position();
++        assert!(
++            start >= self.allowed.start && start + buf.len() as u64 <= self.allowed.end,
++            "read request outside assignment"
++        );
++        self.attempts += 1;
++        if self.attempts.is_multiple_of(19) {
++            return Err(io::Error::from(io::ErrorKind::Interrupted));
++        }
++        self.largest = self.largest.max(buf.len());
++        let width = buf.len().min(317);
++        let n = self.file.read(&mut buf[..width])?;
++        self.delivered += n;
++        Ok(n)
++    }
++}
++impl io::Seek for Bounded {
++    fn seek(&mut self, where_to: io::SeekFrom) -> Result<u64> {
++        self.file.seek(where_to)
++    }
++}
++
++#[test]
++fn repeated_windows_do_not_cross_directory_or_unselected_predicates() {
++    let mut rows = vec![[0, 0, 0]];
++    rows.extend((0..15003u64).map(|i| [71, i, i.wrapping_mul(0xe31d_156c_1705_a391)]));
++    rows.push([99, 0, 0]);
++    let bytes = frame(&rows);
++    let mut header = Cursor::new(&bytes);
++    let dir = Directory::parse(&mut header, bytes.len() as u64, Limits::default()).unwrap();
++    let size = bytes.len() - 4 * 32;
++    let mut input = Bounded {
++        file: Cursor::new(bytes),
++        allowed: 0..size as u64,
++        largest: 0,
++        delivered: 0,
++        attempts: 0,
++    };
++    let mut recovered = Vec::new();
++    dir.scan(&mut input, |img| emit(img, "PSO", &mut recovered))
++        .unwrap();
++    assert_eq!(recovered, encode(&rows));
++    assert_eq!(input.delivered, size);
++    assert_eq!(input.largest, 65536);
++    let middle = joined(&rows[1..rows.len() - 1]);
++    let first_len = joined(&rows[..1]).len() as u64;
++    input.allowed = first_len..first_len + middle.len() as u64;
++    input.delivered = 0;
++    recovered.clear();
++    dir.extract(&mut input, "71", &mut recovered).unwrap();
++    assert_eq!(recovered, middle);
++    assert_eq!(input.delivered, middle.len());
++}
++
++#[test]
++fn reject_cross_frame_reads_and_unconsumed_bytes() {
++    let rows = [[9, 1, 3], [9, 1, 9], [9, 2, 5], [9, 3, 3], [9, 4, 2]];
++    let bytes = joined(&rows);
++    let length = bytes.len() as u64;
++    let both = [bytes.as_slice(), bytes.as_slice()].concat();
++    let limits = Limits::default();
++    let mut stream = both.as_slice();
++    Image::read_predicate(&mut stream, length, 9, 5, limits).unwrap();
++    assert_eq!(stream, bytes);
++    for (size, p, count) in [
++        (length - 8, 9, 5),
++        (length + 8, 9, 5),
++        (length, 10, 5),
++        (length, 9, 6),
++    ] {
++        let mut stream = both.as_slice();
++        assert!(Image::read_predicate(&mut stream, size, p, count, limits).is_err());
++        assert!(both.len() - stream.len() <= size.min(length) as usize);
++    }
++    for end in 0..bytes.len() {
++        let mut stream = &bytes[..end];
++        assert!(Image::read_predicate(&mut stream, length, 9, 5, limits).is_err());
++    }
++}
++
++#[test]
++fn round_trip_all_accepted_single_bit_changes() {
++    let rows = [
++        [5, 1, 3],
++        [5, 1, 130],
++        [5, 2, 1],
++        [5, 3, 3],
++        [5, 4, 2],
++        [5, u64::MAX, 0],
++    ];
++    let mut bytes = joined(&rows);
++    let size = bytes.len() as u64;
++    let mut held = 0;
++    let mut passed = 0;
++    for i in 0..bytes.len() * 8 {
++        bytes[i / 8] ^= 1u8 << (i % 8);
++        let mut stream = bytes.as_slice();
++        match Image::read_predicate(&mut stream, size, 5, rows.len() as u64, Limits::default()) {
++            Ok(img) => {
++                assert!(stream.is_empty());
++                let mut recovered = bytes[..24].to_vec();
++                img.relations()[0]
++                    .write_body(&mut recovered, bytes.len() - 24)
++                    .unwrap();
++                assert_eq!(recovered, bytes);
++                passed += 1;
++            }
++            Err(_) => held += 1,
++        }
++        bytes[i / 8] ^= 1u8 << (i % 8);
++    }
++    assert!(passed > 0 && held > 0);
++    assert_eq!(passed + held, bytes.len() * 8);
++}

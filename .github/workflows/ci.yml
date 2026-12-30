@@ -72,6 +72,26 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           PYTHON=python3 bash verify.sh
+      - name: Replay 1.25 billion triples of numeric storage and traversal evidence
+        working-directory: bench/results/incidence-billion-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Check predicate partitioning, bidirectional scans and admission
+        working-directory: bench/results/incidence-segments-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Verify segmented writes without frame copies
+        working-directory: bench/results/incidence-stream-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Verify bounded reads of incidence frames
+        working-directory: bench/results/incidence-reader-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --features server,async -- -D warnings
       - name: Test
