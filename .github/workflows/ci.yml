@@ -155,8 +155,8 @@ jobs:
       - name: Verify the crossed HDT and joint degree builds
         run: |
           export PYTHON=python3
-          "$PYTHON" -IBS -Werror bench/results/incidence-joint-intake-source-01/release.py --pin ee5138a2e995ad41cc0dd54d38431bef682971333adfcf3a1f16e52a7c2f740c --results "$(pwd -P)/bench/results" check
-          "$PYTHON" -IBS -Werror bench/results/incidence-joint-intake-source-01/release.py --pin ee5138a2e995ad41cc0dd54d38431bef682971333adfcf3a1f16e52a7c2f740c --results "$(pwd -P)/bench/results" replay "$(pwd -P)/bench/results/incidence-joint-intake-01" 84880876008a1c3af1a1ac08c607910e3309fe2c3926ec7c24ddb646f71889b5 --plan 757022565be2e3c6b7718129c321d77c6502d33d671fed581fd911a786cb298e --closed f05e5159a4ceef32a50e7d36aca3cd76b69b13e1b346af8f0acf42cad8ff0ce9
+          "$PYTHON" -IBS -Werror bench/results/incidence-joint-intake-source-01/release.py --pin 26961796d337ae7b890c5c2d03c07e6f3b15ff234933532e262c37e21339ce45 --results "$(pwd -P)/bench/results" check
+          "$PYTHON" -IBS -Werror bench/results/incidence-joint-intake-source-01/release.py --pin 26961796d337ae7b890c5c2d03c07e6f3b15ff234933532e262c37e21339ce45 --results "$(pwd -P)/bench/results" replay "$(pwd -P)/bench/results/incidence-joint-intake-01" 592ac7a3ed6f94d56e809a7478635832dcafa7f2f35aef64f9e35bb7d8875ca7 --plan 757022565be2e3c6b7718129c321d77c6502d33d671fed581fd911a786cb298e --closed f05e5159a4ceef32a50e7d36aca3cd76b69b13e1b346af8f0acf42cad8ff0ce9
       - name: Verify degree-pair counts, compressed views and fixed-list witnesses
         run: |
           export PYTHON=python3

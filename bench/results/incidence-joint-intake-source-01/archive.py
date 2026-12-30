@@ -48,7 +48,7 @@ def verify_history():
               "attempt command roster")
         for name,row in records.items():
             text = row["body"]
-            check(not any(t in text for t in ("/home/","/tmp/","/Users/","/private/")),"private path")
+            check(not any(t in text for t in ("/home/","/tmp/","/Users/","/private/")),"private path")  # <redaction-note> Patterns rejected in build logs.
             if name.endswith(".argv"):
                 check("<work>/" in text,"symbolic argument")
             else:

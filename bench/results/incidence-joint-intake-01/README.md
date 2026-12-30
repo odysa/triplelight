@@ -26,7 +26,7 @@ B recorded 3,276,390 occupied cells. Reconstructing a pivot row from known colum
 Use a trusted SHA-256 of this directory's SHA256SUMS as PPIN. Run from the source sibling with CPython 3.12 or 3.14.
 
 ~~~sh
-python3.12 -IBS -Werror release.py --pin ee5138a2e995ad41cc0dd54d38431bef682971333adfcf3a1f16e52a7c2f740c replay ../incidence-joint-intake-01 "$PPIN"
+python3.12 -IBS -Werror release.py --pin 26961796d337ae7b890c5c2d03c07e6f3b15ff234933532e262c37e21339ce45 replay ../incidence-joint-intake-01 "$PPIN"
 ~~~
 
 The private plan commitment is `757022565be2e3c6b7718129c321d77c6502d33d671fed581fd911a786cb298e` and the private close commitment is `f05e5159a4ceef32a50e7d36aca3cd76b69b13e1b346af8f0acf42cad8ff0ce9`. Independently retain both. Public replay reconstructs the exact private close bytes and repeats the sample, work and summary checks. Host paths and inode data stay private. An optional independently held TLJDM001 supports a fresh cell and pivot audit. Authenticating the removed files again requires another build.
