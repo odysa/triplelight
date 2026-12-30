@@ -152,6 +152,11 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Replay weighted join accounting and all recorded losses
+        run: |
+          export PYTHON=python3
+          "$PYTHON" -IBS -Werror bench/results/incidence-packed-source-01/release.py check
+          "$PYTHON" -IBS -Werror bench/results/incidence-packed-01/audit.py
       - name: Verify bounded WDBench coverage including unissued positions
         run: |
           export PYTHON=python3
