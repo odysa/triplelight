@@ -1,0 +1,52 @@
+#!/bin/bash
+# Isolated writer build. OLD_BIN = "-" runs the native fixture without staging a feeder.
+set -euo pipefail
+umask 077
+[[ $# == 4 ]] || { echo 'usage: build.sh OLD_BIN CENSUS_PUBLIC COARSE_KIT FRESH_BUILD' >&2; exit 64; }
+kit=$(cd "$(dirname "$0")" && pwd -P)
+old=-
+if [[ "$1" != - ]]; then old=$(cd "$1" && pwd -P); fi
+ref=$(cd "$2" && pwd -P)
+coarse=$(cd "$3" && pwd -P)
+mkdir "$4"
+b=$(cd "$4" && pwd -P)
+export TMPDIR="$b" RUSTUP_TOOLCHAIN=1.100.0
+cd "$kit"
+verify() {
+    (cd "$1" && printf '%s  SHA256SUMS\n' "$2" | shasum -a 256 -c - && shasum -a 256 -c SHA256SUMS)
+}
+shasum -a 256 -c SHA256SUMS > "$b/kit.check"
+verify "$ref" f3199f22bc9345622ff4f2ed500866986ea76d045b4a008e8d6b8a9cfefab44d > "$b/ref.check"
+verify "$coarse" d62bab4206cbf2f21fbc457e77f9dd97784c6acf82ea6228f161e9ee2650fa88 > "$b/coarse.check"
+cmp src/plan.tsv "$coarse/plan.tsv"
+if [[ "$old" != - ]]; then
+    verify "$old" 5f70ab1dfa022aa0ef521ba62b643fc1a73d716a01d7b5b562974be99ddcd89b > "$b/feed.check"
+fi
+for py in python3.12 python3.14; do
+    "$py" -IBS -Werror driver/tests.py > "$b/$py.tests"
+    "$py" -IBS -Werror project.py | cmp - driver/forecast.json
+done
+rustc -vV > "$b/toolchain.txt"
+grep -q '^release: 1\.100\.0$' "$b/toolchain.txt"
+compile() {
+    nice -n 15 rustc --edition 2024 -Dwarnings -Ccodegen-units=1 -Coverflow-checks=yes -O "$@"
+}
+mkdir "$b/bin" "$b/toy"
+python3.12 -IBS -Werror "$coarse/prepare.py" "$ref" "$b/reader"
+compile "$b/reader/main.rs" -o "$b/readback"
+cp src/*.rs "$b/toy/"
+python3.12 -IBS -Werror fixture.py --plan > "$b/toy/plan.tsv"
+compile "$b/toy/main.rs" -o "$b/fixture"
+python3.12 -IBS -Werror fixture.py "$b/fixture" "$b/readback" "$b/test" > "$b/test.json"
+cat "$b/test.json"
+compile src/main.rs -o "$b/bin/coarse"
+(cd "$b" && shasum -a 256 readback fixture test.json toolchain.txt bin/coarse > BUILD)
+if [[ "$old" == - ]]; then exit 0; fi
+cp "$old/hdt-pso" "$old/triplelight-import-hdt" "$b/bin/"
+(
+    cd "$b/bin"
+    shasum -a 256 hdt-pso triplelight-import-hdt coarse > SHA256SUMS
+    grep -E '  (hdt-pso|triplelight-import-hdt)$' "$old/SHA256SUMS" | shasum -a 256 -c -
+    shasum -a 256 SHA256SUMS
+)
+python3.12 -IBS -Werror register.py "$b/bin" | tee "$b/registrations.json"

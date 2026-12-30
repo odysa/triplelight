@@ -221,6 +221,48 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### What does it cost to compute the degree table during ingestion?
+
+Once both sets of degrees are available, their frequencies determine the
+row and column totals of a joint table. For example, 100 subjects with
+outdegree seven account for 700 edges. Leave out the row accounting for
+the most edges and subtract the other rows from each known column total.
+For predicates with a single target degree the row totals already give
+every cell.
+
+The writer still processes every triple. Computing the table required
+475,703,792 target-degree lookups and avoided 777,864,006 (62.05%).
+The resulting 3,276,390 occupied cells matched the independent reverse
+construction. Here the writer emits the fixed-width exchange file.
+The smaller encodings below require another step.
+
+| Slot | Joint table | Seconds | Million triples/s | Sampled process RSS, GB | Peak allocated output, GB |
+|---|---|---:|---:|---:|---:|
+| 0 | Off | 654.78 | 1.914 | 4.28 | 7.91 |
+| 1 | On | 660.67 | 1.897 | 4.32 | 7.97 |
+| 2 | On | 659.94 | 1.900 | 5.16 | 7.97 |
+| 3 | Off | 651.77 | 1.923 | 4.72 | 7.91 |
+
+All four HDT loads ran on the same M1 Max boot. Each includes the importer,
+pipe, writer and flushes. The later checks are separate. The dictionary
+plus numeric graph use 7,901,117,180 bytes. Keeping the table adds
+52,559,916 bytes (0.665%). The peak allocation includes staged output.
+No separate code file or scratch file was observed. Sampling can miss
+short-lived files and memory peaks.
+
+Mean elapsed time rose from 653.28 to 660.31 seconds (1.08%). At the
+5.16 GB peak the importer and producer together used 5.16 GB while
+the graph writer used 1.6 MB. The other peaks occurred while writing
+the graph. Cache state was uncontrolled. There were only two pairs.
+No other benchmark ran on the Mac. Short source edits and toy checks
+continued, including a 0.5-second formatting pass during slot 3 and a
+reported 0.6-second fixture check whose exact slot was unrecorded.
+
+The [crossed records](../bench/results/incidence-joint-intake-01/README.md)
+include both run orders. The [source and verification guide](../bench/results/incidence-joint-intake-source-01/README.md)
+also retains two earlier build failures. Query timings for the separately
+encoded tables use a different experiment.
+
 ### Can one stored record account for many join matches?
 
 Take an edge s → o of predicate p. Extend it with one outgoing p edge
