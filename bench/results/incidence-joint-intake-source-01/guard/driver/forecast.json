@@ -1,0 +1,20 @@
+{
+  "archive_sha256": "61068f8448415f67e2f9585ca8bf236f4c5253257d17c30efbbcc298005fcb50",
+  "edges": {
+    "F": 96343005,
+    "H": 219966973,
+    "I": 937257820
+  },
+  "expected": {
+    "bytes": 4814939928,
+    "frames": 8604,
+    "rows": 1253567798,
+    "slots": 0
+  },
+  "layout_sha256": "6b7669d42c2f97346da8ce2ecd28d58607281172a9cfe72a0f91762b57e26702",
+  "ledger_bytes": 647912,
+  "ledger_sha256": "534937267e5c23ac60c70e774b2810d9e136ed432468caa600c29cd8ca9db7d0",
+  "max_local_slots": 262144,
+  "max_logical_writer_budget": 2179005800,
+  "pack_sha256": "dd9e6fc51619d6d13502259d0d70d0575366897d8d50968dbe98717682543001"
+}

@@ -1,0 +1,240 @@
+{
+  "01": {
+    "checked": {
+      "body": "build.sh: OK\nfixture.py: OK\nproject.py: OK\nreadback.py: OK\nregister.py: OK\nsrc/counts.rs: OK\nsrc/labels.rs: OK\nsrc/main.rs: OK\nsrc/plan.tsv: OK\nsrc/profile.rs: OK\nsrc/publish.rs: OK\nsrc/residual.rs: OK\ndriver/SHA256SUMS: OK\ndriver/acquire.py: OK\ndriver/audit.py: OK\ndriver/contract.py: OK\ndriver/forecast.json: OK\ndriver/launch.py: OK\ndriver/meter.py: OK\ndriver/pins.json: OK\ndriver/proof.py: OK\ndriver/reference.BUILD: OK\ndriver/reference.json: OK\ndriver/tests.py: OK\nprior/encoded.json: OK\nprior/pack.tsv: OK\nprior/storage.json: OK\n",
+      "sha256": "0eba7b4042d077cd16c4f245c93229401532d1292f2d33e3a9402c71751c9953"
+    },
+    "compile.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n--test\nsrc/main.rs\n-o\n<work>/fused1352-01/unit\n",
+      "sha256": "b64ce5041a4cc61b9aeaaebad98d6f8bcc63fdfc7f30ee799b2475ce19afbec4"
+    },
+    "compile.err": {
+      "body": "error[E0365]: `Rows` is private, and cannot be re-exported\n --> src/census.rs:7:16\n  |\n7 | pub(super) use rows::Rows;\n  |                ^^^^^^^^^^ re-export of private `Rows`\n  |\n  = note: consider declaring type or module `Rows` with `pub`\n\nerror[E0603]: struct import `Rows` is private\n   --> src/main.rs:177:24\n    |\n177 |     let runs = census::Rows::capture(&subjects)?;\n    |                        ^^^^ private struct import\n    |\nnote: the struct import `Rows` is defined here...\n   --> src/census.rs:7:16\n    |\n  7 | pub(super) use rows::Rows;\n    |                ^^^^^^^^^^\nnote: ...and refers to the struct `Rows` which is defined here\n   --> src/census/rows.rs:7:1\n    |\n  7 | pub(super) struct Rows {\n    | ^^^^^^^^^^^^^^^^^^^^^^\nhelp: import `Rows` directly\n    |\n177 -     let runs = census::Rows::capture(&subjects)?;\n177 +     let runs = rows::Rows(&subjects)?;\n    |\n\nerror[E0624]: associated function `capture` is private\n   --> src/main.rs:177:30\n    |\n177 |     let runs = census::Rows::capture(&subjects)?;\n    |                              ^^^^^^^ private associated function\n    |\n   ::: src/census/rows.rs:13:5\n    |\n 13 |     pub(super) fn capture(subjects: &[u32]) -> io::Result<Self> {\n    |     ----------------------------------------------------------- private associated function defined here\n\nerror: aborting due to 3 previous errors\n\nSome errors have detailed explanations: E0365, E0603, E0624.\nFor more information about an error, try `rustc --explain E0365`.\n",
+      "sha256": "193950b3208900da5a255699a77f83a736b81d4b0a575f2707ba8a98b4c2423d"
+    },
+    "compile.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "compile.rc": {
+      "body": "1\n",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "flags": {
+      "body": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: aarch64-apple-darwin\nrelease: 1.100.0\nLLVM version: 23.1.5\n",
+      "sha256": "408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809"
+    }
+  },
+  "02": {
+    "checked": {
+      "body": "build.sh: OK\nfixture.py: OK\nproject.py: OK\nreadback.py: OK\nregister.py: OK\nsrc/counts.rs: OK\nsrc/labels.rs: OK\nsrc/main.rs: OK\nsrc/plan.tsv: OK\nsrc/profile.rs: OK\nsrc/publish.rs: OK\nsrc/residual.rs: OK\ndriver/SHA256SUMS: OK\ndriver/acquire.py: OK\ndriver/audit.py: OK\ndriver/contract.py: OK\ndriver/forecast.json: OK\ndriver/launch.py: OK\ndriver/meter.py: OK\ndriver/pins.json: OK\ndriver/proof.py: OK\ndriver/reference.BUILD: OK\ndriver/reference.json: OK\ndriver/tests.py: OK\nprior/encoded.json: OK\nprior/pack.tsv: OK\nprior/storage.json: OK\n",
+      "sha256": "0eba7b4042d077cd16c4f245c93229401532d1292f2d33e3a9402c71751c9953"
+    },
+    "compile.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n--test\nsrc/main.rs\n-o\n<work>/fused1352-02/unit\n",
+      "sha256": "b286a48a33a67da000cb893e3da2fec6111ca7314913b5faf62bf3764c98713d"
+    },
+    "compile.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "compile.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "compile.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "final.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\nsrc/main.rs\n-o\n<work>/fused1352-02/coarse\n",
+      "sha256": "be923dfbc2fc1e4f225f16e6f9c0a939bd90262b8b7871ffb3e9084f25d5741e"
+    },
+    "final.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "final.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "final.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "fixture-run.argv": {
+      "body": "python3.12\n-IBS\n-Werror\n<work>/coarsebuild1089/guard-kit-01/fixture.py\n<work>/fused1352-02/fixture\n<work>/coarsebuild1089/guard-build-01/readback\n<work>/fused1352-02/test\n",
+      "sha256": "dca5484c5285901724dd45133571d7c8c5753f8bbbb5d9d8c0406329c104c3d1"
+    },
+    "fixture-run.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fixture-run.out": {
+      "body": "{\n  \"bytes\": 144840,\n  \"frames\": 11,\n  \"independent_hash_required\": true,\n  \"rejected\": 17,\n  \"rows\": 81745,\n  \"sha256\": {\n    \"feed\": \"4760449727c00b0eaae62f617a5da0d52bde0209da669aa42340b8cdf30060f4\",\n    \"geometry\": \"c6a32461432a03d8ba6d9b375ab2f216893a8eac80e7d9d391b15962ce8e6052\",\n    \"image\": \"0d64da8ddc7da70d718c23ca649eeaa1a7ea90514281d160b5dafd597cecf01e\",\n    \"ordered\": \"69cd784edd7a15708581c4824f82763be69b24c989510e58e73b3a2ba780a32f\",\n    \"receipt\": \"976fdd909f811f09f678ba2465f92894648e87a1eb31b1d743f5ede3671dd5db\"\n  },\n  \"slots\": 0\n}\n",
+      "sha256": "0c62fcb8f4330a89b463e244bc9a91b9dc5a6ae7700304da2daaff6d375ae96a"
+    },
+    "fixture-run.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "flags": {
+      "body": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: aarch64-apple-darwin\nrelease: 1.100.0\nLLVM version: 23.1.5\n",
+      "sha256": "408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809"
+    },
+    "lint.argv": {
+      "body": "clippy-driver\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n--test\nsrc/main.rs\n-o\n<work>/fused1352-02/lint\n",
+      "sha256": "329d3b1b38489219396b1fa279514149a31a4888026ab26f6058d5c541800a07"
+    },
+    "lint.err": {
+      "body": "error: manual checked division\n  --> src/counts.rs:84:26\n   |\n84 |             let low = if m > 0 { width(big / m) - 1 } else { 0 };\n   |                          ^^^^^         ------- division performed here\n   |                          |\n   |                          check performed here\n   |\n   = help: consider using `checked_div`\n   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_checked_ops\n   = note: `-D clippy::manual-checked-ops` implied by `-D warnings`\n   = help: to override `-D warnings` add `#[allow(clippy::manual_checked_ops)]`\n\nerror: manual implementation of `.is_multiple_of()`\n  --> src/residual.rs:37:12\n   |\n37 |         if self.bits % 64 != 0 {\n   |            ^^^^^^^^^^^^^^^^^^^ help: replace with: `!self.bits.is_multiple_of(64)`\n   |\n   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_is_multiple_of\n   = note: `-D clippy::manual-is-multiple-of` implied by `-D warnings`\n   = help: to override `-D warnings` add `#[allow(clippy::manual_is_multiple_of)]`\n\nerror: aborting due to 2 previous errors\n\n",
+      "sha256": "64df7f7b04f660cfed4574e1d79027099881ee655bffc1e819c3a1143e766f6b"
+    },
+    "lint.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "lint.rc": {
+      "body": "1\n",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "toybuild.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n<work>/fused1352-02/toy/main.rs\n-o\n<work>/fused1352-02/fixture\n",
+      "sha256": "a7a921f6498253415f1e6db3f868708a5d96ae2acc82c1440f7da7405b140c3f"
+    },
+    "toybuild.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "toybuild.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "toybuild.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "unit-tests.argv": {
+      "body": "<work>/fused1352-02/unit\n",
+      "sha256": "f9ac56198e62ba1f057cf719daf3cc62bf6e4e15b5493b5fd6cc8b8f76c8cd67"
+    },
+    "unit-tests.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "unit-tests.out": {
+      "body": "\nrunning 3 tests\ntest census::tests::bit_boundaries ... ok\ntest census::tests::long_classes_and_axis_swaps ... ok\ntest census::tests::all_nonempty_three_by_four ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n",
+      "sha256": "0afa1ee074c79965084dd16bbbe7da6f9cf79ce19e390a5c96d832d9768a15aa"
+    },
+    "unit-tests.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  },
+  "03": {
+    "checked": {
+      "body": "build.sh: OK\nfixture.py: OK\nproject.py: OK\nreadback.py: OK\nregister.py: OK\nsrc/counts.rs: OK\nsrc/labels.rs: OK\nsrc/main.rs: OK\nsrc/plan.tsv: OK\nsrc/profile.rs: OK\nsrc/publish.rs: OK\nsrc/residual.rs: OK\ndriver/SHA256SUMS: OK\ndriver/acquire.py: OK\ndriver/audit.py: OK\ndriver/contract.py: OK\ndriver/forecast.json: OK\ndriver/launch.py: OK\ndriver/meter.py: OK\ndriver/pins.json: OK\ndriver/proof.py: OK\ndriver/reference.BUILD: OK\ndriver/reference.json: OK\ndriver/tests.py: OK\nprior/encoded.json: OK\nprior/pack.tsv: OK\nprior/storage.json: OK\n",
+      "sha256": "0eba7b4042d077cd16c4f245c93229401532d1292f2d33e3a9402c71751c9953"
+    },
+    "compile.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n--test\nsrc/main.rs\n-o\n<work>/fused1352-03/unit\n",
+      "sha256": "6ceb18ded424d754282458cab18a5b6905f03a1cd1f92f3031b884560beac711"
+    },
+    "compile.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "compile.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "compile.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "final.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\nsrc/main.rs\n-o\n<work>/fused1352-03/coarse\n",
+      "sha256": "db292b82c83402d83e1ce24f8861f7f6548dca55c3fdeed3c9b120ca2ec183e9"
+    },
+    "final.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "final.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "final.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "fixture-run.argv": {
+      "body": "python3.12\n-IBS\n-Werror\n<work>/coarsebuild1089/guard-kit-01/fixture.py\n<work>/fused1352-03/fixture\n<work>/coarsebuild1089/guard-build-01/readback\n<work>/fused1352-03/test\n",
+      "sha256": "70f060cc63d4dccaeb542f1fa4ef247d6c19e2382ab1ca4056fe17b290da7f4f"
+    },
+    "fixture-run.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fixture-run.out": {
+      "body": "{\n  \"bytes\": 144840,\n  \"frames\": 11,\n  \"independent_hash_required\": true,\n  \"rejected\": 17,\n  \"rows\": 81745,\n  \"sha256\": {\n    \"feed\": \"4760449727c00b0eaae62f617a5da0d52bde0209da669aa42340b8cdf30060f4\",\n    \"geometry\": \"c6a32461432a03d8ba6d9b375ab2f216893a8eac80e7d9d391b15962ce8e6052\",\n    \"image\": \"0d64da8ddc7da70d718c23ca649eeaa1a7ea90514281d160b5dafd597cecf01e\",\n    \"ordered\": \"69cd784edd7a15708581c4824f82763be69b24c989510e58e73b3a2ba780a32f\",\n    \"receipt\": \"976fdd909f811f09f678ba2465f92894648e87a1eb31b1d743f5ede3671dd5db\"\n  },\n  \"slots\": 0\n}\n",
+      "sha256": "0c62fcb8f4330a89b463e244bc9a91b9dc5a6ae7700304da2daaff6d375ae96a"
+    },
+    "fixture-run.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "flags": {
+      "body": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: aarch64-apple-darwin\nrelease: 1.100.0\nLLVM version: 23.1.5\n",
+      "sha256": "408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809"
+    },
+    "lint.argv": {
+      "body": "clippy-driver\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n--test\nsrc/main.rs\n-o\n<work>/fused1352-03/lint\n",
+      "sha256": "2272ee31848573378e670fe9d767c1790a4c72e27c661fa8dd4e57f9addd9195"
+    },
+    "lint.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "lint.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "lint.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "toybuild.argv": {
+      "body": "rustc\n+1.100.0\n--edition\n2024\n-Dwarnings\n-Ccodegen-units=1\n-Coverflow-checks=yes\n-O\n<work>/fused1352-03/toy/main.rs\n-o\n<work>/fused1352-03/fixture\n",
+      "sha256": "c597a8c7825941bcd9411d7ba78ff5f8faab4535adbb0ba84879f7e9ba45025b"
+    },
+    "toybuild.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "toybuild.out": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "toybuild.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "unit-tests.argv": {
+      "body": "<work>/fused1352-03/unit\n",
+      "sha256": "0a9422d94de2f57ca8f706da73575baec330be1088fe9b003522c1ed4aa4600e"
+    },
+    "unit-tests.err": {
+      "body": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "unit-tests.out": {
+      "body": "\nrunning 3 tests\ntest census::tests::bit_boundaries ... ok\ntest census::tests::long_classes_and_axis_swaps ... ok\ntest census::tests::all_nonempty_three_by_four ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n",
+      "sha256": "0afa1ee074c79965084dd16bbbe7da6f9cf79ce19e390a5c96d832d9768a15aa"
+    },
+    "unit-tests.rc": {
+      "body": "0\n",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  }
+}
