@@ -5,6 +5,7 @@ use std::{fs, path::PathBuf};
 use triplelight_rdf::{Literal, NamedNode};
 
 mod cancellation;
+mod runs;
 mod weighted;
 
 type Row = [TermId; 3];
@@ -353,7 +354,7 @@ fn dictionary_and_private_cursor_admission() {
             true
         })
         .unwrap();
-    assert_eq!(requests, [size_of::<Cursor<'_>>(); 2]);
+    assert_eq!(requests, [std::mem::size_of_val(&*p); 2]);
     assert_eq!(p.count(&[id(3)]).unwrap(), 5);
 }
 

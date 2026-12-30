@@ -1,0 +1,87 @@
+{
+  "cases": {
+    "185": {
+      "cells": 69999520,
+      "complete": 1861,
+      "coverage_bytes": 80,
+      "frame": 559996203,
+      "max_block": 595,
+      "roots": 13789505,
+      "rows": 13999904,
+      "rows_by_arm_mask": [
+        13994267,
+        1538,
+        2238,
+        1861
+      ],
+      "unbound": 41988815
+    },
+    "186": {
+      "cells": 81254270,
+      "complete": 263217,
+      "coverage_bytes": 2152,
+      "frame": 650034203,
+      "max_block": 17161,
+      "roots": 13789505,
+      "rows": 16250854,
+      "rows_by_arm_mask": [
+        15987637,
+        263217
+      ],
+      "unbound": 31975274
+    },
+    "187": {
+      "cells": 55999288,
+      "complete": 1835,
+      "coverage_bytes": 80,
+      "frame": 447994344,
+      "max_block": 595,
+      "roots": 13789505,
+      "rows": 13999822,
+      "rows_by_arm_mask": [
+        13994267,
+        1482,
+        2238,
+        1835
+      ],
+      "unbound": 27992254
+    },
+    "373": {
+      "cells": 36770676,
+      "complete": 17536,
+      "coverage_bytes": 16,
+      "frame": 294165447,
+      "max_block": 90,
+      "roots": 9181487,
+      "rows": 9192669,
+      "rows_by_arm_mask": [
+        9175133,
+        17536
+      ],
+      "unbound": 27525399
+    }
+  },
+  "complete_106_1449_excess_product": 2566,
+  "equal_bound_x2_x3_185": 3317,
+  "generic_equality_summary_bits_at_least": 294908137,
+  "present_but_unbound_roots_373": [
+    6440457,
+    15288,
+    1381432
+  ],
+  "reference": "847c928da3022437fb5e63b69c187875bc466d5637ce13b70a65d1e64dd2ef1f",
+  "singleton_roots_at_least": 13551536,
+  "totals": {
+    "cells": 244023754,
+    "complete": 284449,
+    "frame": 1952190197,
+    "rows": 53443249,
+    "unbound": 129481742
+  },
+  "unequal_bound_x2_x3_by_mask_185": [
+    0,
+    56,
+    0,
+    26
+  ]
+}

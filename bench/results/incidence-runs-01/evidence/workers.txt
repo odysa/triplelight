@@ -1,0 +1,226 @@
+TL939	ready	case=opts/185	mode=gap	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=398450292
+TL939	begin	pass=0
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=gap	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=4	seeks=55164522	counts=55164265	gaps=55151520	visits=13793706	leaves=14002957
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=4793620625	ids_ns=4807279875
+TL928	ledger	peak_reserved_bytes=559996802	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=858021333
+TL939	ready	case=opts/185	mode=share	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=253683708
+TL939	begin	pass=0
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=share	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=3	seeks=27585512	counts=27585255	gaps=55151520	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=3946082875	ids_ns=3959719667
+TL928	ledger	peak_reserved_bytes=559996674	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=838259833
+TL939	ready	case=opts/185	mode=alias	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=249812417
+TL939	begin	pass=0
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=alias	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=3	seeks=27579012	counts=82737031	gaps=0	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=4048768750	ids_ns=4062691291
+TL928	ledger	peak_reserved_bytes=559996674	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=807441625
+TL939	ready	case=opts/185	mode=alias	runs=reuse	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=247259375
+TL939	begin	pass=0
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+optional_bag	mode=alias	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=3	seeks=27579012	counts=82737031	gaps=0	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=9686303500	ids_ns=9699788000
+TL928	ledger	peak_reserved_bytes=559996674	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=883098208
+TL939	ready	case=opts/185	mode=direct	runs=reuse	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=246755000
+TL939	begin	pass=0
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+optional_bag	mode=direct	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=4	seeks=27579012	counts=110316041	gaps=0	visits=13793706	leaves=14002957
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=16234077959	ids_ns=16247726875
+TL928	ledger	peak_reserved_bytes=559996802	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=915661417
+TL939	ready	case=opts/185	mode=direct	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=252296166
+TL939	begin	pass=0
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=direct	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=4	seeks=27579012	counts=110316041	gaps=0	visits=13793706	leaves=14002957
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=4836258959	ids_ns=4849956334
+TL928	ledger	peak_reserved_bytes=559996802	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=842551083
+TL939	ready	case=opts/185	mode=share	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=251219583
+TL939	begin	pass=0
+optional_bag	mode=share	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=3	seeks=27585512	counts=27585255	gaps=55151520	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=22707240584	ids_ns=22720920959
+TL928	ledger	peak_reserved_bytes=559996386	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=916014417
+TL939	ready	case=opts/185	mode=share	runs=reuse	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=247455958
+TL939	begin	pass=0
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+optional_bag	mode=share	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=3	seeks=27585512	counts=27585255	gaps=55151520	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=9666390333	ids_ns=9680235125
+TL928	ledger	peak_reserved_bytes=559996674	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=863622333
+TL939	ready	case=opts/185	mode=off	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=246880458
+TL939	begin	pass=0
+TL928	query	status=memory_limit	rows=0	cols=0	query_ns=1574232125	ids_ns=1574232417
+TL928	ledger	peak_reserved_bytes=0	reserved_bytes=0	refusals=1	refused_bytes=1231743744	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	ready	case=opts/185	mode=direct	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=257501666
+TL939	begin	pass=0
+optional_bag	mode=direct	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=4	seeks=27579012	counts=110316041	gaps=0	visits=13793706	leaves=14002957
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=39074721667	ids_ns=39088132125
+TL928	ledger	peak_reserved_bytes=559996418	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=891769750
+TL939	ready	case=opts/185	mode=off	runs=reuse	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=250620708
+TL939	begin	pass=0
+TL928	query	status=memory_limit	rows=0	cols=0	query_ns=1339162917	ids_ns=1339164750
+TL928	ledger	peak_reserved_bytes=0	reserved_bytes=0	refusals=1	refused_bytes=1231743744	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	ready	case=opts/185	mode=gap	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=253158708
+TL939	begin	pass=0
+optional_bag	mode=gap	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=4	seeks=55164522	counts=55164265	gaps=55151520	visits=13793706	leaves=14002957
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=39014993541	ids_ns=39028530791
+TL928	ledger	peak_reserved_bytes=559996418	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=970614583
+TL939	ready	case=opts/185	mode=alias	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=248029792
+TL939	begin	pass=0
+optional_bag	mode=alias	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=3	seeks=27579012	counts=82737031	gaps=0	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=30702102208	ids_ns=30715525917
+TL928	ledger	peak_reserved_bytes=559996386	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=938504042
+TL939	ready	case=opts/185	mode=gap	runs=reuse	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=247193791
+TL939	begin	pass=0
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+segment_run	mode=reuse	order=PSO	bytes=112
+optional_bag	mode=gap	status=ok	rows=13999904	roots=27579010	qualified=27579010	roles=4	sources=4	seeks=55164522	counts=55164265	gaps=55151520	visits=13793706	leaves=14002957
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=16384306333	ids_ns=16398328917
+TL928	ledger	peak_reserved_bytes=559996802	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=559996203	emit_ns=892807167
+TL939	ready	case=opts/185	mode=off	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=250408875
+TL939	begin	pass=0
+TL928	query	status=memory_limit	rows=0	cols=0	query_ns=1285321292	ids_ns=1285323167
+TL928	ledger	peak_reserved_bytes=0	reserved_bytes=0	refusals=1	refused_bytes=1231743744	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	ready	case=opts/186	mode=off	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=253387375
+TL939	begin	pass=0
+TL928	query	status=memory_limit	rows=0	cols=0	query_ns=1304338666	ids_ns=1304340375
+TL928	ledger	peak_reserved_bytes=0	reserved_bytes=0	refusals=1	refused_bytes=1231743744	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	ready	case=opts/186	mode=share	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=254425167
+TL939	begin	pass=0
+optional_bag	mode=share	status=ok	rows=16250854	roots=27579010	qualified=27579010	roles=4	sources=2	seeks=27606642	counts=27606339	gaps=27551380	visits=13803169	leaves=14022702
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=22643324083	ids_ns=22659208958
+TL928	ledger	peak_reserved_bytes=650034354	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=650034203	emit_ns=948686250
+TL939	ready	case=opts/186	mode=share	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=250620917
+TL939	begin	pass=0
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=share	status=ok	rows=16250854	roots=27579010	qualified=27579010	roles=4	sources=2	seeks=27606642	counts=27606339	gaps=27551380	visits=13803169	leaves=14022702
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=3463005667	ids_ns=3478812958
+TL928	ledger	peak_reserved_bytes=650034546	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=650034203	emit_ns=964911042
+TL939	ready	case=opts/187	mode=share	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=252259084
+TL939	begin	pass=0
+optional_bag	mode=share	status=ok	rows=13999822	roots=27579010	qualified=27579010	roles=3	sources=3	seeks=27585512	counts=27585255	gaps=55151520	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999822	cols=4	query_ns=22539836500	ids_ns=22553578500
+TL928	ledger	peak_reserved_bytes=447994504	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=447994344	emit_ns=798340167
+TL939	ready	case=opts/187	mode=share	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=249699125
+TL939	begin	pass=0
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=share	status=ok	rows=13999822	roots=27579010	qualified=27579010	roles=3	sources=3	seeks=27585512	counts=27585255	gaps=55151520	visits=13792627	leaves=14001860
+TL928	query	status=ok	rows=13999822	cols=4	query_ns=3884349125	ids_ns=3897793333
+TL928	ledger	peak_reserved_bytes=447994792	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=447994344	emit_ns=756006625
+TL939	ready	case=opts/187	mode=off	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=252170708
+TL939	begin	pass=0
+TL928	query	status=memory_limit	rows=0	cols=0	query_ns=1190305292	ids_ns=1190305542
+TL928	ledger	peak_reserved_bytes=0	reserved_bytes=0	refusals=1	refused_bytes=1119767040	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	ready	case=opts/373	mode=share	runs=finger	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=252903250
+TL939	begin	pass=0
+segment_run	mode=finger	order=POS	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+segment_run	mode=finger	order=PSO	bytes=112
+optional_bag	mode=share	status=ok	rows=9192669	roots=18362974	qualified=18362974	roles=4	sources=4	seeks=35954878	counts=15712479	gaps=37497020	visits=19062	leaves=27678
+TL928	query	status=ok	rows=9192669	cols=4	query_ns=5182280000	ids_ns=5191210500
+TL928	ledger	peak_reserved_bytes=294166024	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=294165447	emit_ns=497646875
+TL939	ready	case=opts/373	mode=off	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=251717875
+TL939	begin	pass=0
+TL928	query	status=ok	rows=9192669	cols=4	query_ns=35666465125	ids_ns=35675505666
+TL928	ledger	peak_reserved_bytes=880258064	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=294165447	emit_ns=454942917
+TL939	ready	case=opts/373	mode=share	runs=unset	diagnostic=true	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=248277000
+TL939	begin	pass=0
+optional_bag	mode=share	status=ok	rows=9192669	roots=18362974	qualified=18362974	roles=4	sources=4	seeks=35954878	counts=15712479	gaps=37497020	visits=19062	leaves=27678
+TL928	query	status=ok	rows=9192669	cols=4	query_ns=27909082583	ids_ns=27918229083
+TL928	ledger	peak_reserved_bytes=294165640	reserved_bytes=0	refusals=0	refused_bytes=0	spill_bytes=0	cleanup_failures=0	saturated=false
+TL939	done	pass=0	bytes=294165447	emit_ns=573016459
+TL939	ready	case=opts/185	mode=share	runs=unset	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=245663292
+TL939	begin	pass=0
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=22664603208	ids_ns=22678614958
+TL939	done	pass=0	bytes=559996203	emit_ns=827708083
+TL939	begin	pass=1
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=22060449875	ids_ns=22074080958
+TL939	done	pass=1	bytes=559996203	emit_ns=954710125
+TL939	ready	case=opts/185	mode=share	runs=finger	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=249416291
+TL939	begin	pass=0
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=3979916625	ids_ns=3993997042
+TL939	done	pass=0	bytes=559996203	emit_ns=823697208
+TL939	begin	pass=1
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=3419160041	ids_ns=3433252583
+TL939	done	pass=1	bytes=559996203	emit_ns=857653041
+TL939	ready	case=opts/186	mode=share	runs=finger	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=254095666
+TL939	begin	pass=0
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=3486079042	ids_ns=3501829500
+TL939	done	pass=0	bytes=650034203	emit_ns=1005321625
+TL939	begin	pass=1
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=2896676834	ids_ns=2912440250
+TL939	done	pass=1	bytes=650034203	emit_ns=1028087875
+TL939	ready	case=opts/186	mode=share	runs=unset	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=247262042
+TL939	begin	pass=0
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=22572166000	ids_ns=22587835166
+TL939	done	pass=0	bytes=650034203	emit_ns=1004503542
+TL939	begin	pass=1
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=22955444875	ids_ns=22971522500
+TL939	done	pass=1	bytes=650034203	emit_ns=1085373375
+TL939	ready	case=opts/186	mode=share	runs=unset	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=248005750
+TL939	begin	pass=0
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=22475886209	ids_ns=22491640834
+TL939	done	pass=0	bytes=650034203	emit_ns=1005654875
+TL939	begin	pass=1
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=21814688375	ids_ns=21830591750
+TL939	done	pass=1	bytes=650034203	emit_ns=1038120083
+TL939	ready	case=opts/186	mode=share	runs=finger	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=250363958
+TL939	begin	pass=0
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=3842680125	ids_ns=3858947334
+TL939	done	pass=0	bytes=650034203	emit_ns=1254533459
+TL939	begin	pass=1
+TL928	query	status=ok	rows=16250854	cols=5	query_ns=2876102291	ids_ns=2891669291
+TL939	done	pass=1	bytes=650034203	emit_ns=979963334
+TL939	ready	case=opts/185	mode=share	runs=finger	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=112	pos=112	startup_ns=253657917
+TL939	begin	pass=0
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=3976800167	ids_ns=3990440500
+TL939	done	pass=0	bytes=559996203	emit_ns=866527500
+TL939	begin	pass=1
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=3422236042	ids_ns=3435672083
+TL939	done	pass=1	bytes=559996203	emit_ns=774491166
+TL939	ready	case=opts/185	mode=share	runs=unset	diagnostic=false	triples=1253567798	budget=1073741824	cache_mib=6144	seconds=120	plain=16	pso=16	pos=16	startup_ns=252425084
+TL939	begin	pass=0
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=22646796000	ids_ns=22660622083
+TL939	done	pass=0	bytes=559996203	emit_ns=961905375
+TL939	begin	pass=1
+TL928	query	status=ok	rows=13999904	cols=5	query_ns=22169145375	ids_ns=22182749792
+TL939	done	pass=1	bytes=559996203	emit_ns=1003978917

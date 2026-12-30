@@ -247,6 +247,47 @@ Unset or unknown values disable fusion. On an otherwise eligible page, unsupport
 
 For a controlled comparison, keep the snapshot and planner fixed and run once with `TL_FACTOR_PAGE` unset. Compare projected rows including duplicates. Inspect the trace for `factor-page`, `page_mode`, `page_skipped` and `page_weighted` when applicable. A page count describes only the slice.
 
+## Reuse a predicate posting across probes
+
+A join can seek a root, count its neighbors and then visit the same list.
+With a SEG1 snapshot, the experimental cursor keeps the already located
+range in the probe. A missing key also supplies a lower bound for the next
+request. The cursor holds a reference into the validated frame. It copies
+no adjacency list.
+
+Set `TL_SEGMENT_RUNS` **before opening the snapshot**. This applies to
+`Snapshot::try_probe` on PSO and POS. Other orders, the ordinary
+`Snapshot::probe` path and V5 keep their existing behavior. Callers
+must accept the cursor's reported byte charge. Refusing that charge opens
+no cursor.
+
+| Setting | Work retained by a prepaid cursor |
+| --- | --- |
+| Unset | Existing probe |
+| `reuse` | Current root range and certified gaps |
+| `finger` | The same state plus a starting position for increasing keys |
+
+`finger` searches forward with exponentially increasing steps and a
+binary search inside the resulting interval. A decreasing request outside
+a certified gap starts a new search. Changing the predicate cannot reuse
+a range from an unrelated frame. Random probe order can lose the advantage
+of sequential access. The worst case still involves a search for every
+key. A full visit still emits every requested neighbor.
+
+For a diagnostic run, `TL_SEGMENT_RUNS_TRACE=1` writes one line to
+standard error when a new cursor is admitted. A line records the mode,
+order and bytes. A cursor can serve many requests. The number of lines
+does not measure the number of rows or the time saved.
+
+```sh
+cargo test --locked -p triplelight-storage --features incidence --lib incidence::tests::runs
+```
+
+The [paired measurements](../bench/results/incidence-runs-01/README.md)
+cover two large OPTIONAL results on an experimental projector. Both timed
+arms used the same projector. The ledger also includes all five refusals
+on the ordinary evaluator. The cursor can benefit only plans that open it.
+
 ## When can the reader omit reverse positions?
 
 [Join addresses](join-addresses.md) shows why a known join size, a known

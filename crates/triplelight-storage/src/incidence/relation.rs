@@ -1,7 +1,9 @@
 //! Lazy read-only access to aligned object-star predicates in TLSEG001.
 //! The caller pins an immutable snapshot. Structure checks detect malformed
 //! data and ordinary concurrent changes, but do not authenticate a graph.
+mod runs;
 mod weighted;
+pub(super) use runs::RunMode;
 
 use crate::model::{TermId, id_tag};
 use std::{
@@ -750,6 +752,10 @@ impl Relation {
         } else {
             self.ends.at(ordinal - 1) as usize
         }
+    }
+
+    fn object_run(&self, g: usize) -> Range<usize> {
+        self.object_start(g)..self.ends.at(g) as usize
     }
 
     fn first_run(&self, object_first: bool, key: u64) -> Range<usize> {

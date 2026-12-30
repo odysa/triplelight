@@ -1,0 +1,18 @@
+{
+  "version":"triplelight-codemap-01",
+  "variant":"derived-55-v1",
+  "sections":[33580954, 58917669, 8604, 272296662],
+  "codes":364803889,
+  "bytes":2918431112,
+  "unique":364803889,
+  "duplicate_codes":0,
+  "unique_iri_blank_literal":[104506495, 388781, 259908613],
+  "duplicate_codes_by_role_spo":[0, 0, 0],
+  "predicate_start":92498623,
+  "predicate_count":8604,
+  "codes_sha256":"1ab438b4dad0f5e61374244d0406600e02cf546354e4002412197c66afdd5c04",
+  "dictionary_sha256":"6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+  "dictionary_bytes":3086177252,
+  "hdt_sha256":"d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "triples_offset":6894095612
+}

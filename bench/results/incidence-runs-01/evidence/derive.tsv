@@ -1,0 +1,20 @@
+source	92498623	825288511	1253567798	codes_sha256	1ab438b4dad0f5e61374244d0406600e02cf546354e4002412197c66afdd5c04
+predicate	17	raw_edges	13997088	translated_objects	13997088
+predicate	3761	raw_edges	2201	translated_objects	2140
+predicate	3793	raw_edges	2755	translated_objects	2632
+predicate	1549	raw_edges	26235	translated_objects	25614
+predicate	31	raw_edges	95752854	translated_objects	95752854
+predicate	106	raw_edges	8531447	translated_objects	13665
+predicate	1449	raw_edges	28424	translated_objects	7659
+predicate	646	raw_edges	4425163	translated_objects	6354
+human_mask	0	roots	2665021
+human_mask	1	roots	5113476
+human_mask	2	roots	7992
+human_mask	3	roots	7212
+human_mask	4	roots	61579
+human_mask	5	roots	1319769
+human_mask	6	roots	84
+human_mask	7	roots	6354
+mapped_aliases_collapsed	0	changed_id_reads	0
+family	17	roots	13789505	u32_payload	731959	bytes	113243956
+family	31	roots	9181487	u32_payload	46740	bytes	73638936
