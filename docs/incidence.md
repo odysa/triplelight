@@ -120,6 +120,23 @@ The [direct-build experiment](../bench/results/incidence-direct-01/README.md) st
 
 The measured Mac build took 678.11 seconds for 1,253,567,798 triples. A separate check read all 8,604 predicate frames and verified both PSO and POS streams against the reference hashes. Use the [reproduction instructions](../bench/results/incidence-direct-01/REPRODUCE.md) for the exact source versions and the dataset-specific term mapping. The experimental importer targets that snapshot only. The Linux conversion below remains an independent route to the same image.
 
+## Can the two navigation columns share more space?
+
+In SEG1, a forward lookup reads the object ordinal at a slot. An inverse lookup
+reads the slot of a given occurrence of an object. A single sequence of ordinals
+contains both answers. Finding the inverse requires selecting the corresponding
+occurrence. The [reversible sequence experiment](../bench/results/incidence-reversible-01/README.md)
+tests the space cost of that choice.
+
+On the same 1,253,567,798 triples, 8,271 of 8,604 predicates became smaller.
+The encoder kept the old frame for 75 losses and 258 ties. The resulting file
+uses 5,710,156,120 bytes, including rank directories, fallback frames and all
+other numeric columns. Reopening that file reproduced both predicate-first
+streams in full. The [layout and checks](../bench/results/incidence-reversible-01/METHODS.md)
+explain how the stable partitions recover each order and where lookup can cost
+more. This standalone file has its own format. The SEG1 instructions below
+continue to use `graph.seg`.
+
 ## Prepare a verified image
 
 Set `IMAGE` to the directory containing both files. Verify their hashes against a trusted record from the same conversion and keep them immutable. Structural checks cannot detect a dictionary that gives valid IDs different meanings.
