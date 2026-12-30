@@ -1,0 +1,17 @@
+{
+  "calls": 234,
+  "calls_with_frontier": 5,
+  "dictionary": "36ff442498b43ca3d2cedab04c50b557ce5164a0edf2451f719ef569ce60b120",
+  "evidence": {
+    "orders.tsv": "af2ce23d75b0a84b463a0125d4877653b94610ee24220cdfe3d160a9b365fc9c",
+    "outcomes.tsv": "fd3c4c89faa0947f997fbd9969b0478cf4fbb79ff190241aa150934663fc8a07",
+    "pages.tsv": "d7e44df50b197cebc78ddadc908bfac9b2c31119e24f0a046c900f486f2608b1",
+    "terms.tsv": "464c0dccc0614fe086e71e7c5db47da5cffa899683c3709de582a570ae7f687b"
+  },
+  "page_calls": 672,
+  "prefixes": 5484,
+  "result_rows_including_booleans": 3246,
+  "seek_targets": 11376,
+  "seg": "6d60e694e9940ddae81602a1f3139ab7a5ea593a4311f9e79d70eb4dd1c4c8bd",
+  "two_key_tails": 1912
+}

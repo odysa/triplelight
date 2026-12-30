@@ -1,4 +1,5 @@
 //! Flat BGP execution and optional wide-table access.
+mod page;
 use super::{Bgp, Selection, table_plan};
 use crate::*;
 use std::time::Instant;
@@ -483,14 +484,27 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
         self.check();
         let slice_op = slice_node.map(|n| plan_trace::operator(n, 1));
+        let w = self.vars.len();
+        let idx: Vec<usize> = vars.iter().map(|v| self.var(v)).collect();
+        let (start, length) = slice_bounds.unwrap_or((0, None));
+
+        // Fuse only Slice(Project(Bgp)). An expression or another consumer
+        // may require effects, duplicate elimination or a different order.
+        if let Some(limit) = length
+            && patterns.len() == 2 && distinct_node.is_none() && filter_node.is_none()
+            && !self.force_wide_tables
+            && let Some((ids, rows)) = self.try_factor_page(patterns, &idx, start, limit)
+        {
+            // Only the fused Slice produced rows. A skipped prefix
+            // cannot establish the cardinality of Project or the BGP.
+            if let Some(op) = slice_op { op.finish(rows); }
+            return Some(IdSolutions { vars: vars.to_vec(), ids, scratch: HashMap::new(), rows });
+        }
+
         let distinct_op = distinct_node.map(|n| plan_trace::operator(n, 1));
         let project_op = plan_trace::operator(after_distinct, 1);
         let filter_op = filter_node.map(|n| plan_trace::operator(n, 1));
         let bgp_op = plan_trace::operator(bgp_node, 1);
-
-        let w = self.vars.len();
-        let idx: Vec<usize> = vars.iter().map(|v| self.var(v)).collect();
-        let (start, length) = slice_bounds.unwrap_or((0, None));
 
         // Single-variable star projection (e.g. WatDiv C3): intersect center candidates and multiply leaf
         // range counts without materializing any leaf columns.

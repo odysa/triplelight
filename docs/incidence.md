@@ -1,0 +1,153 @@
+# Shared RDF indexes and paged joins
+
+Two independent experiments reduce repeated index data and join work. Both are off by default.
+
+* **Index storage.** SEG1 shares one packed relation per predicate across all six logical triple orders. It serves one immutable RDF 1.1 default graph on 64-bit Unix.
+* **Join work.** Set `TL_FACTOR_PAGE` on V5 or SEG1 to skip groups of solutions before expanding a SPARQL page.
+
+```mermaid
+flowchart TB
+  subgraph Before["Before · ordinary execution"]
+    V["V5 dictionary and retained orders"] --> B["Scan or derive the requested order"]
+    B --> J["Join bindings and project"]
+    J --> L["Apply OFFSET and LIMIT"]
+  end
+  subgraph After["After · opt-in execution"]
+    S["Dictionary and shared predicate frames"] --> A["Ordered scans, counts and rank reads"]
+    V --> A
+    A --> R["Skip whole runs by exact degree"]
+    S --> W["Incoming pair · skip by weighted position"]
+    R --> P["Emit the projected page"]
+    W --> P
+    A --> F["Other shapes use ordinary execution"]
+  end
+```
+
+## What the image stores
+
+S, P and O denote subject, predicate and object. V5 normally stores SPO, PSO, POS and OSP and derives SOP and OPS. A six-index build retains every order. SEG1 pairs the original `dictionary.unified` with a single `graph.seg`.
+
+The [reader](../crates/triplelight-storage/src/incidence/relation.rs) finds a sorted directory via the `TLSEG001` footer. Each predicate has one `TLRECT02` frame of subject rows and object ordinals. Distinct objects, run ends and an inverse mapping expose the same rows in POS order. [Scans](../crates/triplelight-storage/src/incidence/access.rs) select one frame for a bound predicate, concatenate ranges when P is the next key, or merge streams across predicates otherwise.
+
+On [one 1,253,567,798-triple conversion](../bench/results/incidence-billion-01/README.md), `graph.seg` used 6.385 bytes per triple versus 8.311 for the V5 PSO and POS files together, a **23.17% reduction**. Both sizes exclude the dictionary. The experiment verified these two orders byte for byte. Conversion from sorted PSO establishes no ingestion or query speedup.
+
+## Prepare a verified image
+
+Set `IMAGE` to the directory containing both files. Verify their hashes against a trusted record from the same conversion and keep them immutable. Structural checks cannot detect a dictionary that gives valid IDs different meanings.
+
+To reproduce the published image, follow the [Linux prerequisites](../bench/results/incidence-billion-01/METHODS.md). From the repository root, set `SOURCE` to the pinned stock checkout, `STORE` to the exact six-file V5 snapshot, and `WORK` to an empty directory outside both trees. Use canonical absolute paths. The collector builds offline and evicts input file pages, so use a dedicated machine.
+
+```bash
+set -euo pipefail
+umask 077
+export SOURCE STORE RUSTUP_TOOLCHAIN=1.100.0 PYTHON=python3.12
+kits=bench/results
+"$PYTHON" -IBS -Werror "$kits/incidence-history-01/restore.py" "$WORK/history"
+sh "$kits/incidence-segments-01/build.sh" "$WORK/history/src13" "$WORK/writer"
+export SEGMENT="$WORK/writer/src" RUN="$WORK/run"
+bash "$kits/incidence-billion-01/collect.sh"
+export IMAGE="$WORK/image"
+mkdir "$IMAGE"
+cp "$RUN/seg01/whole01/graph.seg" "$STORE/dictionary.unified" "$IMAGE/"
+```
+
+For that snapshot only, compare both files against the [image](../bench/results/incidence-billion-01/pins.json) and [dictionary](../bench/results/incidence-billion-01/feed/graph.json) commitments in a trusted checkout.
+
+```bash
+python3.12 -IBS - "$IMAGE" <<'PY'
+from pathlib import Path
+import hashlib, json, sys
+base = Path("bench/results/incidence-billion-01")
+graph = json.loads((base / "pins.json").read_text())["whole"]["image"]
+terms = json.loads((base / "feed/graph.json").read_text())["files"]["dictionary.unified"]
+for name, expected in [("graph.seg", graph), ("dictionary.unified", terms["sha256"])]:
+    with (Path(sys.argv[1]) / name).open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != expected:
+            raise SystemExit(f"Wrong snapshot file: {name}")
+PY
+```
+
+For another graph, the [standalone writer](../bench/results/incidence-segments-01/README.md) accepts a strictly increasing stream of little-endian unsigned 64-bit PSO triples. Supply the row count and matching dictionary separately. Check both pipeline exits, compare PSO and POS against independent source traversals and retain both file digests. The supplied [V5 feed](../bench/results/incidence-billion-01/feed/README.md) targets the published snapshot. `build-disk` produces ordinary order files.
+
+## Query over HTTP
+
+From the repository root, start a read-only server with background statistics disabled for a fixed planner configuration.
+
+```bash
+cargo build --locked --release --features server,incidence --bin triplelight --target-dir target
+TRIPLELIGHT_HOST=127.0.0.1 TL_SEGMENT_STORE=1 TL_FACTOR_PAGE=weighted-sparse \
+  TRIPLELIGHT_TRACE_PLAN=1 target/release/triplelight serve "$IMAGE" 7878 \
+  --disk --no-stats --query-memory-mb=128 --query-timeout=60
+```
+
+In another shell, request a page from two incoming edges sharing an object.
+
+```bash
+curl -fsS http://127.0.0.1:7878/sparql \
+  -H 'Content-Type: application/sparql-query' \
+  --data-binary 'PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+SELECT ?a ?b WHERE { ?a wdt:P106 ?c . ?b wdt:P279 ?c } LIMIT 20 OFFSET 1000'
+```
+
+Unset `TL_SEGMENT_STORE` to serve V5 from its own directory. Only `1` selects SEG1. The [server](../src/bin/server.rs) rejects other values, missing feature support, missing `--disk` and selection with `serve-store`. The `query` and `explain` commands ignore this variable. The [WDBench workers](../bench/vldb/wdbench/Cargo.toml) `wdbench-ids` and `wdbench-owned` honor it with their `incidence` feature.
+
+## Query from Rust
+
+Enable `features = ["incidence"]` on the `triplelight` dependency. Pass the verified directory as the first argument. Direct [IncidenceSnapshot::open](../crates/triplelight-storage/src/incidence/mod.rs) ignores `TL_SEGMENT_STORE`. Set `TL_FACTOR_PAGE` before launching the process to enable paging.
+
+```rust
+use std::{env, error::Error, time::Duration};
+use triplelight::exec::{Interrupt, MemoryBudget, Options, QueryResult, query_with};
+use triplelight::storage::IncidenceSnapshot;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let image = env::args_os().nth(1).ok_or("expected an image directory")?;
+    let snapshot = IncidenceSnapshot::open(image)?;
+    let budget = MemoryBudget::new(128 << 20);
+    let stop = Interrupt::with_timeout(Duration::from_secs(60));
+    let options = Options {
+        memory_budget: Some(&budget),
+        interrupt: Some(&stop),
+        raw_ids: true,
+        ..Options::default()
+    };
+    let query = "PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+                 SELECT ?a ?b WHERE { ?a wdt:P106 ?c . ?b wdt:P279 ?c }
+                 LIMIT 20 OFFSET 1000";
+    if let QueryResult::Ids(page) = query_with(&snapshot, query, &options)? {
+        println!("{} solutions", page.len());
+    }
+    Ok(())
+}
+```
+
+## Which joins qualify?
+
+The [flat SELECT executor](../crates/triplelight-exec/src/bgp/flat/mod.rs) can fuse `Slice(Project(Bgp))` over the default graph with a finite `LIMIT` and optional `OFFSET`. Exactly two triple patterns must have known constant predicates and variable endpoints, with one shared variable and two distinct leaves. The predicates may be equal. Incoming, outgoing and mixed directions qualify. A nonempty projection may hide either leaf. Its width times `LIMIT` must fit 1,048,576 ID cells. Forced wide tables, graph views, filters, `DISTINCT`, `REDUCED`, sorting, aggregation and other algebra shapes use ordinary execution.
+
+The [page operator](../crates/triplelight-exec/src/bgp/flat/page.rs) follows the planner's outer edge and physical order. A center-only projection uses ascending center IDs. For a consecutive run of three outer bindings and an inner degree of five, there are fifteen solutions. An offset of twelve skips two whole outer bindings and the first two inner matches of the third. Projection keeps duplicates, including when the distinguishing leaf is hidden. SPARQL gives no stable ordering guarantee without `ORDER BY`. Use an explicit total order for repeatable pagination across different plans.
+
+| `TL_FACTOR_PAGE` | What the executor tries |
+|---|---|
+| `1` | Count runs and read the requested part of each adjacency from borrowed rows or a scan. |
+| `rank` | Request up to two inner rank intervals per clipped run. V5 can skip intervening blocks. SEG1 indexes packed positions. |
+| `adaptive` | Try a monotone inner merge for many short, center-ordered outer runs. Retire it on large groups or gaps and resume rank reads. |
+| `profile` | Keep adaptive merging and memoize exact inner degrees for scattered centers. Only complete coverage certifies missing keys or total size. |
+| `suffix` | Add a bounded attempt to restart near the end when complete coverage certifies at most 4,096 solutions remain after the offset. Verify the remaining weight before restarting. |
+| `weighted` | For two incoming edges, use SEG1 to locate the page by cumulative inner degrees in PSO order. Excludes center-only projection. |
+| `weighted-sparse` | Add a heap of matched positions when continuing the weighted page across sparse gaps. |
+
+Unset or unknown values disable fusion. On an otherwise eligible page, unsupported weighted access falls back to rank reads, then to scans if necessary. A refused scratch reservation can trigger direct traversal. Fallback stays on the selected snapshot. Storage errors, invalid ranks or a provider declining after emitting IDs fail the query.
+
+For a controlled comparison, keep the snapshot and planner fixed and run once with `TL_FACTOR_PAGE` unset. Compare projected rows including duplicates. Inspect the trace for `factor-page`, `page_mode`, `page_skipped` and `page_weighted` when applicable. A page count describes only the slice.
+
+## Deployment limits
+
+* The engine accepts a regular `graph.seg` up to 10,000,000,000 bytes, 1,300,000,000 triples and 100,000 predicates. Each frame is capped at 300,000,000 rows and 3 GiB. The standalone writer permits larger overall files.
+* Open checks the directory. First access validates a whole packed predicate and caches it or its error for the snapshot lifetime. The 64 KiB buffer limits prefetch. `--cache-mb` affects dictionary caching but cannot evict frames. Broad scans or background statistics can retain every frame.
+* The page cap covers 8 MiB of projected IDs. Allow separately for frames, dictionary, scratch, concurrent queries and serialization. Per-query budgets do not cap process RSS. Deadlines are cooperative and can overrun during I/O. Keep a process limit and retain V5 for rollback.
+* A page operator checks for cancellation while waiting for its first predicate reads, while validating each new frame and during long traversals. The ordinary scan and count APIs can still block on a cold frame. A cancellation callback must not wait on storage operations. On the initializing thread a recursive cold read returns `WouldBlock`. Cancelling the loader leaves the frame available for a retry.
+
+## Check your build
+
+Run `cargo test --locked --workspace --features incidence,server` to exercise the reader, storage admission checks and the operator switch matrix. The [semantic replay](../bench/results/incidence-semantics-01/README.md) includes small graph fixtures, an independent numeric oracle, instructions for rerunning the pinned engine and negative tests for invalid receipts.

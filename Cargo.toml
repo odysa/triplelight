@@ -73,6 +73,8 @@ path = "src/bin/triplelight.rs"
 workspace = true
 
 [features]
+# Read-only compressed incidences for authenticated research snapshots.
+incidence = ["triplelight-storage/incidence"]
 default = ["rdfs", "shacl", "shell-editing"]
 crj-expanded-trace = ["triplelight-exec/crj-expanded-trace"]
 shell-editing = ["dep:rustyline"]

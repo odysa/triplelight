@@ -1,0 +1,28 @@
+{
+  "cargo_rc": 0,
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--offline",
+    "--jobs",
+    "1",
+    "-p",
+    "triplelight-storage",
+    "--features",
+    "incidence",
+    "--test",
+    "semantics698",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "inputs": {
+    "bytes_sha256": "ed2b31db3b245287dadd33d00e9b60163eb5b63899f8bf3a7343594d6acbe9ec",
+    "files": 584,
+    "tree_label": "7366db823153fcab807f929a80ebc16cb3b814d3"
+  },
+  "kit": "697b8aecbc2d84e1d25fecf6eda86896d6464b2c5bc3713e85075401db71255a",
+  "writer_sha256": "951eb8c18991ff8f57858e2901dccdacc2b188ef7bc262bb116a12df3cb2692d",
+  "writer_source": "38fadfab01cf7405e72768967a531f77b7f9d034d9c805d250ade199fd8feccc"
+}

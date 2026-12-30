@@ -9,6 +9,8 @@ default-run = "wdbench-ids"
 [workspace]
 
 [features]
+# Read-only compressed incidences for authenticated research snapshots.
+incidence = ["triplelight/incidence"]
 owned = []
 burst = []
 runtime-probe = []

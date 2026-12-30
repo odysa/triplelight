@@ -22,6 +22,25 @@ macro_rules! with_snapshot {
 
 #[cfg(feature = "server")]
 mod server;
+
+/// `triplelight serve <data> [port]` serves a file or disk snapshot without updates.
+#[cfg(feature = "server")]
+fn serve_read_only(args: &[String]) {
+    if std::env::var_os("TL_SEGMENT_STORE").is_some()
+        && (!cfg!(all(unix, feature = "incidence")) || !args.iter().any(|arg| arg == "--disk"))
+    {
+        eprintln!("TL_SEGMENT_STORE needs a Unix incidence build and --disk");
+        std::process::exit(2);
+    }
+    #[cfg(all(unix, feature = "incidence"))]
+    if args.iter().any(|arg| arg == "--disk")
+        && let Some(snap) = triplelight::storage::IncidenceSnapshot::open_if_requested(&args[2])
+            .expect("open the requested incidence image")
+    {
+        return server::serve_snapshot(&snap, args);
+    }
+    with_snapshot!(load(&args[2], args), snap => server::serve_snapshot(snap, args));
+}
 #[cfg(unix)]
 #[path = "shell/mod.rs"]
 mod shell;

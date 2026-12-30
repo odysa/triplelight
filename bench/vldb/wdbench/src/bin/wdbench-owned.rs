@@ -110,7 +110,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         max_bytes: max_bytes.parse()?,
     };
     disk_index::set_cache_budget_mb(cache.parse()?)?;
-    let snapshot = DiskSnapshot::open(base)?;
+    #[cfg(not(all(unix, feature = "incidence")))]
+    if std::env::var_os("TL_SEGMENT_STORE").is_some() {
+        return Err("TL_SEGMENT_STORE needs a Unix incidence build".into());
+    }
+    #[cfg(all(unix, feature = "incidence"))]
+    if let Some(snapshot) = triplelight::storage::IncidenceSnapshot::open_if_requested(base)? {
+        return serve(snapshot, limits);
+    }
+    serve(DiskSnapshot::open(base)?, limits)
+}
+
+fn serve(snapshot: impl Snapshot, limits: Limits) -> Result<(), Box<dyn Error>> {
     let mut output = io::stdout().lock();
     writeln!(output, "ready {}", snapshot.count(Perm::Spo, &[])?)?;
     output.flush()?;

@@ -57,7 +57,7 @@ fn classify(kind: QueryErrorKind) -> &'static str {
 }
 
 fn execute(
-    snapshot: &DiskSnapshot,
+    snapshot: &impl Snapshot,
     text: &str,
     limits: &Limits,
     budget: &MemoryBudget,
@@ -134,9 +134,20 @@ fn main() -> Result<(), Box<dyn Error>> {
         max_rows: max_rows.parse()?,
         max_bytes: max_bytes.parse()?,
     };
-    let make_budget = MemoryBudget::worker_chain_budget()?.unwrap_or(MemoryBudget::spilling);
     disk_index::set_cache_budget_mb(cache.parse()?)?;
-    let snapshot = DiskSnapshot::open(base)?;
+    #[cfg(not(all(unix, feature = "incidence")))]
+    if std::env::var_os("TL_SEGMENT_STORE").is_some() {
+        return Err("TL_SEGMENT_STORE needs a Unix incidence build".into());
+    }
+    #[cfg(all(unix, feature = "incidence"))]
+    if let Some(snapshot) = triplelight::storage::IncidenceSnapshot::open_if_requested(base)? {
+        return serve(snapshot, limits);
+    }
+    serve(DiskSnapshot::open(base)?, limits)
+}
+
+fn serve(snapshot: impl Snapshot, limits: Limits) -> Result<(), Box<dyn Error>> {
+    let make_budget = MemoryBudget::worker_chain_budget()?.unwrap_or(MemoryBudget::spilling);
     #[cfg(feature = "runtime-probe")]
     let mut probe = memory::Probe::open()?;
     let mut output = io::stdout().lock();

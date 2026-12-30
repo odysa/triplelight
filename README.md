@@ -295,6 +295,9 @@ latencies for that workload.
   store all six. Turtle disk builds always store six.
   [Alternative encodings and shared index blocks](docs/persistence.md#experimental-index-builds)
   are opt-in.
+  The experimental [read-only incidence graph](docs/incidence.md) shares
+  positions between forward and reverse lookups. For eligible two-edge joins,
+  the page operator can skip whole groups of matches before returning a slice.
 - **Query execution** uses index counts, [statistics](docs/optimizer.md), bind and leapfrog joins,
   filter pushdown, hash aggregation and top-k selection. The experimental paths for
   [grouped counts over ordered strings](docs/optimizer.md#grouped-counts-over-ordered-strings) and

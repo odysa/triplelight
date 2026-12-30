@@ -7,6 +7,7 @@ mod donor;
 #[cfg(test)]
 mod edges;
 mod fetch;
+mod ranks;
 mod subjects;
 
 // The packed pool owns the allocation and its lifetime. Only this
