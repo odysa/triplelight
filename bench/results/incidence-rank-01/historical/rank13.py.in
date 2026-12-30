@@ -1,0 +1,44 @@
+"""Block the adaptive object-star build against its earlier implementation."""
+import os, sys, resource
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import steps as protocol
+from steps import base, meter, admission, need, store, health
+import filecmp
+
+def main():
+    src=Path(os.environ["I"])
+    cap=13<<30
+    resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
+    arms=["dual-stars","dual-rank8","dual-intern","source","dual-ranked","dual-rank11","dual-split"]
+    jobs=[(cache,arm) for cache,order in (("cold",arms),("warm",arms[::-1])) for arm in order]
+    out=base/"rank13"
+    out.mkdir()
+    bins={arm:base/("rbuild01/rect" if arm=="source" else "tools13/release/rect") for arm in arms}
+    ref=base/"layout01"/"1-2"/"index.bin"
+    files=[Path(__file__),Path(protocol.__file__),Path(meter.__file__),src,ref,*bins.values()]
+    pins={str(p):meter.identity(p) for p in files}
+    need(pins[str(src)]["sha256"]==os.environ["SOURCE_HASH"] and
+         pins[str(ref)]["sha256"]==os.environ["TARGET_HASH"],"unexpected reference data")
+    plan=dict(jobs=jobs,host=admission(),limit=cap,threads=1,timeout=900,inputs=pins)
+    print("plan_sha="+store(out/"plan.json",plan),flush=True)
+    records=[]
+    for j,(cache,mode) in enumerate(jobs):
+        policy="dual-stars" if mode=="source" else mode
+        cmd=[str(bins[mode]),"build",policy,"auto"]
+        rec=protocol.step(out,str(j),policy+":auto",cache,src,program=cmd)
+        img=out/str(j)/"index.bin"
+        rec.update(mode=mode,same=rec["status"]=="ok" and rec.get("image")==pins[str(ref)]
+                   and filecmp.cmp(ref,img,shallow=False))
+        # This later experiment does not retain fresh duplicates after an
+        # exact comparison. Never delete the original or unmatched outputs.
+        if rec["same"]:
+            img.unlink()
+        store(out/str(j)/"comparison.json",rec)
+        records.append(rec)
+    need({str(p):meter.identity(p) for p in files}==pins,"changed inputs")
+    print("report_sha="+store(out/"report.json",dict(rows=records,after=health())),flush=True)
+    return int(not all(r["same"] for r in records))
+
+if __name__=="__main__":
+    raise SystemExit(main())

@@ -1,0 +1,136 @@
+"""Two opposite build orders, with authenticated file-cache starts and raw receipts."""
+from pathlib import Path
+import json, os, resource, sys, time, shutil, platform, traceback
+from hashlib import sha256
+
+base = Path(os.environ["Z"])
+trial = Path(os.environ["S"])/"bench/vldb/unified/trial"
+sys.path[:0] = [str(trial), str(base/"packet")]
+import resources as meter
+
+def need(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+def store(path, obj):
+    with path.open("x", encoding="utf-8") as f:
+        f.write(json.dumps(obj, sort_keys=True, separators=(",",":"), allow_nan=False)+"\n")
+    return meter.identity(path)["sha256"]
+
+def health():
+    return {"now_ns":time.time_ns(),"boot":sha256(Path("/proc/sys/kernel/random/boot_id").read_bytes()).hexdigest(),
+            "available":int(next(line for line in Path("/proc/meminfo").read_text().splitlines()
+                         if line.startswith("MemAvailable:")).split()[1])<<10,
+            "free":shutil.disk_usage(".").free,"load":list(os.getloadavg())}
+
+def start(files, state):
+    samples=[]
+    for _ in range(4):
+        check=meter.cache(files,state)
+        samples.append(check)
+        if check["verified"]:
+            return samples
+        time.sleep(.25)
+    raise ValueError(f"unverified file start {samples}")
+
+def admission():
+    result=health()
+    need(result["boot"]==os.environ["boot"],"boot changed")
+    need(result["available"]>11<<30,"insufficient free memory")
+    need(result["free"]>12<<30,"insufficient disk")
+    return result
+
+def run(folder,cmd,files,state,seconds):
+    folder.mkdir()
+    record={"argv":[str(x) for x in cmd],"before":health(),"state":state,"seconds":seconds}
+    try:
+        record["admitted"]=admission()
+        record["cache"]=start(files,state)
+        record.update(meter.run(folder,record["argv"],{"TRIPLELIGHT_SCRATCH_DIR":str((folder/"scratch").resolve())},
+                                seconds,sample=True))
+    except Exception:
+        record.update(status="invalid",trace=traceback.format_exc())
+    record["after"]=health()
+    for x in ("stdout","stderr"):
+        if (folder/x).is_file():
+            record[x]=meter.identity(folder/x)
+    record["receipt"]=store(folder/"run.json",record)
+    return record
+
+def rows(lines,rect):
+    if not rect:
+        return [json.loads(s) for s in lines]
+    values=[]
+    for line in lines:
+        tag,*kv=line.split("\t")
+        out=dict(x.split("=",1) for x in kv)
+        need(len(kv)==len(out),"duplicate field")
+        values.append(dict(stage=tag,**{k:int(v) if v.isdecimal() else v for k,v in out.items()}))
+    return values
+
+def commands(arm):
+    if arm in ("A","B"):
+        return [str(base/"nbuild01/cycle"),arm,"build"]
+    mode,codec=arm.split(":")
+    return [str(base/"rbuild01/rect"),"build",mode,codec]
+
+def step(folder,k,arm,state,src):
+    rect=arm not in ("A","B")
+    path=folder/k
+    img=path/"index.bin"
+    prefix=commands(arm)
+    cmd=prefix[:3]+[src,img]+prefix[3:]
+    record={"id":k,"arm":arm,"state":state}
+    raw=run(path,cmd,[src],state,900)
+    record.update(receipt=raw["receipt"],status=raw["status"])
+    try:
+        if img.is_file():
+            record["image"]=meter.identity(img)
+        if raw["status"]=="ok":
+            need(raw["stderr"]["bytes"]==0,"unexpected message")
+            data=rows((path/"stdout").read_text().splitlines(),rect)
+            record["data"]=data
+            need(data[0]["stage"]=="build","invalid record")
+            if rect:
+                need(len(data)==2 and data[1]["stage"]=="image","missing image")
+                need(data[0]["layout"]+":"+data[0]["codec"]==arm,"method mismatch")
+                need(data[1]["rows"]==100_000_000,"row count")
+            else:
+                need(len(data)==1 and data[0]["input_rows"]==100_000_000,"row count")
+                need(data[0]["engine"]=={"A":"A-production","B":"B-independent"}[arm],"method mismatch")
+            need(data[-1]["bytes"]==record["image"]["bytes"],"image length")
+    except Exception:
+        record.update(status="invalid",trace=traceback.format_exc())
+    store(path/"verdict.json",record)
+    print(k,arm,state,raw["status"],record["status"],record.get("image",{}).get("bytes"),
+          raw.get("wall_ns"),raw.get("max_rss_bytes"),flush=True)
+    return record
+
+def execute():
+    src=Path(os.environ["I"])
+    work=base/"layout01"
+    cap=13<<30
+    resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
+    work.mkdir()
+    order=["A","dual-stars:auto","forward:auto","smallest:auto","B","dual-stars:plain"]
+    sequence=[(f"{j+1}-{i+1}",name,state) for j,state in enumerate(["cold","warm"])
+              for i,name in enumerate(order if not j else order[::-1])]
+    inputs=[src,base/"nbuild01/cycle",base/"rbuild01/rect",Path(__file__),trial/"resources.py",base/"packet/layout_trials.py"]
+    files={str(x):meter.identity(x) for x in inputs}
+    need(files[str(src)]=={"bytes":2400000000,"sha256":os.environ["SOURCE_HASH"]},"wrong source")
+    plan=dict(host=health(),kernel=platform.release(),cpu=sorted(os.sched_getaffinity(0)),python=sys.version,
+              files=files,jobs=sequence,address_limit=cap,deadline=900,threads=1)
+    print("plan_sha="+store(work/"plan.json",plan),flush=True)
+    report=[step(work,k,arm,state,src) for k,arm,state in sequence]
+    need({str(x):meter.identity(x) for x in inputs}==files,"input changed")
+    equal=[]
+    for i,arm in enumerate(order):
+        a,b=report[i],report[-i-1]
+        ok=a["status"]==b["status"]=="ok" and a["image"]==b["image"] and a["arm"]==b["arm"]==arm
+        equal.append(ok)
+    print("report_sha="+store(work/"report.json",dict(rows=report,equal=equal,after=health())),flush=True)
+    print("paired",equal)
+    return 0 if all(equal) else 1
+
+if __name__=="__main__":
+    raise SystemExit(execute())

@@ -1,0 +1,1117 @@
+--- a/checks.rs
++++ b/checks.rs
+@@ -21 +20,0 @@
+-    img.check_grouping().unwrap();
+@@ -303 +302 @@
+-    let view = query.view().unwrap();
++    let view = query.view();
+@@ -406,3 +405 @@
+-        let view = pair::Question::new(&img, pair::Shape::Reverse, [0, 0])
+-            .view()
+-            .unwrap();
++        let view = pair::Question::new(&img, pair::Shape::Reverse, [0, 0]).view();
+@@ -504,99 +500,0 @@
+-
+-#[test]
+-fn budget_rejects_logical_excess_before_large_allocations() {
+-    let db = Facts::from([(1, (0..4096).map(|x| (x, x)).collect())]);
+-    let data = Image::build(&db, "stars").unwrap().pack();
+-    assert_eq!(data.len(), 248);
+-    let mut lim = Limits {
+-        rows: 4095,
+-        bytes: data.len(),
+-        cells: 4095,
+-    };
+-    assert!(Image::admit(&data, lim).is_err());
+-    lim.rows += 1;
+-    lim.bytes -= 1;
+-    assert!(Image::admit(&data, lim).is_err());
+-    lim.bytes += 1;
+-    let img = Image::admit(&data, lim).unwrap();
+-    assert!(reduce::Cycle::prepare(&img, [1; 3], None, false).is_err());
+-    assert!(overlap::factors(&img, [1; 3]).is_err());
+-    let q = pair::Question::new(&img, pair::Shape::Star, [1, 1]);
+-    assert!(q.view().is_err());
+-    assert_eq!(q.count(true).answer, 4096);
+-    let empty = Image::admit(&data, Limits { cells: 0, ..lim }).unwrap();
+-    assert!(scan::walk(&empty, "SPO", &[], |_| panic!("unexpected row")).is_err());
+-    assert!(Limits::parse(&["--limits", "1", "10", "-2"].map(String::from)).is_err());
+-    assert!(Limits::parse(&["--limits", "4294967296", "10", "10"].map(String::from)).is_err());
+-}
+-
+-#[test]
+-fn preflight_and_grouping_in_both_directions() {
+-    for (mode, policy, pairs) in [
+-        (
+-            1u64,
+-            "stars",
+-            vec![(0, 7), (0, 8), (1, 7), (1, 8), (2, 7), (2, 9)],
+-        ),
+-        (
+-            2,
+-            "dual-stars",
+-            vec![(7, 0), (7, 1), (7, 2), (8, 0), (8, 1), (9, 2)],
+-        ),
+-    ] {
+-        let f = Facts::from([(1, pairs)]);
+-        let original = Image::build(&f, policy).unwrap();
+-        let mut data = original.pack();
+-        assert!(original.encode(data.len() - 1).is_err());
+-        assert_eq!(original.encode(data.len()).unwrap(), data);
+-        // Relabeling the mode preserves a correct partition, but is
+-        // not a valid coalescing of equal lists in the claimed mode.
+-        data[48..56].copy_from_slice(&mode.to_le_bytes());
+-        let v = Image::read(&data).unwrap();
+-        assert_eq!(
+-            v.check_grouping().unwrap_err().to_string(),
+-            "equal neighborhoods not grouped"
+-        );
+-        let v = Image::admit(
+-            &data,
+-            Limits {
+-                cells: 1,
+-                ..Limits::default()
+-            },
+-        )
+-        .unwrap();
+-        assert_eq!(
+-            v.check_grouping().unwrap_err().to_string(),
+-            "check grouping cell limit"
+-        );
+-    }
+-}
+-
+-#[test]
+-fn inverse_damage_rejected_under_all_scratch_policies() {
+-    let db = Facts::from([(
+-        7,
+-        (0..2).flat_map(|i| (0..32).map(move |j| (i, j))).collect(),
+-    )]);
+-    let data = Image::write(&db, "stars", packed::Codec::Plain)
+-        .unwrap()
+-        .pack();
+-    // The final plain column is [0,2,..,62,1,3,..,63], packed
+-    // at six bits. Changing slot one from two to three leaves
+-    // both extrema, bit width, base and byte length unchanged.
+-    let begin = data.len() - 48;
+-    assert_eq!(&data[begin - 8..begin], &6u64.to_le_bytes());
+-    let mut bad = data.clone();
+-    bad[begin] ^= 1 << 6;
+-    for (cells, reason) in [
+-        (0, "bad membership address"),
+-        (2, "wrong group permutation"),
+-        (66, "wrong group permutation"),
+-    ] {
+-        let lim = Limits {
+-            cells,
+-            ..Limits::default()
+-        };
+-        Image::admit(&data, lim).unwrap();
+-        assert_eq!(Image::admit(&bad, lim).err().unwrap().to_string(), reason);
+-    }
+-}
+--- a/incidence.rs
++++ b/incidence.rs
+@@ -16,40 +15,0 @@
+-    pub fn anchors(values: impl Iterator<Item = u64> + Clone, codec: Codec) -> Self {
+-        let keys = Column::encode(values, codec);
+-        let n = keys.len() as u64;
+-        Self {
+-            keys,
+-            labels: Column::encode(0..n, codec),
+-            ends: Column::encode(1..1 + n, codec),
+-            order: Column::encode(std::iter::empty(), codec),
+-        }
+-    }
+-    pub fn memberships(keys: Column, ids: &[u32], groups: usize, codec: Codec) -> Self {
+-        let mut ends = vec![0u32; groups];
+-        for &g in ids {
+-            ends[g as usize] += 1
+-        }
+-        let mut total = 0;
+-        for end in &mut ends {
+-            total += *end;
+-            *end = total
+-        }
+-        let labels = Column::encode(ids.iter().map(|&i| i as u64), codec);
+-        let directory = Column::encode(ends.iter().map(|&i| i as u64), codec);
+-        let mut rank = Vec::new();
+-        if !ids.is_sorted() {
+-            rank.resize(ids.len(), 0u32);
+-            for (i, &g) in ids.iter().enumerate().rev() {
+-                let at = &mut ends[g as usize];
+-                *at -= 1;
+-                rank[*at as usize] = i as u32;
+-            }
+-        }
+-        drop(ends);
+-        let order = Column::encode(rank.iter().map(|&x| x as u64), codec);
+-        Self {
+-            keys,
+-            labels,
+-            ends: directory,
+-            order,
+-        }
+-    }
+@@ -122,35 +81,0 @@
+-    /// A grouped layout must coalesce equal neighborhoods. The reader
+-    /// already checked the stable inverse, so an exact match can occur
+-    /// only among groups whose *first* term is this key. Never build
+-    /// the expanded relation, even for these deep checks.
+-    pub fn check_distinct(&self, limit: usize) -> Result<()> {
+-        let mut starts = Vec::new();
+-        let mut first = 0;
+-        while first < self.len() {
+-            let end = self.next_key(first);
+-            if end > first + 1 {
+-                starts.clear();
+-                for i in first..end {
+-                    let r = self.group(self.label(i) as usize);
+-                    if self.slot(r.start) == i {
+-                        ensure(starts.len() < limit, "check grouping cell limit")?;
+-                        starts.push(r);
+-                    }
+-                }
+-                let cmp = |a: &Range<usize>, b: &Range<usize>| {
+-                    a.len().cmp(&b.len()).then_with(|| {
+-                        a.clone()
+-                            .map(|i| self.member(i))
+-                            .cmp(b.clone().map(|i| self.member(i)))
+-                    })
+-                };
+-                starts.sort_unstable_by(cmp);
+-                ensure(
+-                    starts.windows(2).all(|v| cmp(&v[0], &v[1]).is_ne()),
+-                    "equal neighborhoods not grouped",
+-                )?;
+-            }
+-            first = end;
+-        }
+-        Ok(())
+-    }
+@@ -202,8 +127 @@
+-    pub fn read(
+-        src: &mut &[u8],
+-        n: usize,
+-        c: usize,
+-        partition: bool,
+-        stars: bool,
+-        scratch: usize,
+-    ) -> Result<Self> {
++    pub fn read(src: &mut &[u8], n: usize, c: usize, partition: bool, stars: bool) -> Result<Self> {
+@@ -228,11 +146,16 @@
+-        let mapped = s.order.len() != 0;
+-        // A small group directory fits better than a random probe into the
+-        // endpoint table. Advance the next expected rank per group in
+-        // (key,label) order. The final end check certifies every slot.
+-        let direct = mapped && c <= n / 16 && c <= 1 << 20 && c <= scratch;
+-        let mut next = if direct {
+-            Vec::with_capacity(c)
+-        } else {
+-            Vec::new()
+-        };
+-        let mut cursor = 0usize;
++        let mut monotone = true;
++        for i in 0..n {
++            ensure((s.label(i) as usize) < c, "unknown rectangle")?;
++            if i > 0 {
++                ensure(
++                    s.key(i - 1) < s.key(i)
++                        || (!partition && s.key(i - 1) == s.key(i) && s.label(i - 1) < s.label(i)),
++                    "bad incidence order or overlapping anchors",
++                )?;
++                monotone &= s.label(i - 1) <= s.label(i);
++            }
++        }
++        ensure(
++            monotone == (s.order.len() == 0),
++            "redundant or missing navigation",
++        )?;
+@@ -240 +163 @@
+-            let high = s.ends.at(g) as usize;
++            let run = s.group(g);
+@@ -242 +165 @@
+-                cursor < high && high <= n && (!stars || high == cursor + 1),
++                !run.is_empty() && run.end <= n && (!stars || run.len() == 1),
+@@ -245,42 +168,7 @@
+-            if direct {
+-                next.push(cursor as u32)
+-            }
+-            cursor = high;
+-        }
+-        ensure(cursor == n, "incomplete group directory")?;
+-        // Stage the expected stable inverse only when it fits a bounded
+-        // scratch allocation. Compare every encoded slot in a sequential
+-        // pass rather than decoding unpredictable pages in the inner loop.
+-        let stage = direct && n <= 16_777_216 && n <= scratch;
+-        let mut order = if stage { vec![0u32; n] } else { Vec::new() };
+-        let mut monotone = true;
+-        let (mut last_key, mut last_label) = (0, 0);
+-        let mut keys = [0u64; 64];
+-        let mut ids = [0u64; 64];
+-        for first in (0..n).step_by(64) {
+-            let count = (n - first).min(64);
+-            s.keys.block(first, &mut keys[..count]);
+-            s.labels.block(first, &mut ids[..count]);
+-            for k in 0..count {
+-                let i = first + k;
+-                let key = keys[k];
+-                let g = ids[k] as usize;
+-                ensure(g < c, "unknown rectangle")?;
+-                if i > 0 {
+-                    ensure(
+-                        last_key < key || (!partition && last_key == key && last_label < g),
+-                        "bad incidence order or overlapping anchors",
+-                    )?;
+-                    monotone &= last_label <= g;
+-                }
+-                (last_key, last_label) = (key, g);
+-                if direct {
+-                    let rank = next[g] as usize;
+-                    ensure(rank < n, "unmapped rank")?;
+-                    if stage {
+-                        order[rank] = i as u32
+-                    } else {
+-                        ensure(s.slot(rank) == i, "wrong group permutation")?
+-                    }
+-                    next[g] += 1;
+-                }
++            let mut last = None;
++            for rank in run {
++                let i = s.slot(rank);
++                ensure(i < n && s.label(i) == g as u64, "bad membership address")?;
++                let term = s.key(i);
++                ensure(last.is_none_or(|x| x < term), "invalid inverse order")?;
++                last = Some(term);
+@@ -289,33 +177,3 @@
+-        if stage {
+-            ensure(s.order.matches(&order), "wrong group permutation")?
+-        }
+-        ensure(monotone != mapped, "redundant or missing navigation")?;
+-        if direct {
+-            for (g, count) in next.into_iter().enumerate() {
+-                ensure(count as u64 == s.ends.at(g), "group extent mismatch")?;
+-            }
+-        } else if !mapped {
+-            // Sorted labels, nonempty runs, and the last label of each run
+-            // alone do not rule out an early transition. Check both ends.
+-            for g in 0..c {
+-                let run = s.group(g);
+-                ensure(
+-                    s.label(run.start) == g as u64 && s.label(run.end - 1) == g as u64,
+-                    "bad sorted extent",
+-                )?;
+-            }
+-        } else {
+-            // Key order is strict within one label. Testing monotone
+-            // positions certifies sorted group members without re-reading keys.
+-            for g in 0..c {
+-                let mut lo = 0;
+-                for rank in s.group(g) {
+-                    let i = s.slot(rank);
+-                    ensure(
+-                        i >= lo && i < n && s.label(i) == g as u64,
+-                        "bad membership address",
+-                    )?;
+-                    lo = i + 1;
+-                }
+-            }
+-        }
++        // Strict order inside each disjoint label range rules out any
++        // duplicate address. Covering n positions proves bijectivity.
++        ensure(s.ends.at(c - 1) == n as u64, "incomplete group directory")?;
+--- a/index.rs
++++ b/index.rs
+@@ -6 +5,0 @@
+-    limits::Limits,
+@@ -17,14 +16 @@
+-pub fn input(path: &Path, limits: Limits) -> Result<Facts> {
+-    let mut db = Facts::new();
+-    stream(path, limits, |s, p, o| {
+-        db.entry(p).or_default().push((s, o));
+-        db.len()
+-    })?;
+-    Ok(db)
+-}
+-
+-pub fn stream(
+-    path: &Path,
+-    limits: Limits,
+-    mut add: impl FnMut(u64, u64, u64) -> usize,
+-) -> Result<()> {
++pub fn input(path: &Path) -> Result<Facts> {
+@@ -34 +20 @@
+-        size.is_multiple_of(24) && size / 24 <= limits.rows as u64,
++        size.is_multiple_of(24) && size / 24 <= u32::MAX as u64,
+@@ -37,0 +24 @@
++    let mut db = Facts::new();
+@@ -48 +35 @@
+-        ensure(add(t.0, t.1, t.2) <= 1_000_000, "predicate limit")?;
++        db.entry(t.1).or_default().push((t.0, t.2));
+@@ -52 +39 @@
+-    Ok(())
++    Ok(db)
+@@ -64,9 +50,0 @@
+-    pub fn object_stars(id: u64, rows: usize, endpoints: [Side; 2]) -> Self {
+-        Self {
+-            id,
+-            rows,
+-            mode: 3,
+-            groups: endpoints[1].len(),
+-            endpoints,
+-        }
+-    }
+@@ -139 +117 @@
+-    fn read(src: &mut &[u8], remaining: usize, scratch: usize) -> Result<Self> {
++    fn read(src: &mut &[u8], remaining: usize) -> Result<Self> {
+@@ -148,2 +126,2 @@
+-        let left = Side::read(src, rows, groups, mode < 2, mode == 0, scratch)?;
+-        let right = Side::read(src, rows, groups, mode >= 2, mode == 3, scratch)?;
++        let left = Side::read(src, rows, groups, mode < 2, mode == 0)?;
++        let right = Side::read(src, rows, groups, mode >= 2, mode == 3)?;
+@@ -166 +143,0 @@
+-    pub limits: Limits,
+@@ -171,9 +147,0 @@
+-    pub fn from_sorted(parts: impl Iterator<Item = Relation>, limits: Limits) -> Self {
+-        let relations: Vec<_> = parts.collect();
+-        let rows = relations.iter().map(|r| r.rows).sum();
+-        Self {
+-            relations,
+-            rows,
+-            limits,
+-        }
+-    }
+@@ -226,5 +194 @@
+-        Ok(Self {
+-            relations,
+-            rows,
+-            limits: Limits::default(),
+-        })
++        Ok(Self { relations, rows })
+@@ -241,10 +204,0 @@
+-    pub fn check_grouping(&self) -> Result<()> {
+-        for rel in &self.relations {
+-            if matches!(rel.mode, 1 | 2) {
+-                rel.side(rel.mode == 1).check_distinct(self.limits.cells)?;
+-            }
+-        }
+-        Ok(())
+-    }
+-
+-    #[cfg(test)]
+@@ -252,7 +206,2 @@
+-        self.encode(self.limits.bytes).unwrap()
+-    }
+-
+-    pub fn encode(&self, limit: usize) -> Result<Vec<u8>> {
+-        let bytes = 24 + self.relations.iter().map(Relation::bytes).sum::<usize>();
+-        ensure(bytes <= limit, "image exceeds byte limit")?;
+-        let mut out = Vec::with_capacity(bytes);
++        let mut out =
++            Vec::with_capacity(24 + self.relations.iter().map(Relation::bytes).sum::<usize>());
+@@ -265,5 +214,3 @@
+-        debug_assert_eq!(out.len(), bytes);
+-        Ok(out)
+-    }
+-
+-    #[cfg(test)]
++        out
++    }
++
+@@ -271,4 +217,0 @@
+-        Self::admit(input, Limits::default())
+-    }
+-    pub fn admit(input: &[u8], limits: Limits) -> Result<Self> {
+-        ensure(input.len() <= limits.bytes, "image byte limit")?;
+@@ -281,4 +224,3 @@
+-            rows <= limits.rows && n <= 1_000_000,
+-            "row or predicate limit",
+-        )?;
+-        ensure(n <= rows && n <= src.len() / 224, "bad image dimensions")?;
++            n <= rows && rows <= u32::MAX as usize && n <= src.len() / 224,
++            "bad image dimensions",
++        )?;
+@@ -289 +231 @@
+-            let rel = Relation::read(&mut src, remaining, limits.cells)?;
++            let rel = Relation::read(&mut src, remaining)?;
+@@ -299,5 +241 @@
+-        Ok(Self {
+-            relations,
+-            rows,
+-            limits,
+-        })
++        Ok(Self { relations, rows })
+--- a/main.rs
++++ b/main.rs
+@@ -3 +3,2 @@
+-mod aligned;
++#[cfg(test)]
++mod checks;
+@@ -7,5 +7,0 @@
+-mod limits;
+-mod publish;
+-use limits::Limits;
+-#[cfg(test)]
+-mod checks;
+@@ -23 +19 @@
+-    env,
++    env, fs,
+@@ -39 +35 @@
+-fn build(limits: Limits, policy: &str, source: &str, target: &str, coder: &str) -> Result<()> {
++fn build(policy: &str, source: &str, target: &str, coder: &str) -> Result<()> {
+@@ -42,11 +38,5 @@
+-    let (read_ns, image) = if policy == "dual-stars" {
+-        let batch = aligned::Builder::ingest(Path::new(source), limits)?;
+-        (start.elapsed().as_nanos(), batch.finish(codec))
+-    } else {
+-        let facts = index::input(Path::new(source), limits)?;
+-        (
+-            start.elapsed().as_nanos(),
+-            Image::write(&facts, policy, codec)?,
+-        )
+-    };
+-    let data = image.encode(limits.bytes)?;
++    let facts = index::input(Path::new(source))?;
++    let read_ns = start.elapsed().as_nanos();
++    let image = Image::write(&facts, policy, codec)?;
++    drop(facts);
++    let data = image.pack();
+@@ -54 +44,3 @@
+-    publish::image(target, &data)?;
++    let mut output = fs::File::create_new(target)?;
++    output.write_all(&data)?;
++    output.sync_all()?;
+@@ -65 +57 @@
+-fn open(path: &str, limits: Limits) -> Result<Image> {
++fn open(path: &str) -> Result<Image> {
+@@ -67,2 +59,2 @@
+-    let data = limits.load(path)?;
+-    let image = Image::admit(&data, limits)?;
++    let data = fs::read(path)?;
++    let image = Image::read(&data)?;
+@@ -75,2 +67,2 @@
+-fn dump(limits: Limits, path: &str, order: &str, target: &str, prefix: &[String]) -> Result<()> {
+-    let image = open(path, limits)?;
++fn dump(path: &str, order: &str, target: &str, prefix: &[String]) -> Result<()> {
++    let image = open(path)?;
+@@ -81,2 +73,2 @@
+-    if target == "-" {
+-        stream(&image, order, &prefix, None)
++    let mut file = if target == "-" {
++        None
+@@ -84,9 +76,5 @@
+-        publish::commit(target, |out| stream(&image, order, &prefix, Some(out)))
+-    }
+-}
+-fn stream(
+-    image: &Image,
+-    order: &str,
+-    prefix: &[u64],
+-    mut file: Option<&mut io::BufWriter<std::fs::File>>,
+-) -> Result<()> {
++        Some(io::BufWriter::with_capacity(
++            1 << 20,
++            fs::File::create_new(target)?,
++        ))
++    };
+@@ -95 +83 @@
+-    let stats = scan::walk(image, order, prefix, |row| {
++    let stats = scan::walk(&image, order, &prefix, |row| {
+@@ -97 +85 @@
+-        ensure(row.starts_with(prefix), "wrong prefix")?;
++        ensure(row.starts_with(&prefix), "wrong prefix")?;
+@@ -130 +118 @@
+-fn measure(limits: Limits, strategy: &str, path: &str, q: [u64; 3], repeats: u64) -> Result<()> {
++fn measure(strategy: &str, path: &str, q: [u64; 3], repeats: u64) -> Result<()> {
+@@ -135,2 +123 @@
+-            let facts = index::input(Path::new(path), limits)?;
+-            limits.check(q.iter().filter_map(|p| facts.get(p)).map(Vec::len).sum())?;
++            let facts = index::input(Path::new(path))?;
+@@ -142 +129 @@
+-        "factor" | "split" | "either" => (Some(open(path, limits)?), Default::default()),
++        "factor" | "split" | "either" => (Some(open(path)?), Default::default()),
+@@ -191,11 +178,4 @@
+-    let (limits, args) = Limits::parse(&args)?;
+-    match args {
+-        [cmd, mode, source, target] if cmd == "build" => {
+-            build(limits, mode, source, target, "plain")
+-        }
+-        [cmd, mode, source, target, codec] if cmd == "build" => {
+-            build(limits, mode, source, target, codec)
+-        }
+-        [cmd, img, order, target, prefix @ ..] if cmd == "scan" => {
+-            dump(limits, img, order, target, prefix)
+-        }
++    match &args[..] {
++        [cmd, mode, source, target] if cmd == "build" => build(mode, source, target, "plain"),
++        [cmd, mode, source, target, codec] if cmd == "build" => build(mode, source, target, codec),
++        [cmd, img, order, target, prefix @ ..] if cmd == "scan" => dump(img, order, target, prefix),
+@@ -203 +182,0 @@
+-            limits,
+@@ -210 +189 @@
+-            let graph = open(img, limits)?;
++            let graph = open(img)?;
+@@ -212,0 +192 @@
++            let mut sink = io::BufWriter::with_capacity(1 << 20, fs::File::create_new(path)?);
+@@ -214,7 +194,5 @@
+-            let n = publish::commit(path, |sink| {
+-                overlap::emit(&graph, query, limit, |row| {
+-                    for v in row {
+-                        sink.write_all(&v.to_le_bytes())?
+-                    }
+-                    Ok(())
+-                })
++            let n = overlap::emit(&graph, query, limit, |row| {
++                for v in row {
++                    sink.write_all(&v.to_le_bytes())?
++                }
++                Ok(())
+@@ -221,0 +200 @@
++            sink.flush()?;
+@@ -226 +205 @@
+-            paircli::execute(limits, img, shape, [integer(p)?, integer(q)?], tail)
++            paircli::execute(img, shape, [integer(p)?, integer(q)?], tail)
+@@ -229,3 +208,3 @@
+-            ringcli::execute(limits, img, [integer(p)?, integer(q)?, integer(r)?], tail)
+-        }
+-        [cmd, path] if cmd == "check" => open(path, limits)?.check_grouping(),
++            ringcli::execute(img, [integer(p)?, integer(q)?, integer(r)?], tail)
++        }
++        [cmd, path] if cmd == "check" => open(path).map(|_| ()),
+--- a/overlap.rs
++++ b/overlap.rs
+@@ -15 +14,0 @@
+-    budget: super::Limits,
+@@ -39 +37,0 @@
+-                budget.check(stats.products + pairs)?;
+@@ -68,21 +66,9 @@
+-    let a = align(
+-        image.limits,
+-        r.side(true),
+-        p.side(false),
+-        &mut stats,
+-        |i, j, t| put(0, i, j, t),
+-    )?;
+-    let b = align(
+-        image.limits,
+-        p.side(true),
+-        q.side(false),
+-        &mut stats,
+-        |i, j, t| put(1, i, j, t),
+-    )?;
+-    let c = align(
+-        image.limits,
+-        q.side(true),
+-        r.side(false),
+-        &mut stats,
+-        |i, j, t| put(2, i, j, t),
+-    )?;
++    let a = align(r.side(true), p.side(false), &mut stats, |i, j, t| {
++        put(0, i, j, t)
++    })?;
++    let b = align(p.side(true), q.side(false), &mut stats, |i, j, t| {
++        put(1, i, j, t)
++    })?;
++    let c = align(q.side(true), r.side(false), &mut stats, |i, j, t| {
++        put(2, i, j, t)
++    })?;
+--- a/packed.rs
++++ b/packed.rs
+@@ -257,50 +256,0 @@
+-    }
+-    /// Unpack one aligned block across no page boundary. A page contains
+-    /// an integer multiple of 64 symbols and every such block starts at
+-    /// a word boundary, even when a field straddles two words.
+-    pub fn block(&self, at: usize, out: &mut [u64]) {
+-        debug_assert!(
+-            at.is_multiple_of(64) && !out.is_empty() && out.len() <= 64 && at + out.len() <= self.n
+-        );
+-        let (word, first, b, slope) = if self.bits <= 64 {
+-            ((at / 64) * self.bits, self.base, self.bits, 0)
+-        } else if self.bits == 65 {
+-            (0, self.base + at as u64, 0, 1)
+-        } else {
+-            let h = self.bits - 128;
+-            let [base, meta] = self.pages[at >> h];
+-            let m = meta as usize;
+-            let local = at & ((1 << h) - 1);
+-            let (b, s) = (m & 127, (m >> 7) & 1);
+-            ((m >> 8) + (local / 64) * b, base + (local * s) as u64, b, s)
+-        };
+-        let src = &self.words[word..];
+-        if b == 0 {
+-            for (j, target) in out.iter_mut().enumerate() {
+-                *target = first + (j * slope) as u64
+-            }
+-        } else {
+-            let mask = u64::MAX >> (64 - b);
+-            for (j, target) in out.iter_mut().enumerate() {
+-                let pos = j * b;
+-                let (w, k) = (pos >> 6, pos & 63);
+-                let mut value = src[w] >> k;
+-                if k + b > 64 {
+-                    value |= src[w + 1] << (64 - k)
+-                }
+-                *target = first + (slope * j) as u64 + (value & mask);
+-            }
+-        }
+-    }
+-    pub fn matches(&self, want: &[u32]) -> bool {
+-        if self.n != want.len() {
+-            return false;
+-        }
+-        let mut local = [0u64; 64];
+-        for (k, part) in want.chunks(64).enumerate() {
+-            self.block(64 * k, &mut local[..part.len()]);
+-            if part.iter().zip(&local).any(|(&a, &b)| a as u64 != b) {
+-                return false;
+-            }
+-        }
+-        true
+@@ -355,6 +305 @@
+-        let (payload, rest) = src.split_at(8 * count);
+-        c.words = payload
+-            .chunks_exact(8)
+-            .map(|w| u64::from_le_bytes(w.try_into().unwrap()))
+-            .collect();
+-        *src = rest;
++        c.words = (0..count).map(|_| take(src)).collect::<Result<Vec<_>>>()?;
+@@ -393,23 +338,10 @@
+-    let range = (u64::MAX - base).saturating_sub((n.saturating_sub(1) * slope) as u64);
+-    let safe = range >= (u64::MAX >> (64 - bits));
+-    if safe {
+-        for i in 0..n {
+-            let d = unpack(words, i, bits);
+-            low = low.min(d);
+-            high = high.max(d);
+-            if low == 0 && high >> (bits - 1) != 0 {
+-                return Ok(());
+-            }
+-        }
+-    } else {
+-        for i in 0..n {
+-            let d = unpack(words, i, bits);
+-            low = low.min(d);
+-            high = high.max(d);
+-            ensure(
+-                base.checked_add((i * slope) as u64)
+-                    .and_then(|v| v.checked_add(d))
+-                    .is_some(),
+-                "field range overflow",
+-            )?;
+-        }
++    for i in 0..n {
++        let d = unpack(words, i, bits);
++        low = low.min(d);
++        high = high.max(d);
++        ensure(
++            base.checked_add((i * slope) as u64)
++                .and_then(|v| v.checked_add(d))
++                .is_some(),
++            "field range overflow",
++        )?;
+@@ -495,5 +426,0 @@
+-                for (i, part) in v.chunks(64).enumerate() {
+-                    let mut buf = [0; 64];
+-                    read.block(i * 64, &mut buf[..part.len()]);
+-                    assert_eq!(part, &buf[..part.len()]);
+-                }
+--- a/pair.rs
++++ b/pair.rs
+@@ -83,7 +82,0 @@
+-    fn temporary(self, r: Run) -> usize {
+-        if r.b - r.a == 1 || self.values.singleton_order() {
+-            0
+-        } else {
+-            r.n as usize
+-        }
+-    }
+@@ -147 +139,0 @@
+-    limits: super::Limits,
+@@ -161 +152,0 @@
+-            limits: img.limits,
+@@ -218 +209 @@
+-    pub fn view(&self) -> Result<View<'a>> {
++    pub fn view(&self) -> View<'a> {
+@@ -220,7 +211,2 @@
+-        let stats = self.walk(true, |b| {
+-            if blocks.len() < self.limits.cells {
+-                blocks.push(b)
+-            }
+-        });
+-        self.limits.check(stats.centers)?;
+-        Ok(View {
++        let stats = self.walk(true, |b| blocks.push(b));
++        View {
+@@ -231,2 +217 @@
+-            limits: self.limits,
+-        })
++        }
+@@ -236 +220,0 @@
+-    limits: super::Limits,
+@@ -261,2 +244,0 @@
+-        self.limits
+-            .check(l.temporary(b.runs[0]) + if self.same { 0 } else { r.temporary(b.runs[1]) })?;
+--- a/paircli.rs
++++ b/paircli.rs
+@@ -6 +6,5 @@
+-use std::{io::Write, time::Instant};
++use std::{
++    fs::File,
++    io::{BufWriter, Write},
++    time::Instant,
++};
+@@ -29 +33 @@
+-                let view = q.view()?;
++                let view = q.view();
+@@ -45,7 +49 @@
+-pub fn execute(
+-    limits: crate::Limits,
+-    path: &str,
+-    shape: &str,
+-    p: [u64; 2],
+-    args: &[String],
+-) -> Result<()> {
++pub fn execute(path: &str, shape: &str, p: [u64; 2], args: &[String]) -> Result<()> {
+@@ -53 +51 @@
+-    let img = open(path, limits)?;
++    let img = open(path)?;
+@@ -60 +58 @@
+-    let view = Question::new(&img, role, p).view()?;
++    let view = Question::new(&img, role, p).view();
+@@ -70,0 +69 @@
++            let mut out = BufWriter::with_capacity(1 << 20, File::create_new(file)?);
+@@ -72,3 +71,2 @@
+-            let peak = crate::publish::commit(file, |out| {
+-                view.certificate(|n| out.write_all(&n.to_le_bytes()))
+-            })?;
++            let peak = view.certificate(|n| out.write_all(&n.to_le_bytes()))?;
++            out.flush()?;
+@@ -91 +89,3 @@
+-                crate::publish::commit(&format!("{target}/{i}.le"), |file| file.write_all(&buf))?;
++                let mut file = File::create_new(format!("{target}/{i}.le"))?;
++                file.write_all(&buf)?;
++                file.flush()?;
+--- a/reduce.rs
++++ b/reduce.rs
+@@ -52 +51,0 @@
+-        ensure(pivot.is_none_or(|i| i < 3), "unknown pivot")?;
+@@ -55 +53,0 @@
+-            result.stats.kept = pivot.unwrap_or_default();
+@@ -70,0 +69,4 @@
++        ensure(
++            at < 3 && score(at) <= stats.incidences as u128,
++            "pivot exceeds incidence budget",
++        )?;
+@@ -72,2 +74 @@
+-        // An empty shared domain proves zero. No products will be formed,
+-        // even when the requested pivot would otherwise exceed the budget.
++        stats.volume = score(at) as u64;
+@@ -77,7 +77,0 @@
+-        let volume = score(at);
+-        ensure(
+-            volume <= stats.incidences as u128,
+-            "pivot exceeds incidence budget",
+-        )?;
+-        img.limits.check(volume as usize)?;
+-        stats.volume = volume as u64;
+@@ -145,36 +138,0 @@
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-    use crate::index::Facts;
+-
+-    #[test]
+-    fn empty_domains_skip_pivot_cost_but_nonempty_ones_still_pay() {
+-        let mut facts = Facts::from([
+-            (1, (0..5).map(|i| (i, 31)).collect()),
+-            (2, (0..5).map(|i| (31, 100 + i)).collect()),
+-            (3, vec![(78, 77)]),
+-        ]);
+-        let empty = Image::build(&facts, "pick-030").unwrap();
+-        for pivot in [None, Some(0), Some(1), Some(2)] {
+-            let cycle = Cycle::prepare(&empty, [1, 2, 3], pivot, true).unwrap();
+-            assert_eq!(cycle.stats.incidences, 22);
+-            assert_eq!(cycle.stats.products, [0, 25, 0]);
+-            assert_eq!(cycle.stats.volume, 0);
+-            assert!(cycle.edges.iter().all(Vec::is_empty));
+-            assert!(cycle.witnesses.iter().all(Terms::is_empty));
+-            if let Some(i) = pivot {
+-                assert_eq!(cycle.stats.kept, i);
+-            }
+-        }
+-        assert!(Cycle::prepare(&empty, [1, 2, 3], Some(3), false).is_err());
+-        let missing = Cycle::prepare(&empty, [1, 2, 9], Some(2), false).unwrap();
+-        assert_eq!((missing.stats.kept, missing.stats.volume), (2, 0));
+-
+-        facts.insert(3, vec![(100, 0)]);
+-        let present = Image::build(&facts, "pick-030").unwrap();
+-        assert!(Cycle::prepare(&present, [1, 2, 3], Some(0), false).is_err());
+-        let safe = Cycle::prepare(&present, [1, 2, 3], None, false).unwrap();
+-        assert_eq!((safe.stats.kept, safe.stats.volume), (1, 12));
+-    }
+-}
+--- a/ring.rs
++++ b/ring.rs
+@@ -141 +140,0 @@
+-        let fast = mode.strip_prefix("fast-");
+@@ -144 +142,0 @@
+-            .or(fast)
+@@ -185,5 +183 @@
+-                if fast.is_some() {
+-                    self.accelerate(&mut plan, d)?
+-                } else {
+-                    self.refine(&mut plan, d)?
+-                }
++                self.refine(&mut plan, d)?
+@@ -198,2 +191,0 @@
+-#[path = "accelerate.rs"]
+-mod accelerate;
+@@ -242,9 +234,4 @@
+-                let mut f = g.plan("local").unwrap();
+-                g.accelerate(&mut f, h).unwrap();
+-                assert!(f.lower <= best && best <= f.cost);
+-                assert!(f.tight(h as u128) && f.rounds <= 3 * h + 1);
+-                assert_eq!(g.count(&f).unwrap().answer, n);
+-            }
+-        }
+-    }
+-}
++            }
++        }
++    }
++}
+--- a/ringcli.rs
++++ b/ringcli.rs
+@@ -2,4 +2,5 @@
+-use super::{
+-    Result, ensure, integer, invalid, open,
+-    reduce::Cycle,
+-    ring::{Plan, Ring},
++use super::{Result, ensure, integer, invalid, open, reduce::Cycle, ring::Ring};
++use std::{
++    fs::File,
++    io::{BufWriter, Write},
++    time::Instant,
+@@ -7,36 +8 @@
+-use std::{io::Write, time::Instant};
+-
+-struct Expansion {
+-    labels: u128,
+-    reader_bytes: usize,
+-}
+-
+-fn expand(
+-    output: &mut impl Write,
+-    raw: &Cycle,
+-    ring: &Ring,
+-    plan: &Plan,
+-    expected: u128,
+-) -> Result<Expansion> {
+-    let mut delivered = 0;
+-    let actual = ring.each(plan, |labels| {
+-        raw.expand(labels, |row| {
+-            ensure(delivered < expected, "enumerated too many rows")?;
+-            for t in row {
+-                output.write_all(&t.to_le_bytes())?
+-            }
+-            delivered += 1;
+-            Ok(())
+-        })
+-    })?;
+-    ensure(
+-        actual.answer == expected && delivered == expected,
+-        "enumerated count mismatch",
+-    )?;
+-    Ok(Expansion {
+-        labels: actual.emitted_terms,
+-        reader_bytes: actual.tracked_bytes,
+-    })
+-}
+-
+-pub fn execute(limits: crate::Limits, img: &str, q: [u64; 3], args: &[String]) -> Result<()> {
++pub fn execute(img: &str, q: [u64; 3], args: &[String]) -> Result<()> {
+@@ -60 +26 @@
+-    let graph = open(img, limits)?;
++    let graph = open(img)?;
+@@ -70,2 +36 @@
+-        let mut reader_bytes = w.tracked_bytes;
+-        let expansion = if let Some((cap, file)) = limit {
++        if let Some((cap, file)) = limit {
+@@ -73,2 +38,10 @@
+-            let actual = crate::publish::commit(file, |output| {
+-                expand(output, &raw, &ring, &plan, w.answer)
++            let mut output = BufWriter::with_capacity(1 << 20, File::create_new(file)?);
++            let mut delivered = 0;
++            let actual = ring.each(&plan, |labels| {
++                raw.expand(labels, |row| {
++                    for t in row {
++                        output.write_all(&t.to_le_bytes())?
++                    }
++                    delivered += 1u128;
++                    Ok(())
++                })
+@@ -76,5 +49,11 @@
+-            reader_bytes = reader_bytes.max(actual.reader_bytes);
+-            Some((actual, start.elapsed().as_nanos() - queried))
+-        } else {
+-            None
+-        };
++            output.flush()?;
++            ensure(
++                actual.answer == w.answer && delivered == w.answer,
++                "enumerated count mismatch",
++            )?;
++            println!(
++                "expand\tlabels={}\trows={delivered}\tns={}",
++                actual.emitted_terms,
++                start.elapsed().as_nanos() - queried
++            );
++        }
+@@ -93,6 +71,0 @@
+-        if let Some((actual, ns)) = expansion {
+-            println!(
+-                "expand\tlabels={}\trows={}\tns={ns}\treader_bytes={}\tcount_reader_bytes={}",
+-                actual.labels, w.answer, actual.reader_bytes, w.tracked_bytes,
+-            );
+-        }
+@@ -122 +95 @@
+-            reader_bytes,
++            w.tracked_bytes,
+@@ -131,34 +103,0 @@
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-    use crate::index::{Facts, Image};
+-    use std::io::{Cursor, ErrorKind};
+-
+-    #[test]
+-    fn checked_bag_expansion_rejects_short_writes_and_count_drift() {
+-        let facts = Facts::from([(1, vec![(1, 1), (1, 2), (2, 1), (2, 2)])]);
+-        let image = Image::build(&facts, "forward").unwrap();
+-        let raw = Cycle::prepare(&image, [1; 3], Some(0), true).unwrap();
+-        let ring = Ring::new(&raw.edges);
+-        let plan = ring.plan("local").unwrap();
+-        let w = ring.count(&plan).unwrap();
+-        assert_eq!(w.answer, 8);
+-
+-        let mut payload = Vec::new();
+-        let report = expand(&mut payload, &raw, &ring, &plan, 8).unwrap();
+-        assert_eq!(report.labels, 2);
+-        assert!(report.reader_bytes > w.tracked_bytes);
+-        assert_eq!(payload.len(), 8 * 24);
+-        payload.clear();
+-        assert!(expand(&mut payload, &raw, &ring, &plan, 7).is_err());
+-        assert_eq!(payload.len(), 7 * 24);
+-        assert!(expand(&mut std::io::sink(), &raw, &ring, &plan, 9).is_err());
+-
+-        let mut short = Cursor::new([0u8; 25]);
+-        assert!(matches!(
+-            expand(&mut short, &raw, &ring, &plan, 8),
+-            Err(e) if e.kind() == ErrorKind::WriteZero
+-        ));
+-    }
+-}
+--- a/scan.rs
++++ b/scan.rs
+@@ -25 +24,0 @@
+-    limits: super::Limits,
+@@ -40 +39 @@
+-    fn add(&mut self, r: usize, at: usize) -> Result<usize> {
++    fn add(&mut self, r: usize, at: usize) -> usize {
+@@ -62 +60,0 @@
+-            self.limits.check(self.streams.len() + 1)?;
+@@ -68 +66 @@
+-        Ok(end)
++        end
+@@ -99 +97 @@
+-                    at = self.add(r, at)?;
++                    at = self.add(r, at);
+@@ -110 +107,0 @@
+-                    self.limits.check(heap.len() + 1)?;
+@@ -115 +112 @@
+-                let next = self.add(r, at)?;
++                let next = self.add(r, at);
+@@ -160 +156,0 @@
+-        limits: image.limits,
+--- a/visit.rs
++++ b/visit.rs
+@@ -35,2 +35,3 @@
+-        // Grow the incoming prefix forward and outgoing suffix backward.
+-        // Reuse the end field as a cursor until the two meet.
++        // Incoming edges fill from the front. Store the outgoing cursors
++        // separately so the final middle is an exact incoming prefix.
++        let mut tail: Vec<_> = heads.iter().map(|h| [h[0].end, h[1].end]).collect();
+@@ -39 +39,0 @@
+-                let list = &mut heads[u][s];
+@@ -41,2 +41,2 @@
+-                    list.mid += 1;
+-                    list.mid - 1
++                    heads[u][s].mid += 1;
++                    heads[u][s].mid - 1
+@@ -44,2 +44,2 @@
+-                    list.end -= 1;
+-                    list.end
++                    tail[u][s] -= 1;
++                    tail[u][s]
+@@ -50,6 +50,6 @@
+-        for (lists, degrees) in heads.iter_mut().zip(&g.degrees) {
+-            for (list, &degree) in lists.iter_mut().zip(degrees) {
+-                debug_assert_eq!(list.mid, list.end);
+-                list.end = list.begin + degree;
+-            }
+-        }
++        debug_assert!(
++            heads
++                .iter()
++                .zip(tail)
++                .all(|(h, t)| [h[0].mid, h[1].mid] == t)
++        );
+@@ -104,2 +103,0 @@
+-    /// Peak live buffer capacity of adjacency, scratch and expansion halves.
+-    /// Excludes the input, plan, allocator overhead and callback-owned data.
+@@ -126,4 +123,0 @@
+-        ensure(
+-            plan.cw.len() == self.edges.len(),
+-            "wrong orientation length",
+-        )?;
+@@ -203,37 +196,0 @@
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-    use crate::contract::Cell;
+-
+-    #[test]
+-    fn skewed_support_reuses_cursors_and_accounts_for_expansion() {
+-        // Opposite scratch has one entry on each diagonal. A separate
+-        // pair of outgoing cursors per vertex would exceed that capacity.
+-        let g = Ring::new(&[
+-            vec![Cell(0, 0, 1)],
+-            (0..4).map(|i| Cell(0, i, 1)).collect(),
+-            (0..4).map(|i| Cell(i, i, 1)).collect(),
+-            (0..4).map(|i| Cell(i, 0, 1)).collect(),
+-        ]);
+-        assert_eq!(g.size(), (10, 13));
+-        let mut plan = g.plan("even").unwrap();
+-        let count = g.count(&plan).unwrap();
+-        let expected = 10 * size_of::<[List; 2]>() + 26 * size_of::<Leg>() + size_of::<Bin>();
+-        assert_eq!(count.tracked_bytes, expected);
+-        assert_eq!(count.answer, 4);
+-        let mut labels = Vec::new();
+-        let expanded = g
+-            .each(&plan, |row| {
+-                labels.push(row);
+-                Ok(())
+-            })
+-            .unwrap();
+-        labels.sort_unstable();
+-        assert_eq!(labels, (0..4).map(|i| [0, 0, i, i]).collect::<Vec<_>>());
+-        assert_eq!(expanded.answer, count.answer);
+-        assert!(expanded.tracked_bytes > count.tracked_bytes);
+-        plan.cw.pop();
+-        assert!(g.count(&plan).is_err());
+-    }
+-}

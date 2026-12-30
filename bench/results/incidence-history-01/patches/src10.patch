@@ -1,0 +1,152 @@
+--- a/checks.rs
++++ b/checks.rs
+@@ -21 +20,0 @@
+-    img.check_grouping().unwrap();
+@@ -531,72 +529,0 @@
+-
+-#[test]
+-fn preflight_and_grouping_in_both_directions() {
+-    for (mode, policy, pairs) in [
+-        (
+-            1u64,
+-            "stars",
+-            vec![(0, 7), (0, 8), (1, 7), (1, 8), (2, 7), (2, 9)],
+-        ),
+-        (
+-            2,
+-            "dual-stars",
+-            vec![(7, 0), (7, 1), (7, 2), (8, 0), (8, 1), (9, 2)],
+-        ),
+-    ] {
+-        let f = Facts::from([(1, pairs)]);
+-        let original = Image::build(&f, policy).unwrap();
+-        let mut data = original.pack();
+-        assert!(original.encode(data.len() - 1).is_err());
+-        assert_eq!(original.encode(data.len()).unwrap(), data);
+-        // Relabeling the mode preserves a correct partition, but is
+-        // not a valid coalescing of equal lists in the claimed mode.
+-        data[48..56].copy_from_slice(&mode.to_le_bytes());
+-        let v = Image::read(&data).unwrap();
+-        assert_eq!(
+-            v.check_grouping().unwrap_err().to_string(),
+-            "equal neighborhoods not grouped"
+-        );
+-        let v = Image::admit(
+-            &data,
+-            Limits {
+-                cells: 1,
+-                ..Limits::default()
+-            },
+-        )
+-        .unwrap();
+-        assert_eq!(
+-            v.check_grouping().unwrap_err().to_string(),
+-            "check grouping cell limit"
+-        );
+-    }
+-}
+-
+-#[test]
+-fn inverse_damage_rejected_under_all_scratch_policies() {
+-    let db = Facts::from([(
+-        7,
+-        (0..2).flat_map(|i| (0..32).map(move |j| (i, j))).collect(),
+-    )]);
+-    let data = Image::write(&db, "stars", packed::Codec::Plain)
+-        .unwrap()
+-        .pack();
+-    // The final plain column is [0,2,..,62,1,3,..,63], packed
+-    // at six bits. Changing slot one from two to three leaves
+-    // both extrema, bit width, base and byte length unchanged.
+-    let begin = data.len() - 48;
+-    assert_eq!(&data[begin - 8..begin], &6u64.to_le_bytes());
+-    let mut bad = data.clone();
+-    bad[begin] ^= 1 << 6;
+-    for (cells, reason) in [
+-        (0, "bad membership address"),
+-        (2, "wrong group permutation"),
+-        (66, "wrong group permutation"),
+-    ] {
+-        let lim = Limits {
+-            cells,
+-            ..Limits::default()
+-        };
+-        Image::admit(&data, lim).unwrap();
+-        assert_eq!(Image::admit(&bad, lim).err().unwrap().to_string(), reason);
+-    }
+-}
+--- a/incidence.rs
++++ b/incidence.rs
+@@ -121,35 +120,0 @@
+-    }
+-    /// A grouped layout must coalesce equal neighborhoods. The reader
+-    /// already checked the stable inverse, so an exact match can occur
+-    /// only among groups whose *first* term is this key. Never build
+-    /// the expanded relation, even for these deep checks.
+-    pub fn check_distinct(&self, limit: usize) -> Result<()> {
+-        let mut starts = Vec::new();
+-        let mut first = 0;
+-        while first < self.len() {
+-            let end = self.next_key(first);
+-            if end > first + 1 {
+-                starts.clear();
+-                for i in first..end {
+-                    let r = self.group(self.label(i) as usize);
+-                    if self.slot(r.start) == i {
+-                        ensure(starts.len() < limit, "check grouping cell limit")?;
+-                        starts.push(r);
+-                    }
+-                }
+-                let cmp = |a: &Range<usize>, b: &Range<usize>| {
+-                    a.len().cmp(&b.len()).then_with(|| {
+-                        a.clone()
+-                            .map(|i| self.member(i))
+-                            .cmp(b.clone().map(|i| self.member(i)))
+-                    })
+-                };
+-                starts.sort_unstable_by(cmp);
+-                ensure(
+-                    starts.windows(2).all(|v| cmp(&v[0], &v[1]).is_ne()),
+-                    "equal neighborhoods not grouped",
+-                )?;
+-            }
+-            first = end;
+-        }
+-        Ok(())
+--- a/index.rs
++++ b/index.rs
+@@ -241,10 +240,0 @@
+-    pub fn check_grouping(&self) -> Result<()> {
+-        for rel in &self.relations {
+-            if matches!(rel.mode, 1 | 2) {
+-                rel.side(rel.mode == 1).check_distinct(self.limits.cells)?;
+-            }
+-        }
+-        Ok(())
+-    }
+-
+-    #[cfg(test)]
+@@ -252,7 +242,2 @@
+-        self.encode(self.limits.bytes).unwrap()
+-    }
+-
+-    pub fn encode(&self, limit: usize) -> Result<Vec<u8>> {
+-        let bytes = 24 + self.relations.iter().map(Relation::bytes).sum::<usize>();
+-        ensure(bytes <= limit, "image exceeds byte limit")?;
+-        let mut out = Vec::with_capacity(bytes);
++        let mut out =
++            Vec::with_capacity(24 + self.relations.iter().map(Relation::bytes).sum::<usize>());
+@@ -265,2 +250 @@
+-        debug_assert_eq!(out.len(), bytes);
+-        Ok(out)
++        out
+--- a/main.rs
++++ b/main.rs
+@@ -52 +52 @@
+-    let data = image.encode(limits.bytes)?;
++    let data = image.pack();
+@@ -53,0 +54 @@
++    ensure(data.len() <= limits.bytes, "image exceeds byte limit")?;
+@@ -231 +232 @@
+-        [cmd, path] if cmd == "check" => open(path, limits)?.check_grouping(),
++        [cmd, path] if cmd == "check" => open(path, limits).map(|_| ()),

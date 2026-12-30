@@ -1,0 +1,47 @@
+{
+  "compare": {
+    "files": 4,
+    "original_receipt_sha256": "10fe3ec86c1612070dc637f6d426472611912b8fd3099a3fbec4db4efecc869e",
+    "reference_binaries": {
+      "x86_64-unknown-linux-gnu": "adc124ab9628aa23674363575dbcb2a2ad06800a4c9e56578c4dd7f9428068ef"
+    },
+    "sorted_receipt_sha256": "10fe3ec86c1612070dc637f6d426472611912b8fd3099a3fbec4db4efecc869e"
+  },
+  "src04": {
+    "files": 15,
+    "original_receipt_sha256": "0163883d7b9221c34dcd9e4bf70f116d08f44f048f1882fd953dda3ae9eca559",
+    "patch_sha256": "cd6fe6c1f2e34a736b7733c5801e987f7573ae2bd193e580c610a79938c691f3",
+    "reference_binaries": {
+      "aarch64-apple-darwin": "7809b3f16062358a9108d2f00f31c43ef0bf59029fe7ace82629100adff3616f",
+      "x86_64-unknown-linux-gnu": "3b043972038e51eb23e390a34fffc4c500053c332dcd70e063d1edd623f7de1f"
+    },
+    "sorted_receipt_sha256": "0163883d7b9221c34dcd9e4bf70f116d08f44f048f1882fd953dda3ae9eca559"
+  },
+  "src10": {
+    "files": 19,
+    "original_receipt_sha256": "d215079e01eba3ddb7768a91469ec93f4ddde74f94e3d51e33a4cc93514fb1e9",
+    "patch_sha256": "d82479fae1ef993fc3f25a2be0d49f3c3c4308773399f15f81d32f4c11f07c63",
+    "reference_binaries": {
+      "aarch64-apple-darwin": "e1ddd08d7f9b7af36437dc69fa3659c26c3542d49764585e369be301c9d0b48c",
+      "x86_64-unknown-linux-gnu": "3cd5c2372c41a9f34b167270ebaa850d5b660fe1e4877a22a03cbd97c210103e"
+    },
+    "sorted_receipt_sha256": "d215079e01eba3ddb7768a91469ec93f4ddde74f94e3d51e33a4cc93514fb1e9"
+  },
+  "src12": {
+    "files": 19,
+    "original_receipt_sha256": "be659b6b411c028de1f47fa28194861c3c447032dd5b226206550c8443340b9f",
+    "reference_binaries": {
+      "aarch64-apple-darwin": "8eeb73dd3895957bc7154d063c7f2c5ac473140990e114690540c4c50ccf69c3"
+    },
+    "sorted_receipt_sha256": "be659b6b411c028de1f47fa28194861c3c447032dd5b226206550c8443340b9f"
+  },
+  "src13": {
+    "files": 23,
+    "original_receipt_sha256": "c3681141e845a9f4be749f15afc299a16072b5b4395c84b63b94f1bfcf03c96f",
+    "patch_sha256": "d88e478dca95d938bff97a75334a5a27cccff566182bc3b2bb6d0961b1eff624",
+    "reference_binaries": {
+      "aarch64-apple-darwin": "bd65c0aa3592f601ddc8aba6899ab24645375c0423c9a87381a744971e9194a4"
+    },
+    "sorted_receipt_sha256": "656bd4f1c77e87bdaad863d372062186401a38805be01d75a8d47d3d5af80fe8"
+  }
+}

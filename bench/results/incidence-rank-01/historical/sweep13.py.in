@@ -1,0 +1,83 @@
+"""Unmodified 100M graph, full export equality and controller ablations."""
+import os, sys, json, filecmp, traceback, resource
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from steps import base, run, meter, admission, rows, need, store, health
+from all_orders import RAW, ORDER, COMPARATOR
+
+T=base/"tools13/release/rect"
+X=base/"layout01/1-2/index.bin"
+MODES=["winner","direct","legacy","radix"]
+ORIGINAL=base/"order01/report.json"
+
+def check_slot(work,order,mode,expected,reference):
+    folder=work/(order+"-"+mode)
+    folder.mkdir()
+    f=folder/"rows.bin"
+    event=run(folder/"read",[T,"read",mode,X,order,f],[X],"warm",480)
+    verdict=dict(order=order,mode=mode,receipt=event["receipt"],status=event["status"])
+    keep=reference
+    try:
+        if f.is_file():
+            verdict["output"]=meter.identity(f)
+        if event["status"]=="ok":
+            need(event["stderr"]["bytes"]==0,"unexpected stderr")
+            data=rows((folder/"read/stdout").read_text().splitlines(),True)
+            verdict["data"]=data
+            v=data[-1]
+            need(v["stage"]=="scan" and v["order"]==order and v["rows"]==100_000_000,"short scan")
+            need(v["aligned"]==int(mode!="legacy"),"wrong mode activation")
+            need(verdict["output"]==expected and expected["bytes"]==2_400_000_000,"wrong historical digest")
+            if reference is None:
+                ev=run(folder/"sorted",[COMPARATOR,RAW,order,f],[RAW,f],"warm",480)
+                verdict["proof"]=ev["receipt"]
+                need(ev["status"]=="ok" and ev["stderr"]["bytes"]==0,"reference error")
+                lines=(folder/"sorted/stdout").read_text().splitlines()
+                need(len(lines)==2 and lines[0].startswith("reference\torder="+order+"\trows=100000000\t")
+                     and lines[1].startswith("ok\tindex=0\t"),"incomplete proof")
+                keep=f
+                verdict["exact"]="sorted source"
+            else:
+                need(filecmp.cmp(reference,f,shallow=False),"binary mismatch")
+                verdict["exact"]="bytewise to "+reference.parent.name
+    except Exception:
+        verdict.update(status="failed",reason=traceback.format_exc())
+    verdict["after"]=health()
+    store(folder/"verdict.json",verdict)
+    print(order,mode,verdict["status"],event.get("wall_ns"),event.get("max_rss_bytes"),
+          verdict.get("exact"),flush=True)
+    if verdict["status"]=="ok" and f!=keep:
+        f.unlink()
+    return verdict,keep
+
+def main():
+    cap=13<<30
+    resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
+    work=base/"sweep13"
+    work.mkdir()
+    historical=json.loads(ORIGINAL.read_text())
+    expected={r["order"]:r["output"] for r in historical["rows"]
+              if r["status"]=="ok" and r["arm"]=="dual-stars:auto"}
+    jobs=[(o,MODES[i%4:]+MODES[:i%4]) for i,o in enumerate(ORDER)]
+    need(set(expected)==set(ORDER),"not all orders previously passed")
+    inventory=[X,T,RAW,COMPARATOR,Path(__file__),Path(meter.__file__),ORIGINAL,base/"all_orders.py",base/"steps.py"]
+    snapshot={str(f):meter.identity(f) for f in inventory}
+    need(snapshot[str(RAW)]["sha256"]==os.environ["SOURCE_HASH"] and snapshot[str(X)]["sha256"]==os.environ["TARGET_HASH"],"data changed")
+    plan=dict(inputs=snapshot,cap=cap,deadline=480,jobs=jobs,expected=expected,host=admission())
+    print("plan_sha="+store(work/"plan.json",plan),flush=True)
+    results=[]
+    for o,methods in jobs:
+        ref=None
+        for m in methods:
+            v,ref=check_slot(work,o,m,expected[o],ref)
+            results.append(v)
+        if ref is not None:
+            ref.unlink()
+    need(snapshot=={str(f):meter.identity(f) for f in inventory},"source changed")
+    passed=sum(v["status"]=="ok" and "exact" in v for v in results)
+    print("report_sha="+store(work/"report.json",dict(verified=passed,rows=results,host=health())),flush=True)
+    print("exact",passed,len(results))
+    return int(passed!=len(results) or len(results)!=24)
+
+if __name__=="__main__":
+    raise SystemExit(main())

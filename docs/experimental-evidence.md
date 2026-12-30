@@ -688,6 +688,18 @@ the 23 slower calls out of 384 on admitted layouts and the rejected cases.
 
 ## Storage and construction
 
+### What does one bidirectional index cost at 100 million rows?
+
+[Linux measurements](../bench/results/incidence-linux-01/README.md)
+show 7.07 numeric bytes per triple against 20.76 and 31.88 for four
+and six V5 orders. Full exports remain slower. Two exports failed
+the original gate and stayed excluded after an independent check.
+[The follow-up](../bench/results/incidence-rank-01/README.md)
+holds bytes fixed across seven builders and tests four readers.
+See the [sample](../bench/results/incidence-raw-kit-01/README.md),
+[sources](../bench/results/incidence-history-01/README.md)
+and [collection scripts](../bench/results/incidence-linux-kit-01/README.md).
+
 ### Which costs disappear when a join returns only a page?
 
 [Two incoming joins on complete Wikidata predicate slices](../bench/results/incidence-pages-01/README.md)
