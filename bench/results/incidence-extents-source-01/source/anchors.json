@@ -1,0 +1,96 @@
+{
+  "tiny": {
+    "files": {
+      "MANIFEST": {
+        "sha256": "adbd5cf5969bea41f6d122dd1ab24449e79ca793157ff5e4e7c583539809d7bc",
+        "size": 170
+      },
+      "dictionary.unified": {
+        "sha256": "36ff442498b43ca3d2cedab04c50b557ce5164a0edf2451f719ef569ce60b120",
+        "size": 1528
+      },
+      "osp": {
+        "sha256": "3407c79aefbd22e1dfd43e621d673bb5df66e16bb35a52b265604447ea2e6e8f",
+        "size": 2246
+      },
+      "pos": {
+        "sha256": "508cd67e4196ac1e8fb341a0c480b11418e013903f44461e4e3ba237deeac6ca",
+        "size": 855
+      },
+      "pso": {
+        "sha256": "e7e8ed36b8323220bafc982a971385a76f4f1a653fa2de7e9e6003d5b22accd6",
+        "size": 855
+      },
+      "spo": {
+        "sha256": "4be2db6914fccc853af2e21cc3c4844c0f1e2d3d8f5da37d10807a17ef7320bc",
+        "size": 2246
+      }
+    },
+    "raw": {
+      "ops": "9ebf05cc04283b424c3aec1b9fb88e408446e857ccf66fb6eb0f452ad9c3af0f",
+      "osp": "931eb113d8298be76f7979d8808b07f935a5efcb443dbf4167ca93f60dfe03c1",
+      "pos": "abcb02f7e957bf1e504dba5cefcd2ebb44f2c243ad178248f67ebdeeb6a5e8f8",
+      "pso": "35f1e769a0cc291c1589c4cdcec6bd7e28770525fcf6d9137902a99f3d2666ca",
+      "sop": "9febb81c272dd48ab8288a157a3148086dcb6f9533573ca59eb5549181682903",
+      "spo": "35e866ae12338735b4c682f11174cd89573582496d8e8295910f5d377dcefb17"
+    },
+    "rows": 218,
+    "source": {
+      "dictionary.unified": {
+        "sha256": "36ff442498b43ca3d2cedab04c50b557ce5164a0edf2451f719ef569ce60b120",
+        "size": 1528
+      },
+      "graph.seg": {
+        "sha256": "6d60e694e9940ddae81602a1f3139ab7a5ea593a4311f9e79d70eb4dd1c4c8bd",
+        "size": 4192
+      }
+    }
+  },
+  "whole": {
+    "files": {
+      "MANIFEST": {
+        "sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+        "size": 170
+      },
+      "dictionary.unified": {
+        "sha256": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+        "size": 3086177252
+      },
+      "osp": {
+        "sha256": "fce6e216f16ec708d72de68d4411ee4aef69851e62a4b54a51d245cd0a9fd721",
+        "size": 5230626183
+      },
+      "pos": {
+        "sha256": "9273b825aad517ac5a0a81d9a6d2d7c41f305d1ec2f0d27ad802a14117fce476",
+        "size": 4723253938
+      },
+      "pso": {
+        "sha256": "b6c0e858f4df29fcf4a2f0e84b11cc853936e1ad10a2f449a261de5fcbd4de95",
+        "size": 5695211725
+      },
+      "spo": {
+        "sha256": "1036247d079fa818b128cc45df0f753b096a3927790d35acd4428f385b41ffe1",
+        "size": 7716328826
+      }
+    },
+    "raw": {
+      "ops": "75187cf972738739b1e9e295a8bf789f8bf9f2780e1318116c696c6cd16c1062",
+      "osp": "41674af3eed646211cd0b261bc8c81b73f01db6767bed148d81fda462d90784e",
+      "pos": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e",
+      "pso": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c",
+      "sop": "6d162c2711dd549e05a041ec4e41b16d9f63566bf0aa91cc30229c620f9be419",
+      "spo": "1c7d997a146538cb5c0db3bdada9139e3e95af1bae7e032ac2815c70dfdc8805"
+    },
+    "rows": 1253567798,
+    "source": {
+      "dictionary.unified": {
+        "sha256": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+        "size": 3086177252
+      },
+      "graph.seg": {
+        "sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8",
+        "size": 8004449712
+      }
+    }
+  }
+}

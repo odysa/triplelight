@@ -137,6 +137,40 @@ explain how the stable partitions recover each order and where lookup can cost
 more. This standalone file has its own format. The SEG1 instructions below
 continue to use `graph.seg`.
 
+## How much do six physical orders cost?
+
+A fully ordered scan can be reconstructed without storing a file for every
+permutation. On WDBench `derived-55-v1`, we fixed the IDs of 1,253,567,798
+triples and wrote and decoded each sorted V5 index in turn. The four native
+files reproduced the earlier hashes. SOP and OPS together added 12.72 GB.
+
+| Representation | Numeric bytes | Bytes/triple | Verified access |
+| --- | ---: | ---: | --- |
+| Six separate V5 orders | 36,084,579,527 | 28.786 | Six individual readbacks |
+| Standard V5 with four orders | 23,365,420,672 | 18.639 | Four individual readbacks |
+| PSO and POS files alone | 10,418,465,663 | 8.311 | Two individual readbacks |
+| SEG1 | 8,004,449,712 | 6.385 | Six [ordered scans](../bench/results/incidence-six-01/README.md) |
+| Reversible frames | 5,710,156,120 | 4.555 | Two [predicate-first scans](../bench/results/incidence-reversible-01/README.md) |
+
+All sizes exclude the dictionary and separate manifests. The six-file total is
+a sum of lengths, with one large file live at a time. The two-file row isolates
+the cost of storing both directions even after giving up the other four orders.
+SEG1 saves 23.17% against this smaller reference. Neither a scan fingerprint nor
+a byte count measures the cost of seeking to a specific key. See the
+[measurements](../bench/results/incidence-extents-01/README.md) and
+[native reconstruction](../bench/results/incidence-extents-source-01/README.md).
+
+## What happens on the unmodified workload?
+
+With page selection disabled, the [full query ledger](../bench/results/incidence-wd-01/README.md)
+covers 2,658 queries on each API and layout. The comparison used one experimental
+build per API, with V5 in its four-order configuration. Of the 1,252 queries
+delivered over HTTP by V5, SEG1 delivered 1,178 and hit the client deadline on
+the other 74. The embedded SEG1 run stopped at request 137 with
+`SIGABRT`. The ledger retains all 2,521 unissued positions. Among the 137
+joint attempts, V5 returned 70 answers and SEG1 returned 69. Comparing the
+two full-run embedded latency distributions would mix different query sets.
+
 ## Prepare a verified image
 
 Set `IMAGE` to the directory containing both files. Verify their hashes against a trusted record from the same conversion and keep them immutable. Structural checks cannot detect a dictionary that gives valid IDs different meanings.

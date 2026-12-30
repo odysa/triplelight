@@ -1,0 +1,17 @@
+position	case	authority	source	direct_mapped_jena	wave75_mapped	wave75_original	mapping_support	later_arq	reference_rows	expected_blanks
+92	c2rpqs/130	v3	jena	mapped	ok	timeout	disjoint_positive_fragment	-	7	0
+295	c2rpqs/287	v3	supplement	-	timeout	timeout	anchored_fragment	-	412	0
+533	c2rpqs/128	v3	jena	mapped	ok	ok	disjoint_positive_fragment	-	7	0
+587	c2rpqs/129	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=incomplete/timeout,projection=match,indexed=ok	189	0
+597	c2rpqs/133	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=incomplete/timeout,projection=match,indexed=ok	234	0
+662	c2rpqs/131	v3	supplement	-	timeout	ok	disjoint_positive_fragment	-	9	0
+706	c2rpqs/125	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=incomplete/timeout,projection=match,indexed=ok	209	0
+711	c2rpqs/126	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=match,projection=match,indexed=ok	21220	0
+858	c2rpqs/509	none	-	-	timeout	timeout	anchored_fragment	-	-	-
+981	c2rpqs/286	v3	supplement	-	timeout	timeout	anchored_fragment	-	296	0
+1130	c2rpqs/337	hdt	hdt_witness	-	timeout	timeout	anchored_fragment	isolated=timeout	861	1
+1964	c2rpqs/124	v3	earlier_hdt_only	indexed	timeout	client_timeout	disjoint_positive_fragment	prior=match,projection=match,indexed=ok	0	0
+2303	c2rpqs/132	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=incomplete/timeout,projection=match,indexed=ok	198	0
+2328	c2rpqs/127	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=match,projection=match,indexed=ok	10	0
+2465	c2rpqs/123	v3	earlier_hdt_only	indexed	timeout	timeout	disjoint_positive_fragment	prior=match,projection=match,indexed=ok	13	0
+2490	c2rpqs/427	v3	supplement	-	timeout	timeout	anchored_fragment	-	1	0

@@ -1,0 +1,17 @@
+position	case	authority	expected_rows	ids-v5	ids-seg	http-seg	http-v5
+92	c2rpqs/130	v3	7	primary	primary	primary	primary
+295	c2rpqs/287	v3	412	primary	unissued	primary	primary
+533	c2rpqs/128	v3	7	primary	unissued	primary	primary
+587	c2rpqs/129	v3	189	primary	unissued	primary	primary
+597	c2rpqs/133	v3	234	primary	unissued	primary	primary
+662	c2rpqs/131	v3	9	primary	unissued	primary	primary
+706	c2rpqs/125	v3	209	primary	unissued	primary	primary
+711	c2rpqs/126	v3	21220	primary	unissued	primary	primary
+858	c2rpqs/509	none	-	memory_limit	unissued	client_timeout	memory_limit
+981	c2rpqs/286	v3	296	primary	unissued	primary	primary
+1130	c2rpqs/337	hdt	861	secondary	unissued	client_timeout	secondary
+1964	c2rpqs/124	v3	0	primary	unissued	primary	primary
+2303	c2rpqs/132	v3	198	primary	unissued	primary	primary
+2328	c2rpqs/127	v3	10	primary	unissued	primary	primary
+2465	c2rpqs/123	v3	13	primary	unissued	primary	primary
+2490	c2rpqs/427	v3	1	primary	unissued	client_timeout	primary

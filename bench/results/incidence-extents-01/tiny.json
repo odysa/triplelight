@@ -1,0 +1,124 @@
+{
+  "footers": {
+    "ops": "edb0257a92f93e05f86472d93efc4322a633030dcc92387afe6d01be7e5e90e4",
+    "osp": "4b36d2b75a8fad0370528f4be7c9630812e3ae53a79765b836ce00a8b6c0a944",
+    "pos": "530e07f4aa1826576eb5542572aa9eafa41aae99ce842e94a88ecb094aa05614",
+    "pso": "ee34e44bb394c632c7fc31fd21e0995a97800f3dd6ec10226d8504d330a6e64d",
+    "sop": "e3a857f29d42335b7af75f8adef2a9ab741322611b93355bb5bbb6de549003c0",
+    "spo": "69c2d83b0e4df63cb2363be4d4d882c083d38a94cceb2f6643ef040cbe85cfe1"
+  },
+  "registration": {
+    "anchors": "00eb9c403712df38e7b061c012cd86541b866ac1333eb3001cf7b35208b5418e",
+    "dictionary_identity": "f743c304f0a13088dba61b12ac7c6b747f483cb7236de6cb6cccac54c68b2a68",
+    "plan": "tiny",
+    "platform": "darwin",
+    "source": {
+      "dictionary.unified": {
+        "sha256": "36ff442498b43ca3d2cedab04c50b557ce5164a0edf2451f719ef569ce60b120",
+        "size": 1528
+      },
+      "graph.seg": {
+        "sha256": "6d60e694e9940ddae81602a1f3139ab7a5ea593a4311f9e79d70eb4dd1c4c8bd",
+        "size": 4192
+      }
+    },
+    "tool": "5e02c299d5a5d119d2403d80072659324f9c2d19f5bbf9285c8063766179054e",
+    "worker": "b66f681d76b719a0218f459e22bbee6d10283d0e595dc9bc42fb6118ae853e30"
+  },
+  "seal": {
+    "MANIFEST": "c3d3a14243d7fd7edb03a9055352115673b9913015da2b8aa7a5978f1a6c5216",
+    "dictionary.unified": "36ff442498b43ca3d2cedab04c50b557ce5164a0edf2451f719ef569ce60b120",
+    "ops": "e0f3f981ebca6c2db4fc42b05ada20dcaa9497ba820d9f8a4ee2349bf145a1db",
+    "ops.json": "130681ff59054de120db7332c730678c8df787b4db8d26234974f1ce30fb6f8a",
+    "ops.meta": "b10c68904a9e488a21d4890a1200d2208dbd2f5cc58727f6cb57b23b7a985449",
+    "ops.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ops.stdout": "dbd79029b33dc5a26167b7f43b28d8592bb61c802e3268f15ccac7992a8c2438",
+    "ops.usage": "1fd81ca76b638546c1a6bd4f8d7c76a5a5ed440583528a4f9284c15d70fd894f",
+    "osp": "3407c79aefbd22e1dfd43e621d673bb5df66e16bb35a52b265604447ea2e6e8f",
+    "osp.json": "6a8f2fa291cc80924a38d205b1a0f49989c3b2cce44328446eaf07a656561663",
+    "osp.meta": "aa4ffb54187418c2b756031b3323211ccfe2ddef5326af38023314802ff49604",
+    "osp.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "osp.stdout": "68e9edbd5c081ad3ce6e372c06fe1f4e99f4b6006e5c979d66c84e168babfa9a",
+    "osp.usage": "3fb865b14ecc60011b496c121b286a0b05dbd6e498e28395673d299ab6e97b1a",
+    "pos": "508cd67e4196ac1e8fb341a0c480b11418e013903f44461e4e3ba237deeac6ca",
+    "pos.json": "da0550359923e221ed80f2c2d1ae6ed0ca9882efd41841783286d8c46e55023b",
+    "pos.meta": "6a3a3280746dfeffb29aaf4c4925f0a267a4d35f20c6d278c9b805828f57979b",
+    "pos.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pos.stdout": "0528dec61cbe277d8bafeb679daef0f04dd0240fcbdce5d3c45adf2dec701c08",
+    "pos.usage": "a8b487f8d1b2438c124d34cafcbb658fdaf0c71099831a7e332c79a5f74b96dd",
+    "pso": "e7e8ed36b8323220bafc982a971385a76f4f1a653fa2de7e9e6003d5b22accd6",
+    "pso.json": "947f3b8b30b8f3e4e59a3837799c78d20a148c347accedec44b662e0a683c7ff",
+    "pso.meta": "fa220d0ded1d310fe8a99accbfdffa21addbf099c0b59c908ceedb3d92eff400",
+    "pso.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pso.stdout": "fef1ec28675b14b1d5a992210b8cd5f040cfe1b332f3795210b27dc9f773de45",
+    "pso.usage": "2294c9221105832995dc4c7acb3285581dfa5a73b0a2369a12383e6dbb075396",
+    "registration.json": "18e9a5696b6a8af0bfa3bf3d30e9763df12b75300c9459f71622f354242b7239",
+    "sop": "55ab4722faca3ae1dc72386c8f501b532f6bcf4f96a3418075a5b14bb561e719",
+    "sop.json": "61b1353365de6091d1c5866ee9a5902c3d5e884bf57e1c9d3ab62fa1b935e573",
+    "sop.meta": "bd93cad620c43533801d27681a360677bb6cb4025f37f425e671c7ceafa8db53",
+    "sop.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sop.stdout": "dd5a170eb940359c8b656e48c1ed56411a903155740ada47a6af2f8c832433a8",
+    "sop.usage": "c05c15d6dc3608d4a4f989714f3e04ad1aa1a364d64289796b756004cf98e406",
+    "spo": "4be2db6914fccc853af2e21cc3c4844c0f1e2d3d8f5da37d10807a17ef7320bc",
+    "spo.json": "32178637e039bda15209f6dd8690b81136fad00d7e0d43f0e899249217b05773",
+    "spo.meta": "5b421ffc359974b859770631be8a64c9ff898689a2795fe03e2635608c314647",
+    "spo.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "spo.stdout": "e6ccf785c21b9e5af6d4c8bfd1587b09c7c9ff4c827010b5473999879f7938af",
+    "spo.usage": "b01353bf786fb4fc8e81f521553b375833631a5238ed3fb77473db2a1916886b",
+    "summary.json": "dde3ffacd41e36bf0cd97291fc6bcb5d957ee17dd04f2521899b8dd8bfa2651d",
+    "verify.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "verify.stdout": "7c66272477a054e1b704b18a5d6129c91170bae04de0fc08eeb2331c6aefeba3",
+    "verify.usage": "b7bbad141511e1b36575ab909541fd664f561f7cdb018cbb804d1abccc22983c"
+  },
+  "summary": {
+    "dictionary_bytes": 1528,
+    "extra_sop_ops": 4492,
+    "four_index_bytes": 6202,
+    "orders": {
+      "ops": {
+        "sha256": "e0f3f981ebca6c2db4fc42b05ada20dcaa9497ba820d9f8a4ee2349bf145a1db",
+        "size": 2246,
+        "source": "native-persisted-readback"
+      },
+      "osp": {
+        "sha256": "3407c79aefbd22e1dfd43e621d673bb5df66e16bb35a52b265604447ea2e6e8f",
+        "size": 2246,
+        "source": "native-persisted-readback"
+      },
+      "pos": {
+        "sha256": "508cd67e4196ac1e8fb341a0c480b11418e013903f44461e4e3ba237deeac6ca",
+        "size": 855,
+        "source": "native-persisted-readback"
+      },
+      "pso": {
+        "sha256": "e7e8ed36b8323220bafc982a971385a76f4f1a653fa2de7e9e6003d5b22accd6",
+        "size": 855,
+        "source": "native-persisted-readback"
+      },
+      "sop": {
+        "sha256": "55ab4722faca3ae1dc72386c8f501b532f6bcf4f96a3418075a5b14bb561e719",
+        "size": 2246,
+        "source": "native-persisted-readback"
+      },
+      "spo": {
+        "sha256": "4be2db6914fccc853af2e21cc3c4844c0f1e2d3d8f5da37d10807a17ef7320bc",
+        "size": 2246,
+        "source": "native-persisted-readback"
+      }
+    },
+    "physical_orders_in_this_run": 6,
+    "retained_directory_mirror_bytes": 552,
+    "rows": 218,
+    "saved_numeric_bytes": 6502,
+    "scope": "tiny",
+    "seg_bytes": 4192,
+    "seg_bytes_per_triple": 19.229357798165136,
+    "simultaneous_snapshot": true,
+    "six_index_bytes_per_triple": 49.055045871559635,
+    "six_index_extent_sum": 10694,
+    "six_manifest": {
+      "sha256": "c3d3a14243d7fd7edb03a9055352115673b9913015da2b8aa7a5978f1a6c5216",
+      "size": 232
+    }
+  }
+}

@@ -1,0 +1,73 @@
+"""Rebuild the frozen input table from public receipts and the synthetic fixture."""
+import csv, hashlib, json, struct, sys
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parent
+TINY=ROOT/"tiny"
+NAMES=("spo","sop","pso","pos","osp","ops")
+KEPT=("spo","pso","pos","osp")
+N=1_253_567_798
+
+def need(ok,why):
+    if not ok:
+        raise ValueError(why)
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def digest(path):
+    with path.open("rb") as src:
+        return hashlib.file_digest(src,"sha256").hexdigest()
+
+def spec(path):
+    return dict(sha256=digest(path),size=path.stat().st_size)
+
+def tiny():
+    # Only for this pinned fixture. It has no embedded whitespace and
+    # derives unified ordinals by sorting the original term spellings.
+    data=(TINY/"input.nt").read_bytes()
+    need(sha(data)=="3da1e75a797e917cd8fc22c7c983587d2c5c1c1822c5605afa15f4d1f53abc85","fixture")
+    edges=set()
+    for line in data.splitlines():
+        s,p,o,dot=line.split()
+        need(dot==b"." and p.startswith(b"<"),"fixture syntax")
+        edges.add((s,p,o))
+    words=sorted({w for row in edges for w in row})
+    ids={w: ((1+b'<_"'.index(w[:1]))<<60)+i for i,w in enumerate(words)}
+    need((len(words),len(edges))==(210,218),"fixture shape")
+    result={}
+    for name in NAMES:
+        order=["spo".index(c) for c in name]
+        rows=sorted(tuple(ids[r[i]] for i in order) for r in edges)
+        result[name]=sha(b"".join(struct.pack("<3Q",*r) for r in rows))
+    return dict(rows=218,raw=result,source={n:spec(TINY/"seg"/n) for n in ("graph.seg","dictionary.unified")},
+                files={n:spec(TINY/"v5"/n) for n in (*KEPT,"MANIFEST","dictionary.unified")})
+
+def public(base):
+    receipt=base/"bench/results"
+    info=receipt/"incidence-billion-01/feed/graph.json"
+    streams=receipt/"incidence-six-01/data/streams.csv"
+    semantic=receipt/"incidence-semantics-01/streams.json"
+    for f,h in [(info,"4caa878aa210b6646ea15f329fc5373fa186128f57670386b5ba360ac2236bca"),
+                (streams,"4e644ce2cf4f34ba87ed9e923ae0c52d714b48d4f56c88068463b061d46068dd"),
+                (semantic,"f5ca4efa635112324faa05e7d61b7f552ef13301d967daab6ae2e1083645a30f")]:
+        need(digest(f)==h,"changed public commitment")
+    files=json.loads(info.read_bytes())["files"]
+    source={"dictionary.unified":files["dictionary.unified"],
+            "graph.seg":dict(size=8_004_449_712,sha256="4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8")}
+    values=list(csv.DictReader(streams.read_text().splitlines()))
+    need(len(values)==6 and {v["order"].lower() for v in values}==set(NAMES),"stream orders")
+    raw={}
+    for v in values:
+        need(int(v["rows"])==N and int(v["checked_bytes"])==N*24,"stream lengths")
+        raw[v["order"].lower()]=v["sha256"]
+    small=tiny()
+    receipt=json.loads(semantic.read_bytes())
+    for k in ("PSO","POS"):
+        need(small["raw"][k.lower()]==receipt[k]["sha256"],"tiny IDs")
+    need(small["source"]["graph.seg"]["sha256"]==receipt["build"]["sha256"],"tiny SEG")
+    need(sum(files[k]["size"] for k in KEPT)==23_365_420_672,"archived extents")
+    return dict(tiny=small,whole=dict(rows=N,raw=raw,source=source,files=files))
+
+if __name__=="__main__":
+    print(json.dumps(public(Path(sys.argv[1])),sort_keys=True,indent=2))

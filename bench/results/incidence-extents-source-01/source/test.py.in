@@ -1,0 +1,77 @@
+"""Tiny native-directory and independent source tests. No build or worker needed."""
+import io, json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from register import TINY, tiny
+from control import (NAMES,KEPT,ROOT,footer,image,inspect,manifest,need,receipt,
+                     verify_order,summary,BLOCK,HEADER,sha,PLANS)
+
+def reject(f,*args):
+    try:
+        f(*args)
+    except (ValueError, OSError):
+        return
+    raise AssertionError("accepted a negative control")
+
+def test(work):
+    reg=image("tiny")
+    need(reg==tiny(),"fixture commitment")
+    real=TINY/"v5"
+    ids={name:footer(real/name) for name in KEPT}
+    di=footer(real/"dictionary.unified")
+    src=manifest(di,ids,KEPT)
+    need(src==(real/"MANIFEST").read_bytes(),"archived four-order manifest")
+    need(len(src)==170,"RDFSNAP6")
+    reject(manifest,di,ids,("spo",))
+    reject(summary,"tiny",reg,{},di)
+    for name in KEPT:
+        item=reg["files"][name]
+        raw=reg["raw"][name]
+        header=f'{name}\t218\t{item["size"]}\t{raw}\t{raw}\t{ids[name]}\n'.encode()
+        for variant in [header[:-1],header+header,header.replace(b"\t218\t",b"\t219\t"),
+                        header.replace(raw.encode(),b"0"*64,1),header.replace(raw.encode(),b"1"*64)]:
+            reject(receipt,variant,name,reg)
+        (work/name).write_bytes((real/name).read_bytes())
+        (work/(name+".stdout")).write_bytes(header)
+        (work/(name+".stderr")).write_bytes(b"")
+        first=verify_order(work,reg,name,True)
+        need(first["metadata"]["metadata_bytes"]==92,"count one complete directory block")
+        need(verify_order(work,reg,name)==first,"offline metadata reread")
+        mirror=work/(name+".meta")
+        data=mirror.read_bytes()
+        for offset in [0,8,16,24,48,52,60,91]:
+            mirror.write_bytes(data[:offset]+bytes([data[offset]^1])+data[offset+1:])
+            reject(inspect,mirror,item["size"],218,ids[name])
+        for alternate in [data[:-1],data+b"\0"]:
+            mirror.write_bytes(alternate)
+            reject(inspect,mirror,item["size"],218,ids[name])
+        mirror.write_bytes(data)
+        reject(inspect,mirror,item["size"]+1,218,ids[name])
+        (work/name).unlink()
+        need(verify_order(work,reg,name)==first,"payload-free replay")
+    # Directory-only arithmetic, never passed off as a native encoded payload.
+    hdr=HEADER.pack(b"RDFIDX05",257,256)
+    first=BLOCK.pack(2,1,1,123,811)
+    second=BLOCK.pack(3,1,1,456,23)
+    total=24+811+23+2*36+32
+    dummy=work/"arithmetic"
+    for block,valid in [(second,True),(first,False),(BLOCK.pack(1,1,1,456,23),False),
+                        (BLOCK.pack(3,1,1,456,24),False),(BLOCK.pack(3,1,1,456,0),False)]:
+        buf=hdr+first+block
+        sig=sha(buf)
+        dummy.write_bytes(buf+bytes.fromhex(sig))
+        if valid:
+            need(inspect(dummy,total,257,sig)["payload_bytes"]==834,"arithmetic")
+        else:
+            reject(inspect,dummy,total,257,sig)
+    need(PLANS["pair"]==("sop","ops"),"minimal order schedule")
+    full=image("whole")
+    need(sum(full["files"][k]["size"] for k in KEPT)==23365420672,"published extents")
+    need(set(full["raw"])==set(NAMES),"public references")
+    count=(full["rows"]+255)//256
+    print(json.dumps(dict(offline=True,tiny_files=4,tiny_rows=218,
+                          whole_blocks_per_file=count,whole_metadata_per_file=count*36+56),sort_keys=True))
+
+if __name__=="__main__":
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        test(Path(folder))

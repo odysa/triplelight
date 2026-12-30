@@ -1,0 +1,34 @@
+"""Create a disposable locked example, leaving the engine tree untouched."""
+from pathlib import Path
+import hashlib, json, shutil, sys
+
+HERE=Path(__file__).resolve().parent
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+def stage(source,work):
+    source=source.resolve(strict=True)
+    work=work.resolve()
+    if work==source or source in work.parents:
+        raise ValueError("stage outside the checkout")
+    pins=json.loads((HERE/"source-sha256.json").read_text())
+    for name,h in pins.items():
+        if digest(source/name)!=h:
+            raise ValueError("unregistered source "+name)
+    bench=source/"bench/vldb/wdbench"
+    old='triplelight = { path = "../../.." }'
+    manifest=(bench/"Cargo.toml").read_text()
+    if manifest.count(old)!=1:
+        raise ValueError("wdbench dependency path")
+    work.mkdir(mode=0o700)
+    (work/"Cargo.toml").write_text(manifest.replace(old,'triplelight = { path = '+json.dumps(str(source))+' }'))
+    shutil.copyfile(bench/"Cargo.lock",work/"Cargo.lock")
+    (work/"src").symlink_to(bench/"src",target_is_directory=True)
+    (work/"examples").mkdir()
+    shutil.copyfile(HERE/"six969.rs",work/"examples/six969.rs")
+    ids={f:digest(work/f) for f in ("Cargo.lock","Cargo.toml","examples/six969.rs")}
+    (work/"STAGE.json").write_text(json.dumps(dict(inputs=pins,outputs=ids),sort_keys=True,indent=2)+"\n")
+    print("stage sha256",digest(work/"STAGE.json"))
+
+if __name__=="__main__":
+    stage(*map(Path,sys.argv[1:]))
