@@ -1,0 +1,3 @@
+stage	role_key_occurrences	union_keys	s_only_keys	o_only_keys	role_incidences	union_pairs	s_only_pairs	o_only_pairs	shared_keys	shared_pairs	equal_lists	shared_pairs_ceiling	nonempty_keys_floor	nonempty_keys_ceiling	disjoint_keys_floor	disjoint_keys_ceiling	equal_list_pairs_floor	equal_list_pairs_ceiling	partial_list_pairs_floor	union_floor_from_keys	union_floor_from_fanout	duplicate_fraction	max_ordinal_bits_saved
+mini	3330	1732	134	0	6247	4509	1657	1114	1598	1738	540	2737	599	1598	0	999	540	1104	634	3395	3510	0.27821354	12166
+real	398376239	364795285	58917669	272296662	1194975258	1180945810	811259063	355657299	33580954	14029448	3494	94691333	385547	14029448	19551506	33195407	3494	525126	13504322	1097585173	1100283925	0.01174037	196412272

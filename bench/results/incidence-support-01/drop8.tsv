@@ -1,0 +1,5 @@
+stage	role	order	removed_keys	removed_incidences	remaining_incidences	removed_share	saved_bytes	max_added_membership_probes
+mini	s	triples	1661	3192	203	0.94020619	2839	8
+mini	o	distinct_objects	1528	2716	136	0.95231417	2413	8
+real	s	triples	5251794	322805887	502482624	0.39114308	203995569	8
+real	o	distinct_objects	165542672	185947814	183738933	0.50298750	217319503	8

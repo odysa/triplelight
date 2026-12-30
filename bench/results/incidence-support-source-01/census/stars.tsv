@@ -1,0 +1,5 @@
+unit	1	1	0	1	1	0
+maximum	2	2	2	2	2	2
+sparse	10	14	9	26	40	26
+fan	676	678	573	5866	3578	3488
+equal_leaf	2	0

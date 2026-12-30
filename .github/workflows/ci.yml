@@ -152,6 +152,11 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Reconcile role projections and proposed storage costs
+        run: |
+          export PYTHON=python3
+          "$PYTHON" -IBS -Werror bench/results/incidence-support-source-01/release.py check
+          sh bench/results/incidence-support-01/verify.sh
       - name: Check staged inverse probes and loss ledgers on a fixed graph
         run: |
           export PYTHON=python3

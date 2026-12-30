@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+if [ "$#" -eq 2 ] && [ "$1" = historical ]; then
+  results=$(cd "$2" && pwd -P)
+elif [ "$#" -ne 1 ]; then
+  echo 'use sh verify sha|examples|seek|stars or sh verify historical BENCH_RESULTS' >&2
+  exit 2
+fi
+cd "$(dirname "$0")"
+python_bin=${PYTHON:-python3.12}
+case "$1" in
+  sha) shasum -a 256 -c SHA256SUMS && (cd src && shasum -a 256 -c SOURCE.sha256)
+       exit $? ;;
+  examples) result=$(sh offline)
+            target=tiny1.json ;;
+  seek|stars)
+    result=$("$python_bin" -IBS -Werror -c 'import sys,runpy;sys.path.insert(0,".");runpy.run_path(sys.argv[1],run_name="__main__")' "$1.py")
+    target="$1.tsv" ;;
+  historical) result=$("$python_bin" -IBS -Werror historical.py "${results:?supply bench/results path}")
+              target=historical.json ;;
+  *) echo 'unknown verification mode' >&2
+     exit 2 ;;
+esac
+printf '%s\n' "$result" | cmp - "$target"
+printf '%s\n' "$target OK"

@@ -1,0 +1,49 @@
+# Independent support census from TLSEG001
+
+This kit establishes a reference for the subject–predicate and object–predicate projections of one authenticated V1 snapshot. It does not read the Coarse candidate when computing truth. The shell running the study must authenticate the immutable file against the SHA-256 and size in `reference.json` and keep it unchanged. The Rust reader checks the directory, frame envelopes, active role axes, row mass and file identity. It relies on the original full six-order validation for correctness of unused membership columns. A support match alone cannot prove that a posting contains the right neighbors.
+
+## Reproduce
+
+From this kit directory, choose a fresh private scratch directory in X.
+
+```sh
+set -eu
+umask 077
+shasum -a 256 -c SHA256SUMS
+python3.12 -IBS -Werror projections.py
+python3.12 -IBS -Werror fixture.py check | cmp - expected.json
+python3.12 -IBS -Werror reference.py ../../refusefix1135-src/bench/results \
+  ../../joined1153/oracle-full01 ../sixproof983/public/anchors.json \
+  ../census965/public/evidence/frames.tsv | cmp - reference.json
+rustfmt +1.100.0 --edition 2024 --check support.rs
+rustc +1.100.0 --edition=2024 -Dwarnings -Coverflow-checks=yes -Ccodegen-units=1 \
+  -O support.rs -o "$X/oracle"
+python3.12 -IBS -Werror fixture.py write "$X/tiny" | cmp - expected.json
+for mode in s o dual
+do
+  "$X/oracle" "$X/tiny/graph.seg" "$mode" >"$X/$mode.out" 2>"$X/$mode.err"
+  cmp "$X/$mode.out" "$X/tiny/$mode.bin"
+done
+```
+
+For the full run pipe each mode directly through the study supervisor to a SHA-256 sink. Discard bytes after hashing. Accept a stream only after confirming worker and sink completion, exact byte counts and receipts, unchanged inputs and required cross-worker matches. Failures can occur after a valid-looking prefix. The tiny fixture supplies a positive pair of images, three exact binary reference outputs and four damaged inputs per worker. Each negative must fail in dual mode with no stdout and the exact reason in `expected.json`. The tiny identity includes one duplicate input triple collapsed under RDF set semantics, high and low unsigned IDs, skew, packed page boundaries, singletons and overlapping roles. `projections.py` independently verifies the expected reference stream hashes from all six tiny triple orders by sorting and grouping.
+
+## Wire contract
+
+Invoke `oracle IMAGE s|o|dual`. Stdout contains headerless records, sorted strictly by unsigned numeric (key, predicate). The byte representation itself is little endian, so raw bytewise order differs from numeric order. A one-role record is two u64 fields. The dual union appends u32 subject and object degrees for that key and predicate, using zero for an absent role. Both degrees can be positive. On success stderr has tab-separated lines ending in LF.
+
+```text
+role  side  predicates  triples  keys  pairs  shared_triples  max_fanout
+wire  mode  records  bytes
+heap  predicates  peak_heap_entries  requested_bytes  S_values  E_values  O_values
+```
+
+Emit one role line per active role in s,o order. A shared triple belongs to a key with two or more distinct predicates in that role. Fanout counts distinct predicates, unlike local degree or total degree. Requested bytes cover vector capacities, heap, active buffered column readers and writer, including simultaneous frame directory and stream state. This is a storage model for the algorithm. It excludes allocator overhead, thread stacks, OS cache, runtime and supervisor. Report peak RSS separately. Each active column uses at most two 4 KiB buffers. At 8,604 predicates this caps the dual input buffers at 211,451,904 bytes, before the directory and fixed per-predicate state.
+
+## Correctness and limits
+
+For one predicate each maximal run of equal S values produces its key and outdegree. Each increasing O value pairs with one positive difference of successive exclusive E endpoints, starting at zero. This gives its indegree. Each active chain consumes exactly its declared key count and total triple mass. A predicate cursor emits its lesser role head or combines equal heads. Its next key strictly increases. The minimum binary heap stores one head per live predicate and breaks ties by ordinal, equivalent to numeric predicate order because the input directory is strictly increasing. Replacing or removing the minimum therefore returns the unique sorted union by induction. Accumulating each role separately recovers the two projected streams and shared-key masses even if intervening union keys belong solely to the opposite role. Space is linear in the predicate count. For K predicates, T decoded scalar values and R output records, time is O(T + (K + R) log(K + 1)).
+
+`reference.py` ties the pinned historical SEG identity and six V5 stream hashes to original verification receipts. It cross-checks all 8,604 frame lengths, ordinals, predicate IDs where available, counts and role maxima against the census and independent V1 audit. SPO and OPS push-plus-bypass totals give role support sizes. The additional work in SOP and OSP agrees with their shared-tail counts. V5 regrouping reports role key counts independently. The six original triple digests cannot yield a digest of the derived pair streams. No historical claim is made for exact dual cardinality, either fanout maximum or any fresh stream digest.
+
+In the pinned graph there are 305,877,616 object keys and 92,498,623 subject keys. At least 213,378,993 object keys lack any subject occurrence, so at least this many object pairs must be new in the dual union. Adding the 825,288,511 subject pairs bounds the count below by 1,038,667,504. The trivial disjoint upper bound is 1,194,975,258. This is a necessary test before interpreting any measured overlap.

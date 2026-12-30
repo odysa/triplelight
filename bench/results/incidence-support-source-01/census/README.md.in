@@ -1,0 +1,120 @@
+# Transposed supports from one compressed image
+
+This packet counts and prices the two first-key access paths on a validated immutable TLCRS001 image. It reads the **same** subject sequence S, sorted objects O and posting ends E that serve PSO and POS. Every candidate uses the frame directory's predicate order. No dense-key assumption is made about subjects, objects, predicate IDs or tags.
+
+For the pattern `?s ?p ?o` with s or o supplied, a support list says which predicate frames to touch. Degree and ordinal variants also supply exact posting metadata. The original compressed residual remains the source of the other endpoint. A support map cannot emit all triples in an arbitrary order without resolving those endpoints. SOP and OSP may still need to merge tails across predicates. These experiments do not establish latency, production integration or a six-way point-seek guarantee.
+
+Prior art includes vocabularies of sorted predicate lists in [k²-triples+, pp. 15–17](https://arxiv.org/pdf/1310.4954#page=16). The bounded table here is a foil with deliberately different constraints. The experiments of interest share both role maps, use ordered support rank to recover compressed positions, and test degree certificates as a direct input to joins. No novelty claim is made for support lists, loser trees, characteristic sets, Elias–Fano or gap compression.
+
+## Candidate
+
+~~~text
+Coarse directory ─┬─ frame 0  S runs / O and E
+                  ├─ frame 1  S runs / O and E
+                  └─ ...      one ordered stream per predicate
+                                   |
+                             loser tree
+                                   |
+                       key, predicate, degrees
+                         /                 \
+              canonical byte stream     seek-page ledgers
+                    |                        |
+               SHA-256 check             TSV receipts
+                    |
+            independent SEG heap oracle
+~~~
+
+[image.rs](src/image.rs) reads fixed, unit and paged axes. Width-zero constant pages are consumed as runs and coalesced with adjacent pages. A slope-one page is still compared with its predecessor at the cut. O must increase strictly and each E difference must be positive. The final E value must equal the frame's complete edge count. A subject contributes its entire PSO run. A dual frame cursor combines equal keys on both sides before entering the tournament.
+
+[merge.rs](src/merge.rs) retains the losing head at every internal node and replays only the previous winner's leaf path after consumption. A head is ordered by unsigned 64-bit key and then by verified predicate ordinal. The exhausted position uses the largest key and an impossible ordinal, so a real key equal to 2^64−1 is safe. Unique ascending pair order follows by induction on the subtrees. The next predicate run for a given key must have a strictly larger ordinal. The independent SEG heap oracle can check this key order through an exact hash over the full canonical bytes.
+
+The census computes exact sizes from the observed sets. It emits no large index. [codec.py](codec.py) actually builds the proposed byte images on small inputs. [audit.py](audit.py) independently reconstructs supports, certificates, locators and the TSV ledger from a bounded dual wire. See [FORMAT.md](FORMAT.md) for layout and charges.
+
+## Contract
+
+Use a 64-bit little-endian macOS or Linux host, Rust 1.100 and the independent supervisor. Building the worker requires no Cargo packages.
+
+~~~sh
+cd src
+shasum -a 256 -c SOURCE.sha256
+rustc +1.100.0 --edition 2024 -D warnings -C opt-level=3 -C overflow-checks=yes main.rs -o "$OUT/census"
+~~~
+
+The executable takes `IMAGE s`, `IMAGE o` or `IMAGE dual`. A trusted supervisor authenticates the complete input, holds a shared file lock, prevents writes and truncation through any alias, verifies identity and checks exit status. Never map a live or untrusted generation. The worker traverses only the requested axes. Unvisited padding, histograms and navigation lanes are intentionally outside its validation boundary. The copied [mapping.rs](src/mapping.rs) matches the input kernel with SHA-256 `2897f053800a663a26f0fa837759442c3d08591b0c4163ba838c8c54923d1725`.
+
+Standard output contains sorted records without a header.
+
+| Mode | One little-endian record | Meaning |
+|---|---|---|
+| s | u64 key, u64 predicate | Distinct subject-predicate pair |
+| o | u64 key, u64 predicate | Distinct object-predicate pair |
+| dual | u64 key, u64 predicate, u32 S degree, u32 O degree | Union pair, zero for an absent role |
+
+Every selected role has exactly one positive occurrence at each present pair. A single dual pass includes both pair identities and their multiplicities. Each dual degree sum equals the graph's triple count. The union pair count plus the number shared across roles equals the sum of the separate support counts. The two 16-byte roles on the registered graph would emit 13,204,616,176 and 5,914,987,952 bytes. Feed standard output directly to a streamed digest and byte counter. The dual length is 24 times its actual union pair count. Never accept a prefix from a failed process. Drain standard error independently, including during the final report.
+
+A successful run writes tab-delimited decimal records to standard error. The role order is s then o when both are selected. The sparse fan and tag distributions are sorted.
+
+~~~text
+role SIDE PREDICATES TRIPLES KEYS PAIRS SHARED_TRIPLES MAX_FANOUT
+wire MODE RECORDS BYTES
+fan SIDE K KEYS TRIPLES
+tag SIDE HIGH_NIBBLE KEYS MIN_ID MAX_ID HOLES
+reuse SIDE ADJACENT_EQUAL BOOK_HITS BOOK_OCCUPIED UNIT_DEGREE_PAIRS
+size SIDE PLAN KEYS PAIRS PAGES DIR_BYTES KEY_BYTES MICRO_BYTES PAYLOAD_BITS PADDING_BITS TABLE_BYTES TOTAL_BYTES
+cross BOTH_KEYS BOTH_PAIRS EQUAL_LIST_KEYS
+~~~
+
+SHARED_TRIPLES counts full edge mass at keys with more than one predicate. A fan row covers exactly K distinct predicates per key. Summing for K greater than a threshold gives exact heavy-key counts and their complete edge masses. HOLES is maximum minus minimum plus one minus active keys inside that raw high nibble. It includes any ID gaps and inactive dictionary terms. No tag interpretation is assumed. ADJACENT_EQUAL compares consecutive active keys of a role, ignoring their degrees. BOOK_HITS counts repeated matches against retained buckets, excluding first admissions and collisions. EQUAL_LIST_KEYS counts common keys with identical predicate sets. They may have different endpoint degrees.
+
+## Working set
+
+With P predicate frames, A output union pairs, N triples, and G object-predicate pairs, the streaming pass takes O(N+G+A log(P+1)) work plus initial predicate sorting and O(P) merge and profile space. An all-same S page can further reduce the scalar work. At most P live cursors are present. The complete tournament reserves fewer than 2P heads. The merged key and each current and preceding list contain at most P ordinals. Fan bins, predicate metadata and the roster are linear in P. Each role has 4,096 fixed slots of up to 16 ordinals and a 256 KiB output buffer is shared by the run. The mapped image and page cache are separate. A mapping can make resident memory approach the size of the source even though auxiliary structures are bounded. No benchmark peak is inferred.
+
+Per-role active-key rank, posting end and degree counters fit u32 under the 1.3-billion edge admission limit. Per-predicate counts are capped at 300 million and P at 100,000. The largest single list has at most 100,000 labels, at most 17 raw bits each and 57 bits per positive degree. The adaptive body never exceeds its fixed candidate. Even a full 64-key block of these limits fits u32 for its bit length. Whole-file totals use u64. Key gap computation uses ordered unsigned subtraction, with no overflowing last-key successor.
+
+## Offline checks
+
+~~~sh
+PYTHON=python3.12 sh offline
+PYTHON=python3.14 sh offline
+PYTHON=python3.12 sh offline "$TINY_DUAL_BINARY" "$TINY_DUAL_STDERR"
+~~~
+
+The last form accepts at most 4 MiB of wire and compares every generated report field with the worker. Absolute paths are recommended because the wrapper changes to the packet directory. The first two forms reproduce [tiny1.json](tiny1.json) without a database, compiler or worker. Four finite graphs exercise maximum IDs including predicate max, a one-frame roster, an empty residual after removing frequent predicates, tag gaps, unequal role multiplicities, repeated lists, crossed pages and dual edits. All 18 layouts per graph round-trip. The 572-edge fixture uses 1,746 bytes for separate lists sharing a key map and 1,496 for joint edits. A bounded 4,096-slot table costs 17,648 bytes on the subject role alone, much larger than its 1,375-byte adaptive alternative. These small results are fixture checks only.
+
+The author of this source packet did not build Rust binaries, access a live graph or collect timing data. The independent worker and supervisor are separate deliverables.
+
+## Historical commitments
+
+[historical.py](historical.py) checks the eight small published files in its pin table and derives [historical.json](historical.json). It matches the Coarse PSO and POS digests against the six-order SEG receipts. The independent tail-sorter group counts give active keys. The predicate-middle reader's queue insertions plus bypasses give distinct supports. The predicate-last reader's larger count differs by exactly its recorded shared tail rows. These relationships depend on those readers' accounting conventions.
+
+| Role | Keys | Predicate pairs | Triples at multi-predicate keys |
+|---|---:|---:|---:|
+| Subject | 92,498,623 | 825,288,511 | 1,247,334,109 |
+| Object | 305,877,616 | 369,686,747 | 540,114,549 |
+
+These commitments apply to 8,604 predicates and 1,253,567,798 triples in the registered numeric ID space. Neither the full-order hashes nor these totals validate a new reduced wire. The new dual projection must independently match SEG in canonical length, hash and role counts. Both implementations must finish successfully. The 1 MiB report cap used by the supervisor is specific to these inputs. At most 17,208 fan rows and 32 tag rows occur on this generation.
+
+## Checking seeks and degree joins
+
+[seek.py](seek.py) searches the small encoded images by page and segment using the stored directory. The fixture checks [972 probes](seek.tsv) across four inputs and 18 plans, including 569 represented keys and 403 missing keys. A miss in Drop8 refers only to its residual. Every exact locator and every stored degree is compared with the direct grouped reference. The observed maximum is eight decoded rows for ordinary plans and 64 for tile. The helper materializes a small page in memory, so row counts say nothing about device reads.
+
+[stars.py](stars.py) consumes only the degree images and checks six bag counts against all ordered pairs of source triples. Define d_R(x,p) as the positive multiplicity of role R at key x and predicate p, with zero for an absent pair. For two patterns with distinct unconstrained leaf variables and the same root, the number of compatible ordered solutions with equal predicates is
+
+    sum_x sum_p d_A(x,p) d_B(x,p).
+
+With two independent predicate variables the count is
+
+    sum_x (sum_p d_A(x,p)) (sum_q d_B(x,q)).
+
+Every choice of one leaf from each matching group supplies one solution. The same triple can supply both occurrences. The first three columns of counts in [stars.tsv](stars.tsv) correspond to SS, OO and SO with one shared predicate variable. The next three use independent predicate variables. The fan fixture gives 676, 678 and 573 in the first case and 5,866, 3,578 and 3,488 in the second. The last row is a negative control. Changing two edges while retaining every per-role certificate changes a query with a shared leaf from two matches to zero. That equality needs endpoint correlation from the original relation. DISTINCT, filters, OPTIONAL, paths and additional bindings require their own argument.
+
+Reproduce the packet with the following commands from this folder. Supply the historical results directory from the pinned source snapshot for the last check.
+
+~~~sh
+sh verify sha
+sh verify examples
+sh verify seek
+sh verify stars
+sh verify historical "$BENCH_RESULTS"
+~~~

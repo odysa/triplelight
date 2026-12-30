@@ -206,6 +206,11 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+Two independent readers agree on the [predicate sets for every subject and object](bench/results/incidence-support-01/README.md).
+Of 1.181 billion distinct endpoint–predicate pairs, only 14.03 million
+occur on both sides. Combining the two maps by storing differences cost
+59.26 MB more in the size model than compressing each side independently.
+
 [Staging inverse lookups](bench/results/incidence-lanes-01/README.md)
 reduced total pass time by 35.45% against a distribution-based reader
 for a three-edge COUNT. Only two predicates took the staged path.
