@@ -56,6 +56,23 @@ fn listing(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
 }
 
 #[test]
+fn serve_store_rejects_explicit_incidence_selection_before_open() {
+    let root = std::env::temp_dir().join(format!("tl-incidence-gate-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    for read_only in [false, true] {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_triplelight"));
+        cmd.arg("serve-store").arg(&root).args(["0", "--disk"]).env("TL_SEGMENT_STORE", "1");
+        // The missing source keeps a regression from starting a server.
+        if read_only { cmd.arg("--read-only"); } else { cmd.arg("--init").arg(root.join("missing.nt")); }
+        let out = cmd.output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&out.stderr).contains("TL_SEGMENT_STORE"));
+        assert!(listing(&root).is_empty());
+    }
+    std::fs::remove_dir(root).unwrap();
+}
+
+#[test]
 fn several_read_only_servers_share_one_store_and_change_nothing() {
     let root = std::env::temp_dir().join(format!("tl-readonly-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

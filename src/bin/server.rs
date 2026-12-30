@@ -695,6 +695,10 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 /// Entry point for `serve` (in-memory, read-only) and `serve-store` (persistent, with /update).
 pub(crate) fn run(cmd: &str, args: &[String]) {
     if cmd == "serve-store" {
+        if std::env::var_os("TL_SEGMENT_STORE").is_some() {
+            eprintln!("TL_SEGMENT_STORE requires the read-only serve command with --disk");
+            std::process::exit(2);
+        }
         let auth = UpdateAuth::from_args(args, &bind_host()).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
         eprintln!("updates: {}", match &auth { UpdateAuth::ReadOnly => "disabled (set TRIPLELIGHT_UPDATE_TOKEN to enable)", UpdateAuth::Token(_) => "require TRIPLELIGHT_UPDATE_TOKEN", UpdateAuth::Open => "open to local clients without a browser Origin (--allow-unauthenticated-updates)" });
         return serve_store(args, &auth);
@@ -730,6 +734,19 @@ fn ablations(args: &[String]) -> Options<'static> {
 
 /// `triplelight serve <data> [port]` serves a file or disk snapshot without updates.
 fn serve_memory(args: &[String]) {
+    if std::env::var_os("TL_SEGMENT_STORE").is_some()
+        && (!cfg!(all(unix, feature = "incidence")) || !args.iter().any(|arg| arg == "--disk"))
+    {
+        eprintln!("TL_SEGMENT_STORE needs a Unix incidence build and --disk");
+        std::process::exit(2);
+    }
+    #[cfg(all(unix, feature = "incidence"))]
+    if args.iter().any(|arg| arg == "--disk")
+        && let Some(snap) = triplelight::storage::IncidenceSnapshot::open_if_requested(&args[2])
+            .expect("open the requested incidence image")
+    {
+        return serve_snapshot(&snap, args);
+    }
     with_snapshot!(load(&args[2], args), snap => serve_snapshot(snap, args));
 }
 

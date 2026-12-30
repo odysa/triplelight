@@ -18,6 +18,33 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  incidence:
+    name: Read-only incidence graph and paged joins
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Replay the frozen semantic checks and rejection tests
+        working-directory: bench/results/incidence-semantics-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Check the incidence reader, executor and server
+        run: cargo clippy --locked --workspace --all-targets --features incidence,server -- -D warnings
+      - name: Test both graph layouts and every page strategy
+        run: cargo test --locked --workspace --features incidence,server
+      - name: Check both Rust interfaces against the read-only feature
+        run: >-
+          cargo check --locked --manifest-path bench/vldb/wdbench/Cargo.toml
+          --features owned,incidence --bin wdbench-ids --bin wdbench-owned
+
   rust:
     name: Rust (ubuntu-latest)
     runs-on: ubuntu-latest

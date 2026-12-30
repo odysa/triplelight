@@ -49,6 +49,10 @@ pub use derived_order::trace as derived_trace;
 
 #[cfg(unix)]
 mod disk_snapshot;
+#[cfg(all(unix, feature = "incidence"))]
+mod incidence;
+#[cfg(all(unix, feature = "incidence"))]
+pub use incidence::IncidenceSnapshot;
 #[cfg(unix)]
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
 #[cfg(unix)]

@@ -5,6 +5,8 @@ mod membership;
 #[cfg(test)]
 mod packed_guard;
 mod partitioned;
+#[cfg(test)]
+mod rank_tests;
 mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
@@ -849,6 +851,13 @@ impl Snapshot for DiskSnapshot {
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { super::derived_order::count(self, perm, prefix) }
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         super::derived_order::seek(self, perm, prefix, target)
+    }
+    fn visit_tail_ranks(
+        &self, perm: Perm, prefix: &[TermId; 2], degree: u64, ranges: &[std::ops::Range<u64>],
+        check: &dyn Fn(), emit: &mut dyn FnMut(u64, TermId),
+    ) -> Result<bool, StorageError> {
+        if !matches!(perm, Perm::Pso | Perm::Pos) { return Ok(false) }
+        self.index(perm).visit_tail_ranks(prefix, degree, ranges, check, emit)
     }
     fn intersect_tails(
         &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),

@@ -85,6 +85,13 @@ impl Dictionary for NamedGraph {
 }
 
 impl Snapshot for NamedGraph {
+    fn prepare_predicate(&self, predicate: TermId, check: &dyn Fn()) -> Result<(), StorageError> {
+        // The default graph shares our dictionary, not our stored rows.
+        match &self.stored {
+            Some(graph) => graph.prepare_predicate(predicate, check),
+            None => Ok(()),
+        }
+    }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         let i = slot(perm);
         match &self.stored {

@@ -1,0 +1,35 @@
+{
+  "POS": {
+    "receipt": {
+      "bytes": 5232,
+      "command": "read",
+      "ok": true,
+      "order": "POS",
+      "predicates": 12,
+      "rows": 218
+    },
+    "sha256": "abcb02f7e957bf1e504dba5cefcd2ebb44f2c243ad178248f67ebdeeb6a5e8f8"
+  },
+  "PSO": {
+    "receipt": {
+      "bytes": 5232,
+      "command": "read",
+      "ok": true,
+      "order": "PSO",
+      "predicates": 12,
+      "rows": 218
+    },
+    "sha256": "35f1e769a0cc291c1589c4cdcec6bd7e28770525fcf6d9137902a99f3d2666ca"
+  },
+  "build": {
+    "receipt": {
+      "bytes": 4192,
+      "command": "build",
+      "ok": true,
+      "order": "-",
+      "predicates": 12,
+      "rows": 218
+    },
+    "sha256": "6d60e694e9940ddae81602a1f3139ab7a5ea593a4311f9e79d70eb4dd1c4c8bd"
+  }
+}

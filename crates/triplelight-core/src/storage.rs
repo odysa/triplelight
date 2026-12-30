@@ -252,6 +252,32 @@ pub struct SubjectScan<'a> {
     pub batches: Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>,
 }
 
+/// Counters for one successful physical PSO page, before projection.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct WeightedPage {
+    pub rows: usize,
+    pub skipped: usize,
+    /// Outer positions inspected, including replay of the first output.
+    pub outer: u64,
+    /// Anchor dictionary entries inspected across alignment passes.
+    pub groups: u64,
+    /// Logical inverse slots used to address the page, excluding replay.
+    pub slots: u64,
+    /// Rounds of inverse-window selection.
+    pub windows: u64,
+    /// Bytes admitted by the caller for private search state.
+    pub scratch: usize,
+    /// A denied optional request commits the search to a direct walk.
+    pub scratch_denied: bool,
+    /// Nonempty positive posting cursors admitted for sparse continuation.
+    pub frontier_labels: usize,
+    /// PSO occurrences replayed by the frontier, before expansion.
+    pub frontier_rows: u64,
+    /// Logical inverse probes for continuation only.
+    pub frontier_slots: u64,
+}
+
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
@@ -320,6 +346,55 @@ pub trait Snapshot: Dictionary + Send + Sync {
     fn try_probe(&self, perm: Perm, reserve: &mut dyn FnMut(usize) -> bool) -> Option<Box<dyn Probe + '_>> {
         try_stateless_probe(self, perm, reserve)
     }
+
+    /// About to read the rows of this predicate. Backends that must
+    /// initialize an entire relation before serving any row can do so
+    /// here, polling check while they load or wait. No scan, reservation
+    /// or validation of unrelated predicates is implied. Errors are final.
+    #[doc(hidden)]
+    fn prepare_predicate(&self, _predicate: TermId, _check: &dyn Fn()) -> Result<(), StorageError> { Ok(()) }
+
+    /// Optional exact two-key adjacency access by zero-based rank, in
+    /// scan order. Validate the prefix degree and all sorted, disjoint,
+    /// half-open intervals before emitting anything. Empty intervals are
+    /// valid. Emit every requested (rank, third ID) exactly once, in order.
+    /// An unsupported view returns Ok(false) before output. A read error
+    /// is final and discards partial output. Poll check between blocks.
+    /// Use shared pages or operation scratch only, no retained workspace.
+    #[doc(hidden)]
+    fn visit_tail_ranks(
+        &self, _perm: Perm, _prefix: &[TermId; 2], _degree: u64, _ranges: &[std::ops::Range<u64>],
+        _check: &dyn Fn(), _emit: &mut dyn FnMut(u64, TermId),
+    ) -> Result<bool, StorageError> { Ok(false) }
+
+    /// Slice the bag (s,p,o) join (t,q,o) for predicates [p,q]. Follow
+    /// PSO on p and, within each occurrence, POS on [q,o]. Emit the
+    /// zero-based page index and [s,o,t] once per row, even for s=t.
+    /// Report skipped=min(offset,total) and rows=min(limit,total-skipped).
+    /// Poll check during long scans. Call reserve at most once, before
+    /// allocating any private search buffer. The caller holds an accepted
+    /// charge through return. On denial use constant private space.
+    /// Unsupported views return None before reservation or output.
+    /// Errors are terminal and the caller must discard any partial rows.
+    #[doc(hidden)]
+    fn visit_weighted_pso(
+        &self, _predicates: [TermId; 2], _offset: usize, _limit: usize,
+        _reserve: &mut dyn FnMut(usize) -> bool, _check: &dyn Fn(),
+        _emit: &mut dyn FnMut(usize, [TermId; 3]),
+    ) -> Result<Option<WeightedPage>, StorageError> { Ok(None) }
+
+    /// Same ordered bag and refusal contract as visit_weighted_pso. This
+    /// variant may request its single reservation after some successful
+    /// callbacks, before creating its first search buffer. Request a
+    /// nonzero size and report any refusal in scratch_denied. If denied,
+    /// continue without a buffer. None still requires zero calls
+    /// to reserve and emit. Never retry or expose partial output on error.
+    #[doc(hidden)]
+    fn visit_sparse_pso(
+        &self, _predicates: [TermId; 2], _offset: usize, _limit: usize,
+        _reserve: &mut dyn FnMut(usize) -> bool, _check: &dyn Fn(),
+        _emit: &mut dyn FnMut(usize, [TermId; 3]),
+    ) -> Result<Option<WeightedPage>, StorageError> { Ok(None) }
 
     /// Optional intersection of sorted two-key tails. Return their common
     /// cardinality and, when requested, visit the common IDs in ascending

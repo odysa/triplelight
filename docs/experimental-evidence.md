@@ -701,6 +701,18 @@ parsing and producing the source stream's index.
 [bounded reads](../bench/results/incidence-reader-01/README.md) are
 independently reproducible. None changes the default engine.
 
+### Can a compressed graph serve an ordered join page?
+
+The [read-only guide](incidence.md) covers opening a verified image,
+switching layouts and choosing an operator independently. The default
+store and the default executor keep their existing behavior.
+
+The [semantic checks](../bench/results/incidence-semantics-01/README.md)
+cover 234 executions of 39 SPARQL requests on three views, each with ID
+and owned-term results. The replay also checks ordered scans, prefix
+lookups, seeks and 672 weighted pages. These are small correctness
+fixtures. Their timings say nothing about throughput on the large graph.
+
 ### What does one bidirectional index cost at 100 million rows?
 
 [Linux measurements](../bench/results/incidence-linux-01/README.md)

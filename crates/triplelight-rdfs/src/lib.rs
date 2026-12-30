@@ -393,6 +393,15 @@ impl Dictionary for Entailed<'_> {
 }
 
 impl Snapshot for Entailed<'_> {
+    // Direct lookups go to the base. Inferred predicates may depend on
+    // other relations, which cannot be identified by this hint alone.
+    fn prepare_predicate(&self, predicate: TermId, check: &dyn Fn()) -> Result<(), StorageError> {
+        if self.delegates(Perm::Pso, &[predicate]) {
+            self.base.prepare_predicate(predicate, check)?;
+        }
+        Ok(())
+    }
+
     fn has_rdf12_terms(&self) -> bool { self.base.has_rdf12_terms() }
     fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
         if self.delegates(perm, prefix) { return self.base.scan(perm, prefix) }

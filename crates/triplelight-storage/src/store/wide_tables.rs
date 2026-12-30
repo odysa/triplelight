@@ -683,6 +683,9 @@ impl<S: Snapshot> crate::Dictionary for WithTables<S> {
 }
 
 impl<S: Snapshot> Snapshot for WithTables<S> {
+    fn prepare_predicate(&self, predicate: TermId, check: &dyn Fn()) -> Result<(), StorageError> {
+        self.inner.prepare_predicate(predicate, check)
+    }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan(perm, prefix) }
     fn scan_for_stats(&self) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + '_> { self.inner.scan_for_stats() }
     fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> { self.inner.scan_for_stats_shards() }
@@ -697,6 +700,12 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
         self.inner.prefix_profile(perm, prefix)
     }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.inner.count(perm, prefix) }
+    fn visit_tail_ranks(
+        &self, perm: Perm, prefix: &[TermId; 2], degree: u64, ranges: &[std::ops::Range<u64>],
+        check: &dyn Fn(), emit: &mut dyn FnMut(u64, TermId),
+    ) -> Result<bool, StorageError> {
+        self.inner.visit_tail_ranks(perm, prefix, degree, ranges, check, emit)
+    }
     fn intersect_tails(
         &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),
         emit: Option<&mut dyn FnMut(TermId)>,

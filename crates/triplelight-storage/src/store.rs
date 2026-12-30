@@ -41,6 +41,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
+mod directory;
 mod group_commit;
 pub mod wide_tables;
 mod packed_ids;
@@ -217,6 +218,10 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    // Even a changed prefix may consult the base while merging the delta.
+    fn prepare_predicate(&self, predicate: TermId, check: &dyn Fn()) -> Result<(), StorageError> {
+        self.base.prepare_predicate(predicate, check)
+    }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
@@ -293,6 +298,14 @@ impl Snapshot for Overlay {
         if self.delta.is_empty() { self.base.wide_tables() } else { None }
     }
 
+    fn visit_tail_ranks(
+        &self, perm: Perm, prefix: &[TermId; 2], degree: u64, ranges: &[std::ops::Range<u64>],
+        check: &dyn Fn(), emit: &mut dyn FnMut(u64, TermId),
+    ) -> Result<bool, StorageError> {
+        // A replacement can preserve degree while changing every later rank.
+        let Some(base) = self.base_for_prefix(perm, prefix) else { return Ok(false) };
+        base.visit_tail_ranks(perm, prefix, degree, ranges, check, emit)
+    }
     fn intersect_tails(
         &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),
         emit: Option<&mut dyn FnMut(TermId)>,
@@ -440,50 +453,6 @@ impl BaseFormat for NTriplesBase {
     }
 }
 
-/// Takes the exclusive directory lock, retrying briefly before reporting `WouldBlock` ("already open").
-///
-/// `flock` locks belong to the open file description, and a child process spawned anywhere in this process gets a
-/// copy of every descriptor (including a just-closed database's LOCK) until it execs and close-on-exec drops it. A
-/// database closed while another thread spawns can therefore stay locked for a moment after its last handle is
-/// dropped. A database that is really open keeps the lock, so it is still reported after the bounded wait.
-fn lock_directory(file: &File) -> std::io::Result<()> {
-    const WAIT: std::time::Duration = std::time::Duration::from_millis(250);
-    let start = std::time::Instant::now();
-    let mut pause = std::time::Duration::from_millis(1);
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(()),
-            Err(std::fs::TryLockError::Error(e)) => return Err(e),
-            Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < WAIT => {
-                std::thread::sleep(pause);
-                pause = (pause * 2).min(std::time::Duration::from_millis(32));
-            }
-            Err(std::fs::TryLockError::WouldBlock) => {
-                return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, "database directory is already open"))
-            }
-        }
-    }
-}
-
-/// Takes a shared directory lock (readers), retrying briefly like `lock_directory`; an open writer holds it exclusively.
-fn lock_directory_shared(file: &File) -> std::io::Result<()> {
-    let start = std::time::Instant::now();
-    let mut pause = std::time::Duration::from_millis(1);
-    loop {
-        match file.try_lock_shared() {
-            Ok(()) => return Ok(()),
-            Err(std::fs::TryLockError::Error(e)) => return Err(e),
-            Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < std::time::Duration::from_millis(250) => {
-                std::thread::sleep(pause);
-                pause = (pause * 2).min(std::time::Duration::from_millis(32));
-            }
-            Err(std::fs::TryLockError::WouldBlock) => {
-                return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, "database directory is open for writing"))
-            }
-        }
-    }
-}
-
 /// The store root's scratch directory, beside the bases: large derived-order regroups spill here (`derived_order.rs`).
 /// Emptied at every open, which holds the directory lock.
 pub(crate) const SCRATCH_DIR: &str = "scratch";
@@ -554,18 +523,7 @@ impl Store {
 
     pub fn open_with(dir: impl AsRef<Path>, initial: Option<&Path>, format: Box<dyn BaseFormat>) -> std::io::Result<Self> {
         let dir = dir.as_ref().to_path_buf();
-        // A bare base (what `build-disk` writes: MANIFEST and order files, no CURRENT) is not a store. Opening it as
-        // one would write an empty `base-0` and serve no triples, so refuse before touching the directory.
-        if dir.join("MANIFEST").is_file() && !dir.join("CURRENT").exists() {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!(
-                "{} is a base directory (as written by build-disk), not a store; query it directly, or create a store with --init",
-                dir.display())));
-        }
-        std::fs::create_dir_all(&dir)?;
-        // Lock before reading CURRENT, recovery, or deleting any abandoned generation.
-        // The file remains in place to avoid lock-inode replacement races between processes.
-        let directory_lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(dir.join("LOCK"))?;
-        lock_directory(&directory_lock)?;
+        let directory_lock = directory::writer(&dir)?;
         let (generation, fences) = match std::fs::read_to_string(dir.join("CURRENT")) {
             Ok(s) => parse_current(&s)?.ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -629,14 +587,7 @@ impl Store {
 
     pub fn open_read_only_with(dir: impl AsRef<Path>, format: Box<dyn BaseFormat>) -> std::io::Result<Self> {
         let dir = dir.as_ref().to_path_buf();
-        if !dir.join("CURRENT").is_file() {
-            return Err(std::io::Error::new(std::io::ErrorKind::NotFound, format!("{} is not a store (no CURRENT)", dir.display())));
-        }
-        // Read-only: never create the lock file either. A store that was never opened for writing has none; refuse it.
-        let directory_lock = OpenOptions::new().read(true).open(dir.join("LOCK")).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound {
-            std::io::Error::new(e.kind(), format!("{} has no LOCK file: a writer must open this store once before readers can (a read-only open never creates files)", dir.display()))
-        } else { e })?;
-        lock_directory_shared(&directory_lock)?;
+        let directory_lock = directory::reader(&dir)?;
         // `parse_current` reads the fences (batch checksums, RDF 1.2, datasets) and refuses a store this build cannot read, as a writer's open does.
         let (generation, fences) = parse_current(&std::fs::read_to_string(dir.join("CURRENT"))?)?
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt CURRENT"))?;
@@ -1366,6 +1317,29 @@ mod writer_serialization_tests {
 #[cfg(test)]
 mod bare_base_tests {
     use super::*;
+    #[test]
+    fn opening_a_bare_incidence_image_leaves_it_untouched() {
+        let dir = std::env::temp_dir().join(format!("rdf-bare-incidence-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let graph = dir.join("graph.seg");
+        let dictionary = dir.join("dictionary.unified");
+        std::fs::write(&graph, b"graph").unwrap();
+        std::fs::write(&dictionary, b"terms").unwrap();
+        let err = Store::open(&dir, None, 1).err().expect("must refuse a bare image");
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        assert_eq!(std::fs::read(&graph).unwrap().as_slice(), b"graph");
+        assert_eq!(std::fs::read(&dictionary).unwrap().as_slice(), b"terms");
+
+        // A lone dictionary does not claim the directory. Once CURRENT
+        // exists, the ordinary store remains authoritative.
+        std::fs::remove_file(&graph).unwrap();
+        drop(Store::open(&dir, None, 1).unwrap());
+        std::fs::write(graph, b"graph").unwrap();
+        drop(Store::open(&dir, None, 1).unwrap());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// A directory written by `build-disk` (a MANIFEST, no CURRENT) is refused, and left untouched, instead of being
     /// opened as a new empty store.
     #[test]

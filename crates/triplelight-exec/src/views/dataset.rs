@@ -51,6 +51,15 @@ impl Cursor<'_> {
 }
 
 impl Snapshot for UnionGraph<'_> {
+    // A merged cursor must inspect every member before emitting a row.
+    fn prepare_predicate(&self, predicate: TermId, check: &dyn Fn()) -> Result<(), StorageError> {
+        for member in &self.members {
+            check();
+            member.prepare_predicate(predicate, check)?;
+        }
+        Ok(())
+    }
+
     fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
         let mut cursors: Vec<Cursor<'b>> = self.members.iter()
             .map(|m| Cursor { batches: m.scan(perm, prefix), batch: TripleBatch::default(), at: 0 }).collect();
