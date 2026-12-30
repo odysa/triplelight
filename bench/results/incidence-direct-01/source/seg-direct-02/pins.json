@@ -1,0 +1,56 @@
+{
+  "full": {
+    "pos_sha256": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e",
+    "pso_bytes": 30085627152,
+    "pso_sha256": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c",
+    "rows": 1253567798,
+    "stock_seg_bytes": 8004449712,
+    "stock_seg_sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8"
+  },
+  "independent_v5_receipts_sha256": {
+    "calibration.json": "93ad867ab8c6bd014b4ede72889789e9d2de0bf3f8fa9211381cf09896cd8be3",
+    "feed/graph.json": "4caa878aa210b6646ea15f329fc5373fa186128f57670386b5ba360ac2236bca",
+    "pins.json": "fe633f345688117565d5287cef05f96a9cc9d26e9336231b0c981d38351d7986"
+  },
+  "input": {
+    "bytes": 2918431112,
+    "codes": 364803889,
+    "dictionary_bytes": 3086177252,
+    "dictionary_sha256": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+    "groups": 825288511,
+    "hdt_bytes": 13455782866,
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "predicate_count": 8604,
+    "predicate_start": 92498623,
+    "sections": [
+      33580954,
+      58917669,
+      8604,
+      272296662
+    ],
+    "variant": "derived-55-v1",
+    "version": "triplelight-codemap-01"
+  },
+  "smoke": {
+    "pos_sha256": "84fb9b244f022a17046516a7b1bfa01d5e5ec9b908c0398627bd33d343e40104",
+    "pso_bytes": 279825720,
+    "pso_sha256": "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f",
+    "rows": 11659405,
+    "stock_seg_bytes": 55018696,
+    "stock_seg_sha256": "6e3592d66b8a489d2001f4d78a0e9ce27bab6b62fa655f9458906ac33fd5d0e2"
+  },
+  "source_sha256": {
+    "bench/results/vldb-wave48/import.json": "c4df99edf8f82570daa1455b07926aa24bd4f4cd253d22097acbe29676551da4",
+    "bench/vldb/hdt/Cargo.lock": "ed16a6b220c69a860ca680d875812078b7ad5baabc1c2b4c540abc564d179676",
+    "bench/vldb/hdt/Cargo.toml": "481f772a53e9768ea8ad056ba95dd6490f8fe46cdeab1d04c07e2094ded4fa3c",
+    "bench/vldb/hdt/src/frame.rs": "b7702baca124b26e890ba781c6c96b686a9dc5e4eb9ecd26f31f697eac873661",
+    "bench/vldb/hdt/src/main.rs": "5d87c7aab728940a15e7a0aaae021800bdbbbabda828ea6f646b7199b5a19b0e",
+    "bench/vldb/hdt/src/packed.rs": "7c8d5e8551857ead539df635d2b02d2e5c21a31885dc1c2b4cca82f437b64c43",
+    "bench/vldb/hdt/src/wdbench.rs": "caf918fa1d938a79486fdaabb690dc48307ea97c4db9bb7d33481146b2a03eae",
+    "crates/triplelight-core/src/model.rs": "67ab3151b44d079e39f6efd3db713c3cdc67b6b4e842284151c4360540c37784",
+    "crates/triplelight-storage/src/external_build/coded.rs": "7830d1abf6776417b0807aa72e1796846dc020bd9ab020c6fd2214a2aac99be2",
+    "crates/triplelight-storage/src/external_build/mod.rs": "a979243c1f9e93d46d3263ca03948012cc50e645eff6b6f6e35c278431bd88af",
+    "crates/triplelight-storage/src/external_build/permutation.rs": "a379bdd19a1c7b570c36a6e38c7014ee9e75f2f417c0c6b9bce0a2874c6c42e0"
+  },
+  "stock_revision": "37569c4438a9cfeb98b6551814b034a64def9c1c"
+}

@@ -1,0 +1,16 @@
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+binary: rustc
+commit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a
+commit-date: 2026-11-09
+host: aarch64-apple-darwin
+release: 1.100.0
+LLVM version: 23.1.5
+cargo 1.100.0 (3acc79c0c 2026-11-05)
+27.0.0 arm64
+a458d6b3515f7a5609b2824b2881637392b36939f8796003b29a35b3e7d83c5c  Cargo.lock
+ed16a6b220c69a860ca680d875812078b7ad5baabc1c2b4c540abc564d179676  bench/vldb/hdt/Cargo.lock
+481f772a53e9768ea8ad056ba95dd6490f8fe46cdeab1d04c07e2094ded4fa3c  bench/vldb/hdt/Cargo.toml
+aa436408918aaee5d1e5d5a5dd7947f140529598f2ae9bea7b1db08ee7ecfb66  direct-tree
+ca56419921d90070f6ed4381f91bcb88f4e6788a43ed1db89dcffce43350145a  direct-revision
+3f2f034607fa0313a345da0a9dba92d2f5fda61a0130dbb3283a0bf17f0f6569  seg-tree
+1da58fcff354530f319d03403d698dfb38792009a401fc9ae262a8e752e8a38c  seg-revision

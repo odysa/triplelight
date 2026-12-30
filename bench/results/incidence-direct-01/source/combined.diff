@@ -1,0 +1,1983 @@
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/domains.rs b/bench/vldb/hdt/src/bin/hdt-pso/domains.rs
+new file mode 100644
+index 000000000..eb00a2b95
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/domains.rs
+@@ -0,0 +1,40 @@
++// Exact source-code translation shared by the importer and numeric feeder.
++#[derive(Clone, Copy, Debug)]
++struct Domains {
++    shared: usize,
++    subjects: usize,
++    predicates: usize,
++    objects: usize,
++}
++
++impl Domains {
++    fn from_sections(counts: [usize; 4]) -> io::Result<Self> {
++        let [shared, subjects, predicates, objects] = counts;
++        if counts
++            .into_iter()
++            .try_fold(0usize, usize::checked_add)
++            .is_none_or(|n| n > u32::MAX as usize)
++        {
++            return Err(bad("HDT dictionary exceeds source code range"));
++        }
++        Ok(Self {
++            shared,
++            subjects: shared + subjects,
++            predicates,
++            objects: shared + objects,
++        })
++    }
++
++    fn codes(self, subject: usize, p: usize, o: usize) -> io::Result<[u32; 3]> {
++        if subject >= self.subjects || p == 0 || p > self.predicates || o == 0 || o > self.objects {
++            return Err(bad("invalid HDT identifier"));
++        }
++        let predicate = self.subjects + p - 1;
++        let object = if o <= self.shared {
++            o - 1
++        } else {
++            self.subjects + self.predicates + (o - self.shared - 1)
++        };
++        Ok([subject as u32, predicate as u32, object as u32])
++    }
++}
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/feed.rs b/bench/vldb/hdt/src/bin/hdt-pso/feed.rs
+new file mode 100644
+index 000000000..0e44507f8
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/feed.rs
+@@ -0,0 +1,159 @@
++//! One code-table load, one HDT census and up to four bounded PSO partitions.
++use std::io::{self, Read};
++use std::time::Instant;
++
++#[path = "keys.rs"]
++mod keys;
++#[path = "plan.rs"]
++mod plan;
++#[path = "route.rs"]
++mod route;
++#[cfg(test)]
++#[path = "tests.rs"]
++mod tests;
++
++use super::{Domains, bad};
++use keys::{Keys, expand};
++use plan::Memory;
++use route::Census;
++
++impl Domains {
++    fn count(self) -> usize {
++        self.subjects + self.predicates + (self.objects - self.shared)
++    }
++}
++
++pub(super) struct Config<'a> {
++    pub domains: Domains,
++    pub rows: usize,
++    pub groups: usize,
++    pub bytes: usize,
++    pub prefix_bits: u32,
++    pub selected: Option<&'a [(u64, usize)]>,
++}
++
++#[derive(Default, Debug)]
++pub(super) struct Stats {
++    pub distinct_terms: usize,
++    pub canonical_predicates: usize,
++    pub rows_out: usize,
++    pub predicates_out: usize,
++    pub sweeps: usize,
++    pub slab_rows: usize,
++    pub charged_bytes: usize,
++    pub census_ns: u128,
++    pub scatter_ns: u128,
++    pub sort_ns: u128,
++    pub emit_ns: u128,
++}
++
++fn exact<T: Clone>(n: usize, init: T) -> io::Result<Vec<T>> {
++    let mut result = Vec::new();
++    result.try_reserve_exact(n).map_err(bad)?;
++    if result.capacity() != n {
++        return Err(bad("unbudgeted capacity"));
++    }
++    result.resize(n, init);
++    Ok(result)
++}
++
++const CHUNK: usize = 8192;
++
++struct Output<F> {
++    send: F,
++    block: Vec<[[u8; 8]; 3]>,
++    last_p: Option<u32>,
++    remaining: usize,
++}
++
++impl<F: FnMut(&[u8], bool) -> io::Result<()>> Output<F> {
++    fn predicate(&mut self, p: u32, pairs: &[u64]) -> io::Result<()> {
++        if self.last_p.is_some_and(|last| last >= p) || pairs.is_empty() {
++            return Err(bad("non-increasing predicate order"));
++        }
++        self.last_p = Some(p);
++        let mut last = 0;
++        let predicate = expand(p).to_le_bytes();
++        for chunk in pairs.chunks(CHUNK) {
++            let block = &mut self.block[..chunk.len()];
++            for (row, &pair) in block.iter_mut().zip(chunk) {
++                if pair <= last {
++                    return Err(bad(format!(
++                        "PSO collision or inversion for predicate {} and pair {pair:#x}",
++                        expand(p)
++                    )));
++                }
++                last = pair;
++                *row = [
++                    predicate,
++                    expand((pair >> 32) as u32).to_le_bytes(),
++                    expand(pair as u32).to_le_bytes(),
++                ];
++            }
++            self.remaining = self
++                .remaining
++                .checked_sub(chunk.len())
++                .ok_or_else(|| bad("excess output"))?;
++            (self.send)(block.as_flattened().as_flattened(), self.remaining == 0)?;
++        }
++        Ok(())
++    }
++}
++
++/// The caller authenticates the code input before opening the first HDT
++/// iterator. The final output block is flagged for the independent PSO pin.
++pub(super) fn run<R, I>(
++    c: Config<'_>,
++    mut codes: R,
++    check_codes: impl FnOnce(R) -> io::Result<()>,
++    mut open: impl FnMut() -> io::Result<I>,
++    send: impl FnMut(&[u8], bool) -> io::Result<()>,
++) -> io::Result<Stats>
++where
++    R: Read,
++    I: Iterator<Item = io::Result<[u32; 3]>>,
++{
++    let memory = Memory::new(&c)?;
++    let keys = Keys::load(c.domains, &mut codes)?;
++    check_codes(codes)?;
++    let start = Instant::now();
++    let mut census = Census::read(&c, &keys, open()?)?;
++    let plan = memory.plan(census.counts())?;
++    let expected: usize = census.counts().iter().sum();
++    let mut stats = Stats {
++        distinct_terms: keys.distinct(),
++        canonical_predicates: census.counts().len(),
++        sweeps: plan.ranges.len(),
++        slab_rows: plan.largest,
++        charged_bytes: plan.charged,
++        census_ns: start.elapsed().as_nanos(),
++        ..Stats::default()
++    };
++    let mut out = Output {
++        send,
++        block: exact(CHUNK, [[0u8; 8]; 3])?,
++        last_p: None,
++        remaining: expected,
++    };
++    let mut slab = plan.slab()?;
++    for pass in plan.ranges {
++        let start = Instant::now();
++        census.scatter(pass.clone(), &keys, open()?, c.rows, &mut slab)?;
++        stats.scatter_ns += start.elapsed().as_nanos();
++        let mut sort = Instant::now();
++        census.ordered(pass, &mut slab, |p, pairs| {
++            stats.sort_ns += sort.elapsed().as_nanos();
++            let emit = Instant::now();
++            out.predicate(p, pairs)?;
++            stats.rows_out += pairs.len();
++            stats.predicates_out += 1;
++            stats.emit_ns += emit.elapsed().as_nanos();
++            sort = Instant::now();
++            Ok(())
++        })?;
++    }
++    if out.remaining != 0 || stats.rows_out != expected {
++        return Err(bad("incomplete PSO output"));
++    }
++    Ok(stats)
++}
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/fixture.rs b/bench/vldb/hdt/src/bin/hdt-pso/fixture.rs
+new file mode 100644
+index 000000000..b9a31b5c1
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/fixture.rs
+@@ -0,0 +1,81 @@
++//! Reopen the repository's actual HDT adjacency reader at a nonzero seek
++//! offset, including the CRC failure path after the histogram.
++use super::*;
++use hdt::containers::{ControlInfo, Sequence};
++use std::io::Cursor;
++
++fn bitmap(bytes: &mut Vec<u8>, n: u8, bits: u8) {
++    let head = [1, n | 0x80];
++    bytes.extend(head);
++    bytes.push(crc::Crc::<u8>::new(&crc::CRC_8_SMBUS).checksum(&head));
++    bytes.push(bits);
++    bytes.extend(
++        crc::Crc::<u32>::new(&crc::CRC_32_ISCSI)
++            .checksum(&[bits])
++            .to_le_bytes(),
++    );
++}
++
++#[test]
++fn packed_hdt_to_checked_pso() {
++    let mut bytes = b"prefix".to_vec();
++    let start = bytes.len();
++    ControlInfo::bitmap_triples(1, 4).write(&mut bytes).unwrap();
++    bitmap(&mut bytes, 3, 6);
++    bitmap(&mut bytes, 4, 14);
++    Sequence::new([1, 2, 1]).write(&mut bytes).unwrap();
++    Sequence::new([1, 2, 1, 2]).write(&mut bytes).unwrap();
++    let d = Domains::from_sections([1, 1, 2, 1]).unwrap();
++    let ids = [
++        (1u64 << 60) + 4,
++        (2 << 60) + 3,
++        (1 << 60) + 2,
++        (1 << 60) + 1,
++        3 << 60,
++    ];
++    let code_bytes: Vec<_> = ids.into_iter().flat_map(u64::to_le_bytes).collect();
++    for corrupt in [false, true] {
++        let mut pass = 0;
++        let mut output = Vec::new();
++        let r = feed::run(
++            Config {
++                domains: d,
++                rows: 4,
++                groups: 3,
++                bytes: 128 << 20,
++                prefix_bits: 9,
++                selected: None,
++            },
++            &code_bytes[..],
++            |_| Ok(()),
++            || {
++                pass += 1;
++                let mut body = bytes.clone();
++                if corrupt && pass == 2 {
++                    *body.last_mut().unwrap() ^= 0x80;
++                }
++                let mut cursor = Cursor::new(body);
++                cursor.set_position(start as u64);
++                packed::edges(BufReader::new(cursor), d, Some(4))
++            },
++            |block, _| {
++                output.extend_from_slice(block);
++                Ok(())
++            },
++        );
++        assert_eq!(pass, 2);
++        if corrupt {
++            assert!(r.is_err() && output.is_empty());
++        } else {
++            assert_eq!(r.unwrap().rows_out, 4);
++            let mut hash = Sha256::new();
++            hash.update(&output);
++            // Independent LE64 reference, in code order (P,S,O)
++            // (3,0,0), (2,0,0), (2,0,4), (2,1,4).
++            assert_eq!(
++                digest(hash),
++                "6403dda125454a03628f907b9e491ab1690f884d19b7c05b0b0e90491baf018b"
++            );
++        }
++    }
++}
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/keys.rs b/bench/vldb/hdt/src/bin/hdt-pso/keys.rs
+new file mode 100644
+index 000000000..b6c4e18ef
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/keys.rs
+@@ -0,0 +1,72 @@
++//! Order-preserving subset of TripleLayout's 29-bit scratch representation.
++//! The input dictionary contains only RDF 1.1 IRIs, blank nodes and literals.
++use super::{Domains, bad, exact};
++use std::io::{self, Read};
++
++const BITS: u32 = 29;
++const MASK: u64 = (1 << BITS) - 1;
++pub(super) const MAX_CODES: usize = 1 << BITS;
++
++pub(super) fn expand(x: u32) -> u64 {
++    ((x >> BITS) as u64) << 60 | (x as u64 & MASK)
++}
++
++pub(super) struct Keys {
++    values: Vec<u32>,
++    distinct: usize,
++}
++
++impl Keys {
++    /// Read each code once. The test for tag conflicts shares a byte
++    /// per ordinal with the density test and is gone before the histogram.
++    pub(super) fn load(d: Domains, mut input: impl Read) -> io::Result<Self> {
++        let n = d.count();
++        if n == 0 || n > MAX_CODES {
++            return Err(bad("dictionary too large or empty"));
++        }
++        let mut tags = exact(n, 0u8)?;
++        let mut values = exact(n, 0u32)?;
++        let mut distinct = 0;
++        let mut buf = vec![0; 1 << 18];
++        let mut source = 0;
++        for block in values.chunks_mut(buf.len() / 8) {
++            let bytes = &mut buf[..block.len() * 8];
++            input.read_exact(bytes)?;
++            for (out, &bytes) in block.iter_mut().zip(bytes.as_chunks::<8>().0) {
++                let raw = u64::from_le_bytes(bytes);
++                let tag = (raw >> 60) as u8;
++                let rank = (raw & MASK) as usize;
++                *out = (tag as u32) << BITS | rank as u32;
++                let max_tag = if source < d.subjects {
++                    2
++                } else if source < d.subjects + d.predicates {
++                    1
++                } else {
++                    3
++                };
++                if tag == 0 || tag > max_tag || expand(*out) != raw || rank >= n {
++                    return Err(bad(format!("invalid TermId {raw:#x} at code {source}")));
++                }
++                if tags[rank] == 0 {
++                    tags[rank] = tag;
++                    distinct += 1;
++                } else if tags[rank] != tag {
++                    return Err(bad(format!("conflicting tag at ordinal {rank}")));
++                }
++                source += 1;
++            }
++        }
++        if input.read(&mut [0])? != 0 || tags[..distinct].contains(&0) {
++            return Err(bad("trailing codes or non-dense dictionary ordinals"));
++        }
++        Ok(Self { values, distinct })
++    }
++
++    pub(super) fn distinct(&self) -> usize {
++        self.distinct
++    }
++
++    pub(super) fn at(&self, code: u32) -> u32 {
++        self.values[code as usize]
++    }
++}
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/main.rs b/bench/vldb/hdt/src/bin/hdt-pso/main.rs
+new file mode 100644
+index 000000000..09eefdd5c
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/main.rs
+@@ -0,0 +1,212 @@
++//! Numeric-only derived-55 HDT to strict PSO LE64 producer.
++//! Install under bench/vldb/hdt/src/bin/hdt-pso in a disposable checkout.
++#![forbid(unsafe_code)]
++#[cfg(not(target_pointer_width = "64"))]
++compile_error!("hdt-pso needs 64-bit usize");
++
++mod feed;
++#[path = "../../frame.rs"]
++mod frame;
++#[path = "../../packed.rs"]
++mod packed;
++
++use feed::Config;
++use sha2::{Digest, Sha256};
++use std::{
++    fmt::Write as _,
++    fs::File,
++    io::{self, BufReader, Read, Seek, SeekFrom, Write},
++    time::Instant,
++};
++
++fn bad(error: impl std::fmt::Display) -> io::Error {
++    io::Error::new(io::ErrorKind::InvalidData, error.to_string())
++}
++
++include!("domains.rs");
++
++const HDT_BYTES: u64 = 13_455_782_866;
++const HDT_SHA256: &str = "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f";
++const SECTIONS: [usize; 4] = [33_580_954, 58_917_669, 8_604, 272_296_662];
++const ROWS: usize = 1_253_567_798;
++const GROUPS: usize = 825_288_511;
++const FULL: &str = "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c";
++const SMOKE: &str = "49059e2d46f555948d6bda4d95ce2c70760b70a29253fc5e63456f08faf7210f";
++const P106_P279: [(u64, usize); 2] = [
++    (1_152_921_504_966_480_111, 8_531_447),
++    (1_152_921_504_966_481_735, 3_127_958),
++];
++
++fn digest(hash: Sha256) -> String {
++    let mut hex = String::with_capacity(64);
++    for byte in hash.finalize() {
++        write!(hex, "{byte:02x}").unwrap();
++    }
++    hex
++}
++
++struct Input(File, Sha256);
++
++impl Read for Input {
++    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
++        let n = self.0.read(buf)?;
++        self.1.update(&buf[..n]);
++        Ok(n)
++    }
++}
++
++fn pinned_hdt(path: &str, offset: u64) -> io::Result<File> {
++    let mut input = Input(File::open(path)?, Sha256::new());
++    if !input.0.metadata()?.is_file() || input.0.metadata()?.len() != HDT_BYTES {
++        return Err(bad("expected the WDBench Zenodo 13741626 HDT"));
++    }
++    let mut buffer = vec![0; 1 << 20];
++    while input.read(&mut buffer)? != 0 {}
++    if digest(input.1) != HDT_SHA256 {
++        return Err(bad("WDBench HDT SHA-256 mismatch"));
++    }
++    // Bound both zero-terminated strings consumed by ControlInfo::read.
++    // A mistyped offset must not turn into an arbitrarily long allocation.
++    const FORMAT: &[u8] = b"$HDT\x04<http://purl.org/HDT/hdt#triplesBitmap>\0";
++    input.0.seek(SeekFrom::Start(offset))?;
++    let length = (HDT_BYTES - offset).min(4096) as usize;
++    input.0.read_exact(&mut buffer[..length])?;
++    if !buffer[..length].starts_with(FORMAT) || !buffer[FORMAT.len()..length].contains(&0) {
++        return Err(bad("invalid bounded HDT triples header at receipt offset"));
++    }
++    Ok(input.0)
++}
++
++fn main() -> io::Result<()> {
++    let start = Instant::now();
++    let argv: Vec<_> = std::env::args().collect();
++    let [_, filename, codes, offset, codes_sha, mib, bits, scope] = argv.as_slice() else {
++        return Err(bad(
++            "hdt-pso INPUT.hdt codes.u64le TRIPLES_OFFSET CODES_SHA256 MIB PREFIX_BITS full|smoke",
++        ));
++    };
++    let offset: u64 = offset.parse().map_err(bad)?;
++    let mib: usize = mib.parse().map_err(bad)?;
++    let bits: u32 = bits.parse().map_err(bad)?;
++    if !(1..HDT_BYTES).contains(&offset)
++        || !(1..=8192).contains(&mib)
++        || bits > 10
++        || codes_sha.len() != 64
++        || !codes_sha
++            .bytes()
++            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
++    {
++        return Err(bad("invalid offset, digest, memory or prefix width"));
++    }
++    let (selected, pin, total) = match scope.as_str() {
++        "full" => (None, FULL, ROWS),
++        "smoke" => (Some(P106_P279.as_slice()), SMOKE, 11_659_405),
++        _ => return Err(bad("expected full or smoke")),
++    };
++    let domains = Domains::from_sections(SECTIONS)?;
++    let config = Config {
++        domains,
++        rows: ROWS,
++        groups: GROUPS,
++        bytes: mib << 20,
++        prefix_bits: bits,
++        selected,
++    };
++    let codes = File::open(codes)?;
++    if !codes.metadata()?.is_file()
++        || codes.metadata()?.len() != 8 * SECTIONS.iter().sum::<usize>() as u64
++    {
++        return Err(bad("wrong code file type or length"));
++    }
++    let hdt = pinned_hdt(filename, offset)?;
++    let hdt_ns = start.elapsed().as_nanos();
++    let modified = hdt.metadata()?.modified()?;
++    let mut out = io::stdout().lock();
++    let mut hash = Sha256::new();
++    let mut bytes = 0;
++    let mut authenticated = false;
++    let mut codes_ns = 0;
++    let report = feed::run(
++        config,
++        Input(codes, Sha256::new()),
++        |input| {
++            if digest(input.1) != *codes_sha {
++                return Err(bad("code map SHA-256 mismatch"));
++            }
++            codes_ns = start.elapsed().as_nanos() - hdt_ns;
++            Ok(())
++        },
++        || {
++            let mut file = hdt.try_clone()?;
++            file.seek(SeekFrom::Start(offset))?;
++            packed::edges(
++                BufReader::with_capacity(64 << 10, file),
++                domains,
++                Some(ROWS),
++            )
++        },
++        |block, last| {
++            bytes += block.len();
++            hash.update(block);
++            if last {
++                // Hold back the final bytes on a mismatch. A length-checking
++                // SEG writer therefore cannot finish a different image even
++                // if the enclosing shell were to ignore pipefail.
++                if bytes != total * 24 || digest(hash.clone()) != pin {
++                    return Err(bad("PSO differs from the independent V5 stream"));
++                }
++                let end = hdt.metadata()?;
++                if end.len() != HDT_BYTES || end.modified()? != modified {
++                    return Err(bad("HDT changed during conversion"));
++                }
++                authenticated = true;
++            }
++            out.write_all(block)
++        },
++    )?;
++    out.flush()?;
++    if !authenticated || report.rows_out != total {
++        return Err(bad("incomplete attested output"));
++    }
++    let wall = start.elapsed().as_nanos();
++    eprintln!(
++        concat!(
++            "{{\"format\":\"hdt-pso-v1\",\"variant\":\"derived-55-v1\",\"order\":\"PSO\",",
++            "\"scope\":\"{}\",\"hdt_sha256\":\"{}\",\"codes_sha256\":\"{}\",\"triples_offset\":{},",
++            "\"pso_sha256\":\"{}\",\"rows\":{},\"bytes\":{},\"predicates\":{},",
++            "\"source_rows\":{},\"source_groups\":{},\"canonical_predicates\":{},\"terms\":{},",
++            "\"prefix_bits\":{},\"memory_mib\":{},\"census_passes\":1,\"scatter_passes\":{},",
++            "\"slab_rows\":{},\"charged_bytes\":{},\"scratch_disk_bytes\":0,",
++            "\"hdt_check_ns\":{},\"codes_ns\":{},\"census_ns\":{},\"scatter_ns\":{},",
++            "\"sort_ns\":{},\"emit_ns\":{},\"wall_ns\":{}}}"
++        ),
++        scope,
++        HDT_SHA256,
++        codes_sha,
++        offset,
++        pin,
++        report.rows_out,
++        bytes,
++        report.predicates_out,
++        ROWS,
++        GROUPS,
++        report.canonical_predicates,
++        report.distinct_terms,
++        bits,
++        mib,
++        report.sweeps,
++        report.slab_rows,
++        report.charged_bytes,
++        hdt_ns,
++        codes_ns,
++        report.census_ns,
++        report.scatter_ns,
++        report.sort_ns,
++        report.emit_ns,
++        wall
++    );
++    Ok(())
++}
++
++#[cfg(test)]
++mod fixture;
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/plan.rs b/bench/vldb/hdt/src/bin/hdt-pso/plan.rs
+new file mode 100644
+index 000000000..a7a86c268
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/plan.rs
+@@ -0,0 +1,168 @@
++//! Admission and the minimax contiguous predicate partition.
++use super::{Config, bad, exact, keys::MAX_CODES};
++use std::io;
++use std::ops::Range;
++
++const AUX: usize = 64 << 20;
++const MAX_SWEEPS: usize = 4;
++
++pub(super) struct Memory {
++    // Filled edge slab is live in addition to this reservation.
++    base: usize,
++    before: usize,
++    capacity: usize,
++}
++
++impl Memory {
++    pub(super) fn new(c: &Config<'_>) -> io::Result<Self> {
++        let d = c.domains;
++        let p = d.predicates;
++        let n = d.count();
++        if n > MAX_CODES
++            || n == 0
++            || d.subjects == 0
++            || d.objects == 0
++            || p == 0
++            || c.rows == 0
++            || c.rows > u32::MAX as usize
++            || c.groups == 0
++            || c.groups > c.rows
++            || c.prefix_bits > 10
++            || c.bytes > (8usize << 30)
++        {
++            return Err(bad("unsupported input or memory limit"));
++        }
++        // Per predicate, 128 bytes bound all routing arrays, sorted code
++        // permutations, weights and range endpoints. AUX includes input,
++        // digest and output buffers and room for stack and allocator slop.
++        let map = n * 4;
++        let base = AUX + map + 128 * p + 8 * (p << c.prefix_bits);
++        let before = (AUX + map + n).max(base + 8 * n.div_ceil(64));
++        if before > c.bytes {
++            return Err(bad("memory cap too small for map and census"));
++        }
++        Ok(Self {
++            base,
++            before,
++            capacity: (c.bytes - base) / 8,
++        })
++    }
++
++    pub(super) fn plan(&self, counts: &[usize]) -> io::Result<Plan> {
++        let mut plan = split(counts, self.capacity)?;
++        plan.charged = self.before.max(self.base + 8 * plan.largest);
++        Ok(plan)
++    }
++}
++
++pub(super) struct Plan {
++    pub ranges: Vec<Range<usize>>,
++    pub largest: usize,
++    pub charged: usize,
++}
++
++impl Plan {
++    pub(super) fn slab(&self) -> io::Result<Vec<u64>> {
++        exact(self.largest, 0u64)
++    }
++}
++
++fn split(counts: &[usize], capacity: usize) -> io::Result<Plan> {
++    // Nonnegative weights make the longest feasible prefix optimal for a
++    // fixed cap. First minimize passes, then the largest resident partition.
++    let mut lo = counts.iter().copied().max().unwrap_or(0);
++    if lo == 0 || lo > capacity {
++        return Err(bad("empty selection or predicate exceeds slab"));
++    }
++    let greedy = |cap, ranges: &mut Vec<Range<usize>>| {
++        ranges.clear();
++        let (mut start, mut used) = (0, 0);
++        for (i, &n) in counts.iter().enumerate() {
++            if used + n > cap {
++                ranges.push(start..i);
++                start = i;
++                used = 0;
++            }
++            used += n;
++        }
++        ranges.push(start..counts.len());
++    };
++    let mut ranges = Vec::new();
++    ranges.try_reserve_exact(counts.len()).map_err(bad)?;
++    let mut hi = capacity.min(counts.iter().sum());
++    greedy(hi, &mut ranges);
++    let passes = ranges.len();
++    if passes > MAX_SWEEPS {
++        return Err(bad("would require more than four scatter passes"));
++    }
++    while lo < hi {
++        let mid = lo + (hi - lo) / 2;
++        greedy(mid, &mut ranges);
++        if ranges.len() <= passes {
++            hi = mid;
++        } else {
++            lo = mid + 1;
++        }
++    }
++    greedy(lo, &mut ranges);
++    Ok(Plan {
++        ranges,
++        largest: lo,
++        charged: 0,
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn exhaustive_minimax() {
++        for len in 1..=6 {
++            for mut code in 0..4usize.pow(len) {
++                let weights: Vec<usize> = (0..len)
++                    .map(|_| {
++                        let v = code & 3;
++                        code >>= 2;
++                        v
++                    })
++                    .collect();
++                let mut best = [None; 19];
++                for mask in 0..(1 << (len - 1)) {
++                    let (mut n, mut passes, mut max) = (0, 1, 0);
++                    for (i, &part) in weights.iter().enumerate() {
++                        n += part;
++                        max = max.max(n);
++                        if (mask >> i) & 1 != 0 {
++                            n = 0;
++                            passes += 1;
++                        }
++                    }
++                    if max != 0 && passes <= MAX_SWEEPS {
++                        for slot in &mut best[max..] {
++                            let candidate = (passes, max);
++                            if slot.is_none_or(|old| candidate < old) {
++                                *slot = Some(candidate);
++                            }
++                        }
++                    }
++                }
++                for (capacity, want) in best.into_iter().enumerate() {
++                    let got = split(&weights, capacity).ok().map(|p| {
++                        assert_eq!(
++                            p.ranges.iter().cloned().flatten().collect::<Vec<_>>(),
++                            (0..weights.len()).collect::<Vec<_>>()
++                        );
++                        let max = p
++                            .ranges
++                            .iter()
++                            .map(|r| weights[r.clone()].iter().sum::<usize>())
++                            .max();
++                        assert_eq!(max, Some(p.largest));
++                        (p.ranges.len(), p.largest)
++                    });
++                    assert_eq!(got, want, "{weights:?} at {capacity}");
++                }
++            }
++        }
++    }
++}
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/route.rs b/bench/vldb/hdt/src/bin/hdt-pso/route.rs
+new file mode 100644
+index 000000000..61110eef3
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/route.rs
+@@ -0,0 +1,213 @@
++//! A canonical predicate and an optional high subject prefix determine
++//! one disjoint slab interval. An interval never straddles predicates.
++use super::{
++    Config, Domains, bad, exact,
++    keys::{Keys, expand},
++};
++use std::io;
++use std::ops::Range;
++
++#[derive(Clone, Copy, Default)]
++struct Cell {
++    next: u32,
++    end: u32,
++}
++const _: () = assert!(size_of::<Cell>() == 8);
++
++impl Cell {
++    fn place(&mut self, start: &mut u32) {
++        self.next = *start;
++        *start += self.end;
++        self.end = *start;
++    }
++    fn append(&mut self, pairs: &mut [u64], key: u64) -> io::Result<()> {
++        if self.next == self.end {
++            return Err(bad("too many rows for census bin"));
++        }
++        pairs[self.next as usize] = key;
++        self.next += 1;
++        Ok(())
++    }
++}
++
++pub(super) struct Census {
++    domains: Domains,
++    route: Vec<usize>,
++    predicates: Vec<u32>,
++    counts: Vec<usize>,
++    bits: u32,
++    cells: Vec<Cell>,
++}
++
++impl Census {
++    pub fn read(
++        c: &Config<'_>,
++        keys: &Keys,
++        rows: impl Iterator<Item = io::Result<[u32; 3]>>,
++    ) -> io::Result<Self> {
++        let d = c.domains;
++        let term = |i: usize| keys.at((d.subjects + i) as u32);
++        let mut order: Vec<_> = (0..d.predicates).collect();
++        order.sort_unstable_by_key(|&i| term(i));
++        let mut route = exact(d.predicates, 0usize)?;
++        let mut predicates = Vec::with_capacity(d.predicates);
++        for i in order {
++            if predicates.last().copied() != Some(term(i)) {
++                predicates.push(term(i));
++            }
++            route[i] = predicates.len() - 1;
++        }
++
++        let mut tree = Self {
++            domains: d,
++            route,
++            counts: exact(predicates.len(), 0usize)?,
++            cells: exact(predicates.len() << c.prefix_bits, Cell::default())?,
++            predicates,
++            bits: c.prefix_bits,
++        };
++        let mut used = exact(d.count().div_ceil(64), 0u64)?;
++        let (mut n, mut groups, mut prev) = (0, 0, None);
++        for row in rows {
++            let [s, p, o] = row?;
++            if n == c.rows {
++                return Err(bad("excess census rows"));
++            }
++            let g = tree.group(s, p, o)?;
++            let key = (s, p);
++            if prev != Some(key) {
++                groups += 1;
++                prev = Some(key);
++                for id in [s, p] {
++                    used[id as usize / 64] |= 1 << (id % 64);
++                }
++            }
++            used[o as usize / 64] |= 1 << (o % 64);
++            let bin = tree.bin(g, keys.at(s));
++            tree.cells[bin].end += 1;
++            tree.counts[g] += 1;
++            n += 1;
++        }
++        if n != c.rows
++            || groups != c.groups
++            || used.iter().map(|v| v.count_ones() as usize).sum::<usize>() != d.count()
++        {
++            return Err(bad("census totals or code coverage mismatch"));
++        }
++        if let Some(selected) = c.selected {
++            // Enforce the independently pinned heights for smoke predicates.
++            let mut remaining = selected;
++            for (&p, n) in tree.predicates.iter().zip(&mut tree.counts) {
++                if remaining
++                    .first()
++                    .is_some_and(|&(wanted, _)| expand(p) == wanted)
++                {
++                    if *n != remaining[0].1 {
++                        return Err(bad("smoke predicate cardinality mismatch"));
++                    }
++                    remaining = &remaining[1..];
++                } else {
++                    *n = 0;
++                }
++            }
++            if !remaining.is_empty() {
++                return Err(bad("missing smoke predicate"));
++            }
++        }
++        Ok(tree)
++    }
++
++    pub fn counts(&self) -> &[usize] {
++        &self.counts
++    }
++
++    fn group(&self, s: u32, p: u32, o: u32) -> io::Result<usize> {
++        let d = self.domains;
++        let (s, p, o) = (s as usize, p as usize, o as usize);
++        if s >= d.subjects
++            || p < d.subjects
++            || p >= d.subjects + d.predicates
++            || o >= d.count()
++            || (d.shared..d.subjects + d.predicates).contains(&o)
++        {
++            return Err(bad("code outside its HDT domain"));
++        }
++        Ok(self.route[p - d.subjects])
++    }
++
++    fn bin(&self, g: usize, subject: u32) -> usize {
++        // Subject tags 1 and 2 fit in 31 compact bits.
++        (g << self.bits) + (subject >> (31 - self.bits)) as usize
++    }
++
++    fn bins(&self, g: usize) -> Range<usize> {
++        (g << self.bits)..((g + 1) << self.bits)
++    }
++
++    pub fn scatter(
++        &mut self,
++        pass: Range<usize>,
++        keys: &Keys,
++        rows: impl Iterator<Item = io::Result<[u32; 3]>>,
++        n: usize,
++        slab: &mut [u64],
++    ) -> io::Result<()> {
++        let mut end = 0;
++        for g in pass.clone() {
++            if self.counts[g] != 0 {
++                for i in self.bins(g) {
++                    self.cells[i].place(&mut end);
++                }
++            }
++        }
++        if end as usize > slab.len() {
++            return Err(bad("partition exceeds slab"));
++        }
++        let mut seen = 0;
++        for row in rows {
++            let [s, p, o] = row?;
++            let g = self.group(s, p, o)?;
++            if pass.contains(&g) && self.counts[g] != 0 {
++                let subject = keys.at(s);
++                let pair = ((subject as u64) << 32) | keys.at(o) as u64;
++                let index = self.bin(g, subject);
++                self.cells[index].append(slab, pair)?;
++            }
++            seen += 1;
++        }
++        if seen != n {
++            return Err(bad("scatter length changed"));
++        }
++        for g in pass {
++            if self.counts[g] != 0 && self.cells[self.bins(g)].iter().any(|b| b.next != b.end) {
++                return Err(bad("unfilled census bin"));
++            }
++        }
++        Ok(())
++    }
++
++    pub fn ordered(
++        &self,
++        pass: Range<usize>,
++        slab: &mut [u64],
++        mut emit: impl FnMut(u32, &[u64]) -> io::Result<()>,
++    ) -> io::Result<()> {
++        let mut lo = 0;
++        for g in pass {
++            if self.counts[g] == 0 {
++                continue;
++            }
++            let start = lo;
++            for cell in &self.cells[self.bins(g)] {
++                let hi = cell.end as usize;
++                slab[lo..hi].sort_unstable();
++                lo = hi;
++            }
++            if lo - start != self.counts[g] {
++                return Err(bad("census count mismatch"));
++            }
++            emit(self.predicates[g], &slab[start..lo])?;
++        }
++        Ok(())
++    }
++}
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/tests.rs b/bench/vldb/hdt/src/bin/hdt-pso/tests.rs
+new file mode 100644
+index 000000000..af2ffaba3
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/tests.rs
+@@ -0,0 +1,286 @@
++use super::*;
++
++const I: u64 = 1 << 60;
++const B: u64 = 2 << 60;
++const L: u64 = 3 << 60;
++
++fn encode(ids: &[u64]) -> Vec<u8> {
++    ids.iter().flat_map(|v| v.to_le_bytes()).collect()
++}
++
++fn config(d: Domains, rows: &[[u32; 3]]) -> Config<'static> {
++    Config {
++        domains: d,
++        rows: rows.len(),
++        groups: rows.chunk_by(|a, b| a[..2] == b[..2]).count(),
++        prefix_bits: 8,
++        bytes: 8usize << 30,
++        selected: None,
++    }
++}
++
++fn reference(ids: &[u64], rows: &[[u32; 3]], c: &Config<'_>) -> Vec<u8> {
++    let mut sorted: Vec<[u64; 3]> = rows
++        .iter()
++        .map(|&[s, p, o]| [p, s, o].map(|x| ids[x as usize]))
++        .filter(|row| {
++            c.selected
++                .is_none_or(|wanted| wanted.iter().any(|v| v.0 == row[0]))
++        })
++        .collect();
++    sorted.sort();
++    sorted
++        .into_iter()
++        .flatten()
++        .flat_map(u64::to_le_bytes)
++        .collect()
++}
++
++fn execute(c: Config<'_>, ids: &[u64], rows: &[[u32; 3]]) -> io::Result<Stats> {
++    let mut actual = Vec::new();
++    let mut final_seen = false;
++    let mut passes = 0;
++    let expected = reference(ids, rows, &c);
++    let cap = c.bytes;
++    let started = Instant::now();
++    let report = run(
++        c,
++        &encode(ids)[..],
++        |_| Ok(()),
++        || {
++            passes += 1;
++            Ok(rows.iter().copied().map(Ok))
++        },
++        |bytes, last| {
++            assert!(!final_seen && !bytes.is_empty() && bytes.len() % 24 == 0);
++            actual.extend_from_slice(bytes);
++            final_seen = last;
++            Ok(())
++        },
++    )?;
++    assert!(final_seen);
++    assert_eq!(actual.len(), report.rows_out * 24);
++    assert_eq!(actual, expected);
++    assert_eq!(passes, report.sweeps + 1);
++    assert!(report.charged_bytes <= cap);
++    assert!(
++        report.census_ns + report.scatter_ns + report.sort_ns + report.emit_ns
++            <= started.elapsed().as_nanos()
++    );
++    Ok(report)
++}
++
++#[test]
++fn dense_aliases_and_roles() {
++    // Shared, subjects-only, predicates, objects-only. Repeated predicate
++    // codes denote the same IRI, and one predicate is also a subject.
++    let d = Domains::from_sections([1, 2, 3, 3]).unwrap();
++    let ids = [I + 3, B + 5, I + 4, I + 4, I + 2, I + 2, L + 1, L, L + 1];
++    let rows = [
++        [0, 3, 6],
++        [0, 4, 0],
++        [0, 5, 7],
++        [1, 3, 0],
++        [1, 4, 8],
++        [2, 5, 0],
++    ];
++    assert_eq!(d.codes(1, 2, 4).unwrap(), [1, 4, 8]);
++    assert_eq!(d.codes(2, 3, 1).unwrap(), [2, 5, 0]);
++    for args in [(0, 0, 1), (3, 1, 1), (0, 4, 1), (2, 2, 5), (0, 1, 0)] {
++        assert!(d.codes(args.0, args.1, args.2).is_err());
++    }
++    for bits in [0, 1, 6, 10] {
++        let mut c = config(d, &rows);
++        c.prefix_bits = bits;
++        let s = execute(c, &ids, &rows).unwrap();
++        assert_eq!(
++            (s.distinct_terms, s.predicates_out, s.canonical_predicates),
++            (6, 2, 2)
++        );
++    }
++    let mut c = config(d, &rows);
++    c.selected = Some(&[(I + 2, 4)]);
++    let s = execute(c, &ids, &rows).unwrap();
++    assert_eq!((s.rows_out, s.predicates_out), (4, 1));
++    for bad_selection in [[(I + 2, 5)], [(I, 2)]] {
++        let mut c = config(d, &rows);
++        c.selected = Some(&bad_selection);
++        assert!(execute(c, &ids, &rows).is_err());
++    }
++    let mut repeated = rows;
++    repeated[2][2] = 0;
++    // Keep every source code used to exercise the final translated collision guard.
++    repeated[4][2] = 7;
++    let mut expanded = repeated.to_vec();
++    expanded.push([2, 5, 8]);
++    assert!(
++        execute(config(d, &expanded), &ids, &expanded)
++            .unwrap_err()
++            .to_string()
++            .contains("collision")
++    );
++}
++
++#[test]
++fn omissions_trailing_codes_wrong_tags_gaps_and_cross_tag_aliases() {
++    let d = Domains::from_sections([0, 1, 1, 1]).unwrap();
++    let rows = [[0, 1, 2]];
++    let valid = [I + 1, I + 2, L];
++    execute(config(d, &rows), &valid, &rows).unwrap();
++    for ids in [
++        [0, I + 2, L],
++        [L + 1, I + 2, L],
++        [I + 1, B + 2, L],
++        [I + 1, I + 2, 4 * I],
++        [I + (1 << 29), I + 2, L],
++        [I + 3, I + 2, L],
++        [I + 1, I + 2, L + 1],
++        [I + 2, I + 2, L],
++        [I + 1, I + 2, u64::MAX],
++    ] {
++        assert!(Keys::load(d, &encode(&ids)[..]).is_err(), "{ids:?}");
++    }
++    let wire = encode(&valid);
++    for end in 0..wire.len() {
++        assert!(Keys::load(d, &wire[..end]).is_err());
++    }
++    let mut extra = wire;
++    extra.push(0);
++    assert!(Keys::load(d, &extra[..]).is_err());
++    for bad_row in [[1, 1, 2], [0, 0, 2], [0, 2, 2], [0, 1, 0], [0, 1, 3]] {
++        let c = config(d, &rows);
++        assert!(
++            run(
++                c,
++                &encode(&valid)[..],
++                |_| Ok(()),
++                || Ok(std::iter::once(Ok(bad_row))),
++                |_, _| unreachable!()
++            )
++            .is_err()
++        );
++    }
++    let d = Domains::from_sections([0, 1, 1, 2]).unwrap();
++    assert!(execute(config(d, &rows), &[I + 1, I + 2, L, L + 3], &rows).is_err());
++}
++
++#[test]
++fn width_boundaries_and_balanced_sweeps() {
++    let n = CHUNK + 1;
++    let d = Domains::from_sections([0, n, 4, 1]).unwrap();
++    let mut ids: Vec<_> = (0..n)
++        .map(|i| {
++            // A non-monotone canonical mapping splits each raw order across tags.
++            let tag = if i % 3 == 0 { B } else { I };
++            tag + (n - i) as u64
++        })
++        .collect();
++    ids.extend((1..=4).rev().map(|v| I + n as u64 + v));
++    ids.push(L);
++    let rows: Vec<_> = (0..n)
++        .flat_map(|s| (1..=4).map(move |p| d.codes(s, p, 1).unwrap()))
++        .collect();
++    for bits in [0, 5, 10] {
++        for wanted in [1, 2, 4] {
++            let mut c = config(d, &rows);
++            c.prefix_bits = bits;
++            let cap = rows.len() / wanted;
++            c.bytes = (64 << 20) + d.count() * 4 + 128 * 4 + (4 << bits) * 8 + cap * 8;
++            let s = execute(c, &ids, &rows).unwrap();
++            assert_eq!((s.sweeps, s.slab_rows), (wanted, cap));
++        }
++    }
++}
++
++#[test]
++fn bad_passes_and_broken_pipe_are_failures() {
++    let d = Domains::from_sections([0, 1, 2, 1]).unwrap();
++    let ids = [I + 1, I + 2, I + 3, L];
++    let rows = [[0, 1, 3], [0, 2, 3]];
++    let input = encode(&ids);
++    let mut c = config(d, &rows);
++    c.bytes = 1;
++    assert!(execute(c, &ids, &rows).is_err());
++    let mut c = config(d, &rows);
++    c.prefix_bits = 11;
++    assert!(execute(c, &ids, &rows).is_err());
++    assert!(
++        run(
++            config(d, &rows),
++            &input[..],
++            |_| Err(bad("failed hash")),
++            || -> io::Result<std::iter::Empty<io::Result<[u32; 3]>>> { panic!("should not open") },
++            |_, _| unreachable!()
++        )
++        .is_err()
++    );
++    for changed in [
++        vec![rows[0]],
++        vec![rows[0], rows[0]],
++        vec![rows[0], rows[1], rows[1]],
++    ] {
++        let mut pass = 0;
++        let result = run(
++            config(d, &rows),
++            &input[..],
++            |_| Ok(()),
++            || {
++                pass += 1;
++                let r = if pass == 1 { &rows[..] } else { &changed[..] };
++                Ok(r.iter().copied().map(Ok))
++            },
++            |_, _| unreachable!(),
++        );
++        assert!(result.is_err());
++    }
++    let result = run(
++        config(d, &rows),
++        &input[..],
++        |_| Ok(()),
++        || Ok(rows.iter().copied().map(Ok)),
++        |_, _| Err(io::ErrorKind::BrokenPipe.into()),
++    );
++    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
++}
++
++#[test]
++fn whole_corpus_descriptor_only() {
++    // Test admission without a large allocation, large read or timing.
++    let d = Domains::from_sections([33_580_954, 58_917_669, 8_604, 272_296_662]).unwrap();
++    assert_eq!(d.count(), 364_803_889);
++    assert_eq!(
++        d.codes(92_498_622, 8_604, 305_877_616).unwrap(),
++        [92_498_622, 92_507_226, 364_803_888]
++    );
++    assert_eq!(
++        d.codes(0, 1, 33_580_955).unwrap(),
++        [0, 92_498_623, 92_507_227]
++    );
++    let rows = 1_253_567_798usize;
++    let max = 252_406_041;
++    for (mib, k) in [(8192, 2), (6144, 3)] {
++        let c = Config {
++            domains: d,
++            rows,
++            groups: 825_288_511,
++            bytes: mib << 20,
++            prefix_bits: 9,
++            selected: None,
++        };
++        let bound = (rows + (k - 1) * max).div_ceil(k);
++        let reservation = (64usize << 20) + 4 * d.count() + (128 + 8 * 512) * d.predicates;
++        assert!(reservation + 8 * bound <= c.bytes);
++        // A full synthetic degree sequence with the real totals and maximum.
++        let rest = d.predicates - 1;
++        let mut weights = vec![(rows - max) / rest; rest];
++        for w in &mut weights[..(rows - max) % rest] {
++            *w += 1;
++        }
++        weights.insert(rest / 2, max);
++        assert_eq!(weights.iter().sum::<usize>(), rows);
++        let plan = Memory::new(&c).unwrap().plan(&weights).unwrap();
++        assert_eq!(plan.charged, reservation + plan.largest * 8);
++        assert!(plan.largest <= bound);
++        assert_eq!(plan.ranges.len(), k);
++    }
++}
+diff --git a/bench/vldb/hdt/src/codemap.rs b/bench/vldb/hdt/src/codemap.rs
+new file mode 100644
+index 000000000..595461d87
+--- /dev/null
++++ b/bench/vldb/hdt/src/codemap.rs
+@@ -0,0 +1,272 @@
++//! Private HDT experiment. Finish only the dictionary and translation and
++//! leave the compact edge stream to a separate, independently checked reader.
++use super::{Cell, Domains, Hdt, bad, dictionary, external_build, wdbench};
++use sha2::{Digest, Sha256};
++use std::{
++    fs::{self, File},
++    io::{self, BufRead, BufReader, BufWriter, Seek, Write},
++    path::Path,
++};
++
++const DICT_SHA: &str = "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b";
++const DICT_BYTES: u64 = 3_086_177_252;
++
++fn build(
++    mut reader: BufReader<File>,
++    variant: Option<wdbench::Variant>,
++    expected: [usize; 4],
++    destination: &Path,
++) -> io::Result<(Vec<u64>, u64)> {
++    Hdt::read_header(&mut reader).map_err(bad)?;
++    let tail = Cell::new(None);
++    let terms = dictionary::terms(reader, &tail, variant)?;
++    Domains::from_sections(expected)?;
++    fs::create_dir(destination)?;
++    let table = external_build::write_dictionary_map(
++        &destination.join("dictionary.unified"),
++        terms,
++        expected.iter().sum(),
++    )?;
++    let (mut reader, sections) = tail
++        .take()
++        .ok_or_else(|| bad("incomplete HDT dictionary"))?;
++    if sections != expected {
++        return Err(bad("HDT dictionary sections changed"));
++    }
++    Ok((table, reader.stream_position()?))
++}
++
++fn hex(bytes: &[u8]) -> String {
++    use std::fmt::Write as _;
++    let mut result = String::with_capacity(2 * bytes.len());
++    for byte in bytes {
++        write!(result, "{byte:02x}").unwrap();
++    }
++    result
++}
++
++fn check_dictionary(path: &Path) -> io::Result<()> {
++    let mut input = BufReader::with_capacity(1 << 20, File::open(path)?);
++    if input.get_ref().metadata()?.len() != DICT_BYTES {
++        return Err(bad("unexpected unified dictionary size"));
++    }
++    let mut digest = Sha256::new();
++    loop {
++        let block = input.fill_buf()?;
++        if block.is_empty() {
++            break;
++        }
++        digest.update(block);
++        let n = block.len();
++        input.consume(n);
++    }
++    if hex(&digest.finalize()) != DICT_SHA {
++        return Err(bad("unified dictionary differs from reference"));
++    }
++    Ok(())
++}
++
++struct Stats {
++    by_tag: [usize; 3],
++    aliases: [usize; 3],
++    sha: String,
++}
++
++fn emit(out: &mut impl Write, sections: [usize; 4], table: &[u64]) -> io::Result<Stats> {
++    let domain = Domains::from_sections(sections)?;
++    if table.len() != sections.iter().sum::<usize>() {
++        return Err(bad("unexpected source map size"));
++    }
++    // One byte per ordinal. Low bits record S, P and O membership. Shared
++    // entries belong to S and O, while each has just one source code.
++    let mut seen = Vec::<u8>::new();
++    seen.try_reserve_exact(table.len())
++        .map_err(io::Error::other)?;
++    seen.resize(table.len(), 0);
++    let mut by_tag = [0usize; 3];
++    let mut aliases = [0usize; 3];
++    let mut hash = Sha256::new();
++    let mut bytes = Vec::with_capacity(1 << 16);
++    for (code, &id) in table.iter().enumerate() {
++        let role = if code < domain.shared {
++            5
++        } else if code < domain.subjects {
++            1
++        } else if code < domain.subjects + domain.predicates {
++            2
++        } else {
++            4
++        };
++        let tag = (id >> 60) as u8;
++        if !matches!(tag, 1..=3) || role & 1 != 0 && tag == 3 || role == 2 && tag != 1 {
++            return Err(bad("invalid source role or dictionary tag"));
++        }
++        let ordinal = usize::try_from(id & ((1 << 60) - 1)).map_err(bad)?;
++        let slot = seen
++            .get_mut(ordinal)
++            .ok_or_else(|| bad("unknown dictionary ordinal"))?;
++        if *slot == 0 {
++            by_tag[usize::from(tag - 1)] += 1;
++            *slot = tag << 3;
++        } else if *slot >> 3 != tag {
++            return Err(bad("conflicting dictionary tags"));
++        }
++        for (i, count) in aliases.iter_mut().enumerate() {
++            *count += usize::from(*slot & role & (1 << i) != 0);
++        }
++        *slot |= role;
++        bytes.extend_from_slice(&id.to_le_bytes());
++        if bytes.len() == 1 << 16 {
++            hash.update(&bytes);
++            out.write_all(&bytes)?;
++            bytes.clear();
++        }
++    }
++    if seen[..by_tag.iter().sum::<usize>()].contains(&0) {
++        return Err(bad("noncontiguous dictionary ordinals"));
++    }
++    hash.update(&bytes);
++    out.write_all(&bytes)?;
++    out.flush()?;
++    Ok(Stats {
++        by_tag,
++        aliases,
++        sha: hex(&hash.finalize()),
++    })
++}
++
++pub(super) fn run(file: &Path, destination: &Path) -> io::Result<()> {
++    let mut reader = BufReader::with_capacity(1 << 20, File::open(file)?);
++    let source = wdbench::Variant::identify(&mut reader)?;
++    let sections = wdbench::COUNTS;
++    let (table, triples_offset) = build(reader, Some(source), sections, destination)?;
++    check_dictionary(&destination.join("dictionary.unified"))?;
++    let mut out = BufWriter::new(File::create_new(destination.join("codes.u64le"))?);
++    let Stats {
++        by_tag,
++        aliases,
++        sha,
++    } = emit(&mut out, sections, &table)?;
++    out.get_ref().sync_all()?;
++    let codes = table.len();
++    let bytes = codes * 8;
++    if out.get_ref().metadata()?.len() != bytes as u64 {
++        return Err(bad("incomplete dictionary map file"));
++    }
++    let unique = by_tag.iter().sum::<usize>();
++    let duplicate_codes = codes - unique;
++    let domain = Domains::from_sections(sections)?;
++    let predicate_start = domain.subjects;
++    let predicate_count = domain.predicates;
++    let hdt = hex(&wdbench::SHA256);
++    let pending = destination.join(".codes.json");
++    let mut receipt = File::create_new(&pending)?;
++    writeln!(
++        receipt,
++        r#"{{
++  "version":"triplelight-codemap-01",
++  "variant":"derived-55-v1",
++  "sections":{sections:?},
++  "codes":{codes},
++  "bytes":{bytes},
++  "unique":{unique},
++  "duplicate_codes":{duplicate_codes},
++  "unique_iri_blank_literal":{by_tag:?},
++  "duplicate_codes_by_role_spo":{aliases:?},
++  "predicate_start":{predicate_start},
++  "predicate_count":{predicate_count},
++  "codes_sha256":"{sha}",
++  "dictionary_sha256":"{DICT_SHA}",
++  "dictionary_bytes":{DICT_BYTES},
++  "hdt_sha256":"{hdt}",
++  "triples_offset":{triples_offset}
++}}"#
++    )?;
++    receipt.sync_all()?;
++    fs::rename(pending, destination.join("codes.json"))?;
++    File::open(destination)?.sync_all()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::{edges, import, tests::tiny};
++    use std::io::SeekFrom;
++
++    #[test]
++    fn tiny_map_matches_full_import_and_resumes_at_triples() {
++        let dir = std::env::temp_dir().join(format!("tl-map-hdt-{}", std::process::id()));
++        fs::create_dir(&dir).unwrap();
++        let path = dir.join("example.hdt");
++        let mut source = tiny([1, 3, 2, 1, 3]);
++        fs::write(&path, &source).unwrap();
++        let read = || BufReader::with_capacity(11, File::open(&path).unwrap());
++        let dest = dir.join("direct");
++        assert!(run(&path, &dest).is_err());
++        assert!(!dest.exists());
++        let sections = [1, 2, 2, 2];
++        let (table, offset) = build(read(), None, sections, &dest).unwrap();
++        let i = 1u64 << 60;
++        assert_eq!(table, [i + 1, 2 * i + 5, i + 4, i + 1, i + 3, 3 * i, i + 2]);
++        let mut bytes = Vec::new();
++        let stats = emit(&mut bytes, sections, &table).unwrap();
++        assert_eq!(stats.by_tag, [4, 1, 1]);
++        assert_eq!(stats.aliases, [0, 0, 0]);
++        assert_eq!(stats.sha, hex(&Sha256::digest(&bytes)));
++        assert_eq!(
++            bytes,
++            table
++                .iter()
++                .flat_map(|x| x.to_le_bytes())
++                .collect::<Vec<_>>()
++        );
++        let mut reader = read();
++        reader.seek(SeekFrom::Start(offset)).unwrap();
++        let rows = edges(reader, Domains::from_sections(sections).unwrap(), Some(5))
++            .unwrap()
++            .collect::<io::Result<Vec<_>>>()
++            .unwrap();
++        assert_eq!(
++            rows,
++            [[0, 3, 0], [0, 3, 6], [0, 4, 5], [1, 3, 0], [2, 4, 6]]
++        );
++        let full = dir.join("full");
++        import(&path, &full, 1, Some(5), false).unwrap();
++        let dictionary = dest.join("dictionary.unified");
++        assert_eq!(
++            fs::read(&dictionary).unwrap(),
++            fs::read(full.join("dictionary.unified")).unwrap()
++        );
++        assert!(check_dictionary(&dictionary).is_err());
++        assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
++        assert!(build(read(), None, sections, &dest).is_err());
++        assert!(build(read(), None, [1, 2, 1, 3], &dir.join("bad-sections")).is_err());
++        // Last byte before the control section belongs to the dictionary CRC.
++        source[offset as usize - 1] ^= 1;
++        fs::write(&path, &source).unwrap();
++        assert!(build(read(), None, sections, &dir.join("bad-crc")).is_err());
++        fs::remove_dir_all(dir).unwrap();
++    }
++
++    #[test]
++    fn role_aliases_and_invalid_codes() {
++        let i = 1u64 << 60;
++        let mut out = Vec::new();
++        let stats = emit(&mut out, [1, 1, 2, 2], &[i, i, i, i, i, 3 * i + 1]).unwrap();
++        assert_eq!(stats.by_tag, [1, 0, 1]);
++        assert_eq!(stats.aliases, [1, 1, 1]);
++        for table in [
++            [0, i],
++            [i + 2, i],
++            [i, 2 * i],
++            [i, 3 * i + 1],
++            [3 * i, i],
++            [i + 1, i + 1],
++        ] {
++            assert!(emit(&mut io::sink(), [0, 1, 1, 0], &table).is_err());
++        }
++        assert!(emit(&mut io::sink(), [1, 0, 0, 1], &[i, 3 * i]).is_err());
++        assert!(emit(&mut io::sink(), [1, 0, 0, 1], &[i]).is_err());
++        assert!(emit(&mut io::sink(), [1, 0, 0, 0], &[3 * i]).is_err());
++    }
++}
+diff --git a/bench/vldb/hdt/src/main.rs b/bench/vldb/hdt/src/main.rs
+index 17e9afe44..8345d2797 100644
+--- a/bench/vldb/hdt/src/main.rs
++++ b/bench/vldb/hdt/src/main.rs
+@@ -1,5 +1,6 @@
+ //! Stream a trusted four-section SPO HDT benchmark into the external dictionary builder.
+ //! No HDT implementation or search index is linked into the database itself.
++mod codemap;
+ mod compare;
+ mod dictionary;
+ mod frame;
+@@ -125,6 +126,11 @@ fn import(
+ 
+ fn main() -> io::Result<()> {
+     let args: Vec<_> = std::env::args_os().collect();
++    if let [_, flag, hdt, destination] = args.as_slice()
++        && flag == "--wdbench-codemap"
++    {
++        return codemap::run(hdt.as_ref(), destination.as_ref());
++    }
+     if let [_, flag, hdt] = args.as_slice()
+         && flag == "--compare-wdbench"
+     {
+@@ -134,6 +140,7 @@ fn main() -> io::Result<()> {
+     let [_, input, output, workers, expected] = &args[..args.len() - usize::from(derived)] else {
+         return Err(bad(concat!(
+             "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]\n",
++            "       triplelight-import-hdt --wdbench-codemap FILE.hdt NEW_DIRECTORY\n",
+             "       triplelight-import-hdt --compare-wdbench FILE.hdt < direct.nt"
+         )));
+     };
+diff --git a/bench/vldb/hdt/src/wdbench.rs b/bench/vldb/hdt/src/wdbench.rs
+index 10a0ba941..0eccf24a0 100644
+--- a/bench/vldb/hdt/src/wdbench.rs
++++ b/bench/vldb/hdt/src/wdbench.rs
+@@ -5,7 +5,7 @@ use super::{Term, bad, term};
+ use sha2::{Digest, Sha256};
+ use std::io::{self, BufRead, Seek};
+ 
+-const SHA256: [u8; 32] = [
++pub(super) const SHA256: [u8; 32] = [
+     0xd5, 0x0a, 0xd1, 0x02, 0xd8, 0x3d, 0x02, 0x03, 0xe7, 0xe1, 0xb6, 0x59, 0x98, 0xb9, 0x1a, 0x37,
+     0xdb, 0xf0, 0x4f, 0xa7, 0x13, 0xdb, 0x45, 0x8d, 0x68, 0x94, 0x57, 0x98, 0xbb, 0x15, 0x75, 0x1f,
+ ];
+diff --git a/crates/triplelight-storage/src/external_build/mod.rs b/crates/triplelight-storage/src/external_build/mod.rs
+index 8cd62e4ab..25f4acf3b 100644
+--- a/crates/triplelight-storage/src/external_build/mod.rs
++++ b/crates/triplelight-storage/src/external_build/mod.rs
+@@ -88,6 +88,7 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
+     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
+     Ok(six && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
+ }
++pub use super::lazy_dictionary::codemap::write_dictionary_map;
+ mod coded;
+ pub use coded::from_dictionary;
+ mod intern;
+diff --git a/crates/triplelight-storage/src/lazy_dictionary/codemap.rs b/crates/triplelight-storage/src/lazy_dictionary/codemap.rs
+new file mode 100644
+index 000000000..5123e20a6
+--- /dev/null
++++ b/crates/triplelight-storage/src/lazy_dictionary/codemap.rs
+@@ -0,0 +1,317 @@
++//! Dictionary-only construction for the immutable, four-section HDT experiment.
++//! Keep sorted runs compressed in memory. No row assignments or permutations.
++use super::{
++    MAX_TERM, Order, Term, TermId, bad, checked_identity, id_tag, parse_canonical, text_kind,
++    write_canonical_rows,
++};
++use std::{
++    cmp::Reverse,
++    collections::{BinaryHeap, binary_heap::PeekMut},
++    io::{self, BufRead, BufReader, BufWriter, Read, Write},
++    path::Path,
++};
++use zstd::stream::{read::Decoder, write::Encoder};
++
++const TEXT_LIMIT: usize = 512 << 20;
++const ROW_LIMIT: usize = 16 << 20;
++const RUN_LIMIT: usize = 128;
++const COMPRESSED_LIMIT: u64 = 6 << 30;
++
++type Run = Box<[u8]>;
++type Entry = (u32, u32, u32); // text start/end in the current arena, source code
++
++#[derive(Default)]
++struct Runs {
++    literals: Vec<Run>,
++    names: Vec<Run>,
++    bytes: u64,
++}
++
++impl Runs {
++    fn collect(
++        terms: impl Iterator<Item = io::Result<Term>>,
++        expected: usize,
++        row_limit: usize,
++    ) -> io::Result<Self> {
++        if expected > u32::MAX as usize || row_limit == 0 {
++            return Err(bad("invalid dictionary code range"));
++        }
++        let mut runs = Self::default();
++        let mut text = Vec::new();
++        let mut entries = Vec::new();
++        let batch = expected.min(row_limit);
++        entries.try_reserve_exact(batch).map_err(io::Error::other)?;
++        text.try_reserve_exact(TEXT_LIMIT.min(batch.saturating_mul(64)))
++            .map_err(io::Error::other)?;
++        let mut count = 0;
++        for term in terms {
++            let value = term?.to_string();
++            if count == expected
++                || value.is_empty()
++                || value.len() > MAX_TERM
++                || value.as_bytes().contains(&0)
++            {
++                return Err(bad("unexpected or invalid dictionary term"));
++            }
++            if entries.len() == row_limit || text.len() + value.len() > TEXT_LIMIT {
++                runs.flush(&text, &mut entries)?;
++                text.clear();
++                entries.clear();
++            }
++            let start = text.len();
++            text.extend_from_slice(value.as_bytes());
++            entries.push((start as u32, text.len() as u32, count as u32));
++            count += 1;
++        }
++        if count != expected {
++            return Err(bad("incomplete source dictionary"));
++        }
++        runs.flush(&text, &mut entries)?;
++        Ok(runs)
++    }
++
++    fn flush(&mut self, arena: &[u8], entries: &mut [Entry]) -> io::Result<()> {
++        let key = |&(start, end, code): &Entry| (&arena[start as usize..end as usize], code);
++        // Most HDT sections already preserve order. Escapes, case folding,
++        // interning and source substitutions can break it anywhere.
++        if !entries.is_sorted_by_key(key) {
++            entries.sort_unstable_by_key(key);
++        }
++        let split = entries.partition_point(|row| key(row).0[0] == b'"');
++        for (target, rows) in [
++            (&mut self.literals, &entries[..split]),
++            (&mut self.names, &entries[split..]),
++        ] {
++            if rows.is_empty() {
++                continue;
++            }
++            if target.len() >= RUN_LIMIT {
++                return Err(bad("dictionary merge fan-in exceeds limit"));
++            }
++            let mut encoder = Encoder::new(Vec::new(), 2)?;
++            encoder.include_checksum(true)?;
++            let mut previous = 0;
++            {
++                let mut out = BufWriter::with_capacity(256 << 10, &mut encoder);
++                for row in rows {
++                    let (text, code) = key(row);
++                    // NUL is forbidden in canonical text. Most source code deltas
++                    // are one. Wrapping also preserves arbitrary permutations.
++                    out.write_all(text)?;
++                    out.write_all(&[0])?;
++                    out.write_all(&code.wrapping_sub(previous).to_le_bytes())?;
++                    previous = code;
++                }
++                out.flush()?;
++            }
++            let run = encoder.finish()?.into_boxed_slice();
++            self.bytes += run.len() as u64;
++            if self.bytes > COMPRESSED_LIMIT {
++                return Err(bad("compressed dictionary runs exceeded 6 GiB"));
++            }
++            target.push(run);
++        }
++        Ok(())
++    }
++
++    fn write(self, path: &Path, count: usize) -> io::Result<Vec<u64>> {
++        // Global lexical ranks follow quote, '<', '_'. Dictionary blocks follow
++        // tagged ID order instead: IRI, blank, literal. Only the literal prefix
++        // needs a distinct-count pass. This also handles cross-run aliases.
++        let literal_count = Merge::open(&self.literals)?.count_distinct()?;
++        let mut table = Vec::new();
++        table.try_reserve_exact(count).map_err(io::Error::other)?;
++        table.resize(count, 0);
++        let mut merge = Merge::open(&self.names)?;
++        let mut ordinal = literal_count;
++        let mut in_literals = false;
++        let mut canonical = String::new();
++        write_canonical_rows(path, Order::Unified, true, |text| {
++            loop {
++                let id = merge.next_term(text, ordinal, |code, id| {
++                    let slot = table
++                        .get_mut(code as usize)
++                        .ok_or_else(|| bad("unknown source code"))?;
++                    if *slot != 0 {
++                        return Err(bad("duplicate source code"));
++                    }
++                    *slot = id.0;
++                    Ok(())
++                })?;
++                if let Some(id) = id {
++                    if (id.0 >> 60 == id_tag::LITERAL) != in_literals {
++                        return Err(bad("unexpected HDT dictionary kind"));
++                    }
++                    ordinal += 1;
++                    return Ok(Some((id, parse_canonical(text, &mut canonical)?)));
++                }
++                if in_literals {
++                    return Ok(None);
++                }
++                merge = Merge::open(&self.literals)?;
++                in_literals = true;
++                ordinal = 0;
++            }
++        })?;
++        if ordinal != literal_count || table.contains(&0) {
++            return Err(bad("incomplete dictionary translation"));
++        }
++        checked_identity(path, Order::Unified)?;
++        Ok(table)
++    }
++}
++
++type Source<'a> = BufReader<Decoder<'static, &'a [u8]>>;
++type Head = Reverse<(Vec<u8>, u32, usize)>;
++
++struct Merge<'a> {
++    sources: Vec<Source<'a>>,
++    heap: BinaryHeap<Head>,
++}
++
++impl<'a> Merge<'a> {
++    fn open(runs: &'a [Run]) -> io::Result<Self> {
++        let mut sources = Vec::new();
++        let mut heap = BinaryHeap::new();
++        for (i, run) in runs.iter().enumerate() {
++            let mut input =
++                BufReader::with_capacity(128 << 10, Decoder::with_buffer(run.as_ref())?);
++            let mut head = Reverse((Vec::new(), 0, i));
++            if !Self::advance(&mut input, &mut head)? {
++                return Err(bad("empty dictionary run"));
++            }
++            sources.push(input);
++            heap.push(head);
++        }
++        Ok(Self { sources, heap })
++    }
++
++    fn advance(input: &mut Source<'_>, Reverse((text, code, _)): &mut Head) -> io::Result<bool> {
++        text.clear();
++        if input.read_until(0, text)? == 0 {
++            return Ok(false);
++        }
++        if text.pop() != Some(0) || text.is_empty() || text.len() > MAX_TERM {
++            return Err(bad("invalid dictionary run"));
++        }
++        let mut bytes = [0; 4];
++        input.read_exact(&mut bytes)?;
++        *code = code.wrapping_add(u32::from_le_bytes(bytes));
++        Ok(true)
++    }
++
++    fn count_distinct(mut self) -> io::Result<u64> {
++        let mut count = 0;
++        let mut text = Vec::new();
++        while self.next_term(&mut text, count, |_, _| Ok(()))?.is_some() {
++            count += 1;
++        }
++        Ok(count)
++    }
++
++    /// Consume one distinct canonical term and bind every source alias to its ID.
++    /// Only the caller decides the starting ordinal of each dictionary partition.
++    fn next_term(
++        &mut self,
++        text: &mut Vec<u8>,
++        ordinal: u64,
++        mut assign: impl FnMut(u32, TermId) -> io::Result<()>,
++    ) -> io::Result<Option<TermId>> {
++        let Some(Reverse((first, _, _))) = self.heap.peek() else {
++            return Ok(None);
++        };
++        let tag = text_kind(first).ok_or_else(|| bad("missing dictionary tag"))?;
++        if !matches!(tag, id_tag::IRI | id_tag::BLANK_NODE | id_tag::LITERAL) {
++            return Err(bad("unexpected HDT dictionary kind"));
++        }
++        let id = TermId((tag << 60) | ordinal);
++        text.clone_from(first);
++        while let Some(mut head) = self.heap.peek_mut() {
++            let Reverse((value, code, index)) = &*head;
++            if value.as_slice() != text.as_slice() {
++                break;
++            }
++            let source = *index;
++            assign(*code, id)?;
++            if !Self::advance(&mut self.sources[source], &mut head)? {
++                PeekMut::pop(head);
++            }
++        }
++        Ok(Some(id))
++    }
++}
++
++/// Emit a new unified dictionary and its zero-based source-code translation.
++/// The caller supplies the exact source term count. No triples are consumed or
++/// verified. This specialized path accepts classic RDF terms only.
++pub fn write_dictionary_map(
++    path: &Path,
++    terms: impl Iterator<Item = io::Result<Term>>,
++    expected: usize,
++) -> io::Result<Vec<u64>> {
++    let runs = Runs::collect(terms, expected, ROW_LIMIT)?;
++    eprintln!(
++        "dictionary sorted runs: {} bytes, {} name, {} literal",
++        runs.bytes,
++        runs.names.len(),
++        runs.literals.len()
++    );
++    runs.write(path, expected)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn parse(input: &[&str]) -> impl Iterator<Item = io::Result<Term>> {
++        input
++            .iter()
++            .map(|s| s.parse().map_err(|_| bad("fixture term")))
++    }
++
++    #[test]
++    fn aliases_across_runs_and_lexical_prefixes() {
++        let terms = [
++            r#""z""#, "<urn:a>", "_:b", "<urn:a0>", r#""z""#, "<urn:a>", r#""a""#, "_:b",
++        ];
++        let i = 1u64 << 60;
++        let b = 2u64 << 60;
++        let l = 3u64 << 60;
++        // A literal prefix, including an alias, shifts every nonliteral ordinal.
++        let expected = [l + 1, i + 3, b + 4, i + 2, l + 1, i + 3, l, b + 4];
++        let dir = std::env::temp_dir().join(format!("tl-map-merge-{}", std::process::id()));
++        std::fs::create_dir(&dir).unwrap();
++        let mut control = None;
++        for batch in [1, 2, 3, 8] {
++            let runs = Runs::collect(parse(&terms), terms.len(), batch).unwrap();
++            let path = dir.join(batch.to_string());
++            assert_eq!(runs.write(&path, terms.len()).unwrap(), expected);
++            let contents = std::fs::read(path).unwrap();
++            let reference = control.get_or_insert_with(|| contents.clone());
++            assert_eq!(contents.as_slice(), reference.as_slice());
++        }
++        for (k, only) in [r#""one""#, "<urn:s>", "_:b"].into_iter().enumerate() {
++            let runs = Runs::collect(parse(&[only, only]), 2, 1).unwrap();
++            let codes = runs.write(&dir.join(format!("single-{k}")), 2).unwrap();
++            assert_eq!(codes, [[l, i, b][k]; 2]);
++        }
++        std::fs::remove_dir_all(dir).unwrap();
++    }
++
++    #[test]
++    fn incomplete_or_corrupt_runs_are_rejected() {
++        let input = ["<urn:x>", "<urn:y>"];
++        for expected in [1, 3] {
++            assert!(Runs::collect(parse(&input), expected, 2).is_err());
++        }
++        let mut runs = Runs::collect(parse(&input), 2, 1).unwrap();
++        runs.names[0][0] ^= 1;
++        assert!(Merge::open(&runs.names).is_err());
++        let (mut head, mut broken) = (Reverse((Vec::new(), 0, 0)), Vec::new());
++        let mut encoder = Encoder::new(&mut broken, 1).unwrap();
++        encoder.write_all(b"<urn:x>\0\x01\x02").unwrap();
++        encoder.finish().unwrap();
++        let mut source = BufReader::new(Decoder::with_buffer(broken.as_slice()).unwrap());
++        assert!(Merge::advance(&mut source, &mut head).is_err());
++    }
++}
+diff --git a/crates/triplelight-storage/src/lazy_dictionary/mod.rs b/crates/triplelight-storage/src/lazy_dictionary/mod.rs
+index e22ade8a5..0b92d1e3d 100644
+--- a/crates/triplelight-storage/src/lazy_dictionary/mod.rs
++++ b/crates/triplelight-storage/src/lazy_dictionary/mod.rs
+@@ -1,4 +1,5 @@
+ //! Immutable on-disk dictionary indexes: the unified dictionary of current bases and the two-file layout of RDFSNAP3 (see docs/lazy-dictionary-design.md).
++pub(super) mod codemap;
+ use super::base_format::MAX_TERM;
+ use super::term_block_codec::{self, DecodedBlock};
+ use crate::model::{id_tag, TermId};
+@@ -1318,7 +1319,6 @@ fn read_legacy_record(
+     text: &mut Vec<u8>,
+     canonical: &mut String,
+ ) -> io::Result<(u64, Term)> {
+-    use std::fmt::Write as _;
+     use std::io::Read;
+     let mut header = [0u8; 8];
+     input.read_exact(&mut header)?;
+@@ -1333,20 +1333,25 @@ fn read_legacy_record(
+     }
+     text.resize(len, 0);
+     input.read_exact(text)?;
++    Ok((id, parse_canonical(text, canonical)?))
++}
++
++fn parse_canonical(text: &[u8], canonical: &mut String) -> io::Result<Term> {
++    use std::fmt::Write as _;
+     if text.contains(&0) {
+         return Err(bad("invalid dictionary text"));
+     }
+     let raw = std::str::from_utf8(text).map_err(|_| bad("invalid dictionary UTF-8"))?;
+     if let Some(iri) = term_block_codec::canonical_iri(raw) {
+-        return Ok((id, iri.into_owned().into()));
++        return Ok(iri.into_owned().into());
+     }
+     let term: Term = raw.parse().map_err(|_| bad("invalid dictionary term"))?;
+     canonical.clear();
+     write!(canonical, "{term}").map_err(|_| bad("invalid dictionary term"))?;
+-    if canonical.as_bytes() != text.as_slice() {
++    if canonical.as_bytes() != text {
+         return Err(bad("noncanonical dictionary term"));
+     }
+-    Ok((id, term))
++    Ok(term)
+ }
+ /// Validate the external writer's staging file against its independently counted
+ /// distinct terms. Each record has an ID, a length and nonempty text.

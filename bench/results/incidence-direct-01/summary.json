@@ -1,0 +1,110 @@
+{
+  "accepted": {
+    "construction": {
+      "outside_phases_ns": 2210083,
+      "sampled_rss_sum_B": 5006311424,
+      "triples_per_second": 1848617.913,
+      "wait4_largest_child_B": 5089968128,
+      "wait4_upper_sum_B": 8970387456,
+      "wall_ns": 678110814166
+    },
+    "phases": {
+      "POS": {
+        "elapsed_ns": 113719286375,
+        "sampled_rss_B": 4742709248,
+        "sampled_worktree_allocated_B": 14022541312,
+        "sampled_worktree_logical_B": 14009058768,
+        "samples": 566,
+        "trace_max_rss_B": 4252745728,
+        "trace_rows": 102,
+        "wait4_max_child_B": 4754915328,
+        "wait4_sum_child_B": 4779802624
+      },
+      "PSO": {
+        "elapsed_ns": 94243795833,
+        "sampled_rss_B": 4563845120,
+        "sampled_worktree_allocated_B": 14022541312,
+        "sampled_worktree_logical_B": 14009058768,
+        "samples": 480,
+        "trace_max_rss_B": 4373692416,
+        "trace_rows": 83,
+        "wait4_max_child_B": 4562485248,
+        "wait4_sum_child_B": 4587454464
+      },
+      "build": {
+        "elapsed_ns": 369612217625,
+        "sampled_rss_B": 5006311424,
+        "sampled_worktree_allocated_B": 14022541312,
+        "sampled_worktree_logical_B": 14009058768,
+        "samples": 1857,
+        "trace_max_rss_B": 3989241856,
+        "trace_rows": 324,
+        "wait4_max_child_B": 5089968128,
+        "wait4_sum_child_B": 8970387456
+      },
+      "inspect": {
+        "elapsed_ns": 45361323167,
+        "sampled_rss_B": 3974381568,
+        "sampled_worktree_allocated_B": 14022541312,
+        "sampled_worktree_logical_B": 14009058768,
+        "samples": 227,
+        "trace_max_rss_B": 3974381568,
+        "trace_rows": 40,
+        "wait4_max_child_B": 4057858048,
+        "wait4_sum_child_B": 4057858048
+      },
+      "map": {
+        "elapsed_ns": 308496386458,
+        "sampled_rss_B": 2298462208,
+        "sampled_worktree_allocated_B": 6017437696,
+        "sampled_worktree_logical_B": 6004609056,
+        "samples": 1568,
+        "trace_max_rss_B": 2132525056,
+        "trace_rows": 270,
+        "wait4_max_child_B": 2343993344,
+        "wait4_sum_child_B": 2343993344
+      }
+    },
+    "postbuild_ns": 270801774250,
+    "rows": 1253567798,
+    "space": {
+      "dictionary_B": 3086177252,
+      "graph_B": 8004449712,
+      "map_B": 2918431112,
+      "map_receipt_B": 692,
+      "retained_B": 11090626964,
+      "retained_B_per_triple": 8.847249412,
+      "retained_saving_B": 15360971130,
+      "retained_saving_percent": 58.071997,
+      "sampled_allocated_high_B": 14022541312,
+      "sampled_worktree_high_B": 14009058768,
+      "v5_including_manifest_B": 26451598094
+    },
+    "streams": {
+      "POS": {
+        "bytes": 30085627152,
+        "sha256": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e"
+      },
+      "PSO": {
+        "bytes": 30085627152,
+        "sha256": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c"
+      }
+    },
+    "through_validation_ns": 948912588416
+  },
+  "failed_attempt": {
+    "exit": 1,
+    "gate": "ValueError: dictionary files",
+    "map_phase": {
+      "elapsed_ns": 313372597084,
+      "sampled_rss_B": 3323756544,
+      "sampled_worktree_allocated_B": 6018723840,
+      "sampled_worktree_logical_B": 6004609056,
+      "samples": 1591,
+      "trace_max_rss_B": 3174367232,
+      "trace_rows": 275,
+      "wait4_max_child_B": 3323756544,
+      "wait4_sum_child_B": 3323756544
+    }
+  }
+}

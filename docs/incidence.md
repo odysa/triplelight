@@ -114,6 +114,12 @@ On [one 1,253,567,798-triple conversion](../bench/results/incidence-billion-01/R
 
 A [subsequent full scan](../bench/results/incidence-six-01/README.md) checked all six orders from the same bytes. SPO, OSP, SOP and OPS matched live references. PSO and POS matched the lengths and digests of the earlier streams. This standalone reader held all 8,604 predicate frames in memory. Its peak RSS reached 8.01 GB, about 2.13 times that of streaming one predicate at a time on PSO and POS.
 
+## Build directly from an HDT input
+
+The [direct-build experiment](../bench/results/incidence-direct-01/README.md) starts with the pinned WDBench HDT. It rebuilds the dictionary and streams predicate-sorted triples to the segment writer. This path skips construction of the four V5 indexes. It keeps a 2.92 GB translation table during the build and sends 30.09 GB of sorted triples through a pipe. The graph and dictionary match the published conversion byte for byte.
+
+The measured Mac build took 678.11 seconds for 1,253,567,798 triples. A separate check read all 8,604 predicate frames and verified both PSO and POS streams against the reference hashes. Use the [reproduction instructions](../bench/results/incidence-direct-01/REPRODUCE.md) for the exact source versions and the dataset-specific term mapping. The experimental importer targets that snapshot only. The Linux conversion below remains an independent route to the same image.
+
 ## Prepare a verified image
 
 Set `IMAGE` to the directory containing both files. Verify their hashes against a trusted record from the same conversion and keep them immutable. Structural checks cannot detect a dictionary that gives valid IDs different meanings.
