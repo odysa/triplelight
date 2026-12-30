@@ -8,7 +8,7 @@ mod ordered;
 
 pub use embedded::{Limits, run_ids, run_ids_measured, run_owned, run_owned_measured};
 pub use http::serve;
-use http::{entailment_arg, load};
+use http::entailment_arg;
 use meter::Meter;
 pub use meter::Totals;
 pub use ordered::Windows;

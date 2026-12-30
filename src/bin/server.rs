@@ -1,6 +1,5 @@
 //! The optional SPARQL 1.1 HTTP server (`--features server`). TripleLight is an embedded library first; this module
 //! is an adapter over the same query API, compiled only when the feature is enabled.
-use crate::load;
 use std::io::Read;
 use std::time::Instant;
 use triplelight::exec::{query_with, Entailment, Interrupt, MemoryBudget, Options, QueryErrorKind, QueryResult, results::{serialize, serialize_csv, serialize_tsv, IdsJsonStream, JsonQuery, JsonScan, query_for_json}};
@@ -703,7 +702,7 @@ pub(crate) fn run(cmd: &str, args: &[String]) {
         eprintln!("updates: {}", match &auth { UpdateAuth::ReadOnly => "disabled (set TRIPLELIGHT_UPDATE_TOKEN to enable)", UpdateAuth::Token(_) => "require TRIPLELIGHT_UPDATE_TOKEN", UpdateAuth::Open => "open to local clients without a browser Origin (--allow-unauthenticated-updates)" });
         return serve_store(args, &auth);
     }
-    serve_memory(args);
+    super::serve_read_only(args);
 }
 
 /// Benchmark ablations, all off by default and answer-preserving:
@@ -732,25 +731,7 @@ fn ablations(args: &[String]) -> Options<'static> {
     opts
 }
 
-/// `triplelight serve <data> [port]` serves a file or disk snapshot without updates.
-fn serve_memory(args: &[String]) {
-    if std::env::var_os("TL_SEGMENT_STORE").is_some()
-        && (!cfg!(all(unix, feature = "incidence")) || !args.iter().any(|arg| arg == "--disk"))
-    {
-        eprintln!("TL_SEGMENT_STORE needs a Unix incidence build and --disk");
-        std::process::exit(2);
-    }
-    #[cfg(all(unix, feature = "incidence"))]
-    if args.iter().any(|arg| arg == "--disk")
-        && let Some(snap) = triplelight::storage::IncidenceSnapshot::open_if_requested(&args[2])
-            .expect("open the requested incidence image")
-    {
-        return serve_snapshot(&snap, args);
-    }
-    with_snapshot!(load(&args[2], args), snap => serve_snapshot(snap, args));
-}
-
-fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
+pub(super) fn serve_snapshot(snap: &impl triplelight::storage::Snapshot, args: &[String]) {
             let port = server_port(args);
             // Optimizer statistics (on by default, --no-stats disables) are built on a background thread so the
             // server answers immediately: until they are ready, joins use the greedy order. Join and leapfrog orders

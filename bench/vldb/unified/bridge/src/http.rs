@@ -11,19 +11,15 @@ use triplelight::exec::Entailment;
 
 static VIEW: OnceLock<Bridge> = OnceLock::new();
 
-pub(crate) fn load(_: &str, _: &[String]) -> &'static Bridge {
-    VIEW.get()
-        .expect("snapshot installed before server startup")
-}
 pub(crate) fn entailment_arg(_: &[String]) -> Entailment {
     Entailment::Simple
 }
 
-macro_rules! with_snapshot {
-    ($backend:expr, $snap:ident => $body:expr) => {{
-        let $snap = $backend;
-        $body
-    }};
+// The bridge serves only the verified relation installed by serve().
+// It never opens a second snapshot through the production CLI.
+fn serve_read_only(args: &[String]) {
+    let view = VIEW.get().expect("snapshot installed before server startup");
+    server::serve_snapshot(view, args);
 }
 
 #[path = "../../../../../src/bin/server.rs"]
@@ -51,6 +47,12 @@ fn check(host: Option<&OsStr>, port: u16, timeout: Duration, memory_mib: u64) ->
 /// dedicated TRIPLELIGHT_SCRATCH_DIR for its budgeted spill sweeper. A bind
 /// or worker failure is fatal, as for the ordinary native server.
 pub fn serve(snapshot: Bridge, port: u16, timeout: Duration, memory_mib: u64) -> io::Result<()> {
+    if std::env::var_os("TL_SEGMENT_STORE").is_some() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the bridge serves only its verified relation",
+        ));
+    }
     check(
         std::env::var_os("TRIPLELIGHT_HOST").as_deref(),
         port,
