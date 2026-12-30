@@ -206,6 +206,11 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+[Which adjacency lists does a join need?](bench/results/incidence-margin-01/README.md)
+For one three-pattern count, degree information let the engine skip 64.45%
+of adjacency entries. The [fixed-probe analysis](bench/results/incidence-price-source-01/README.md)
+explains when reading some lists from each direction helps.
+
 [Eight builds of 1.254 billion triples](bench/results/incidence-intake-01/README.md)
 separate the cost of the index layout from the cost of passing IDs to the writer.
 Piping IDs reduced peak working disk for both writers. Only HELD also finished

@@ -1,0 +1,58 @@
+"""Source-only checks. No native access and no private data."""
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import gate
+import verify as check
+
+
+class Replay(unittest.TestCase):
+    def setUp(self):
+        self.ref=dict(zip(check.CONTROLS,(0,3,2,2,1,1,2,2,5,5,8),strict=True))
+        self.price=dict(zip(check.COSTS,(0,3,1,1,0,0,0,0,0,2,0,0),strict=True))
+        self.row={name:self.ref.get(name,0) for name in check.FIELDS}
+        self.row.update(row_bytes=16,col_bytes=14,forced_base=3)
+
+    def test_ferrers_no_postings(self):
+        for arm in ("uniform","local","mixed"):
+            check.reconcile(self.row,self.ref,self.price,arm)
+
+    def test_corrupt_frame_refused(self):
+        for key in ("n","rows","cols","answer","r_single","c_single","r_sq","c_sq",
+                    "uniform","local","r_read","c_read","implicit","duplicates","forced_seen",
+                    "forced_base","residual","defects","r_desc","c_desc","r_data","c_data",
+                    "r_fetched","c_fetched","row_bytes"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                check.reconcile(self.row|{key:self.row[key]+1},self.ref,self.price,"mixed")
+
+    def test_inverse_identity(self):
+        d=self.row|dict(forced_base=0,c_read=3,implicit=3)
+        check.reconcile(d,self.ref,self.price,"full-col")
+        with self.assertRaises(ValueError):
+            check.reconcile(d|dict(c_data=1,c_fetched=8),self.ref,self.price,"full-col")
+
+    def test_lengths_and_canonical_fields(self):
+        with tempfile.TemporaryDirectory() as root:
+            p=Path(root)/"table"
+            for body in (b"0\t01\n",b"0\t1\r\n",b"1\t1\n",b"0\t1\n0\t1\n",b"0\t1",b""):
+                p.write_bytes(b"frame\tn\n"+body)
+                with self.assertRaises(ValueError):
+                    list(check.table(p,["frame","n"],1))
+
+    def test_balanced_and_all_signs(self):
+        order=[a for k,a in gate.schedule("time")]
+        self.assertEqual(order,order[::-1])
+        self.assertEqual(len(set(order)),5)
+        panel={k:[(0,8,9),(1,8,0),(5,0,1)] for k in order}
+        panel["mixed"]=[(0,16,2),(0,8,1),(1,0,1)]
+        results=check.differences(panel,True)["local"]
+        self.assertEqual(results["probes"],dict(lower=2,equal=1,higher=0,delta=-5))
+        self.assertEqual(results["fetched"],dict(lower=0,equal=2,higher=1,delta=8))
+        self.assertEqual(results["phase_ns"],dict(lower=1,equal=1,higher=1,delta=-6))
+
+
+if __name__=="__main__":
+    unittest.main()

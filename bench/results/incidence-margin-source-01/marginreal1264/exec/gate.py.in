@@ -1,0 +1,208 @@
+"""Authenticated trace, process-isolated paired time rounds and detached replay."""
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+import sys
+
+HOME=Path(__file__).resolve().parent
+sys.path[:0]=[str(HOME.parent/"hist"),str(HOME)]
+import sealed as io
+from sealed import need,physical,save,load,encode,digest
+import verify as check
+
+HIST="d9a338550cffbf441822f097c7f91602459bb137a2cb20d1aa84f9900e510413"
+SOURCE="aa6a4f49e78a73a2f6a7c66345df2850ebba2fa8769b90a1e58542f6a3a95cfe"
+POOL=(2149992,"49b8ace095813ae91bb71fde9a53fd864f51cbdf77d34ca16258aa671cafbf5d")
+PINS={
+    "policy.tsv":"ba4d5ecfaebe4bc318043060c8a5f94100717fb24999043541ec90bdc766e6c0",
+    "costs.tsv":"df60b1777cee4ac7925f52cfe38d8d55ea62528d346f775297aa02e3fefda7d2",
+    "control.tsv":"1bce5cadd16a966b9782069ea25a15e277ec2435b1ad119a91ce7fdd84f1b0a4",
+}
+REAL=set(PINS)|{"summary.json","hist.sha256","hist.json"}
+FILES={"registration.json","admission.json","rehash.json","report.json",io.SEAL}
+HEX=re.compile("[0-9a-f]{64}")
+
+
+def source(kit):
+    io.verify(io.HOME,HIST,io.KIT)
+    need(digest(HOME/io.KIT)==kit and digest(HOME/"SOURCE.sha256")==SOURCE,"source seals")
+    body=[]
+    for path in sorted(HOME.rglob("*")):
+        need(not path.is_symlink(),"link in kit")
+        if path.is_file() and path!=HOME/io.KIT:
+            body.append(digest(path)+"  "+str(path.relative_to(HOME))+"\n")
+    need((HOME/io.KIT).read_bytes()=="".join(body).encode(),"source inventory")
+
+
+def schedule(stage):
+    order=check.ARMS
+    if stage=="time":
+        order+=order[::-1]
+    return [(f"{i:02}-{arm}",arm) for i,arm in enumerate(order)]
+
+
+def controls(folder,kind):
+    if kind=="pool":
+        need({key:digest(folder/key) for key in PINS}==PINS,"fixture pins")
+        return PINS
+    need(kind=="real","campaign")
+    marks={key:digest(folder/key) for key in REAL}
+    admission=load(folder/"hist.json")
+    body=(folder/"hist.sha256").read_text(encoding="ascii").splitlines()
+    plan=load(folder/"summary.json")
+    for filename,pin in (("report.json",marks["hist.json"]),("control.tsv",marks["control.tsv"]),
+                         ("hist.tsv",admission["hist"])):
+        need(pin+"  "+filename in body,"enrollment")
+    need(admission["kit"]==HIST and admission["kind"]=="real" and admission["complete"] is True
+         and admission["stage"]=="histogram" and admission["control"]==marks["control.tsv"] and
+         plan["costs"]==marks["costs.tsv"] and plan["policy"]==marks["policy.tsv"] and
+         plan["histogram"]==admission["hist"],"references")
+    return marks
+
+
+def admit(folder,kind,args):
+    if kind=="pool":
+        root,=args
+        files={k:Path(root)/k for k in PINS}
+    else:
+        need(kind=="real","campaign")
+        ref,seal,solve,mark=args
+        hist,plan=Path(ref),Path(solve)
+        io.verify(hist,seal)
+        need(digest(plan/"summary.json")==mark,"summary pin")
+        files={"hist.json":hist/"report.json","hist.sha256":hist/io.SEAL,"control.tsv":hist/"control.tsv",
+               **{name:plan/name for name in ("costs.tsv","policy.tsv","summary.json")}}
+    for name,path in files.items():
+        need(0<io.stamp(physical(path).lstat())[2]<=16<<20,"table bound")
+        io.write(folder/name,path.read_bytes())
+    if kind=="real":
+        need(digest(folder/"hist.sha256")==seal and digest(folder/"summary.json")==mark,"drift")
+
+
+def register(kit,folder,kind,stage,binary,trace):
+    need(HEX.fullmatch(binary) and stage in ("trace","time"),"binary or stage")
+    need((stage=="trace" and trace is None) or
+         (stage=="time" and isinstance(trace,str) and HEX.fullmatch(trace)),"trace reference")
+    real=kind=="real"
+    return dict(protocol="margin-postings-01",stage=stage,kind=kind,kit=kit,binary=binary,trace=trace,
+                tables=controls(folder,kind),budget=900 if real else 20,
+                frames=8604 if real else 1764,edges=1253567798 if real else 577140,
+                seg=list(io.GRAPHS["real"] if real else POOL),
+                order=[k for k,a in schedule(stage)])
+
+
+def earlier(kit,stage,args):
+    if stage=="trace":
+        need(not args,"unexpected prior receipt")
+        return None,None
+    directory,seal=args
+    report=review(kit,Path(directory),seal,())
+    need(report["registration"]["stage"]=="trace","expected trace")
+    return report,seal
+
+
+def compare(reg,prior):
+    if prior is not None:
+        ref=prior["registration"]
+        need(all(ref[k]==v for k,v in reg.items() if k not in ("stage","order","trace")),
+             "trace belongs to other campaign")
+        return prior["work"].copy()
+    return {}
+
+
+def derive(folder,reg,prior,observe=None):
+    refs,costs,info=check.truth(folder,reg)
+    work=compare(reg,prior)
+    runs=[]
+    forced={}
+    panel={}
+    pairs=[]
+    files=FILES|set(reg["tables"])
+    for key,arm in schedule(reg["stage"]):
+        if observe:
+            observe(key,arm)
+        panel[arm]=[]
+        run=check.sweep(folder,reg,key,arm,refs,costs,forced,panel[arm])
+        if len(panel)==len(check.ARMS):
+            pairs.append(check.differences(panel,reg["stage"]=="time"))
+            panel.clear()
+        need(work.setdefault(arm,run["work"])==run["work"],"counter drift")
+        if runs:
+            need(runs[-1]["process"]["ended_ns"]<=run["process"]["started_ns"],"overlap")
+        runs.append(run)
+        files.update(key+ext for ext in (".rc",".tsv",".err"))
+    if observe:
+        return
+    need({p.name for p in folder.iterdir()}-{"report.json",io.SEAL}==files-{"report.json",io.SEAL},
+         "inventory")
+    pre,post=(load(folder/name) for name in ("admission.json","rehash.json"))
+    inputs=pre["files"]
+    need(inputs==post["files"] and min(pre["ns"],post["ns"])>0 and
+         set(inputs)=={"seg","worker","policy"} and inputs["seg"][:2]==reg["seg"] and
+         inputs["worker"][1]==reg["binary"] and 0<inputs["worker"][0]<=32<<20 and
+         inputs["policy"][:2]==[(folder/"policy.tsv").stat().st_size,reg["tables"]["policy.tsv"]]
+         and all(v[2]>=0 and v[2]%512==0 for v in inputs.values()),"admission or rehash")
+    return dict(registration=reg,pre=pre,post=post,work=work,runs=runs,mixed_minus=pairs,**info)
+
+
+def review(kit,folder,seal,args):
+    io.verify(folder,seal)
+    reg=load(folder/"registration.json")
+    prior,trace=earlier(kit,reg["stage"],args)
+    expected=register(kit,folder,reg["kind"],reg["stage"],reg["binary"],trace)
+    need(encode(reg)==encode(expected),"registration")
+    report=derive(folder,reg,prior)
+    need(encode(load(folder/"report.json"))==encode(report),"report drift")
+    return report
+
+
+def summary(report,seal):
+    return dict(evidence=seal,stage=report["registration"]["stage"],
+                prices=report["prices"],frames=report["frames"],
+                runs=[{k:v[k] for k in ("key","wall_ns","phase_ns","probes","fetched")}
+                      for v in report["runs"]])
+
+
+def run(kit,stage,worker,binary,seg,directory,kind,*args):
+    folder=physical(Path(directory))
+    need(not folder.is_relative_to(HOME) and not folder.is_relative_to(io.HOME),"external output only")
+    folder.mkdir(mode=0o700)
+    trace_args=args[-2:] if stage=="time" else ()
+    try:
+        prior,trace=earlier(kit,stage,trace_args)
+        admit(folder,kind,args[:-2] if trace_args else args)
+        reg=register(kit,folder,kind,stage,binary,trace)
+        save(folder/"registration.json",reg)
+        src=folder/"policy.tsv"
+        files=dict(worker=(Path(worker),None,binary),seg=(Path(seg),*reg["seg"]),
+                   policy=(src,src.stat().st_size,reg["tables"]["policy.tsv"]))
+        with io.immutable(files) as (steady,hashes):
+            save(folder/"admission.json",hashes())
+            def observe(key,arm):
+                io.observe(folder,key,[worker,seg,stage,arm],key+".tsv",key+".err",
+                           reg["budget"],steady,src)
+            derive(folder,reg,prior,observe)
+            save(folder/"rehash.json",hashes())
+        source(kit)
+        need(controls(folder,kind)==reg["tables"],"control drift")
+        report=derive(folder,reg,prior)
+        save(folder/"report.json",report)
+    except BaseException as exc:
+        save(folder/"failure.json",dict(error=type(exc).__name__,reason=str(exc)[:2048]))
+        sys.stderr.buffer.write(encode(dict(incomplete=io.close(folder,"INCOMPLETE.sha256"))))
+        raise
+    return summary(report,io.close(folder))
+
+
+def audit(kit,directory,seal,*args):
+    return summary(review(kit,Path(directory),seal,args),seal)
+
+
+if __name__=="__main__":
+    os.umask(0o077)
+    need(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode,"use -IBS")
+    mode,kit,*args=sys.argv[1:]
+    source(kit)
+    need(mode in ("run","audit"),"mode")
+    sys.stdout.buffer.write(encode((run if mode=="run" else audit)(kit,*args)))

@@ -152,6 +152,13 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Check aggregate plans, logical list counts and adaptive controls
+        run: |
+          export PYTHON=python3
+          "$PYTHON" -IBS -Werror bench/results/incidence-margin-source-01/release.py check --pin 489a8931d42adaee22d3b00502078e517948a4aba006cc7a0fa52c83da6a1e87
+          "$PYTHON" -IBS -Werror bench/results/incidence-margin-01/release.py check 5c2c7a215a060cf1c3d8e0c2e8ae0205724acf6db4fa0b42f336bfbb44d830fd
+          "$PYTHON" -IBS -Werror bench/results/incidence-price-source-01/tests.py --pin 2f509413661dbe0e259ec8961e2889fe9914b54b8a4c4c81406cd5470e9f461b
+          "$PYTHON" -IBS -Werror bench/results/incidence-adaptive-probes-01/tests.py --pin 1978e55b93b00323235cd5e15c1bbec7a8f0f117306e8904bf38f4d6a10d445d
       - name: Check both reversed blocks of the ingestion comparison
         run: |
           export PYTHON=python3
