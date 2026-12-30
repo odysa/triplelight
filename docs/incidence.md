@@ -221,6 +221,63 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### Can a count avoid reading most of an index?
+
+For each edge from x to y, count the choices of an object at x and a
+subject at y. Either choice may reuse the central edge.
+
+~~~sparql
+SELECT (COUNT(*) AS ?n) WHERE {
+  ?x <urn:p> ?u .
+  ?x <urn:p> ?y .
+  ?v <urn:p> ?y .
+}
+~~~
+
+Each edge from x to y contributes outdegree(x) times indegree(y), including
+cases where variables coincide. For fixed endpoint degrees the contribution
+of a constant message on one side can be computed from the other side's
+degrees. This leaves only the exceptions to read. A planner can also
+use submatrices that are forced, almost empty or almost full.
+
+We evaluated this count separately for each of 8,604 predicates in a
+1,253,567,798-edge SEG graph on one Mac. Five kernels agreed with the
+independent counts. Their sum is 1,992,292,179,814,548. The kernels emit
+counts only. We never enumerate these bindings.
+
+| Plan | List entries | Requested adjacency bytes | First wall (s) | Reverse block (s) |
+|---|---:|---:|---:|---:|
+| All forward | 1,253,567,798 | 3,126,846,904 | 43.13 | 37.32 |
+| All inverse | 1,253,567,798 | 3,264,087,648 | 44.05 | 44.84 |
+| One direction per predicate | 445,625,548 | 2,304,839,392 | 40.41 | 36.85 |
+| One direction per interval | 445,625,548 | 2,304,839,392 | 40.85 | 47.15 |
+| Allow both in an interval | 445,625,548 | 2,304,839,392 | 38.93 | 36.88 |
+
+Omitting a single degree class in the cheaper direction saves 807,942,128
+entries. Tight cuts remove another 122 across seven predicates. Allowing
+both directions in one interval adds no saving here. Frame 1749 alone
+accounts for 55.46% of the remaining entries.
+
+The worker wall clock includes reading the degrees and applying a supplied
+plan. The separate histogram worker took 10.45 seconds. The tape does not
+time plan construction, so an end-to-end speedup remains unproven.
+Requested bytes include refills
+of the two adjacency streams, excluding headers and degrees. Against a
+forward scan, 64.45% fewer entries translated to 26.29% fewer requested
+bytes. The last plan was faster overall in both blocks, yet 160 predicates
+spent longer in the measured phases both times. Two opposite orders cannot
+establish a stable speed ranking or a tail-latency guarantee.
+
+See the [source and oracle](../bench/results/incidence-margin-source-01/README.md)
+and the [measured work and latency](../bench/results/incidence-margin-01/README.md).
+The [static result](../bench/results/incidence-price-source-01/README.md)
+applies when one set of complete lists at fixed additive prices must
+determine the count for every binary relation with the given labeled
+degrees. A second [adaptive example](../bench/results/incidence-adaptive-probes-01/README.md)
+shows how a single response can identify the next relevant posting.
+Even a fixed order can achieve the example's saving if it skips inferred
+lists. These are distinct cost models.
+
 ### What does a smaller index cost to build?
 
 We rebuilt the same 1,253,567,798 triples twice per configuration in
