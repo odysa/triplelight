@@ -206,6 +206,12 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+[Staging inverse lookups](bench/results/incidence-lanes-01/README.md)
+reduced total pass time by 35.45% against a distribution-based reader
+for a three-edge COUNT. Only two predicates took the staged path.
+Forcing staging on the rest made their combined kernel time worse.
+The rule was designed on this graph and remains experimental.
+
 [WDBench on the same compressed store](bench/results/incidence-routes-01/README.md)
 shows why coverage matters. A route with page checks, domain discovery
 and merge joins delivered 961 more answers in embedded mode. Of those

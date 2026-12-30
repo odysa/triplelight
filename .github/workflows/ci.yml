@@ -152,6 +152,11 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Check staged inverse probes and loss ledgers on a fixed graph
+        run: |
+          export PYTHON=python3
+          "$PYTHON" -IBS -Werror bench/results/incidence-lanes-source-01/release.py check
+          "$PYTHON" -IBS -Werror bench/results/incidence-lanes-01/audit.py --sources
       - name: Check domain routing, common answers and unissued WDBench positions
         run: |
           export PYTHON=python3
