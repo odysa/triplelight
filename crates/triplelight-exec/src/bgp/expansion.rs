@@ -28,6 +28,26 @@ impl<'a> Expansion<'a> {
         }
     }
 
+    /// `through` includes all pending copies of the current run. The shared
+    /// counter already includes those IDs, the input, and other tasks' claims.
+    /// Clamp speculative growth to the remaining logical headroom. An allocator
+    /// can still refuse a move while the old vector is live.
+    fn grow_runs(&self, out: &mut Vec<TermId>, through: usize, hint: usize) {
+        let Some(budget) = self.budget else { return };
+        let available = usize::try_from(budget.available() / 8).unwrap_or(usize::MAX);
+        let slack = available.saturating_sub(self.ids.load(Ordering::Relaxed));
+        let desired = out.capacity().saturating_mul(2).max(hint).max(through);
+        let target = desired.min(through.saturating_add(slack));
+        // A speculative doubling can fail under the address-space limit
+        // even if the rows already witnessed still fit. Retry only the
+        // committed extent before issuing a typed resource refusal.
+        if out.try_reserve_exact(target - out.len()).is_err()
+            && (target == through || out.try_reserve_exact(through - out.len()).is_err())
+        {
+            budget.oversized_workspace();
+        }
+    }
+
     /// Probe adjacent equal keys only once. A value for the first row
     /// guarantees exactly one extension per input in the run. Charge a
     /// short batch of values at a time, then use that first output group
@@ -42,7 +62,8 @@ impl<'a> Expansion<'a> {
         mut end: impl FnMut(usize),
         mut visit: impl FnMut(TermId, &mut dyn FnMut(TermId)),
     ) -> Vec<TermId> {
-        let mut out = Vec::with_capacity(rows.len());
+        let hint = rows.len();
+        let mut out = if self.budget.is_some() { Vec::new() } else { Vec::with_capacity(hint) };
         let mut values = Vec::with_capacity(CHECK_ROWS);
         let mut probes = 0usize;
         while !rows.is_empty() {
@@ -54,8 +75,16 @@ impl<'a> Expansion<'a> {
             let (group, rest) = rows.split_at(n);
             rows = rest;
             let start = out.len();
+            let mut through = start;
             let mut append = |values: &[TermId]| {
-                self.claim(values.len().saturating_mul(n));
+                let added = values.len().saturating_mul(n);
+                self.claim(added);
+                if self.budget.is_some() {
+                    through = through.saturating_add(added);
+                    if through > out.capacity() {
+                        self.grow_runs(&mut out, through, hint);
+                    }
+                }
                 for &value in values {
                     let slot = out.len() + free;
                     out.extend_from_slice(&group[..width]);
@@ -129,6 +158,57 @@ mod tests {
     };
     use crate::{MemoryBudget, OverBudgetStop};
     use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    #[test]
+    fn cursor_run_reserves_repeated_copies_across_batches_at_a_tight_boundary() {
+        let input: Vec<_> = (1..=209).flat_map(|i| {
+            [TermId(1), TermId(i), UNBOUND, TermId(2), TermId(3)]
+        }).collect();
+        let expected = input.len() * 129;
+        let bytes = (input.len() + expected) as u64 * 8;
+        let run = |budget: &MemoryBudget| {
+            super::Expansion::new(Some(budget), input.len()).runs(
+                &input, 5, 0, 2, || {}, |_| {}, |_, visit| {
+                    for i in 1..=129 { visit(TermId(i)); }
+                },
+            )
+        };
+        let budget = MemoryBudget::new(bytes);
+        let ids = run(&budget);
+        assert_eq!(ids.len(), expected);
+        assert_eq!(ids.capacity(), expected);
+        for (i, row) in ids.as_chunks::<5>().0.iter().enumerate() {
+            assert_eq!(row[1], TermId(1 + (i / 129) as u64));
+            assert_eq!(row[2], TermId(1 + (i % 129) as u64));
+        }
+        let _held = budget.try_charge(1).unwrap();
+        let stop = catch_unwind(AssertUnwindSafe(|| run(&budget))).unwrap_err();
+        let refused = stop.downcast::<OverBudgetStop>().unwrap().0;
+        assert_eq!((refused.requested, refused.available), (bytes, bytes - 1));
+    }
+
+    #[test]
+    fn cursor_retries_only_the_committed_extent_if_the_hint_cannot_fit() {
+        let budget = MemoryBudget::new(u64::MAX);
+        let size = super::Expansion::new(Some(&budget), 0);
+        size.claim(5);
+        let mut ids = Vec::new();
+        size.grow_runs(&mut ids, 5, usize::MAX);
+        assert_eq!(ids.capacity(), 5);
+    }
+
+    #[test]
+    fn cursor_allocation_failure_uses_the_resource_limit_signal() {
+        // A layout larger than isize::MAX fails before touching the allocator.
+        let cells = isize::MAX as usize / size_of::<TermId>() + 1;
+        let budget = MemoryBudget::new(u64::MAX);
+        let size = super::Expansion::new(Some(&budget), 0);
+        size.claim(cells);
+        let mut ids = Vec::new();
+        let stop = catch_unwind(AssertUnwindSafe(|| size.grow_runs(&mut ids, cells, 0))).unwrap_err();
+        assert!(stop.is::<OverBudgetStop>());
+        assert!(ids.is_empty());
+    }
 
     fn boundary(
         plan: &Bgp<'_, Triples>,
