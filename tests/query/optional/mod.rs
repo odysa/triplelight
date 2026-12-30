@@ -1,4 +1,6 @@
 //! Stable OPTIONAL expansion, including duplicate inputs and unbound cells.
+mod star;
+
 use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, QueryResult, plan_trace, query, query_with};
 use triplelight::storage::{MemorySnapshot, Snapshot};
 use triplelight_rdf::{NamedNode, Term, Triple};
