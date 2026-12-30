@@ -1,0 +1,2017 @@
+diff --git a/crates/triplelight-core/src/storage.rs b/crates/triplelight-core/src/storage.rs
+index 42cec812d21aa0cd331644f2da219728f638ba15..e4dfa7a3e2847f0fa8c583b95b9cef95dc30982b 100644
+--- a/crates/triplelight-core/src/storage.rs
++++ b/crates/triplelight-core/src/storage.rs
+@@ -323,0 +324,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
++    /// Optional exact two-key adjacency access by zero-based rank, in
++    /// scan order. Validate the prefix degree and all sorted, disjoint,
++    /// half-open intervals before emitting anything. Empty intervals are
++    /// valid. Emit every requested (rank, third ID) exactly once, in order.
++    /// An unsupported view returns Ok(false) before output. A read error
++    /// is final and discards partial output. Poll check between blocks.
++    /// Use shared pages or operation scratch only, no retained workspace.
++    #[doc(hidden)]
++    fn visit_tail_ranks(
++        &self, _perm: Perm, _prefix: &[TermId; 2], _degree: u64, _ranges: &[std::ops::Range<u64>],
++        _check: &dyn Fn(), _emit: &mut dyn FnMut(u64, TermId),
++    ) -> Result<bool, StorageError> { Ok(false) }
++
+diff --git a/crates/triplelight-exec/src/bgp/flat/mod.rs b/crates/triplelight-exec/src/bgp/flat/mod.rs
+index a8a3fe2a12da6fcbe288ab1f041abf2071883035..fb18ae23a83bcf134600c67267a661c50b4b39fe 100644
+--- a/crates/triplelight-exec/src/bgp/flat/mod.rs
++++ b/crates/triplelight-exec/src/bgp/flat/mod.rs
+@@ -1,0 +2 @@
++mod page;
+@@ -485,0 +487,18 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
++        let w = self.vars.len();
++        let idx: Vec<usize> = vars.iter().map(|v| self.var(v)).collect();
++        let (start, length) = slice_bounds.unwrap_or((0, None));
++
++        // Fuse only Slice(Project(Bgp)). An expression or another consumer
++        // may require effects, duplicate elimination or a different order.
++        if let Some(limit) = length
++            && patterns.len() == 2 && distinct_node.is_none() && filter_node.is_none()
++            && !self.force_wide_tables
++            && let Some(access) = page::Access::selected()
++            && let Some((ids, rows)) = phase::bgp(|| self.factor_page(patterns, &idx, start, limit, access))
++        {
++            // Only the fused Slice produced rows. A skipped prefix
++            // cannot establish the cardinality of Project or the BGP.
++            if let Some(op) = slice_op { op.finish(rows); }
++            return Some(IdSolutions { vars: vars.to_vec(), ids, scratch: HashMap::new(), rows });
++        }
++
+@@ -491,4 +509,0 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+-        let w = self.vars.len();
+-        let idx: Vec<usize> = vars.iter().map(|v| self.var(v)).collect();
+-        let (start, length) = slice_bounds.unwrap_or((0, None));
+-
+diff --git a/crates/triplelight-exec/src/bgp/flat/page.rs b/crates/triplelight-exec/src/bgp/flat/page.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e698c9e38b79e09ffd59744ceef79c46e29d2b88
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page.rs
+@@ -0,0 +1,485 @@
++//! Page a two-edge bag join in its existing physical order. A run of
++//! consecutive outer bindings with the same join key is a rectangle of
++//! height run.len() and width the exact degree on the second edge.
++//! Batches may split a rectangle. Splitting at any outer row is exact.
++mod merge;
++use super::*;
++
++#[derive(Clone, Copy)]
++pub(super) enum Access {
++    Scan,
++    Rank,
++    Adaptive,
++}
++
++impl Access {
++    pub(super) fn selected() -> Option<Self> {
++        match std::env::var("TL_FACTOR_PAGE").as_deref() {
++            Ok("1") => Some(Self::Scan),
++            Ok("rank") => Some(Self::Rank),
++            Ok("adaptive") => Some(Self::Adaptive),
++            _ => None,
++        }
++    }
++}
++
++#[derive(Clone, Copy)]
++struct Edge {
++    predicate: TermId,
++    leaf: usize,
++    by_center: Perm,
++}
++
++impl Edge {
++    fn new(pat: [Slot; 3], center: usize) -> Option<Self> {
++        let [Slot::Var(s), Slot::Const(Some(predicate)), Slot::Var(o)] = pat else {
++            return None;
++        };
++        let (leaf, by_center) = match (s == center, o == center) {
++            (true, false) => (o, Perm::Pso),
++            (false, true) => (s, Perm::Pos),
++            _ => return None,
++        };
++        Some(Self {
++            predicate,
++            leaf,
++            by_center,
++        })
++    }
++}
++
++fn invalid_degree() -> ! {
++    storage_failure(std::io::Error::new(
++        std::io::ErrorKind::InvalidData,
++        "page adjacency length disagrees with prefix count",
++    ))
++}
++
++/// The two disjoint rank intervals are in storage order, regardless of
++/// their order on the page. A streaming snapshot needs at most one pass.
++/// A borrowed adjacency skips the gap without a storage extension.
++fn visit_inner<S: Snapshot + ?Sized>(
++    snap: &S,
++    check: &impl Fn(),
++    edge: Edge,
++    center: TermId,
++    degree: u64,
++    ranges: [std::ops::Range<u64>; 2],
++    mut emit: impl FnMut(u64, TermId),
++) {
++    let prefix = [edge.predicate, center];
++    let perm = edge.by_center;
++    if let Some(tail) = snap.matching_tail(perm, &prefix) {
++        if tail.len() as u64 != degree {
++            invalid_degree()
++        }
++        for i in ranges.into_iter().flatten() {
++            emit(i, tail[i as usize][1]);
++        }
++        return;
++    }
++    if let Some(rows) = snap.matching_rows(perm, &prefix) {
++        if rows.len() as u64 != degree {
++            invalid_degree()
++        }
++        for i in ranges.into_iter().flatten() {
++            emit(i, rows[i as usize][2]);
++        }
++        return;
++    }
++    let mut base = 0u64;
++    for batch in snap.scan(perm, &prefix) {
++        check();
++        let batch = batch.unwrap_or_else(|e| storage_failure(e));
++        if batch.cols[2].len() != batch.len() || batch.len() as u64 > degree - base {
++            invalid_degree()
++        }
++        let end = base + batch.len() as u64;
++        for ranks in &ranges {
++            for i in ranks.start.max(base)..ranks.end.min(end) {
++                emit(i, batch.cols[2][(i - base) as usize]);
++            }
++        }
++        if end >= ranges[1].end {
++            return;
++        }
++        base = end;
++    }
++    invalid_degree()
++}
++
++/// Materialize only the clipped rectangle. Inner ranks occur periodically
++/// at stride degree, even when several rows project to identical bindings.
++struct Rectangle<'r> {
++    key: TermId,
++    leaves: &'r [TermId],
++    merged: Option<&'r [TermId]>,
++    degree: u64,
++    offset: u64,
++    access: Access,
++}
++
++impl Rectangle<'_> {
++    /// A declined capability may fall back only before the first ID.
++    /// Verify exact rank coverage before accepting a provider's page.
++    fn try_rank<S: Snapshot + ?Sized>(
++        &self,
++        snap: &S,
++        check: &impl Fn(),
++        edge: Edge,
++        ranges: &[std::ops::Range<u64>],
++        emit: &mut impl FnMut(u64, TermId),
++    ) -> bool {
++        if matches!(self.access, Access::Scan) {
++            return false;
++        }
++        let mut expected = ranges.iter().cloned().flatten();
++        let mut started = false;
++        let invalid = || {
++            storage_failure(std::io::Error::new(
++                std::io::ErrorKind::InvalidData,
++                "page rank reader did not honor the requested intervals",
++            ))
++        };
++        let accepted = snap
++            .visit_tail_ranks(
++                edge.by_center,
++                &[edge.predicate, self.key],
++                self.degree,
++                ranges,
++                check,
++                &mut |rank, id| {
++                    if expected.next() != Some(rank) || id == UNBOUND {
++                        invalid();
++                    }
++                    started = true;
++                    emit(rank, id);
++                },
++            )
++            .unwrap_or_else(|e| storage_failure(e));
++        if accepted && expected.next().is_some() || !accepted && started {
++            invalid();
++        }
++        accepted
++    }
++
++    /// Returns the number of logical intervals and the number of IDs
++    /// supplied by native rank access. The latter excludes repetitions.
++    fn project<S: Snapshot + ?Sized>(
++        &self,
++        snap: &S,
++        check: &impl Fn(),
++        center: usize,
++        [outer, inner]: [Edge; 2],
++        projection: &[usize],
++        out: &mut [TermId],
++    ) -> (u64, u64) {
++        let width = projection.len();
++        let take = (out.len() / width) as u64;
++        let begin = self.offset % self.degree;
++        let mut rank = (self.offset / self.degree) as usize;
++        let mut remaining = self.degree - begin;
++        for (i, row) in out.chunks_exact_mut(width).enumerate() {
++            if i.is_multiple_of(4096) {
++                check();
++            }
++            for (cell, &slot) in row.iter_mut().zip(projection) {
++                if slot == center {
++                    *cell = self.key;
++                } else if slot == outer.leaf {
++                    *cell = self.leaves[rank];
++                } else if slot == inner.leaf
++                    && let Some(tails) = self.merged
++                {
++                    *cell = tails[(self.degree - remaining) as usize];
++                }
++            }
++            remaining -= 1;
++            if remaining == 0 {
++                remaining = self.degree;
++                rank += 1;
++            }
++        }
++        if self.merged.is_some() || !projection.contains(&inner.leaf) {
++            return (0, 0);
++        }
++        let cycle = self.degree.min(take);
++        let suffix = cycle.min(self.degree - begin);
++        let prefix = cycle - suffix;
++        let mut written = 0usize;
++        // Only one inner cycle needs decoding. Scatter by absolute rank
++        // so even a prefix read before its suffix lands in bag order.
++        let ranges = [0..prefix, begin..begin + suffix];
++        let mut scatter = |r: u64, id| {
++            let mut i = if r >= begin {
++                r - begin
++            } else {
++                self.degree - begin + r
++            };
++            while i < take {
++                if written.is_multiple_of(4096) {
++                    check();
++                }
++                written += 1;
++                for (col, &slot) in projection.iter().enumerate() {
++                    if slot == inner.leaf {
++                        out[i as usize * width + col] = id;
++                    }
++                }
++                i = i.saturating_add(self.degree);
++            }
++        };
++        let ranked = self.try_rank(snap, check, inner, &ranges, &mut scatter);
++        if !ranked {
++            visit_inner(snap, check, inner, self.key, self.degree, ranges, scatter);
++        }
++        (1 + u64::from(prefix != 0), if ranked { cycle } else { 0 })
++    }
++}
++
++impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++    /// Keep growth geometric up to the last affordable cell. A non-power
++    /// of two budget must not force one reallocation per subsequent run.
++    fn grow_page(
++        &self,
++        ids: &mut Vec<TermId>,
++        end: usize,
++        max_cells: usize,
++        charge: &mut Option<Reservation<'_>>,
++    ) {
++        let cell = size_of::<TermId>() as u64;
++        let mut target = end.next_power_of_two().min(max_cells);
++        if let Some(budget) = self.budget {
++            let extra = (target - ids.capacity()) as u64;
++            let available = extra.min(budget.available() / cell) as usize;
++            // Ask the ledger for at least the required size, so a refusal
++            // takes the normal ResourceLimit path before allocation.
++            target = end.max(ids.capacity() + available);
++        }
++        Self::resize(charge, target as u64 * cell);
++        if ids.try_reserve_exact(target - ids.len()).is_err() {
++            if let Some(budget) = self.budget {
++                budget.oversized_workspace();
++            }
++            limits::over_budget(limits::OverBudget {
++                requested: target as u64 * cell,
++                available: 0,
++            });
++        }
++        if ids.capacity() > target {
++            Self::resize(charge, ids.capacity() as u64 * cell);
++        }
++    }
++
++    pub(super) fn factor_page(
++        &self,
++        patterns: &[TriplePattern],
++        projection: &[usize],
++        start: usize,
++        limit: usize,
++        access: Access,
++    ) -> Option<(Vec<TermId>, usize)> {
++        let [a, b] = patterns else { return None };
++        // Bound the experiment to finite pages of at most 8 MiB of IDs.
++        let width = projection.len();
++        let max_cells = width.checked_mul(limit)?;
++        if width == 0 || max_cells > 1 << 20 {
++            return None;
++        }
++        let pats = [self.slots(a), self.slots(b)];
++        let center = pattern::star_center(&pats)?;
++        let edges = [Edge::new(pats[0], center)?, Edge::new(pats[1], center)?];
++        let center_only = projection == [center];
++        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
++
++        if let Some(t) = trace.as_mut() {
++            t.note("fused", "slice-project-bgp");
++            t.note("cardinality", "page");
++            t.note(
++                "page_mode",
++                match access {
++                    Access::Scan => "scan",
++                    Access::Rank => "rank",
++                    Access::Adaptive => "adaptive",
++                },
++            );
++        }
++        self.check();
++        if limit == 0 {
++            if let Some(t) = trace {
++                t.finish("factor-page", 0);
++            }
++            return Some((Vec::new(), 0));
++        }
++        // Match the ordinary planner or its first greedy pick, including
++        // ties. Center-only SELECT already uses ascending center ID order.
++        let planned = if center_only {
++            None
++        } else {
++            self.planned_order_est(
++                &pats,
++                &[self.empty_row()],
++                &range::Ranges::new(),
++                trace.is_some(),
++            )
++        };
++        self.check();
++        let count = |perm, prefix: &[TermId]| {
++            self.check();
++            let n = self
++                .snap
++                .count(perm, prefix)
++                .unwrap_or_else(|e| storage_failure(e));
++            self.check();
++            n
++        };
++        let cardinalities = || edges.map(|e| count(Perm::Pso, &[e.predicate]));
++        let mut totals = None;
++        let first = match planned {
++            Some((order, estimates)) => {
++                let first = order[0];
++                if let Some(t) = trace.as_mut() {
++                    t.planned(&order, estimates);
++                }
++                first
++            }
++            None => {
++                let counts = cardinalities();
++                totals = Some(counts);
++                usize::from((counts[1] as f64) < counts[0] as f64)
++            }
++        };
++        let outer = edges[first];
++        let inner = edges[1 - first];
++        let scan = if center_only {
++            outer.by_center
++        } else {
++            Perm::Pso
++        };
++        let key_col = if scan == outer.by_center { 1 } else { 2 };
++        let mut ids = Vec::new();
++        let mut charge = self.reserve(0);
++        let mut skip = start as u128;
++        let mut left = limit;
++        let mut runs = 0u64;
++        let mut reads = 0u64;
++        let mut allocations = 0usize;
++        let mut rank_reads = 0u64;
++        let mut rank_ids = 0u64;
++        let mut last = None;
++        let mut degree = 0u64;
++        let mut cursor = None;
++        'scan: for batch in self.snap.scan(scan, &[outer.predicate]) {
++            self.check();
++            let batch = batch.unwrap_or_else(|e| storage_failure(e));
++            let keys = &batch.cols[key_col];
++            // PSO with the center in object position is not ordered on
++            // that key. Never reorder the outer relation to enable a merge.
++            if runs == 0
++                && key_col == 1
++                && matches!(access, Access::Adaptive)
++                && let Some(&key) = keys.first()
++            {
++                last = Some(key);
++                degree = count(inner.by_center, &[inner.predicate, key]);
++                if merge::candidate(keys, start.saturating_add(limit), degree) {
++                    let counts = totals.unwrap_or_else(cardinalities);
++                    cursor = merge::Cursor::open(
++                        self.snap,
++                        inner.by_center,
++                        inner.predicate,
++                        [counts[first], counts[1 - first]],
++                        max_cells,
++                        self.budget,
++                    );
++                }
++            }
++            let mut base = 0;
++            for run in keys.chunk_by(|a, b| a == b) {
++                if runs.is_multiple_of(4096) {
++                    self.check();
++                }
++                runs += 1;
++                let leaves = &batch.cols[3 - key_col][base..base + run.len()];
++                base += run.len();
++                let key = run[0];
++                let merged = cursor
++                    .as_mut()
++                    .and_then(|c| c.lookup(key, run.len(), &|| self.check()));
++                if let Some(values) = merged {
++                    if last == Some(key) && degree != values.len() as u64 {
++                        invalid_degree()
++                    }
++                    degree = values.len() as u64;
++                    last = Some(key);
++                } else if last != Some(key) {
++                    degree = count(inner.by_center, &[inner.predicate, key]);
++                    last = Some(key);
++                }
++                let size = run.len() as u128 * u128::from(degree);
++                if skip >= size {
++                    skip -= size;
++                    continue;
++                }
++
++                let take = (size - skip).min(left as u128) as usize;
++                let offset = skip;
++                skip = 0;
++                let begin = ids.len();
++                let end = begin + take * width;
++                if end > ids.capacity() {
++                    self.grow_page(&mut ids, end, max_cells, &mut charge);
++                    allocations += 1;
++                }
++                ids.resize(end, UNBOUND);
++                // offset is bounded by the original usize OFFSET. Only
++                // the rectangle product above can need more than 64 bits.
++                let rect = Rectangle {
++                    key,
++                    leaves,
++                    merged,
++                    degree,
++                    offset: offset as u64,
++                    access,
++                };
++                let (ranges, ranked) = rect.project(
++                    self.snap,
++                    &|| self.check(),
++                    center,
++                    [outer, inner],
++                    projection,
++                    &mut ids[begin..],
++                );
++                reads += ranges;
++                rank_reads += u64::from(ranked != 0);
++                rank_ids += ranked;
++                left -= take;
++                if left == 0 {
++                    break 'scan;
++                }
++            }
++        }
++        self.check();
++        if let Some(mut t) = trace {
++            t.note("page_first", first);
++            t.note("page_runs", runs);
++            t.note("page_skipped", start as u128 - skip);
++            t.note("page_inner_ranges", reads);
++            t.note("page_allocations", allocations);
++            t.note("page_rank_reads", rank_reads);
++            t.note("page_rank_ids", rank_ids);
++            if matches!(access, Access::Adaptive) {
++                let (merged, rows, retired) =
++                    cursor.as_ref().map_or((0, 0, false), merge::Cursor::stats);
++                t.note("page_merge_runs", merged);
++                t.note("page_merge_rows", rows);
++                t.note("page_merge_retired", u8::from(retired));
++            }
++            t.finish("factor-page", limit - left);
++        }
++        Some((ids, limit - left))
++    }
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/merge.rs b/crates/triplelight-exec/src/bgp/flat/page/merge.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..daea4f850966fb7ef487fad90ae91d2a45ad8e2a
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page/merge.rs
+@@ -0,0 +1,171 @@
++//! A monotone inner scan for many short, already ordered outer runs.
++//! Keep only one input batch and one bounded adjacency. On a large
++//! group or a long gap, release the cursor before retrying that key by
++//! rank. A storage error is final, never a reason to change access.
++use crate::bgp::PROBE_ROWS;
++use crate::{
++    MemoryBudget, Perm, Reservation, Snapshot, StorageError, TermId, UNBOUND, model::TripleBatch,
++    storage_failure,
++};
++
++const BATCH: usize = 4096;
++const BATCH_BYTES: u64 = (BATCH * size_of::<[TermId; 3]>()) as u64;
++const SHORT: usize = PROBE_ROWS as usize;
++const START: usize = BATCH.div_ceil(SHORT);
++
++// Use the joiner's existing price in scanned rows per prefix probe.
++// First establish that there are enough distinct groups to amortize
++// the initial batch. This is only a cost decision.
++pub(super) fn candidate(keys: &[TermId], demand: usize, first_degree: u64) -> bool {
++    if demand < START || keys.len() < START || first_degree > PROBE_ROWS {
++        return false;
++    }
++    let mut seen = 0;
++    let mut height = 0;
++    for run in keys.chunk_by(|a, b| a == b) {
++        if run.len() > SHORT {
++            return false;
++        }
++        seen += 1;
++        height += run.len();
++        if seen == START {
++            // Discount short slices likely to stop inside the sample.
++            return demand >= height * first_degree.max(1) as usize;
++        }
++    }
++    false
++}
++
++pub(super) struct Cursor<'a> {
++    stream: Option<Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a>>,
++    batch: TripleBatch,
++    at: usize,
++    remaining: u64,
++    charge: Option<Reservation<'a>>,
++    credit: usize,
++    key: Option<TermId>,
++    tails: [TermId; SHORT],
++    len: usize,
++    runs: u64,
++    rows: u64,
++}
++
++impl<'a> Cursor<'a> {
++    pub(super) fn open<S: Snapshot + ?Sized>(
++        snap: &'a S,
++        order: Perm,
++        predicate: TermId,
++        [outer, inner]: [u64; 2],
++        max_cells: usize,
++        budget: Option<&'a MemoryBudget>,
++    ) -> Option<Self> {
++        if inner > outer.saturating_mul(PROBE_ROWS) || inner == 0 {
++            return None;
++        }
++        // Leave room for the entire output page, even if only a few IDs
++        // ultimately survive. Small budgets keep the existing rank route.
++        let charge = if let Some(budget) = budget {
++            if budget.available() < BATCH_BYTES + max_cells as u64 * size_of::<TermId>() as u64 {
++                return None;
++            }
++            Some(budget.try_charge(BATCH_BYTES).ok()?)
++        } else {
++            None
++        };
++        Some(Self {
++            stream: Some(snap.scan(order, &[predicate])),
++            batch: TripleBatch::default(),
++            at: 0,
++            remaining: inner,
++            charge,
++            credit: BATCH,
++            key: None,
++            tails: [UNBOUND; SHORT],
++            len: 0,
++            runs: 0,
++            rows: 0,
++        })
++    }
++
++    // The same outer key can straddle an arbitrary number of input
++    // batches. Reuse its complete adjacency until the key changes.
++    pub(super) fn lookup(
++        &mut self,
++        key: TermId,
++        height: usize,
++        check: &impl Fn(),
++    ) -> Option<&[TermId]> {
++        self.stream.as_ref()?;
++        if height > SHORT || (self.key != Some(key) && !self.find(key, check)) {
++            self.stream = None;
++            self.batch = TripleBatch::default();
++            self.charge = None;
++            return None;
++        }
++        self.key = Some(key);
++        self.runs += 1;
++        Some(&self.tails[..self.len])
++    }
++
++    fn find(&mut self, key: TermId, check: &impl Fn()) -> bool {
++        self.len = 0;
++        loop {
++            if self.at == self.batch.len() && self.remaining == 0 {
++                break;
++            }
++            // Each answered distinct key pays for at most one point
++            // probe's worth of sequential advances. Bound the accumulated
++            // allowance so a later gap cannot consume a long dense prefix.
++            if self.credit == 0 {
++                return false;
++            }
++            if self.at == self.batch.len() {
++                if !self.refill(check) {
++                    return false;
++                }
++                continue;
++            }
++            let next = self.batch.cols[1][self.at];
++            if next > key {
++                break;
++            }
++            if next == key {
++                if self.len == SHORT {
++                    return false;
++                }
++                self.tails[self.len] = self.batch.cols[2][self.at];
++                self.len += 1;
++            }
++            self.at += 1;
++            self.credit -= 1;
++        }
++        self.credit = BATCH.min(self.credit + SHORT);
++        true
++    }
++
++    fn refill(&mut self, check: &impl Fn()) -> bool {
++        check();
++        self.batch = TripleBatch::default();
++        let Some(batch) = self.stream.as_mut().unwrap().next() else {
++            storage_failure(StorageError::other("short page merge scan"));
++        };
++        let batch = batch.unwrap_or_else(|e| storage_failure(e));
++        check();
++        let n = batch.len();
++        if batch.cols.iter().any(|col| col.len() != n) || n as u64 > self.remaining {
++            storage_failure(StorageError::other("invalid page merge batch"));
++        }
++        self.rows += n as u64;
++        if batch.cols.iter().any(|col| col.capacity() > BATCH) {
++            return false;
++        }
++        self.remaining -= n as u64;
++        self.batch = batch;
++        self.at = 0;
++        true
++    }
++
++    pub(super) fn stats(&self) -> (u64, u64, bool) {
++        (self.runs, self.rows, self.stream.is_none())
++    }
++}
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests.rs b/crates/triplelight-exec/src/bgp/flat/page/tests.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2a393b0ce6fe7e4b290a57e502c4093b3faff62
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests.rs
+@@ -0,0 +1,683 @@
++//! Exercise the public SELECT entry point, including the environment gate,
++//! without mutating the environment of concurrently running tests.
++mod adaptive;
++use super::*;
++use crate::model::TripleBatch;
++use crate::views::fixture::{MemSnap, int, iri};
++use std::sync::atomic::{AtomicUsize, Ordering};
++use triplelight_rdf::TermRef;
++
++fn term(s: &str) -> Term {
++    iri(&format!("urn:{s}"))
++}
++
++fn raw<S: Snapshot>(snap: &S, text: &str, active: bool) -> IdSolutions {
++    let options = Options {
++        raw_ids: true,
++        ..Options::default()
++    };
++    let (answer, trace) = plan_trace::capture(|| query_with(snap, text, &options).unwrap());
++    assert_eq!(
++        trace.iter().any(|s| s.contains("strategy=factor-page ")),
++        active,
++        "{text} {trace:?}"
++    );
++    let QueryResult::Ids(ids) = answer else {
++        unreachable!()
++    };
++    ids
++}
++
++/// Scalar oracle independent of the executor: all pairs of two binary
++/// relations on two nodes, all four endpoint orientations, both first
++/// choices, loops, ties, empty sides, hidden leaves and UNBOUND columns.
++fn exhaustive() {
++    for mask in 0..256 {
++        let mut triples = vec![
++            (term("x"), term("seed"), term("y")),
++            (term("p"), term("seed"), term("q")),
++        ];
++        let nodes = [term("x"), term("y")];
++        let mut edges = [vec![], vec![]];
++        for (p, name) in ["p", "q"].iter().enumerate() {
++            for s in 0..2 {
++                for o in 0..2 {
++                    if mask & (1 << (4 * p + 2 * s + o)) != 0 {
++                        triples.push((nodes[s].clone(), term(name), nodes[o].clone()));
++                        edges[p].push([s, o]);
++                    }
++                }
++            }
++        }
++        let snap = MemSnap::new(&triples);
++        let ids = nodes.map(|n| snap.lookup(&n).unwrap().unwrap());
++        let first = usize::from(edges[1].len() < edges[0].len());
++        for (p, lhs) in ["?k :p ?a", "?a :p ?k"].iter().enumerate() {
++            for (q, rhs) in ["?k :q ?b", "?b :q ?k"].iter().enumerate() {
++                let mut rows = Vec::new();
++                for a in &edges[first] {
++                    for b in &edges[1 - first] {
++                        let (l, r) = if first == 0 { (a, b) } else { (b, a) };
++                        if l[p] == r[q] {
++                            rows.push([ids[r[1 - q]], ids[l[p]], ids[l[1 - p]], UNBOUND]);
++                        }
++                    }
++                }
++                let offset = (mask + p + q) % 5;
++                let text = format!(
++                    "PREFIX : <urn:> SELECT ?b ?k ?a ?missing WHERE {{ {lhs} . {rhs} }} LIMIT 3 OFFSET {offset}"
++                );
++                let got = raw(&snap, &text, true);
++                let expected: Vec<_> = rows
++                    .iter()
++                    .skip(offset)
++                    .take(3)
++                    .flatten()
++                    .copied()
++                    .collect();
++                assert_eq!(got.ids, expected, "mask={mask} {text}");
++                assert_eq!(got.rows * 4, expected.len());
++                rows.sort_by_key(|r| r[1]);
++                let text = format!(
++                    "PREFIX : <urn:> SELECT ?k WHERE {{ {lhs} . {rhs} }} LIMIT 2 OFFSET {offset}"
++                );
++                let expected: Vec<_> = rows.iter().skip(offset).take(2).map(|r| r[1]).collect();
++                assert_eq!(raw(&snap, &text, true).ids, expected, "mask={mask} {text}");
++            }
++        }
++    }
++}
++
++fn boundaries() {
++    let snap = MemSnap::new(&[
++        (term("x"), term("p"), term("x")),
++        (term("x"), term("p"), term("y")),
++        (term("x"), term("p"), int(1)),
++        (term("y"), term("p"), term("x")),
++        (term("x"), term("q"), term("y")),
++    ]);
++    impure_filter(&snap);
++    let body = "?k :p ?a . ?k :p ?b";
++    for projection in ["?a ?b", "?k ?b", "?a", "?missing", "?k"] {
++        let t = format!("PREFIX : <urn:> SELECT {projection} WHERE {{ {body} }}");
++        let full = raw(&snap, &t, false);
++        for (offset, limit) in [(0, 0), (0, 12), (2, 7), (3, 1), (8, 5), (10, 3), (123, 4)] {
++            let got = raw(&snap, &format!("{t} LIMIT {limit} OFFSET {offset}"), true);
++            let start = offset.min(full.rows);
++            let end = (start + limit).min(full.rows);
++            assert_eq!(got.ids, full.ids[start * full.width()..end * full.width()]);
++            assert_eq!(got.rows, end - start);
++        }
++    }
++    for t in [
++        "SELECT * WHERE { ?k :p ?a . ?k :q ?b } OFFSET 2",
++        "SELECT * WHERE { ?k :p ?a . ?k :q ?b } ORDER BY ?a LIMIT 1",
++        "SELECT DISTINCT ?k WHERE { ?k :p ?a . ?k :q ?b } LIMIT 1",
++        "SELECT REDUCED ?k WHERE { ?k :p ?a . ?k :q ?b } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?k :q ?b FILTER(?b = ?a) } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?k :q ?a } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?k . ?k :q ?b } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?x :q ?b } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?k ?pred ?b } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?k :q :x } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?k :absent ?b } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a OPTIONAL { ?k :q ?b } } LIMIT 1",
++        "SELECT * WHERE { ?k :p ?a . ?k :q ?b } LIMIT 9999999",
++    ] {
++        raw(&snap, &format!("PREFIX : <urn:> {t}"), false);
++    }
++}
++
++fn impure_filter(snap: &MemSnap) {
++    use std::sync::{
++        Arc,
++        atomic::{AtomicUsize, Ordering},
++    };
++    struct Registry(udf::RegisteredFunction);
++    impl udf::FunctionLookup for Registry {
++        fn scalar(&self, iri: &str) -> Option<&udf::RegisteredFunction> {
++            (iri == "urn:udf").then_some(&self.0)
++        }
++    }
++    let calls = Arc::new(AtomicUsize::new(0));
++    let counter = Arc::clone(&calls);
++    let registry = Registry(udf::RegisteredFunction::new(
++        udf::FunctionOptions::default(),
++        move |_: &[Term]| {
++            counter.fetch_add(1, Ordering::Relaxed);
++            Some(int(1))
++        },
++    ));
++    let extensions = udf::QueryExtensions {
++        functions: Some(&registry),
++        ..Default::default()
++    };
++    let text =
++        "PREFIX : <urn:> SELECT * WHERE { ?k :p ?a . ?k :q ?b FILTER(<urn:udf>(?a, ?b)) } LIMIT 1";
++    let (answer, trace) = plan_trace::capture(|| {
++        query_with_extensions(snap, None, text, &Options::default(), extensions).unwrap()
++    });
++    assert!(matches!(answer, QueryResult::Solutions {rows,..} if rows.len() == 1));
++    assert!(
++        trace
++            .iter()
++            .all(|line| !line.contains("strategy=factor-page "))
++    );
++    assert_eq!(calls.load(Ordering::Relaxed), 3);
++}
++
++fn deep_offset() {
++    let triples: Vec<_> = (0..4096).map(|i| (term("x"), term("p"), int(i))).collect();
++    let snap = MemSnap::new(&triples);
++    let text = "PREFIX : <urn:> SELECT ?a ?b WHERE { ?k :p ?a . ?k :p ?b } OFFSET 16777213 LIMIT 9";
++    for (cap, succeeds) in [(48, true), (47, false)] {
++        let budget = MemoryBudget::new(cap).with_accounting();
++        let options = Options {
++            memory_budget: Some(&budget),
++            ..Options::default()
++        };
++        let (answer, trace) = plan_trace::capture(|| query_with(&snap, text, &options));
++        if succeeds {
++            let QueryResult::Solutions { rows, .. } = answer.unwrap() else {
++                unreachable!()
++            };
++            let expected: Vec<_> = (4093..4096)
++                .map(|i| vec![Some(int(4095)), Some(int(i))])
++                .collect();
++            assert_eq!(rows, expected);
++            assert!(
++                trace
++                    .iter()
++                    .any(|s| s.contains("page_skipped=16777213")
++                        && s.contains("page_inner_ranges=1")),
++                "{trace:?}"
++            );
++        } else {
++            assert!(matches!(answer, Err(e) if e.kind == QueryErrorKind::ResourceLimit));
++        }
++        assert_eq!(budget.used(), 0);
++    }
++}
++
++// The first row occupies one cell. The next rectangle crosses 2^18
++// cells with a non-power-of-two allowance. Subsequent singleton centers
++// must reuse the rest of that allowance without one growth per center.
++fn bounded_growth() {
++    let mut triples = vec![(term("first"), term("p"), int(0))];
++    triples.extend((0..513).map(|i| (term("dense"), term("p"), int(i))));
++    triples.extend((0..64).map(|i| (term(&format!("s{i}")), term("p"), int(0))));
++    let snap = MemSnap::new(&triples);
++    let text = "PREFIX : <urn:> SELECT ?k WHERE { ?k :p ?a . ?k :p ?b } LIMIT 600000";
++    let budget = MemoryBudget::new(4 * 1024 * 1024).with_accounting();
++    let other = budget.try_charge(budget.limit() - 4_000_000).unwrap();
++    let options = Options {
++        memory_budget: Some(&budget),
++        raw_ids: true,
++        ..Options::default()
++    };
++    let (answer, trace) = plan_trace::capture(|| query_with(&snap, text, &options).unwrap());
++    let QueryResult::Ids(page) = answer else {
++        unreachable!()
++    };
++    assert_eq!(page.rows, 1 + 513 * 513 + 64);
++    assert_eq!(page.ids.len(), page.rows);
++    assert!(
++        trace
++            .iter()
++            .any(|t| t.contains("page_allocations=2") && t.contains("page_inner_ranges=0")),
++        "{trace:?}"
++    );
++    let report = budget.report().unwrap();
++    assert_eq!(report.peak_reserved_bytes, budget.limit());
++    assert_eq!(report.refusals, 0);
++    assert_eq!(budget.used(), other.bytes());
++    drop(other);
++    assert_eq!(budget.used(), 0);
++}
++
++// Greedy ties pick the first edge. Once the optimizer's work gate is
++// crossed, index DP breaks the same tie by picking the first edge last.
++fn stats_order() {
++    let triples: Vec<_> = (0..384)
++        .flat_map(|i| {
++            [
++                (term("x"), term("p"), int(i)),
++                (term("x"), term("q"), int(1000 + i)),
++            ]
++        })
++        .collect();
++    let snap = MemSnap::new(&triples);
++    let stats = Stats::from_snapshot(&snap).unwrap();
++    let text = "PREFIX : <urn:> SELECT ?a ?b WHERE { ?k :p ?a . ?k :q ?b }";
++    let paged = format!("{text} LIMIT 3 OFFSET 385");
++    for (stats, first) in [(None, 0), (Some(&stats), 1)] {
++        let options = Options {
++            stats,
++            raw_ids: true,
++            ..Options::default()
++        };
++        let (answer, trace) = plan_trace::capture(|| query_with(&snap, &paged, &options).unwrap());
++        let QueryResult::Ids(page) = answer else {
++            unreachable!()
++        };
++        assert!(
++            trace
++                .iter()
++                .any(|t| t.contains(&format!("page_first={first}"))),
++            "{trace:?}"
++        );
++        if stats.is_some() {
++            assert!(trace.iter().any(|t| t.contains("order=1,0")), "{trace:?}");
++        }
++        let QueryResult::Ids(full) = query_with(&snap, text, &options).unwrap() else {
++            unreachable!()
++        };
++        assert_eq!(page.ids, full.ids[770..776]);
++        let row: Vec<_> = page
++            .ids
++            .iter()
++            .map(|id| snap.resolve(*id).unwrap())
++            .collect();
++        assert_eq!(
++            row[2..4],
++            if first == 0 {
++                [int(1), int(1002)]
++            } else {
++                [int(2), int(1001)]
++            }
++        );
++    }
++}
++
++fn explain_page() {
++    let snap = ProbeSnap::new(4, Read::Stream);
++    let report = plan_trace::explain(
++        &snap,
++        &format!("{PAIR} OFFSET 3 LIMIT 2"),
++        &Options::default(),
++    )
++    .unwrap();
++    assert!(
++        report.contains("- Slice offset=3 limit=2 calls=1 bindings_in=1 rows_out=2"),
++        "{report}"
++    );
++    assert!(
++        !report.contains("- Project ") && !report.contains("- BGP "),
++        "{report}"
++    );
++    assert!(
++        report.contains("strategy=factor-page")
++            && report.contains("fused=slice-project-bgp cardinality=page"),
++        "{report}"
++    );
++}
++
++const PAIR: &str = "PREFIX : <urn:> SELECT ?a ?b WHERE { ?k :p ?a . ?k :p ?b }";
++
++#[derive(Clone, Copy)]
++enum Delivery {
++    Exact,
++    Fault,
++    LateRefusal,
++    Short,
++    WrongRank,
++    Cancel,
++}
++
++enum Read {
++    Batches(usize, Option<QueryErrorKind>),
++    Rank(Delivery),
++    Stream,
++    Split,
++    Fault,
++    Rows(Vec<[TermId; 3]>),
++    Tail(Vec<[TermId; 2]>),
++    CancelCount(usize),
++    CancelEof,
++}
++
++struct ProbeSnap {
++    snap: MemSnap,
++    read: Read,
++    counts: AtomicUsize,
++    inner_scans: AtomicUsize,
++    rank_reads: AtomicUsize,
++    stop: Interrupt,
++}
++
++impl ProbeSnap {
++    fn new(n: i64, read: Read) -> Self {
++        let triples: Vec<_> = (0..n).map(|i| (term("x"), term("p"), int(i))).collect();
++        Self {
++            snap: MemSnap::new(&triples),
++            read,
++            counts: AtomicUsize::new(0),
++            inner_scans: AtomicUsize::new(0),
++            rank_reads: AtomicUsize::new(0),
++            stop: Interrupt::new(),
++        }
++    }
++}
++impl Dictionary for ProbeSnap {
++    fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
++        self.snap.lookup(term)
++    }
++    fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
++        self.snap.resolve(id)
++    }
++    fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
++        self.snap.with_term(id, f)
++    }
++}
++impl Snapshot for ProbeSnap {
++    fn scan<'b>(
++        &'b self,
++        perm: Perm,
++        prefix: &[TermId],
++    ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
++        if let Read::Batches(rows, fault) = self.read
++            && prefix.len() == 1
++        {
++            let batch = self.snap.scan(perm, prefix).next().unwrap().unwrap();
++            let inner = self.snap.lookup(&term("q")).unwrap() == Some(prefix[0]);
++            return Box::new((0..batch.len()).step_by(rows).map(move |start| {
++                if inner && start == rows {
++                    match fault {
++                        Some(QueryErrorKind::Storage) => {
++                            return Err(StorageError::other("merge fault"));
++                        }
++                        Some(QueryErrorKind::Cancelled) => self.stop.cancel(),
++                        _ => {}
++                    }
++                }
++                let end = (start + rows).min(batch.len());
++                Ok(TripleBatch {
++                    cols: std::array::from_fn(|i| batch.cols[i][start..end].to_vec()),
++                })
++            }));
++        }
++        if prefix.len() == 1 && !matches!(self.read, Read::Split) {
++            let outer = self.snap.scan(perm, prefix);
++            if matches!(self.read, Read::CancelEof) {
++                return Box::new(outer.chain(std::iter::from_fn(|| {
++                    self.stop.cancel();
++                    None
++                })));
++            }
++            return outer;
++        }
++        if prefix.len() == 2 {
++            self.inner_scans.fetch_add(1, Ordering::Relaxed);
++        }
++        // Return singleton batches to exercise boundaries inside a group.
++        let fail = matches!(self.read, Read::Fault);
++        let batch = self.snap.scan(perm, prefix).next().unwrap().unwrap();
++        Box::new((0..batch.len()).map(move |i| {
++            if fail && i == 1 {
++                return Err(StorageError::other("page fault"));
++            }
++            Ok(TripleBatch {
++                cols: std::array::from_fn(|j| vec![batch.cols[j][i]]),
++            })
++        }))
++    }
++    fn visit_tail_ranks(
++        &self,
++        perm: Perm,
++        prefix: &[TermId; 2],
++        degree: u64,
++        ranges: &[std::ops::Range<u64>],
++        check: &dyn Fn(),
++        emit: &mut dyn FnMut(u64, TermId),
++    ) -> Result<bool, StorageError> {
++        let delivery = match self.read {
++            Read::Rank(d) => d,
++            Read::Batches(..) => Delivery::Exact,
++            _ => return Ok(false),
++        };
++        self.rank_reads.fetch_add(1, Ordering::Relaxed);
++        let batch = self.snap.scan(perm, prefix).next().unwrap()?;
++        assert_eq!(degree, batch.len() as u64);
++        for i in ranges.iter().cloned().flatten() {
++            check();
++            if matches!(delivery, Delivery::Short) {
++                return Ok(true);
++            }
++            let rank = if matches!(delivery, Delivery::WrongRank) {
++                i + 1
++            } else {
++                i
++            };
++            emit(rank, batch.cols[2][i as usize]);
++            match delivery {
++                Delivery::LateRefusal => return Ok(false),
++                Delivery::Fault => return Err(StorageError::other("rank fault")),
++                Delivery::Cancel => self.stop.cancel(),
++                _ => {}
++            }
++        }
++        check();
++        Ok(true)
++    }
++    fn matching_rows(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> {
++        match &self.read {
++            Read::Rows(rows) if perm == Perm::Pso && prefix.len() == 2 => Some(rows),
++            _ => None,
++        }
++    }
++    fn matching_tail(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> {
++        match &self.read {
++            Read::Tail(rows) if perm == Perm::Pso && prefix.len() == 2 => Some(rows),
++            _ => None,
++        }
++    }
++    fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
++        let n = self.snap.count(perm, prefix)?;
++        let calls = 1 + self.counts.fetch_add(1, Ordering::Relaxed);
++        if matches!(self.read, Read::CancelCount(at) if at == calls) {
++            self.stop.cancel();
++        }
++        Ok(n)
++    }
++    fn seek(
++        &self,
++        perm: Perm,
++        prefix: &[TermId],
++        target: TermId,
++    ) -> Result<Option<TermId>, StorageError> {
++        self.snap.seek(perm, prefix, target)
++    }
++}
++
++fn single_pass() {
++    let snap = ProbeSnap::new(4, Read::Stream);
++    let full = raw(&snap.snap, PAIR, false);
++    // Both a disjoint prefix/suffix and a repeated cycle must take
++    // just one inner scan, including when the scan splits every row.
++    for (i, (offset, limit)) in [(3, 2), (3, 8), (2, 1)].into_iter().enumerate() {
++        let page = format!("{PAIR} LIMIT {limit} OFFSET {offset}");
++        assert_eq!(
++            raw(&snap, &page, true).ids,
++            full.ids[2 * offset..2 * (offset + limit)]
++        );
++        assert_eq!(snap.inner_scans.load(Ordering::Relaxed), i + 1);
++    }
++    let split = ProbeSnap::new(4, Read::Split);
++    let page = format!("{PAIR} LIMIT 8 OFFSET 3");
++    assert_eq!(raw(&split, &page, true).ids, full.ids[6..22]);
++    let broken = ProbeSnap::new(4, Read::Fault);
++    let budget = MemoryBudget::new(2048);
++    let options = Options {
++        memory_budget: Some(&budget),
++        ..Options::default()
++    };
++    let answer = query_with(&broken, &page, &options);
++    assert!(
++        matches!(answer, Err(e) if e.kind==QueryErrorKind::Storage && e.to_string().contains("page fault"))
++    );
++    assert_eq!(budget.used(), 0);
++}
++
++fn borrowed_lengths() {
++    let mut snap = ProbeSnap::new(4, Read::Stream);
++    let id = |t: Term| snap.snap.lookup(&t).unwrap().unwrap();
++    let key = id(term("x"));
++    let p = id(term("p"));
++    let values: Vec<_> = (0..4).map(|i| id(int(i))).collect();
++    let full = raw(&snap.snap, PAIR, false);
++    let budget = MemoryBudget::new(2048);
++    let options = Options {
++        memory_budget: Some(&budget),
++        raw_ids: true,
++        ..Options::default()
++    };
++    for n in [0, 1, 3, 4, 5] {
++        let ids = values.iter().cycle().take(n);
++        let tail = Read::Tail(ids.clone().map(|&v| [key, v]).collect());
++        let rows = Read::Rows(ids.map(|&v| [p, key, v]).collect());
++        for read in [tail, rows] {
++            snap.read = read;
++            // Validate the whole borrowed adjacency even when the
++            // requested first rank alone would have been addressable.
++            for (offset, limit) in [(0, 1), (3, 8)] {
++                let page = format!("{PAIR} LIMIT {limit} OFFSET {offset}");
++                let answer = query_with(&snap, &page, &options);
++                if n == 4 {
++                    let QueryResult::Ids(page) = answer.unwrap() else {
++                        unreachable!()
++                    };
++                    assert_eq!(page.ids, full.ids[2 * offset..2 * (offset + limit)]);
++                } else {
++                    assert!(
++                        matches!(answer, Err(e) if e.kind==QueryErrorKind::Storage && e.to_string().contains("adjacency length"))
++                    );
++                }
++                assert_eq!(budget.used(), 0);
++                assert_eq!(snap.inner_scans.load(Ordering::Relaxed), 0);
++            }
++        }
++    }
++}
++
++fn cancelled_skip() {
++    // OFFSET discards the only match. With raw IDs there is no later
++    // decoding stop check to hide a missed cancellation in this operator.
++    let page = format!("{PAIR} LIMIT 1 OFFSET 1");
++    for (read, expected) in [
++        (Read::CancelCount(1), 1),
++        (Read::CancelCount(2), 2),
++        (Read::CancelCount(3), 3),
++        (Read::CancelEof, 3),
++    ] {
++        let snap = ProbeSnap::new(1, read);
++        let budget = MemoryBudget::new(2048);
++        let options = Options {
++            memory_budget: Some(&budget),
++            interrupt: Some(&snap.stop),
++            raw_ids: true,
++            ..Options::default()
++        };
++        let answer = query_with(&snap, &page, &options);
++        assert!(matches!(answer, Err(e) if e.kind == QueryErrorKind::Cancelled));
++        assert_eq!(snap.counts.load(Ordering::Relaxed), expected);
++        assert_eq!(snap.inner_scans.load(Ordering::Relaxed), 0);
++        assert_eq!(budget.used(), 0);
++    }
++}
++
++fn ranked_delivery(rank_mode: bool) {
++    let text = format!("{PAIR} LIMIT 3 OFFSET 3");
++    let snap = ProbeSnap::new(4, Read::Rank(Delivery::Exact));
++    let full = raw(&snap.snap, PAIR, false);
++    assert_eq!(raw(&snap, &text, true).ids, full.ids[6..12]);
++    assert_eq!(
++        snap.rank_reads.load(Ordering::Relaxed),
++        usize::from(rank_mode)
++    );
++    assert_eq!(
++        snap.inner_scans.load(Ordering::Relaxed),
++        usize::from(!rank_mode)
++    );
++    if !rank_mode {
++        return;
++    }
++
++    // A refused output allocation must not open even a supported reader.
++    // After admission, partial output can never be retried via scan().
++    for (delivery, cap, error) in [
++        (Delivery::Exact, 47, QueryErrorKind::ResourceLimit),
++        (Delivery::Fault, 48, QueryErrorKind::Storage),
++        (Delivery::LateRefusal, 48, QueryErrorKind::Storage),
++        (Delivery::Short, 48, QueryErrorKind::Storage),
++        (Delivery::WrongRank, 48, QueryErrorKind::Storage),
++        (Delivery::Cancel, 48, QueryErrorKind::Cancelled),
++    ] {
++        let snap = ProbeSnap::new(4, Read::Rank(delivery));
++        let budget = MemoryBudget::new(cap).with_accounting();
++        let options = Options {
++            raw_ids: true,
++            memory_budget: Some(&budget),
++            interrupt: Some(&snap.stop),
++            ..Options::default()
++        };
++        let result = query_with(&snap, &text, &options);
++        assert!(matches!(result, Err(e) if e.kind == error));
++        assert_eq!(
++            snap.rank_reads.load(Ordering::Relaxed),
++            usize::from(cap == 48)
++        );
++        assert_eq!(snap.inner_scans.load(Ordering::Relaxed), 0);
++        assert_eq!(budget.used(), 0);
++    }
++}
++
++#[test]
++fn factor_page_switch() {
++    const CHILD: &str = "TL_TEST_FACTOR_PAGE_CHILD";
++    if let Ok(mode) = std::env::var(CHILD) {
++        let enabled = matches!(mode.as_str(), "1" | "rank" | "adaptive");
++        let snap = MemSnap::new(&[(term("x"), term("p"), term("y"))]);
++        raw(
++            &snap,
++            "PREFIX : <urn:> SELECT * WHERE { ?k :p ?a . ?k :p ?b } LIMIT 1",
++            enabled,
++        );
++        if enabled {
++            exhaustive();
++            boundaries();
++            deep_offset();
++            bounded_growth();
++            stats_order();
++            explain_page();
++            single_pass();
++            borrowed_lengths();
++            cancelled_skip();
++            ranked_delivery(mode != "1");
++            if mode == "adaptive" {
++                adaptive::cases();
++            }
++        }
++        return;
++    }
++    for mode in ["unset", "yes", "1", "rank", "adaptive"] {
++        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
++        command
++            .args([
++                "--exact",
++                "bgp::flat::page::tests::factor_page_switch",
++                "--nocapture",
++            ])
++            .env(CHILD, mode)
++            .env_remove("TL_FACTOR_PAGE");
++        if mode != "unset" {
++            command.env("TL_FACTOR_PAGE", mode);
++        }
++        let result = command.output().unwrap();
++        let stdout = String::from_utf8_lossy(&result.stdout);
++        assert!(
++            result.status.success() && stdout.contains("1 passed"),
++            "mode={mode} {stdout} {}",
++            String::from_utf8_lossy(&result.stderr)
++        );
++    }
++}
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests/adaptive.rs b/crates/triplelight-exec/src/bgp/flat/page/tests/adaptive.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..09829cb9a1a875e37efb797da680187e94e9723c
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests/adaptive.rs
+@@ -0,0 +1,187 @@
++//! Synthetic adjacency boundaries and operation counts. The oracle
++//! consumes the same query unsliced through the ordinary BGP executor.
++use super::*;
++
++const PAIR_QUERY: &str = "PREFIX : <urn:> SELECT ?a ?k ?b WHERE { ?k :p ?a . ?k :q ?b }";
++
++fn graph(
++    groups: impl IntoIterator<Item = (usize, usize)>,
++    gap: usize,
++    incoming: bool,
++) -> ProbeSnap {
++    let mut triples = Vec::new();
++    let p = term("p");
++    let q = term("q");
++    for i in 0..gap {
++        triples.push((term(&format!("gap{i}")), q.clone(), int(-1)));
++    }
++    for (i, (left, right)) in groups.into_iter().enumerate() {
++        let center = term(&format!("c{i}"));
++        for j in 0..left {
++            triples.push((center.clone(), p.clone(), int(j as i64)));
++        }
++        for j in 0..right {
++            let leaf = term(&format!("v{j}"));
++            triples.push(if incoming {
++                (leaf, q.clone(), center.clone())
++            } else {
++                (center.clone(), q.clone(), leaf)
++            });
++        }
++    }
++    ProbeSnap {
++        snap: MemSnap::new(&triples),
++        read: Read::Batches(257, None),
++        counts: AtomicUsize::new(0),
++        inner_scans: AtomicUsize::new(0),
++        rank_reads: AtomicUsize::new(0),
++        stop: Interrupt::new(),
++    }
++}
++
++fn compare(snap: &ProbeSnap, text: &str, start: usize, limit: usize, bytes: u64) -> String {
++    let full = raw(&snap.snap, text, false);
++    let page = format!("{text} OFFSET {start} LIMIT {limit}");
++    let budget = MemoryBudget::new(bytes).with_accounting();
++    let options = Options {
++        memory_budget: Some(&budget),
++        raw_ids: true,
++        ..Default::default()
++    };
++    let (answer, trace) = plan_trace::capture(|| query_with(snap, &page, &options).unwrap());
++    let QueryResult::Ids(got) = answer else {
++        unreachable!()
++    };
++    let lo = start.min(full.rows);
++    let hi = (lo + limit).min(full.rows);
++    assert_eq!(got.rows, hi - lo);
++    assert_eq!(got.ids, full.ids[lo * full.width()..hi * full.width()]);
++    assert_eq!(budget.used(), 0);
++    assert_eq!(budget.report().unwrap().refusals, 0);
++    trace
++        .into_iter()
++        .find(|s| s.contains("page_mode=adaptive"))
++        .unwrap()
++}
++
++pub(super) fn cases() {
++    let snap = graph([(1, 1); 4096], 0, false);
++    let trace = compare(&snap, PAIR_QUERY, 3969, 127, 4 << 20);
++    // Two predicate cardinalities and the first degree. No per-key
++    // seeks or repeated inner scans, including across batch boundaries.
++    assert_eq!(snap.counts.load(Ordering::Relaxed), 3);
++    assert_eq!(snap.inner_scans.load(Ordering::Relaxed), 0);
++    assert_eq!(snap.rank_reads.load(Ordering::Relaxed), 0);
++    assert!(
++        trace.contains("page_merge_runs=4096 page_merge_rows=4096 page_merge_retired=0"),
++        "{trace}"
++    );
++    let trace = compare(&snap, PAIR_QUERY, 304, 2, 48);
++    assert!(
++        trace.contains("page_merge_runs=0 page_merge_rows=0")
++            && trace.contains("page_rank_reads=2"),
++        "{trace}"
++    );
++
++    // Center 256 crosses both snapshot batch boundaries. The slice wraps
++    // around an inner cycle and projects an unbound variable. Some later
++    // outer keys are absent. Exercise PSO and POS inner scans.
++    for incoming in [false, true] {
++        let groups = (0..512).map(|i| match i {
++            0..256 => (1, 1),
++            256 => (3, 5),
++            _ if i % 3 == 0 => (1, 0),
++            _ => (1, 2),
++        });
++        let snap = graph(groups, 0, incoming);
++        let rhs = if incoming { "?b :q ?k" } else { "?k :q ?b" };
++        for projection in ["?b ?k ?missing ?a", "?k", "?a", "?b"] {
++            let text = format!("PREFIX : <urn:> SELECT {projection} WHERE {{ ?k :p ?a . {rhs} }}");
++            let trace = compare(&snap, &text, 259, 127, 1 << 20);
++            assert!(
++                !trace.contains("page_merge_runs=0") && trace.contains("page_merge_retired=0"),
++                "{trace}"
++            );
++        }
++        let trace = compare(
++            &snap,
++            &format!("PREFIX : <urn:> SELECT * WHERE {{ ?k :p ?a . {rhs} }}"),
++            2000,
++            7,
++            1 << 20,
++        );
++        assert!(
++            trace.contains("out=0 ") && trace.contains("page_merge_retired=0"),
++            "{trace}"
++        );
++    }
++    retire_and_bypass();
++    interruptions();
++}
++
++fn retire_and_bypass() {
++    let groups = (0..512).map(|i| if i == 256 { (1, 127) } else { (1, 1) });
++    let late_hub = graph(groups, 0, false);
++    let trace = compare(&late_hub, PAIR_QUERY, 379, 7, 1 << 20);
++    assert!(
++        trace.contains("page_merge_runs=256 ")
++            && trace.contains("page_merge_retired=1")
++            && trace.contains("page_rank_reads=4 "),
++        "{trace}"
++    );
++
++    let first_hub = graph(std::iter::once((1, 127)).chain([(1, 1); 511]), 0, false);
++    let trace = compare(&first_hub, PAIR_QUERY, 340, 3, 1 << 20);
++    assert!(
++        trace.contains("page_merge_runs=0 page_merge_rows=0 page_merge_retired=0")
++            && trace.contains("page_rank_reads=3 "),
++        "{trace}"
++    );
++
++    let sparse = graph([(1, 1); 512], 4608, false);
++    let trace = compare(&sparse, PAIR_QUERY, 340, 3, 1 << 20);
++    assert!(
++        trace.contains("page_merge_retired=1") && trace.contains("page_rank_reads=3 "),
++        "{trace}"
++    );
++
++    // PSO leading on the leaf cannot be replaced by an object-key scan.
++    let mut mixed = ProbeSnap::new(0, Read::Batches(257, None));
++    // Intern all centers before the leaves, then visit them in reverse.
++    let mut edges: Vec<_> = (0..512)
++        .map(|i| (term("right"), term("q"), term(&format!("k{i}"))))
++        .collect();
++    edges.extend((0..512).map(|i| {
++        (
++            term(&format!("left{i}")),
++            term("p"),
++            term(&format!("k{}", 511 - i)),
++        )
++    }));
++    mixed.snap = MemSnap::new(&edges);
++    let text = "PREFIX : <urn:> SELECT ?a ?k ?b WHERE { ?a :p ?k . ?b :q ?k }";
++    let trace = compare(&mixed, text, 255, 5, 1 << 20);
++    assert!(
++        trace.contains("page_merge_runs=0 page_merge_rows=0 page_merge_retired=0"),
++        "{trace}"
++    );
++}
++
++fn interruptions() {
++    for kind in [QueryErrorKind::Cancelled, QueryErrorKind::Storage] {
++        let mut snap = graph([(1, 1); 512], 0, false);
++        snap.read = Read::Batches(257, Some(kind));
++        let budget = MemoryBudget::new(1 << 20).with_accounting();
++        let options = Options {
++            raw_ids: true,
++            memory_budget: Some(&budget),
++            interrupt: Some(&snap.stop),
++            ..Options::default()
++        };
++        let result = query_with(&snap, &format!("{PAIR_QUERY} LIMIT 320"), &options);
++        assert!(matches!(result,Err(e) if e.kind==kind));
++        assert_eq!(snap.rank_reads.load(Ordering::Relaxed), 0);
++        assert_eq!(budget.used(), 0);
++        assert!(budget.report().unwrap().unwound_bytes > 0);
++    }
++}
+diff --git a/crates/triplelight-storage/src/disk_index/reader.rs b/crates/triplelight-storage/src/disk_index/reader.rs
+index a45a6b80027f5f414e67ffc405197a1b4ce242dd..cca6a6906f04a0994ec72bca33ff235c15143710 100644
+--- a/crates/triplelight-storage/src/disk_index/reader.rs
++++ b/crates/triplelight-storage/src/disk_index/reader.rs
+@@ -9,0 +10 @@ mod fetch;
++mod ranks;
+diff --git a/crates/triplelight-storage/src/disk_index/reader/ranks.rs b/crates/triplelight-storage/src/disk_index/reader/ranks.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..75ae4e317900d4b900e5de00b66b9b33675a30fe
+--- /dev/null
++++ b/crates/triplelight-storage/src/disk_index/reader/ranks.rs
+@@ -0,0 +1,190 @@
++//! Prefix-relative ranks in a retained V5 order. Range lookup checks the
++//! boundary blocks. Only blocks meeting a requested interval are visited
++//! afterwards, even when the prefix spans millions of triples.
++use super::{BLOCK_ROWS, DiskIndex, TermId, invalid};
++use std::{io, ops::Range};
++
++impl DiskIndex<3> {
++    pub(crate) fn visit_tail_ranks(
++        &self,
++        prefix: &[TermId; 2],
++        degree: u64,
++        ranges: &[Range<u64>],
++        check: &dyn Fn(),
++        emit: &mut dyn FnMut(u64, TermId),
++    ) -> io::Result<bool> {
++        if !self.supports_lanes() || self.projected {
++            return Ok(false);
++        }
++        // Reject every malformed interval before producing any result.
++        // Sorted disjoint intervals also bound total work by the degree.
++        let mut previous = 0;
++        for (i, range) in ranges.iter().enumerate() {
++            if i.is_multiple_of(256) {
++                check();
++            }
++            if range.start < previous || range.start > range.end || range.end > degree {
++                return Err(io::Error::new(
++                    io::ErrorKind::InvalidInput,
++                    "invalid tail ranks",
++                ));
++            }
++            previous = range.end;
++        }
++        check();
++        let span = self.range(prefix)?;
++        if span.end.checked_sub(span.start) != Some(degree) || span.end > self.len() {
++            return Err(invalid("tail ranks disagree with prefix degree"));
++        }
++
++        // The checks above prove span.start + rank < span.end for
++        // each requested row. No private cursor or decoded copy survives
++        // a callback. Use the same CRC-checked blocks as ordinary scans.
++        for range in ranges {
++            let mut rank = range.start;
++            while rank < range.end {
++                check();
++                let pos = span.start + rank;
++                let block = self.block(pos / BLOCK_ROWS)?;
++                let first = pos % BLOCK_ROWS;
++                let count = (range.end - rank).min(BLOCK_ROWS - first);
++                let rows = block
++                    .get(first as usize..(first + count) as usize)
++                    .ok_or_else(|| invalid("short block during tail rank read"))?;
++                for &[a, b, id] in rows {
++                    if [a, b] != *prefix {
++                        return Err(invalid("tail rank outside its prefix"));
++                    }
++                    emit(rank, id);
++                    rank += 1;
++                }
++            }
++        }
++        check();
++        Ok(true)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::block_codec::{Packing, Policy};
++    use crate::disk_index::{IndexVersion, write_index_format};
++    use std::{
++        cell::Cell,
++        fs,
++        panic::{AssertUnwindSafe, catch_unwind},
++    };
++
++    const KEY: [TermId; 2] = [TermId(2), TermId(4)];
++    const HEAD: u64 = 17;
++    const N: u64 = 35 * BLOCK_ROWS + 61;
++    const V5: IndexVersion = IndexVersion::V5(Packing::Standard);
++
++    // An unaligned prefix with unrelated rows in both boundary blocks.
++    fn fixture(label: &str, version: IndexVersion, damaged: Option<usize>) -> DiskIndex<3> {
++        let path = std::env::temp_dir().join(format!("tl-ranks-{label}-{}", std::process::id()));
++        let rows = (0..HEAD + N + 13).map(|i| {
++            let key = if i < HEAD {
++                3
++            } else if i < HEAD + N {
++                4
++            } else {
++                5
++            };
++            Ok([KEY[0], TermId(key), TermId(7 * i + 1)])
++        });
++        let mut bytes = Vec::new();
++        write_index_format(&mut bytes, HEAD + N + 13, rows, version).unwrap();
++        fs::write(&path, &bytes).unwrap();
++        let index = DiskIndex::<3>::open(&path).unwrap();
++        if let Some(block) = damaged {
++            bytes[index.blocks[block].offset as usize + 1] ^= 1;
++            fs::write(&path, bytes).unwrap();
++        }
++        fs::remove_file(path).unwrap();
++        index
++    }
++
++    #[test]
++    fn rank_reads_skip_interior_blocks_and_check_touched_blocks() {
++        let index = fixture("read", V5, Some(10));
++        let cut = 24 * BLOCK_ROWS - HEAD;
++        let ranges = [0..1, cut - 1..cut, cut..cut + 1, N - 1..N, N..N];
++        let mut hits = Vec::new();
++        assert!(
++            index
++                .visit_tail_ranks(&KEY, N, &ranges, &|| {}, &mut |i, id| hits.push((i, id)))
++                .unwrap()
++        );
++        let expected: Vec<_> = [0, cut - 1, cut, N - 1]
++            .map(|i| (i, TermId(7 * (HEAD + i) + 1)))
++            .into();
++        assert_eq!(hits, expected);
++        // The previous request bypassed the damaged interior block.
++        // A request touching it must fail, including after a valid rank.
++        let at = 10 * BLOCK_ROWS - HEAD;
++        hits.clear();
++        assert!(
++            index
++                .visit_tail_ranks(&KEY, N, &[0..1, at..at + 1], &|| {}, &mut |i, id| hits
++                    .push((i, id)))
++                .is_err()
++        );
++        assert_eq!(hits, expected[..1]);
++    }
++
++    #[test]
++    fn rank_bounds_are_checked_before_output() {
++        let index = fixture("bounds", V5, None);
++        for ranges in [
++            [0..2, 1..3],
++            [0..1, N..N + 1],
++            [1..2, 0..1],
++            [0..1, Range { start: 3, end: 2 }],
++            [0..0, N..u64::MAX],
++        ] {
++            let err = index
++                .visit_tail_ranks(&KEY, N, &ranges, &|| {}, &mut |_, _| panic!())
++                .unwrap_err();
++            assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
++        }
++        let err = index
++            .visit_tail_ranks(&KEY, N + 1, &[0..0, 0..1], &|| {}, &mut |_, _| panic!())
++            .unwrap_err();
++        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
++        let missing = [TermId(3), TermId(9)];
++        assert!(
++            index
++                .visit_tail_ranks(&missing, 0, &[0..0, 0..0], &|| {}, &mut |_, _| panic!())
++                .unwrap()
++        );
++    }
++
++    #[test]
++    fn rank_visits_stop_between_blocks_and_decline_other_formats() {
++        let index = fixture("stop", IndexVersion::V5(Packing::Fast), None);
++        let seen = Cell::new(0);
++        let stopped = catch_unwind(AssertUnwindSafe(|| {
++            index
++                .visit_tail_ranks(
++                    &KEY,
++                    N,
++                    &[0..0, 0..N],
++                    &|| assert_eq!(seen.get(), 0),
++                    &mut |_, _| seen.set(seen.get() + 1),
++                )
++                .unwrap();
++        }));
++        assert!(stopped.is_err());
++        assert_eq!(seen.get(), BLOCK_ROWS - HEAD);
++        for version in [IndexVersion::V4, IndexVersion::V6(Policy::All)] {
++            let index = fixture("refuse", version, None);
++            assert!(
++                !index
++                    .visit_tail_ranks(&KEY, N, &[0..0, 0..1], &|| {}, &mut |_, _| panic!())
++                    .unwrap()
++            );
++        }
++    }
++}
+diff --git a/crates/triplelight-storage/src/disk_snapshot/mod.rs b/crates/triplelight-storage/src/disk_snapshot/mod.rs
+index 8f339296beb6d1727f66e4bab576892e43c01bf2..6ab83da57d9c2c4af63edecadbad14b10200a7e3 100644
+--- a/crates/triplelight-storage/src/disk_snapshot/mod.rs
++++ b/crates/triplelight-storage/src/disk_snapshot/mod.rs
+@@ -7,0 +8,2 @@ mod partitioned;
++#[cfg(test)]
++mod rank_tests;
+@@ -852,0 +855,7 @@ impl Snapshot for DiskSnapshot {
++    fn visit_tail_ranks(
++        &self, perm: Perm, prefix: &[TermId; 2], degree: u64, ranges: &[std::ops::Range<u64>],
++        check: &dyn Fn(), emit: &mut dyn FnMut(u64, TermId),
++    ) -> Result<bool, StorageError> {
++        if !matches!(perm, Perm::Pso | Perm::Pos) { return Ok(false) }
++        self.index(perm).visit_tail_ranks(prefix, degree, ranges, check, emit)
++    }
+diff --git a/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs b/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c52f900e91050118187b51dad1acf639531ac637
+--- /dev/null
++++ b/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs
+@@ -0,0 +1,172 @@
++//! Exercise the real query entry point over a four-order V5 base.
++//! The environment modes run in isolated processes.
++use super::*;
++use crate::{
++    exec::{MemoryBudget, Options, QueryResult, plan_trace, query_with},
++    model::Change,
++    store::Overlay,
++    wide_tables::WithTables,
++};
++use std::{process::Command, sync::Arc};
++use triplelight_rdf::{NamedNode, Triple};
++
++#[test]
++fn rank_page_uses_only_unchanged_v5_prefixes() {
++    const CHILD: &str = "TL_TEST_RANK_PAGE_V5";
++    if let Ok(mode) = std::env::var(CHILD) {
++        exercise(&mode);
++        return;
++    }
++    let name = concat!(
++        module_path!(),
++        "::rank_page_uses_only_unchanged_v5_prefixes"
++    );
++    for mode in ["1", "rank", "adaptive"] {
++        let output = Command::new(std::env::current_exe().unwrap())
++            .args(["--exact", name.split_once("::").unwrap().1, "--nocapture"])
++            .env(CHILD, mode)
++            .env("TL_FACTOR_PAGE", mode)
++            .env_remove("TL_ADAPTIVE")
++            .env_remove("TL_SHARED_POS")
++            .output()
++            .unwrap();
++        let stdout = String::from_utf8_lossy(&output.stdout);
++        assert!(
++            output.status.success() && stdout.contains("1 passed"),
++            "{mode} {stdout} {}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++    }
++}
++
++fn exercise(mode: &str) {
++    let rank = mode != "1";
++    let dir = std::env::temp_dir().join(format!("tl-v5-page-{}", std::process::id()));
++    let iri = |v: &str| NamedNode::new(format!("urn:{v}")).unwrap();
++    let triple = |s: &str, p: &str, o: &str| Triple::new(iri(s), iri(p), iri(o));
++    let mut edges = vec![triple("a", "p", "hub"), triple("b", "p", "hub")];
++    for i in 0..513 {
++        edges.push(triple(&format!("leaf{i}"), "q", "hub"));
++        edges.push(triple("hub", "r", &format!("leaf{i}")));
++    }
++    if mode == "adaptive" {
++        for i in 0..4609 {
++            let subject = format!("subject{i}");
++            edges.push(triple(&subject, "u", "a"));
++            edges.push(triple(&subject, "v", "b"));
++        }
++    }
++    let source = Overlay::from_base(Arc::new(MemorySnapshot::from_triples(edges)));
++    crate::external_build::from_dataset_keeping(&dir, &source, REQUIRED_ORDERS).unwrap();
++    let disk = DiskSnapshot::open(&dir).unwrap();
++    let [q, hub] = ["q", "hub"].map(|v| disk.lookup(&iri(v).into()).unwrap().unwrap());
++    // No conversion through a derived order, even for an equivalent key.
++    assert!(
++        !disk
++            .visit_tail_ranks(
++                Perm::Ops,
++                &[hub, q],
++                513,
++                &[0..1, 512..513],
++                &|| {},
++                &mut |_, _| panic!()
++            )
++            .unwrap()
++    );
++    let wrapped = WithTables::build(disk, Default::default()).unwrap();
++    let base = Overlay::from_base(Arc::new(wrapped));
++    if mode == "adaptive" {
++        compare_merged(&base);
++    }
++    let incoming = "?b :q ?k";
++    compare(&base, incoming, rank);
++    compare(&base, "?k :r ?b", rank);
++
++    let (other, _) = base
++        .with_changes(&[(Change::Insert, triple("other", "q", "elsewhere"))])
++        .unwrap();
++    compare(&other, incoming, rank);
++    // Same cardinality and different ranks. Reading the base would be stale.
++    let (edited, _) = other
++        .with_changes(&[
++            (Change::Delete, triple("leaf0", "q", "hub")),
++            (Change::Insert, triple("new", "q", "hub")),
++        ])
++        .unwrap();
++    assert_eq!(edited.count(Perm::Pos, &[q, hub]).unwrap(), 513);
++    compare(&edited, incoming, false);
++    compare(&edited, "?k :r ?b", rank);
++    fs::remove_dir_all(dir).unwrap();
++}
++
++fn compare(view: &Overlay, inner: &str, ranked: bool) {
++    let text = format!("PREFIX : <urn:> SELECT ?b ?k ?a WHERE {{ ?a :p ?k . {inner} }}");
++    let options = Options {
++        raw_ids: true,
++        ..Default::default()
++    };
++    let QueryResult::Ids(full) = query_with(view, &text, &options).unwrap() else {
++        unreachable!()
++    };
++    let budget = MemoryBudget::new(96).with_accounting();
++    let options = Options {
++        memory_budget: Some(&budget),
++        ..options
++    };
++    let page = format!("{text} LIMIT 4 OFFSET 511");
++    let (answer, trace) = plan_trace::capture(|| query_with(view, &page, &options).unwrap());
++    let QueryResult::Ids(ids) = answer else {
++        unreachable!()
++    };
++    assert_eq!(ids.rows, 4);
++    assert_eq!(ids.ids, full.ids[511 * 3..515 * 3]);
++    assert_eq!(budget.used(), 0);
++    assert_eq!(budget.report().unwrap().peak_reserved_bytes, 96);
++    let status = if ranked {
++        "page_rank_reads=1 page_rank_ids=4"
++    } else {
++        "page_rank_reads=0 page_rank_ids=0"
++    };
++    assert!(
++        trace
++            .iter()
++            .any(|s| s.contains("strategy=factor-page ") && s.contains(status)),
++        "{trace:?}"
++    );
++}
++
++// Both physical scans cross the 4096-row storage batch boundary.
++// The projected page straddles it too.
++fn compare_merged(view: &Overlay) {
++    let text = "PREFIX : <urn:> SELECT ?k ?a ?b WHERE { ?k :u ?a . ?k :v ?b }";
++    let options = Options {
++        raw_ids: true,
++        ..Default::default()
++    };
++    let QueryResult::Ids(full) = query_with(view, text, &options).unwrap() else {
++        unreachable!()
++    };
++    let budget = MemoryBudget::new(4 << 20).with_accounting();
++    let options = Options {
++        memory_budget: Some(&budget),
++        ..options
++    };
++    let page = format!("{text} OFFSET 4094 LIMIT 7");
++    let (answer, trace) = plan_trace::capture(|| query_with(view, &page, &options).unwrap());
++    let QueryResult::Ids(ids) = answer else {
++        unreachable!()
++    };
++    assert_eq!(ids.ids, full.ids[4094 * 3..4101 * 3]);
++    assert_eq!(budget.used(), 0);
++    assert_eq!(
++        budget.report().unwrap().peak_reserved_bytes,
++        (4096 + 7) * 3 * 8
++    );
++    assert!(
++        trace.iter().any(|s| s
++            .contains("page_merge_runs=4101 page_merge_rows=4609 page_merge_retired=0")
++            && s.contains("page_rank_reads=0 ")
++            && s.contains("page_inner_ranges=0 ")),
++        "{trace:?}"
++    );
++}
+diff --git a/crates/triplelight-storage/src/store.rs b/crates/triplelight-storage/src/store.rs
+index 4efdcbe16cb445cb6193c25067bf057c66378263..4a31c543abb34407911501dfd9cc9b4ca8abc8fb 100644
+--- a/crates/triplelight-storage/src/store.rs
++++ b/crates/triplelight-storage/src/store.rs
+@@ -295,0 +296,8 @@ impl Snapshot for Overlay {
++    fn visit_tail_ranks(
++        &self, perm: Perm, prefix: &[TermId; 2], degree: u64, ranges: &[std::ops::Range<u64>],
++        check: &dyn Fn(), emit: &mut dyn FnMut(u64, TermId),
++    ) -> Result<bool, StorageError> {
++        // A replacement can preserve degree while changing every later rank.
++        let Some(base) = self.base_for_prefix(perm, prefix) else { return Ok(false) };
++        base.visit_tail_ranks(perm, prefix, degree, ranges, check, emit)
++    }
+diff --git a/crates/triplelight-storage/src/store/wide_tables.rs b/crates/triplelight-storage/src/store/wide_tables.rs
+index 9f9b74b2c115c64e5decca0092dba9c21ae92054..380d9474fc9df9c651c074d21683ee03514f42a6 100644
+--- a/crates/triplelight-storage/src/store/wide_tables.rs
++++ b/crates/triplelight-storage/src/store/wide_tables.rs
+@@ -699,0 +700,6 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
++    fn visit_tail_ranks(
++        &self, perm: Perm, prefix: &[TermId; 2], degree: u64, ranges: &[std::ops::Range<u64>],
++        check: &dyn Fn(), emit: &mut dyn FnMut(u64, TermId),
++    ) -> Result<bool, StorageError> {
++        self.inner.visit_tail_ranks(perm, prefix, degree, ranges, check, emit)
++    }

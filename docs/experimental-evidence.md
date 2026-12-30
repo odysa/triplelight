@@ -701,6 +701,18 @@ parsing and producing the source stream's index.
 [bounded reads](../bench/results/incidence-reader-01/README.md) are
 independently reproducible. None changes the default engine.
 
+### Can that same image produce all six RDF orders?
+
+The [six-order audit](../bench/results/incidence-six-01/README.md) checks
+1,253,567,798 rows per order. SPO, OSP, SOP and OPS matched live V5
+reference streams byte for byte. PSO and POS matched the lengths and
+SHA-256 digests from the earlier conversion. V5 derived SOP and OPS
+by sorting groups from SPO and OSP. Its OPS reference sort wrote
+596,487,456 temporary bytes even though the sampled directory stayed
+empty. The shared reader held all predicates and peaked at 8.01 GB RSS.
+These pipelines include reference work and backpressure, so their
+durations cannot establish an isolated scan speedup.
+
 ### Can a compressed graph serve an ordered join page?
 
 The [read-only guide](incidence.md) covers opening a verified image,
@@ -712,6 +724,30 @@ cover 234 executions of 39 SPARQL requests on three views, each with ID
 and owned-term results. The replay also checks ordered scans, prefix
 lookups, seeks and 672 weighted pages. These are small correctness
 fixtures. Their timings say nothing about throughput on the large graph.
+
+### How much of a join must the engine read for a page?
+
+The [Linux comparison](factor-pages.md) separates the cost of the index
+from the cost of finding the first requested match. On 1,253,567,798
+triples the read-only SEG1 image used 8.85 bytes per triple with the
+dictionary, versus 21.10 for four-order V5. At fixed rank access, summed
+API time fell about 47%. At fixed suffix access it more than doubled.
+
+Within SEG1, weighted selection cut API time by 37–38% versus suffix.
+Against V5 suffix, it won 76 of 78 repeat blocks but took 30–37% more
+API time including the first request. The [ten-arm study](../bench/results/factor-pages-cross-01/README.md)
+covers 13 bounded pages of two WDBench patterns through Rust IDs, Rust
+owned values and HTTP. Both page-disabled controls hit the memory limit.
+[Apache Jena checked the terms](../bench/results/factor-pages-jena-01/README.md)
+on a reduced witness graph. Full-image offsets came from independent
+HDT and V5 ranks.
+
+The [synthetic macOS panels](../bench/results/factor-pages-mac-01/README.md)
+isolate the cost of expanding skipped rows. The separate
+[V5 study](../bench/results/factor-pages-linux-01/README.md) shows why
+suffix access helps near the end but can lose on other pages. Use the
+[historical source catalogue](../bench/results/factor-pages-source-01/README.md)
+to identify each measured build.
 
 ### What does one bidirectional index cost at 100 million rows?
 

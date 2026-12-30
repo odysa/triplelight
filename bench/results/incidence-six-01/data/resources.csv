@@ -1,0 +1,13 @@
+order,role,maxrss_bytes,minor_faults,major_faults,input_blocks,output_blocks,group_count,largest_group,pair_capacity_bytes,spilled_groups,spill_write_bytes,peak_spill_bytes
+SPO,feed,1236369408,433137,0,16377784,8,,,,,,
+SPO,reader,8011886592,2049019,0,15636904,8,,,,,,
+OSP,feed,1236475904,433137,0,11522080,8,,,,,,
+OSP,reader,8011935744,2049029,0,15636400,8,,,,,,
+SOP,feed,1236467712,433136,0,16377728,8,,,,,,
+SOP,transform,29646848,580,0,64,8,92498623,8345,262144,0,0,0
+SOP,reader,8011792384,2049013,1,15638600,8,,,,,,
+OPS,feed,1236393984,433136,0,11522800,8,,,,,,
+OPS,transform,540672000,131709,0,64,1165024,305877616,37280466,536870912,1,596487456,596487456
+OPS,reader,8011943936,2049022,1,15636760,8,,,,,,
+PSO,reader,8011722752,2048953,2,15634400,8,,,,,,
+POS,reader,8011653120,2049007,0,15634208,8,,,,,,

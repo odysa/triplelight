@@ -1,0 +1,1078 @@
+diff --git a/crates/triplelight-core/src/storage.rs b/crates/triplelight-core/src/storage.rs
+index eed0004a344fc4f97c431892910450473fa03f7b..e0ae9d412792d8836bbb62f6d4674dfc9449ce32 100644
+--- a/crates/triplelight-core/src/storage.rs
++++ b/crates/triplelight-core/src/storage.rs
+@@ -349,0 +350,7 @@ pub trait Snapshot: Dictionary + Send + Sync {
++    /// About to read the rows of this predicate. Backends that must
++    /// initialize an entire relation before serving any row can do so
++    /// here, polling check while they load or wait. No scan, reservation
++    /// or validation of unrelated predicates is implied. Errors are final.
++    #[doc(hidden)]
++    fn prepare_predicate(&self, _predicate: TermId, _check: &dyn Fn()) -> Result<(), StorageError> { Ok(()) }
++
+diff --git a/crates/triplelight-exec/src/bgp/flat/page.rs b/crates/triplelight-exec/src/bgp/flat/page.rs
+index afb7c6a08d01bb912e7d2e0976b45c53d5c15d17..63f05a8d5025f858b40d5f464f5ea02c10c68642 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page.rs
+@@ -9,0 +10,2 @@ use super::*;
++const MAX_PAGE_CELLS: usize = 1 << 20;
++
+@@ -342 +344 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-        if width == 0 || max_cells > 1 << 20 {
++        if width == 0 || max_cells > MAX_PAGE_CELLS {
+@@ -453,0 +456,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++        // Both scan and count may be the first operation on a cold
++        // predicate. Defer preparing the inner until the first outer
++        // row actually needs its degree.
++        let prepare = |predicate| {
++            self.snap
++                .prepare_predicate(predicate, &|| self.check())
++                .unwrap_or_else(|e| storage_failure(e));
++        };
++        prepare(outer.predicate);
+@@ -459,0 +471,3 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++            if runs == 0 && !keys.is_empty() && inner.predicate != outer.predicate {
++                prepare(inner.predicate);
++            }
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/profile.rs b/crates/triplelight-exec/src/bgp/flat/page/profile.rs
+index 46e92dcb56c588f9cd89187da979d4e31b42008e..cf574916c7668a0456707f4650376222f853ae0c 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page/profile.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page/profile.rs
+@@ -410 +410 @@ pub(super) struct Demand<'a> {
+-    stop_after: usize,
++    certified_len: Option<usize>,
+@@ -436 +436 @@ impl<'a> Demand<'a> {
+-            stop_after: limit,
++            certified_len: None,
+@@ -471 +471 @@ impl<'a> Demand<'a> {
+-                self.stop_after = rows;
++                self.certified_len = Some(rows);
+@@ -503 +503 @@ impl<'a> Demand<'a> {
+-        rows >= self.stop_after
++        rows >= self.certified_len.unwrap_or(self.limit)
+@@ -511 +511,2 @@ impl<'a> Demand<'a> {
+-        if rows > self.stop_after || self.suffix.used() && rows != self.stop_after {
++        // Complete support certifies the exact page length even without a restart.
++        if rows > self.limit || self.certified_len.is_some_and(|n| rows != n) {
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests.rs b/crates/triplelight-exec/src/bgp/flat/page/tests.rs
+index c794cc717d903251cd05e0cd72bcff94222fc0b1..f33a0a241006b7f95e5feebb0fc1fff455fb5417 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page/tests.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests.rs
+@@ -339,0 +340 @@ enum Read {
++    ShortOuter(usize),
+@@ -382,0 +384,10 @@ impl Snapshot for ProbeSnap {
++        if let Read::ShortOuter(n) = self.read
++            && prefix.len() == 1
++            && perm == Perm::Pso
++        {
++            let mut batch = self.snap.scan(perm, prefix).next().unwrap().unwrap();
++            for column in &mut batch.cols {
++                column.truncate(n);
++            }
++            return Box::new(std::iter::once(Ok(batch)));
++        }
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests/incoming.rs b/crates/triplelight-exec/src/bgp/flat/page/tests/incoming.rs
+index af77027e1bedf8b126a8c173441d10e1acba303c..4677a6750ba8134792b884ea6d2ab82ba0f44f64 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page/tests/incoming.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests/incoming.rs
+@@ -8,0 +9 @@ pub(super) enum Reply {
++    Request(usize, bool),
+@@ -37 +38,5 @@ impl ProbeSnap {
+-        let initial = (reply != Reply::Late).then(|| reserve(128));
++        let (bytes, late) = match reply {
++            Reply::Request(bytes, late) => (bytes, late),
++            _ => (128, reply == Reply::Late),
++        };
++        let initial = (!late).then(|| reserve(bytes));
+@@ -39 +44 @@ impl ProbeSnap {
+-            scratch: if initial == Some(true) { 128 } else { 0 },
++            scratch: if initial == Some(true) { bytes } else { 0 },
+@@ -74,3 +79,3 @@ impl ProbeSnap {
+-                if reply == Reply::Late && page.rows == 1 {
+-                    page.scratch_denied = !reserve(128);
+-                    page.scratch = if page.scratch_denied { 0 } else { 128 };
++                if late && page.rows == 1 {
++                    page.scratch_denied = !reserve(bytes);
++                    page.scratch = if page.scratch_denied { 0 } else { bytes };
+@@ -196,0 +202,34 @@ fn budgets(reply: Reply) {
++fn workspace_ceiling(late: bool) {
++    let cap = 8 << 20;
++    let page = format!("{TEXT} OFFSET 1 LIMIT 3");
++    // The probe asks for space without allocating it. Explicit budgets
++    // continue to govern admission, including larger intentional grants.
++    let explicit = MemoryBudget::new(cap + 16 + 3 * 16);
++    for (request, budget, granted) in [
++        (cap, None, cap),
++        (cap + 16, None, 0),
++        (cap + 16, Some(&explicit), cap + 16),
++    ] {
++        let view = fixture(Reply::Request(request as usize, late));
++        let expected = raw(&view.snap, TEXT, false);
++        let opts = Options {
++            raw_ids: true,
++            memory_budget: budget,
++            ..Default::default()
++        };
++        let (out, trace) = plan_trace::capture(|| query_with(&view, &page, &opts).unwrap());
++        let QueryResult::Ids(ids) = out else {
++            unreachable!()
++        };
++        assert_eq!(ids.ids, expected.ids[2..8]);
++        assert!(
++            trace
++                .iter()
++                .any(|s| s.contains(&format!("page_weighted_scratch={granted} "))),
++            "{trace:?}"
++        );
++        assert_eq!(view.rank_reads.load(Ordering::Relaxed), 1);
++        assert_eq!(explicit.used(), 0);
++    }
++}
++
+@@ -237,0 +277 @@ pub(super) fn cases(sparse: bool) {
++    workspace_ceiling(false);
+@@ -240,0 +281 @@ pub(super) fn cases(sparse: bool) {
++        workspace_ceiling(true);
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs b/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs
+index 73bd4547c114bbc4d6e3bcdfdeacc382a0ea448b..9b22f0ab09f1ecfc48c72feda3fc7520225bb5ec 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs
+@@ -115,0 +116,13 @@ pub(super) fn cases() {
++    // The degree table certifies one remaining row even if the outer
++    // scan stops early and never attempts a suffix restart.
++    view.read = Read::ShortOuter(257);
++    let memory = MemoryBudget::new(budget).with_accounting();
++    let options = Options {
++        raw_ids: true,
++        memory_budget: Some(&memory),
++        ..Options::default()
++    };
++    let result = query_with(&view, &format!("{MIXED} OFFSET 60319 LIMIT 1"), &options);
++    assert!(matches!(result,Err(e) if e.kind == QueryErrorKind::Storage));
++    assert_eq!(memory.used(), 0);
++
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/weighted.rs b/crates/triplelight-exec/src/bgp/flat/page/weighted.rs
+index 7b81e3b00abb51507ea03ea4325eaadacfb21141..52c0a4d9e3de07d5c9a9b69f09a99051241e7271 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page/weighted.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page/weighted.rs
+@@ -60,0 +61,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++                // Even LIMIT 1 can require a window per object label.
++                // Without a user budget, allow one maximum page of scratch.
++                // A refusal continues the same ordered walk in constant space.
++                if self.budget.is_none() && bytes > MAX_PAGE_CELLS * size_of::<TermId>() {
++                    return false;
++                }
+diff --git a/crates/triplelight-storage/src/incidence/access.rs b/crates/triplelight-storage/src/incidence/access.rs
+index f0519a65c6e6266ca94baea5b2d5d18df9246288..846668e86b7f033db886ff410470ab06b5c32d32 100644
+--- a/crates/triplelight-storage/src/incidence/access.rs
++++ b/crates/triplelight-storage/src/incidence/access.rs
+@@ -330 +330 @@ impl<'a> Tail<'a> {
+-            let relation = table.get(i)?;
++            let relation = table.get_checked(i, check)?;
+@@ -340 +340,3 @@ impl<'a> Tail<'a> {
+-            if cut.count_at(table, i)? != 0 {
++            // Both fields precede this unbound predicate. Determining
++            // membership always needs the frame, even for a single row.
++            if !cut.span(table.get_checked(i, check)?).is_empty() {
+diff --git a/crates/triplelight-storage/src/incidence/mod.rs b/crates/triplelight-storage/src/incidence/mod.rs
+index e0a7533f39456af7a90fed375b7ec9d1f067b455..991ad826791d4c87b201facfa113a9d9a7a13685 100644
+--- a/crates/triplelight-storage/src/incidence/mod.rs
++++ b/crates/triplelight-storage/src/incidence/mod.rs
+@@ -19,0 +20,4 @@ mod tests;
++///
++/// Cancellation callbacks must not block on other storage operations.
++/// A reentrant cold frame lookup on the loading thread returns
++/// [io::ErrorKind::WouldBlock] instead of waiting for initialization.
+@@ -131,0 +136,7 @@ impl Snapshot for IncidenceSnapshot {
++    fn prepare_predicate(&self, predicate: TermId, check: &dyn Fn()) -> io::Result<()> {
++        if let Some(i) = self.table.find(predicate.0) {
++            self.table.get_checked(i, check)?;
++        }
++        Ok(())
++    }
++
+diff --git a/crates/triplelight-storage/src/incidence/relation.rs b/crates/triplelight-storage/src/incidence/relation.rs
+index 370fae0638a3c86ac97605f342c1222ed375efea..9869d43d422ac694b85d70e6b5828a62ac9c2c68 100644
+--- a/crates/triplelight-storage/src/incidence/relation.rs
++++ b/crates/triplelight-storage/src/incidence/relation.rs
+@@ -5,0 +6 @@ mod weighted;
++use crate::model::{TermId, id_tag};
+@@ -9,0 +11 @@ use std::{
++    os::unix::fs::FileExt,
+@@ -11,2 +13,2 @@ use std::{
+-    sync::{Mutex, OnceLock},
+-    time::SystemTime,
++    sync::{Condvar, Mutex, OnceLock},
++    time::{Duration, SystemTime},
+@@ -19,0 +22 @@ const SEGMENT_BYTES: u64 = 3 << 30;
++const REFILL: usize = 64 << 10;
+@@ -37,0 +41,39 @@ fn header<const N: usize>(input: &mut impl Read) -> io::Result<[u64; N]> {
++// Poll by logical position too. Unit and constant runs can represent
++// hundreds of millions of values without another physical read.
++#[inline]
++fn checkpoint(i: usize, poll: &dyn Fn()) {
++    if i != 0 && i.is_multiple_of(4096) {
++        poll();
++    }
++}
++
++type Frame = io::Result<Box<Relation>>;
++
++// A cancellation hook may be supplied by a caller. A recursive cold
++// read from it could wait on its own frame, or form a cycle with a
++// different loader. Track just cold initialization on this thread.
++// Warm hits don't need a guard. Unwinding cancels the scope too.
++thread_local! {
++    static INITIALIZING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++struct ColdRead;
++
++impl ColdRead {
++    fn enter() -> io::Result<Self> {
++        if INITIALIZING.replace(true) {
++            return Err(io::Error::new(
++                io::ErrorKind::WouldBlock,
++                "recursive cold incidence read",
++            ));
++        }
++        Ok(Self)
++    }
++}
++
++impl Drop for ColdRead {
++    fn drop(&mut self) {
++        INITIALIZING.set(false);
++    }
++}
++
+@@ -45 +87,45 @@ struct Entry {
+-    value: OnceLock<io::Result<Box<Relation>>>,
++    value: OnceLock<Frame>,
++    loading: Mutex<bool>,
++    ready: Condvar,
++    #[cfg(test)]
++    waited: std::sync::atomic::AtomicBool,
++}
++
++// Return the initializer role even when a query's cancellation callback
++// unwinds. OnceLock then remains empty, whereas an I/O error is a value.
++struct Loading<'a>(&'a Mutex<bool>, &'a Condvar);
++
++impl Drop for Loading<'_> {
++    fn drop(&mut self) {
++        *self.0.lock().unwrap() = false;
++        self.1.notify_all();
++    }
++}
++
++impl Entry {
++    // Only the owner enters OnceLock's blocking initializer. Neither the
++    // owner nor waiters hold the coordination lock across a callback.
++    #[cold]
++    fn initialize(&self, poll: &dyn Fn(), load: impl FnOnce() -> Frame) -> &Frame {
++        loop {
++            let mut busy = self.loading.lock().unwrap();
++            if let Some(frame) = self.value.get() {
++                return frame;
++            }
++            if !*busy {
++                *busy = true;
++                drop(busy);
++                let _owner = Loading(&self.loading, &self.ready);
++                return self.value.get_or_init(load);
++            }
++            drop(
++                self.ready
++                    .wait_timeout(busy, Duration::from_millis(2))
++                    .unwrap(),
++            );
++            #[cfg(test)]
++            self.waited
++                .store(true, std::sync::atomic::Ordering::Relaxed);
++            poll();
++        }
++    }
+@@ -49 +135 @@ pub(super) struct Table {
+-    file: Mutex<File>,
++    file: File,
+@@ -56,0 +143,7 @@ impl Table {
++    #[cfg(test)]
++    pub(super) fn waited(&self, i: usize) -> bool {
++        self.entries[i]
++            .waited
++            .load(std::sync::atomic::Ordering::Relaxed)
++    }
++
+@@ -87,0 +181,4 @@ impl Table {
++            check(
++                id_tag::of(TermId(id)) == id_tag::IRI,
++                "invalid predicate ID",
++            )?;
+@@ -109,0 +207,4 @@ impl Table {
++                loading: Mutex::new(false),
++                ready: Condvar::new(),
++                #[cfg(test)]
++                waited: std::sync::atomic::AtomicBool::new(false),
+@@ -119 +220 @@ impl Table {
+-            file: Mutex::new(file),
++            file,
+@@ -174,0 +276 @@ impl Table {
++    #[inline]
+@@ -175,0 +278,4 @@ impl Table {
++        self.get_checked(i, &|| {})
++    }
++
++    pub(super) fn get_checked(&self, i: usize, poll: &dyn Fn()) -> io::Result<&Relation> {
+@@ -180 +286,8 @@ impl Table {
+-        match entry.value.get_or_init(|| self.load(entry).map(Box::new)) {
++        let value = match entry.value.get() {
++            Some(frame) => frame,
++            None => {
++                let _scope = ColdRead::enter()?;
++                entry.initialize(poll, || self.load(entry, poll).map(Box::new))
++            }
++        };
++        match value {
+@@ -186,6 +298,0 @@ impl Table {
+-    fn file(&self) -> io::Result<std::sync::MutexGuard<'_, File>> {
+-        self.file
+-            .lock()
+-            .map_err(|_| io::Error::other("segment reader poisoned"))
+-    }
+-
+@@ -193 +300 @@ impl Table {
+-        let meta = self.file()?.metadata()?;
++        let meta = self.file.metadata()?;
+@@ -200 +307,2 @@ impl Table {
+-    fn load(&self, entry: &Entry) -> io::Result<Relation> {
++    fn load(&self, entry: &Entry, poll: &dyn Fn()) -> io::Result<Relation> {
++        poll();
+@@ -203 +311,2 @@ impl Table {
+-            table: self,
++            file: &self.file,
++            poll,
+@@ -209 +318 @@ impl Table {
+-        let cap = (64 << 10).min(entry.bytes as usize);
++        let cap = REFILL.min(entry.bytes as usize);
+@@ -211 +320 @@ impl Table {
+-        let relation = Relation::read(&mut input, entry)?;
++        let relation = Relation::read(&mut input, entry, poll)?;
+@@ -213,0 +323 @@ impl Table {
++        poll();
+@@ -218,2 +328,2 @@ impl Table {
+-// Independent frame cursors share one open file. Only a window refill needs
+-// the seek lock. Decoding, validation and warm lookups run outside it.
++// Positional reads share the pinned descriptor without a shared seek
++// position. A blocked read on another frame cannot block this poll.
+@@ -221 +331,2 @@ struct Window<'a> {
+-    table: &'a Table,
++    file: &'a File,
++    poll: &'a dyn Fn(),
+@@ -228 +339 @@ impl Read for Window<'_> {
+-        let n = buf.len().min((self.end - self.at) as usize);
++        let n = buf.len().min(REFILL).min((self.end - self.at) as usize);
+@@ -232,3 +343,2 @@ impl Read for Window<'_> {
+-        let mut file = self.table.file()?;
+-        file.seek(SeekFrom::Start(self.at))?;
+-        let read = file.read(&mut buf[..n])?;
++        (self.poll)();
++        let read = self.file.read_at(&mut buf[..n], self.at)?;
+@@ -252 +362,6 @@ impl Column {
+-    fn read(input: &mut Take<impl BufRead>, expected: usize, optional: bool) -> io::Result<Self> {
++    fn read(
++        input: &mut Take<impl BufRead>,
++        expected: usize,
++        optional: bool,
++        poll: &dyn Fn(),
++    ) -> io::Result<Self> {
+@@ -298 +413 @@ impl Column {
+-            frame(&words, n, base, code, 0)?;
++            frame(&words, n, base, code, 0, poll)?;
+@@ -301,0 +417 @@ impl Column {
++                checkpoint(page * page_len, poll);
+@@ -308,0 +425 @@ impl Column {
++                    poll,
+@@ -368 +485 @@ impl Column {
+-    fn identity(&self, start: u64) -> bool {
++    fn identity(&self, start: u64, poll: &dyn Fn()) -> bool {
+@@ -372 +489,4 @@ impl Column {
+-            (0..self.n).all(|i| self.at(i) == start + i as u64)
++            (0..self.n).all(|i| {
++                checkpoint(i, poll);
++                self.at(i) == start + i as u64
++            })
+@@ -413 +533,8 @@ fn field(words: &[u64], i: usize, width: usize) -> u64 {
+-fn frame(words: &[u64], n: usize, base: u64, width: usize, step: u64) -> io::Result<()> {
++fn frame(
++    words: &[u64],
++    n: usize,
++    base: u64,
++    width: usize,
++    step: u64,
++    poll: &dyn Fn(),
++) -> io::Result<()> {
+@@ -433,0 +561 @@ fn frame(words: &[u64], n: usize, base: u64, width: usize, step: u64) -> io::Res
++        checkpoint(i, poll);
+@@ -470 +598 @@ impl Relation {
+-    fn read(input: &mut Take<impl BufRead>, entry: &Entry) -> io::Result<Self> {
++    fn read(input: &mut Take<impl BufRead>, entry: &Entry, poll: &dyn Fn()) -> io::Result<Self> {
+@@ -482,0 +611 @@ impl Relation {
++        let mut column = |count, optional| Column::read(input, count, optional, poll);
+@@ -484,5 +613,5 @@ impl Relation {
+-            subjects: Column::read(input, n, false)?,
+-            ordinals: Column::read(input, n, false)?,
+-            ends: Column::read(input, g, false)?,
+-            inverse: Column::read(input, n, true)?,
+-            objects: Column::read(input, g, false)?,
++            subjects: column(n, false)?,
++            ordinals: column(n, false)?,
++            ends: column(g, false)?,
++            inverse: column(n, true)?,
++            objects: column(g, false)?,
+@@ -493,3 +622,3 @@ impl Relation {
+-            Column::read(input, g, false)?.identity(0)
+-                && Column::read(input, g, false)?.identity(1)
+-                && Column::read(input, 0, false)?.n == 0,
++            column(g, false)?.identity(0, poll)
++                && column(g, false)?.identity(1, poll)
++                && column(0, false)?.n == 0,
+@@ -498 +627 @@ impl Relation {
+-        relation.validate()?;
++        relation.validate(poll)?;
+@@ -502 +631 @@ impl Relation {
+-    fn validate(&self) -> io::Result<()> {
++    fn validate(&self, poll: &dyn Fn()) -> io::Result<()> {
+@@ -506,0 +636 @@ impl Relation {
++            checkpoint(row, poll);
+@@ -521,0 +652 @@ impl Relation {
++            checkpoint(g, poll);
+@@ -537,0 +669 @@ impl Relation {
++                    checkpoint(rank, poll);
+@@ -547,0 +680,19 @@ impl Relation {
++        // Nonempty sorted keys and contiguous dictionary tags make two
++        // endpoint checks sufficient. Payload zero is legal. The caller
++        // still authenticates membership in the paired unified dictionary.
++        let legal = |keys: &Column, highest| {
++            let tags = id_tag::IRI..=highest;
++            [0, keys.n - 1]
++                .into_iter()
++                .all(|i| tags.contains(&id_tag::of(TermId(keys.at(i)))))
++        };
++        let object_tag = if cfg!(feature = "rdf-12") {
++            id_tag::TRIPLE_TERM
++        } else {
++            id_tag::LITERAL
++        };
++        check(
++            legal(&self.subjects, id_tag::BLANK_NODE),
++            "invalid subject ID",
++        )?;
++        check(legal(&self.objects, object_tag), "invalid object ID")?;
+diff --git a/crates/triplelight-storage/src/incidence/relation/weighted.rs b/crates/triplelight-storage/src/incidence/relation/weighted.rs
+index 49bc45cf64cba1987c54177f599ade080041f99f..ebc0dab8d928a12e92fa522954973845fb892b8b 100644
+--- a/crates/triplelight-storage/src/incidence/relation/weighted.rs
++++ b/crates/triplelight-storage/src/incidence/relation/weighted.rs
+@@ -503 +503 @@ impl Table {
+-        let outer = self.get(a)?;
++        let outer = self.get_checked(a, poll)?;
+@@ -505 +505 @@ impl Table {
+-        let inner = self.get(b)?;
++        let inner = self.get_checked(b, poll)?;
+diff --git a/crates/triplelight-storage/src/incidence/tests.rs b/crates/triplelight-storage/src/incidence/tests.rs
+index 06930cb8a2512fe6a65655305761c13ad366afb5..58c4fcc7d745ea1bc8f4246a2e5d7f6461340a25 100644
+--- a/crates/triplelight-storage/src/incidence/tests.rs
++++ b/crates/triplelight-storage/src/incidence/tests.rs
+@@ -6,0 +7 @@ use triplelight_rdf::{Literal, NamedNode};
++mod cancellation;
+@@ -259,0 +261,50 @@ fn deep_ranges_cross_batches_and_validate_before_output() {
++#[test]
++fn rejects_invalid_ids_before_rows_escape() {
++    let (tmp, _) = fixture("ids", &[(3, vec![(0, 0), (1, 1)])]);
++    let path = tmp.0.join("graph.seg");
++    let original = fs::read(&path).unwrap();
++    // All nonempty columns are unit runs. Edit only their bases or
++    // both copies of the predicate. Leave every length and offset valid.
++    assert_eq!(original.len(), 248 + 2 * 32);
++    let rewrite = |edits: &[(usize, u64)]| {
++        let mut bytes = original.clone();
++        for &(word, value) in edits {
++            bytes[word * 8..word * 8 + 8].copy_from_slice(&value.to_le_bytes());
++        }
++        fs::write(&path, bytes).unwrap();
++    };
++    let blank = id_tag::BLANK_NODE << 60;
++    let literal = id_tag::LITERAL << 60;
++    for p in [0, 3, blank, literal] {
++        rewrite(&[(3, p), (31, p)]);
++        assert!(
++            matches!(IncidenceSnapshot::open(&tmp.0), Err(e) if e.kind() == io::ErrorKind::InvalidData)
++        );
++    }
++
++    for edit in [
++        (8, 0),
++        (20, 0),
++        (8, literal - 1), // only the last subject is a literal
++        (20, id_tag::SCRATCH << 60),
++        (20, id_tag::DELTA << 60),
++        (20, id_tag::INLINE_INT << 60),
++    ] {
++        rewrite(&[edit]);
++        let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++        for order in [Perm::Pso, Perm::Pos] {
++            let mut scan = graph.scan(order, &[id(3)]);
++            assert!(matches!(scan.next(), Some(Err(e)) if e.kind() == io::ErrorKind::InvalidData));
++            assert!(scan.next().is_none());
++        }
++    }
++
++    // Test the structural check below dictionary lookup. Both roles
++    // allow blank nodes, and the first literal may have payload zero.
++    for object in [blank, literal] {
++        rewrite(&[(8, blank), (20, object)]);
++        let table = relation::Table::open(&path).unwrap();
++        assert_eq!(table.get(0).unwrap().pair(false, 0), [blank, object]);
++    }
++}
++
+diff --git a/crates/triplelight-storage/src/incidence/tests/cancellation.rs b/crates/triplelight-storage/src/incidence/tests/cancellation.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..def26dbf463f25009716610f681ecfae2e2a71cf
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/tests/cancellation.rs
+@@ -0,0 +1,310 @@
++//! Exercise cancellation on the public hooks and on the underlying cold load.
++//! The large fixtures are structural ID streams. No dictionary resolution occurs.
++use super::*;
++use std::{
++    cell::Cell,
++    panic::{AssertUnwindSafe, catch_unwind, panic_any},
++    sync::mpsc,
++    thread,
++    time::Duration,
++};
++
++struct Cancel;
++
++fn cancelled(run: impl FnOnce()) {
++    let result = catch_unwind(AssertUnwindSafe(run));
++    assert!(matches!(result, Err(p) if p.is::<Cancel>()));
++}
++
++fn cancel_on(n: usize, run: impl FnOnce(&dyn Fn())) {
++    let remaining = Cell::new(n);
++    cancelled(|| {
++        run(&|| {
++            remaining.set(remaining.get() - 1);
++            if remaining.get() == 0 {
++                panic_any(Cancel);
++            }
++        });
++    });
++}
++
++// All six nonempty columns are unit runs. There is one row per object
++// and both inverses are empty. Metadata, without payload, is the whole
++// predicate even at the format's maximum row count.
++fn diagonal(n: u64) -> Vec<u8> {
++    let p = id(3).0;
++    let first = id(1).0;
++    let mut words = vec![u64::from_le_bytes(*b"TLRECT02"), 1, n, p, n, n, 3];
++    for base in [
++        Some(first),
++        Some(0),
++        Some(1),
++        None,
++        Some(first),
++        Some(0),
++        Some(1),
++        None,
++    ] {
++        words.extend(base.map_or([0, 0, 0], |b| [n, b, 65]));
++    }
++    assert_eq!(8 * words.len(), 248);
++    words.extend([p, n, 0, 248, u64::from_le_bytes(*b"TLSEG001"), 1, n, 248]);
++    words.into_iter().flat_map(u64::to_le_bytes).collect()
++}
++
++#[test]
++fn unit_runs_cancel_during_logical_validation_on_all_checked_routes() {
++    let (tmp, _) = small("cancel-unit");
++    fs::write(tmp.0.join("graph.seg"), diagonal(300_000_000)).unwrap();
++    let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++    // A single buffered read finishes all eight column headers. Eight
++    // callbacks require logical progress before any frame can be published.
++    for visit in [
++        IncidenceSnapshot::visit_weighted_pso,
++        IncidenceSnapshot::visit_sparse_pso,
++    ] {
++        cancel_on(8, |poll| {
++            visit(
++                &graph,
++                [id(3); 2],
++                0,
++                1,
++                &mut |_| panic!("premature reservation"),
++                poll,
++                &mut |_, _| panic!("premature output"),
++            )
++            .unwrap()
++            .unwrap();
++        });
++        assert_eq!(graph.table.initialized_frames(), 0);
++    }
++    for (perm, key) in [(Perm::Pso, [id(3), id(1)]), (Perm::Sop, [id(1); 2])] {
++        cancel_on(8, |poll| {
++            graph
++                .visit_tail_ranks(
++                    perm,
++                    &key,
++                    1,
++                    std::slice::from_ref(&(0..1)),
++                    poll,
++                    &mut |_, _| panic!("premature tail"),
++                )
++                .unwrap();
++        });
++        assert_eq!(graph.table.initialized_frames(), 0);
++    }
++}
++
++#[test]
++fn cancelled_refill_is_retried_and_warm_reads_do_not_poll_the_loader() {
++    let (tmp, _) = small("cancel-refill");
++    let pairs = (0..=32768).map(|i| (2 * i, 1)).collect();
++    let bytes = image(&[(3, pairs)]);
++    assert!(bytes.len() > 64 << 10);
++    fs::write(tmp.0.join("graph.seg"), bytes).unwrap();
++    let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++    // Loader entry, first window, second window of the packed subjects.
++    cancel_on(3, |poll| {
++        graph.table.get_checked(0, poll).unwrap();
++    });
++    assert_eq!(graph.table.initialized_frames(), 0);
++    let rows = collect(graph.scan(Perm::Pso, &[id(3)]));
++    assert_eq!(rows.len(), 32769);
++    assert_eq!(rows[32768], [id(3), id(65536), id(1)]);
++    let warm = graph
++        .table
++        .get_checked(0, &|| panic!("warm loader"))
++        .unwrap();
++    assert_eq!(warm.len(), rows.len());
++}
++
++#[test]
++fn cancelled_waiter_leaves_owner_intact_and_cancelled_owner_hands_off() {
++    let (tmp, _) = small("cancel-wait");
++    let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++    let table = &graph.table;
++    let (entered, blocked) = mpsc::channel();
++    let (release, resume) = mpsc::channel();
++    // Ordering comes from the channels. Timeouts only diagnose a deadlock.
++    let guard = Duration::from_secs(10);
++    thread::scope(|scope| {
++        let owner = scope.spawn(move || {
++            let calls = Cell::new(0);
++            cancelled(|| {
++                table
++                    .get_checked(0, &|| {
++                        calls.set(calls.get() + 1);
++                        if calls.get() == 2 {
++                            entered.send(()).unwrap();
++                            resume.recv_timeout(guard).unwrap();
++                            panic_any(Cancel);
++                        }
++                    })
++                    .unwrap();
++            });
++        });
++        blocked.recv_timeout(guard).unwrap();
++        cancel_on(2, |poll| {
++            table.get_checked(0, poll).unwrap();
++        });
++        assert_eq!(table.initialized_frames(), 0);
++        // A different frame reads the same file during the owner's callback.
++        assert_eq!(table.get(1).unwrap().len(), 4);
++        let sent = Cell::new(false);
++        let retry = table
++            .get_checked(0, &|| {
++                if !sent.replace(true) {
++                    release.send(()).unwrap();
++                }
++            })
++            .unwrap();
++        assert_eq!(retry.len(), 5);
++        owner.join().unwrap();
++        assert_eq!(table.initialized_frames(), 2);
++    });
++}
++
++#[test]
++fn data_errors_remain_cached() {
++    let (tmp, _) = small("cancel-bad-frame");
++    let path = tmp.0.join("graph.seg");
++    let mut bytes = fs::read(&path).unwrap();
++    bytes[0] ^= 1;
++    fs::write(path, bytes).unwrap();
++    let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++    let Err(first) = graph.table.get(0) else {
++        panic!("accepted invalid frame")
++    };
++    assert_eq!(first.kind(), io::ErrorKind::InvalidData);
++    assert_eq!(graph.table.initialized_frames(), 1);
++    let Err(again) = graph
++        .table
++        .get_checked(0, &|| panic!("retried invalid frame"))
++    else {
++        panic!("lost cached failure")
++    };
++    assert_eq!(first.kind(), again.kind());
++    assert_eq!(first.to_string(), again.to_string());
++}
++#[test]
++fn polling_a_loader_cannot_wait_on_its_own_cold_frame() {
++    let (tmp, _) = small("reentrant");
++    let (send, receive) = mpsc::channel();
++    // If the callback deadlocks, the deadline fails just this test.
++    let worker = thread::spawn(move || {
++        let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++        let nested = Cell::new(false);
++        let frame = graph
++            .table
++            .get_checked(0, &|| {
++                if !nested.replace(true) {
++                    let error = graph.count(Perm::Pso, &[id(3), id(0)]).unwrap_err();
++                    assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock);
++                }
++            })
++            .unwrap();
++        assert!(nested.get());
++        assert_eq!(frame.len(), 5);
++        assert_eq!(graph.count(Perm::Pso, &[id(3), id(0)]).unwrap(), 2);
++        send.send(()).unwrap();
++    });
++    let result = receive.recv_timeout(Duration::from_secs(10));
++    assert!(
++        !matches!(result, Err(mpsc::RecvTimeoutError::Timeout)),
++        "recursive cold access deadlocked"
++    );
++    worker.join().unwrap();
++    result.unwrap();
++}
++#[test]
++fn rank_pages_can_cancel_during_both_cold_reads() {
++    use triplelight_exec::{
++        Interrupt, MemoryBudget, Options, QueryErrorKind, plan_trace, query_with,
++    };
++    if std::env::var("TL_FACTOR_PAGE").as_deref() != Ok("rank") {
++        let run = std::process::Command::new(std::env::current_exe().unwrap())
++            .args([
++                "--exact",
++                "incidence::tests::cancellation::rank_pages_can_cancel_during_both_cold_reads",
++                "--nocapture",
++            ])
++            .env("TL_FACTOR_PAGE", "rank")
++            .output()
++            .unwrap();
++        let out = String::from_utf8_lossy(&run.stdout);
++        assert!(
++            run.status.success() && out.contains("1 passed"),
++            "{out} {}",
++            String::from_utf8_lossy(&run.stderr)
++        );
++        return;
++    }
++
++    const Q: &str = "SELECT ?s ?x ?t WHERE {
++        ?s <urn:example:00005> ?x . ?t <urn:example:00003> ?x
++    } LIMIT 1";
++    let guard = Duration::from_secs(5);
++    // The four-row predicate drives the five-row predicate. Probe
++    // first the outer scan, then the first inner degree lookup.
++    for i in [1, 0] {
++        let (tmp, _) = small("page-cancel");
++        let graph = IncidenceSnapshot::open(&tmp.0).unwrap();
++        let table = &graph.table;
++        let (entered, blocked) = mpsc::channel();
++        let (release, resume) = mpsc::channel();
++        let (finished, stopped) = mpsc::channel();
++        let stop = Interrupt::new();
++        let budget = MemoryBudget::new(1 << 20);
++
++        thread::scope(|scope| {
++            let owner = scope.spawn(|| {
++                let resume = resume;
++                let first = Cell::new(true);
++                table
++                    .get_checked(i, &|| {
++                        if first.replace(false) {
++                            entered.send(()).unwrap();
++                            resume.recv_timeout(guard * 3).unwrap();
++                        }
++                    })
++                    .unwrap();
++            });
++            blocked.recv_timeout(guard).unwrap();
++            let page = scope.spawn(|| {
++                let options = Options {
++                    memory_budget: Some(&budget),
++                    interrupt: Some(&stop),
++                    raw_ids: true,
++                    ..Options::default()
++                };
++                let answer = query_with(&graph, Q, &options);
++                finished
++                    .send(matches!(answer, Err(e) if e.kind == QueryErrorKind::Cancelled))
++                    .unwrap();
++            });
++            let start = std::time::Instant::now();
++            while !table.waited(i) && start.elapsed() < guard {
++                thread::yield_now();
++            }
++            stop.cancel();
++            let cancelled = stopped.recv_timeout(guard);
++            release.send(()).unwrap();
++            owner.join().unwrap();
++            page.join().unwrap();
++            assert!(table.waited(i), "frame {i} was never requested");
++            assert_eq!(cancelled, Ok(true), "rank query blocked by frame {i}");
++        });
++        assert_eq!(budget.used(), 0);
++        let retry = Options {
++            raw_ids: true,
++            ..Default::default()
++        };
++        let (_, trace) = plan_trace::capture(|| query_with(&graph, Q, &retry).unwrap());
++        assert!(
++            trace
++                .iter()
++                .any(|line| line.contains("strategy=factor-page ")),
++            "{trace:?}"
++        );
++    }
++}
+diff --git a/crates/triplelight-storage/src/store.rs b/crates/triplelight-storage/src/store.rs
+index 4a31c543abb34407911501dfd9cc9b4ca8abc8fb..5f2e6dd3cc81c7107a2a4fb208bc1fa7b30d6b39 100644
+--- a/crates/triplelight-storage/src/store.rs
++++ b/crates/triplelight-storage/src/store.rs
+@@ -43,0 +44 @@ use std::sync::{Arc, Mutex, RwLock};
++mod directory;
+@@ -451,44 +451,0 @@ impl BaseFormat for NTriplesBase {
+-/// Takes the exclusive directory lock, retrying briefly before reporting `WouldBlock` ("already open").
+-///
+-/// `flock` locks belong to the open file description, and a child process spawned anywhere in this process gets a
+-/// copy of every descriptor (including a just-closed database's LOCK) until it execs and close-on-exec drops it. A
+-/// database closed while another thread spawns can therefore stay locked for a moment after its last handle is
+-/// dropped. A database that is really open keeps the lock, so it is still reported after the bounded wait.
+-fn lock_directory(file: &File) -> std::io::Result<()> {
+-    const WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+-    let start = std::time::Instant::now();
+-    let mut pause = std::time::Duration::from_millis(1);
+-    loop {
+-        match file.try_lock() {
+-            Ok(()) => return Ok(()),
+-            Err(std::fs::TryLockError::Error(e)) => return Err(e),
+-            Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < WAIT => {
+-                std::thread::sleep(pause);
+-                pause = (pause * 2).min(std::time::Duration::from_millis(32));
+-            }
+-            Err(std::fs::TryLockError::WouldBlock) => {
+-                return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, "database directory is already open"))
+-            }
+-        }
+-    }
+-}
+-
+-/// Takes a shared directory lock (readers), retrying briefly like `lock_directory`; an open writer holds it exclusively.
+-fn lock_directory_shared(file: &File) -> std::io::Result<()> {
+-    let start = std::time::Instant::now();
+-    let mut pause = std::time::Duration::from_millis(1);
+-    loop {
+-        match file.try_lock_shared() {
+-            Ok(()) => return Ok(()),
+-            Err(std::fs::TryLockError::Error(e)) => return Err(e),
+-            Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < std::time::Duration::from_millis(250) => {
+-                std::thread::sleep(pause);
+-                pause = (pause * 2).min(std::time::Duration::from_millis(32));
+-            }
+-            Err(std::fs::TryLockError::WouldBlock) => {
+-                return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, "database directory is open for writing"))
+-            }
+-        }
+-    }
+-}
+-
+@@ -565,12 +522 @@ impl Store {
+-        // A bare base (what `build-disk` writes: MANIFEST and order files, no CURRENT) is not a store. Opening it as
+-        // one would write an empty `base-0` and serve no triples, so refuse before touching the directory.
+-        if dir.join("MANIFEST").is_file() && !dir.join("CURRENT").exists() {
+-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!(
+-                "{} is a base directory (as written by build-disk), not a store; query it directly, or create a store with --init",
+-                dir.display())));
+-        }
+-        std::fs::create_dir_all(&dir)?;
+-        // Lock before reading CURRENT, recovery, or deleting any abandoned generation.
+-        // The file remains in place to avoid lock-inode replacement races between processes.
+-        let directory_lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(dir.join("LOCK"))?;
+-        lock_directory(&directory_lock)?;
++        let directory_lock = directory::writer(&dir)?;
+@@ -640,8 +586 @@ impl Store {
+-        if !dir.join("CURRENT").is_file() {
+-            return Err(std::io::Error::new(std::io::ErrorKind::NotFound, format!("{} is not a store (no CURRENT)", dir.display())));
+-        }
+-        // Read-only: never create the lock file either. A store that was never opened for writing has none; refuse it.
+-        let directory_lock = OpenOptions::new().read(true).open(dir.join("LOCK")).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound {
+-            std::io::Error::new(e.kind(), format!("{} has no LOCK file: a writer must open this store once before readers can (a read-only open never creates files)", dir.display()))
+-        } else { e })?;
+-        lock_directory_shared(&directory_lock)?;
++        let directory_lock = directory::reader(&dir)?;
+@@ -1376,0 +1316,23 @@ mod bare_base_tests {
++    #[test]
++    fn opening_a_bare_incidence_image_leaves_it_untouched() {
++        let dir = std::env::temp_dir().join(format!("rdf-bare-incidence-{}", std::process::id()));
++        std::fs::create_dir(&dir).unwrap();
++        let graph = dir.join("graph.seg");
++        let dictionary = dir.join("dictionary.unified");
++        std::fs::write(&graph, b"graph").unwrap();
++        std::fs::write(&dictionary, b"terms").unwrap();
++        let err = Store::open(&dir, None, 1).err().expect("must refuse a bare image");
++        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
++        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
++        assert_eq!(std::fs::read(&graph).unwrap().as_slice(), b"graph");
++        assert_eq!(std::fs::read(&dictionary).unwrap().as_slice(), b"terms");
++
++        // A lone dictionary does not claim the directory. Once CURRENT
++        // exists, the ordinary store remains authoritative.
++        std::fs::remove_file(&graph).unwrap();
++        drop(Store::open(&dir, None, 1).unwrap());
++        std::fs::write(graph, b"graph").unwrap();
++        drop(Store::open(&dir, None, 1).unwrap());
++        std::fs::remove_dir_all(dir).unwrap();
++    }
++
+diff --git a/crates/triplelight-storage/src/store/directory.rs b/crates/triplelight-storage/src/store/directory.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6652afc853b0e4d2171b03d27ef7ad16585eb30
+--- /dev/null
++++ b/crates/triplelight-storage/src/store/directory.rs
+@@ -0,0 +1,88 @@
++//! Admission to a mutable store directory. Check for a bare snapshot
++//! before creating anything, then hold the same lock inode for the
++//! lifetime of the handle. Opening a reader never creates files.
++
++use std::{
++    fs::{self, File, OpenOptions, TryLockError},
++    io::{self, Error, ErrorKind},
++    path::Path,
++    time::{Duration, Instant},
++};
++
++pub(super) fn writer(dir: &Path) -> io::Result<File> {
++    if !dir.join("CURRENT").try_exists()? {
++        // Treat these names as format markers even in builds without
++        // the corresponding reader. Otherwise recovery would initialize
++        // base-0 here and make the directory look like an empty database.
++        if dir.join("MANIFEST").is_file() {
++            return Err(Error::new(
++                ErrorKind::InvalidInput,
++                format!(
++                    "{} is a base directory (as written by build-disk), not a store; query it directly, or create a store with --init",
++                    dir.display()
++                ),
++            ));
++        }
++        if dir.join("graph.seg").is_file() && dir.join("dictionary.unified").is_file() {
++            return Err(Error::new(
++                ErrorKind::InvalidInput,
++                format!(
++                    "{} contains a read-only incidence image and cannot be initialized as a store",
++                    dir.display()
++                ),
++            ));
++        }
++    }
++    fs::create_dir_all(dir)?;
++    let file = OpenOptions::new()
++        .read(true)
++        .write(true)
++        .create(true)
++        .truncate(false)
++        .open(dir.join("LOCK"))?;
++    acquire(file, File::try_lock, "database directory is already open")
++}
++
++pub(super) fn reader(dir: &Path) -> io::Result<File> {
++    if !dir.join("CURRENT").is_file() {
++        return Err(Error::new(
++            ErrorKind::NotFound,
++            format!("{} is not a store (no CURRENT)", dir.display()),
++        ));
++    }
++    let file = File::open(dir.join("LOCK")).map_err(|e| {
++        if e.kind() == ErrorKind::NotFound {
++            Error::new(e.kind(), format!("{} has no LOCK file: a writer must open this store once before readers can (a read-only open never creates files)", dir.display()))
++        } else {
++            e
++        }
++    })?;
++    acquire(
++        file,
++        File::try_lock_shared,
++        "database directory is open for writing",
++    )
++}
++
++// A child spawned by another thread can briefly inherit the descriptor
++// until exec closes it. Both readers and writers retry with the same
++// bounded backoff. A live conflicting handle still yields WouldBlock.
++fn acquire(
++    file: File,
++    attempt: fn(&File) -> Result<(), TryLockError>,
++    busy: &'static str,
++) -> io::Result<File> {
++    let start = Instant::now();
++    let mut pause = Duration::from_millis(1);
++    loop {
++        match attempt(&file) {
++            Ok(()) => return Ok(file),
++            Err(TryLockError::Error(e)) => return Err(e),
++            Err(TryLockError::WouldBlock) if start.elapsed() < Duration::from_millis(250) => {
++                std::thread::sleep(pause);
++                pause = (pause * 2).min(Duration::from_millis(32));
++            }
++            Err(TryLockError::WouldBlock) => return Err(Error::new(ErrorKind::WouldBlock, busy)),
++        }
++    }
++}
+diff --git a/src/bin/server.rs b/src/bin/server.rs
+index 01a85c46f30445ea6655284cfd5023122088db86..3e86f2bdec60217875803b42317a514a9dcad878 100644
+--- a/src/bin/server.rs
++++ b/src/bin/server.rs
+@@ -697,0 +698,4 @@ pub(crate) fn run(cmd: &str, args: &[String]) {
++        if std::env::var_os("TL_SEGMENT_STORE").is_some() {
++            eprintln!("TL_SEGMENT_STORE requires the read-only serve command with --disk");
++            std::process::exit(2);
++        }
+diff --git a/tests/cli/server_readonly.rs b/tests/cli/server_readonly.rs
+index 60b444febc7a200063c9f5244aba8b98023e6eea..9966c9f46d4d0ee89f620e9e225700b19ee445ec 100644
+--- a/tests/cli/server_readonly.rs
++++ b/tests/cli/server_readonly.rs
+@@ -57,0 +58,17 @@ fn listing(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
++#[test]
++fn serve_store_rejects_explicit_incidence_selection_before_open() {
++    let root = std::env::temp_dir().join(format!("tl-incidence-gate-{}", std::process::id()));
++    std::fs::create_dir(&root).unwrap();
++    for read_only in [false, true] {
++        let mut cmd = Command::new(env!("CARGO_BIN_EXE_triplelight"));
++        cmd.arg("serve-store").arg(&root).args(["0", "--disk"]).env("TL_SEGMENT_STORE", "1");
++        // The missing source keeps a regression from starting a server.
++        if read_only { cmd.arg("--read-only"); } else { cmd.arg("--init").arg(root.join("missing.nt")); }
++        let out = cmd.output().unwrap();
++        assert_eq!(out.status.code(), Some(2));
++        assert!(String::from_utf8_lossy(&out.stderr).contains("TL_SEGMENT_STORE"));
++        assert!(listing(&root).is_empty());
++    }
++    std::fs::remove_dir(root).unwrap();
++}
++

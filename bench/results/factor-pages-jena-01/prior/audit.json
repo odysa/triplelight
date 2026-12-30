@@ -1,0 +1,47 @@
+{
+  "dual": {
+    "arc": "e234f8cf2567e278c396c3421d03095861c2b76684d02a0d770f63b909c0a6a7",
+    "calls_jsonl": "1b43c0b3b34a1b3a15c2b2c76b649d5e97dd6e1231bc3e7f5e4c3b841f775f74",
+    "checked": 90,
+    "qa": {
+      "assigned": 90,
+      "blocked": 0,
+      "calls": 90,
+      "complete": false,
+      "final_sha": "8b274c8c8c8be546e57160369b2ae4be64ccc8c37d0eeeb900e58c116801b0e6",
+      "paired": 0,
+      "passed": 72,
+      "plan_sha": "203d0fc262ef842a4049e5ecc4287fa52293018dcdef64238921afd54c4cc333",
+      "statuses": {
+        "memory_limit": 18,
+        "ok": 72
+      },
+      "timed": 0,
+      "trusted": true,
+      "valid": 72
+    }
+  },
+  "mix": {
+    "arc": "815cbe93397074d6d7555422568b655773aabce8723eed8319f417fb142d6cde",
+    "calls_jsonl": "50666eaaccf13058cff4cb56dec20900c06b5a06fc500c72482d5a7923782cc4",
+    "checked": 2457,
+    "qa": {
+      "assigned": 819,
+      "blocked": 156,
+      "calls": 2457,
+      "complete": false,
+      "final_sha": "0b9308a4b1954706992b45c59b579eb25badd01c0b32196d79b758e21527e9f2",
+      "paired": 780,
+      "passed": 585,
+      "plan_sha": "62b1049f4d7f0c315f623ee596937c7bbe66d51b4c425a36845f811a7f50d5c4",
+      "statuses": {
+        "memory_limit": 78,
+        "ok": 1755,
+        "unissued": 624
+      },
+      "timed": 390,
+      "trusted": true,
+      "valid": 1755
+    }
+  }
+}

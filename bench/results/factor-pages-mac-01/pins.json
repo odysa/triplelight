@@ -1,0 +1,116 @@
+{
+  "builds": {
+    "candidate": {
+      "binaries": {
+        "http": "ff9290b8554e19b63b07db624d0fe0a9e22ae16a3369a810d1f350eb2b1c470b",
+        "ids": "635d741e85c0dce9facb8300eaa4dd190fdc84c4b82d76adef4fc7b84a56dcf5",
+        "owned": "f1198438c05953d3e4b78523fc1b6a783a24a5add8d8d3ee3fa2a08b20884210"
+      },
+      "seal": "2ff5e3ecd16e1ac9514bc03d2aa1c13c6500215b9205f8a22c8968c7fa8a0e3e",
+      "tree": "126831f36e8d0a4270d7655b2222a1c2f5d69f72"
+    },
+    "stock": {
+      "binaries": {
+        "http": "d8a7627e8401df384754bf5d2143dd2f6cf46ed2d875c06780e44921789d108a",
+        "ids": "a7e8af6a17a3067347c2a10b3232451f3f3a2532d0c9f47f72b0257c7468709d",
+        "owned": "9872fc9c4f9e8ef28cf06fd7589b093795681f1c2f319efc43c82bfb35c85074"
+      },
+      "seal": "644651d96727f45cc33f8fddab2621996075fa2884708719a662df59eaf7bdae",
+      "tree": "6ba4520e290aed681c2b696625ed3139e69e8577"
+    }
+  },
+  "historical_kit": "5519b92cf214479d43f7ef8a42f7a7a7d1f6285fdc4c7501b376fee75959e484",
+  "panels": {
+    "pilot01": {
+      "api_comparisons": 225,
+      "assignment": "e55c4edbd9243cdf81b3e746639acf59791c3883acb2fbfe157b607a8cca8cdc",
+      "blocked": 0,
+      "calls": 225,
+      "cases": 3,
+      "complete": true,
+      "diagnostic_sha": "52f3d9666fccc358f9bb27cd37a3285ea47dcf8a7fb02dea5d69f61ebc64a7eb",
+      "excluded": 0,
+      "matched": 9,
+      "partial": 0,
+      "plan_sha": "4733463c6b1c0fb376e9e392bb4fe93f67ce8f6dcba9875ea5234c6fc52a21b0",
+      "processes": 135,
+      "report": "7261d7d4da14e6abb1faa435d8afd91a4a689158f4d5bcd2c28ed4b2714171cc",
+      "statuses": {
+        "ok": 225
+      },
+      "timed_sha": "fd0d0f0416ea75913a9f5147e3c1a998fe1b0de623aae135bc7c9fee83852b4f",
+      "witness_groups": 0
+    },
+    "small01": {
+      "api_comparisons": 8835,
+      "assignment": "152becc590a9d06999b4ff71ecf2e80502779150198293d607e07c5f6fdcbecf",
+      "blocked": 0,
+      "calls": 8835,
+      "cases": 19,
+      "complete": true,
+      "diagnostic_sha": "fac42d15627273ec61589cd587190f337f88cc5d0e1ecbc40b7d6c2bffa739de",
+      "excluded": 0,
+      "matched": 57,
+      "partial": 0,
+      "plan_sha": "4afa054a0f04c9973a9285a514b578c5e430bcbcb9aa4c6953a75cff37a01f5c",
+      "processes": 1995,
+      "report": "77b5e1e66fbbd98d3c1a380d3c75291ab8e168df15c959f6d29d9ee7f9d028b0",
+      "statuses": {
+        "ok": 8835
+      },
+      "timed_sha": "8da838ab8f7835e7181e0c9d9c2007875958f225725871f13b44c1efce8722c6",
+      "witness_groups": 15
+    },
+    "stress01": {
+      "api_comparisons": 2799,
+      "assignment": "09e6e3cf2e22d774e2f4478ad7bfab8d3f74abde8db8ec79f0ae9ace7bcc93fd",
+      "blocked": 90,
+      "calls": 3255,
+      "cases": 7,
+      "complete": false,
+      "diagnostic_sha": "5cb9bdd93006fc9b0b95cb1a6b1f56d6c8c270decb69b6a7c2325c672b7f7cab",
+      "excluded": 3,
+      "matched": 18,
+      "partial": 0,
+      "plan_sha": "e315753ebd047e994b8ab0dbf47d2f9297806bd5c38d309230d98d5f853258ac",
+      "processes": 735,
+      "report": "399c95fe5beb97dff12a6c576dc69d52ce6a0968b114f1c82f6e864212bd9854",
+      "statuses": {
+        "memory_limit": 6,
+        "ok": 2799,
+        "unissued": 450
+      },
+      "timed_sha": "8ce9d0e332313ffdb0acd96fd9bc53da19bedaeecec744a1da06f3f7fac0b4a7",
+      "witness_groups": 15
+    },
+    "trillion01": {
+      "api_comparisons": 1674,
+      "assignment": "89fa4339d193f977eec1644a5c46c787f35a865c8c5cd52ba604de0f2d477432",
+      "blocked": 216,
+      "calls": 2790,
+      "cases": 6,
+      "complete": false,
+      "diagnostic_sha": "1e1b08017bb62d84a80cc542786f78adfb5d95cae4efd02af03d6e925d951156",
+      "excluded": 0,
+      "matched": 0,
+      "partial": 18,
+      "plan_sha": "5962128f8fb886f9d5b235ea0bddfda3a719c43a30fc6929df2e1d37c9e1bf09",
+      "processes": 630,
+      "report": "746ea666ce5e232590e61f9b330f64d102db914fc5020468a58c0808697bb402",
+      "statuses": {
+        "memory_limit": 36,
+        "ok": 1674,
+        "unissued": 1080
+      },
+      "timed_sha": "5c100a462009e2c9c981fe55fe4f2a321109669015b012c986ac6a34e90e28a9",
+      "witness_groups": 9
+    }
+  },
+  "platform": {
+    "arch": "arm64",
+    "cpus": 10,
+    "kernel": "27.0.0",
+    "python": "3.12.12",
+    "system": "darwin"
+  }
+}

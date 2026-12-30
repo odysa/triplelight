@@ -1,0 +1,922 @@
+diff --git a/crates/triplelight-exec/src/bgp/flat/page.rs b/crates/triplelight-exec/src/bgp/flat/page.rs
+index e698c9e38b79e09ffd59744ceef79c46e29d2b88..a380961dea540455c3e5ac32b8496126aaac2f02 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page.rs
+@@ -5,0 +6,2 @@ mod merge;
++mod profile;
++mod suffix;
+@@ -12,0 +15,2 @@ pub(super) enum Access {
++    Profile,
++    Suffix,
+@@ -20,0 +25,2 @@ impl Access {
++            Ok("profile") => Some(Self::Profile),
++            Ok("suffix") => Some(Self::Suffix),
+@@ -303,0 +310,2 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++                    Access::Profile => "profile",
++                    Access::Suffix => "suffix",
+@@ -372 +380,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-        'scan: for batch in self.snap.scan(scan, &[outer.predicate]) {
++        let mut profile = None;
++        let mut lookups = 0u64;
++        let mut stop_after = limit;
++        let mut suffix = suffix::Trial::default();
++        let mut source = self.snap.scan(scan, &[outer.predicate]);
++        'scan: while let Some(batch) = source.next() {
+@@ -380 +393 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-                && matches!(access, Access::Adaptive)
++                && matches!(access, Access::Adaptive | Access::Profile | Access::Suffix)
+@@ -416 +429,54 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-                    degree = count(inner.by_center, &[inner.predicate, key]);
++                    if matches!(access, Access::Profile | Access::Suffix) && key_col == 2 {
++                        if lookups == profile::SAMPLE && profile.is_none() {
++                            let sizes = totals.unwrap_or_else(cardinalities);
++                            let progress = start as u128 - skip + (limit - left) as u128;
++                            profile = profile::Profile::open(
++                                self.snap,
++                                self.budget,
++                                [
++                                    (outer.by_center, outer.predicate, sizes[first]),
++                                    (inner.by_center, inner.predicate, sizes[1 - first]),
++                                ],
++                                max_cells,
++                                [progress, skip + left as u128],
++                                &|| self.check(),
++                            );
++                            if let Some(table) = profile.as_ref()
++                                && let Some(total) = table.total()
++                            {
++                                if progress > total {
++                                    invalid_degree();
++                                }
++                                // A certified total proves an empty page or that
++                                // the exact residual tail has no more matches.
++                                stop_after =
++                                    total.saturating_sub(start as u128).min(limit as u128) as usize;
++                                if limit - left == stop_after {
++                                    skip = (start as u128).saturating_sub(total);
++                                    break 'scan;
++                                }
++                                if matches!(access, Access::Suffix)
++                                    && left == limit
++                                    && let Some((from, local)) = suffix.select(
++                                        self.snap,
++                                        self.budget,
++                                        [outer.predicate, leaves[0]],
++                                        (sizes[first], total, start),
++                                        |key| table.known(key),
++                                        &|| self.check(),
++                                    )
++                                {
++                                    source = self.snap.scan_from(scan, &[outer.predicate], from);
++                                    skip = local;
++                                    last = None;
++                                    continue 'scan;
++                                }
++                            }
++                        }
++                        lookups += 1;
++                    }
++                    let point = || count(inner.by_center, &[inner.predicate, key]);
++                    degree = match profile.as_mut() {
++                        Some(profile) => profile.degree(key, point),
++                        None => point(),
++                    };
+@@ -430,0 +497,3 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++                    if let Some(profile) = profile.as_mut() {
++                        profile.make_room(end - ids.capacity(), self.budget);
++                    }
+@@ -457 +526 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-                if left == 0 {
++                if limit - left >= stop_after {
+@@ -462,0 +532,3 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++        if suffix.used() && limit - left != stop_after {
++            invalid_degree();
++        }
+@@ -471 +543 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-            if matches!(access, Access::Adaptive) {
++            if matches!(access, Access::Adaptive | Access::Profile | Access::Suffix) {
+@@ -477,0 +550,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
++            if matches!(access, Access::Profile | Access::Suffix) {
++                profile.unwrap_or_default().trace(&mut t, lookups);
++            }
++            if matches!(access, Access::Suffix) {
++                suffix.trace(&mut t);
++            }
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/profile.rs b/crates/triplelight-exec/src/bgp/flat/page/profile.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0a2ee09600ec2ff40f1b988b408025f4b136609
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page/profile.rs
+@@ -0,0 +1,272 @@
++//! Exact degree lookup when the outer PSO stream scatters its center IDs.
++//! The cache and the optional support walk belong to this snapshot and query.
++//! Only a complete, lossless support table can certify an unseen key absent.
++use crate::{
++    MemoryBudget, Perm, Reservation, Snapshot, StorageError, TermId, UNBOUND, plan_trace,
++    storage::Probe, storage_failure,
++};
++
++pub(super) const SAMPLE: u64 = 64;
++const MAX_SLOTS: u64 = 1 << 17;
++const DEGREE_BITS: u32 = 28;
++const MASK: u64 = (1 << DEGREE_BITS) - 1;
++const PROBES: usize = 16;
++type Relation = (Perm, TermId, u64);
++
++fn invalid() -> ! {
++    storage_failure(StorageError::other("inconsistent page degree profile"))
++}
++
++// Keep all four tag bits and 32 payload bits. Large inline terms and
++// unusually high degrees always have an exact point-read fallback.
++fn code(key: TermId) -> Option<u64> {
++    let id = key.0.rotate_left(4);
++    (id != 0 && id <= u64::MAX >> DEGREE_BITS).then_some(id)
++}
++
++#[derive(Default)]
++pub(super) struct Profile<'a> {
++    slots: Vec<u64>,
++    _charge: Option<Reservation<'a>>,
++    hits: u64,
++    builds: u64,
++    total: Option<u128>,
++}
++
++impl<'a> Profile<'a> {
++    // Demand estimates affect cost only. Charge one fixed table, leaving
++    // room for the maximum possible output, even for mostly empty pages.
++    pub(super) fn open<S: Snapshot + ?Sized>(
++        snap: &S,
++        budget: Option<&'a MemoryBudget>,
++        edges: [Relation; 2],
++        max_cells: usize,
++        [progress, demand]: [u128; 2],
++        check: &impl Fn(),
++    ) -> Option<Self> {
++        let outer = edges[0].2;
++        let remaining = outer.saturating_sub(SAMPLE);
++        let expected =
++            ((demand * u128::from(SAMPLE)) / progress.max(1)).min(u128::from(remaining)) as u64;
++        let output = (max_cells * size_of::<TermId>()) as u64;
++        let available = budget.map_or(u64::MAX, |b| b.available().saturating_sub(output));
++        let cap = MAX_SLOTS.min(expected).min(available / 8);
++        if cap < SAMPLE {
++            return None;
++        }
++        let slots = 1u64 << cap.ilog2();
++        let charge = budget.map(|b| b.try_charge(8 * slots)).transpose().ok()?;
++        let mut table = Vec::new();
++        table.try_reserve_exact(slots as usize).ok()?;
++        if table.capacity() != slots as usize {
++            return None;
++        }
++        table.resize(slots as usize, 0);
++        let mut profile = Self {
++            slots: table,
++            _charge: charge,
++            ..Self::default()
++        };
++        check();
++
++        // Speculate on a full support only for deep requests. Spend at
++        // most 1/8 of predicted point reads and occupy at most 1/4 of
++        // the table. Failure to fit leaves useful, exact memoized keys.
++        let groups = (expected / (8 * 3)).min(slots / 4);
++        if groups >= SAMPLE {
++            let mut held = None;
++            let mut admit = |body: usize| {
++                let Some(b) = budget else { return true };
++                let bytes = (body as u64).saturating_add(size_of::<Box<dyn Probe>>() as u64);
++                if bytes > b.available().saturating_sub(output) {
++                    return false;
++                }
++                held = b.try_charge(bytes).ok();
++                held.is_some()
++            };
++            if let Some(mut probe) = snap.try_probe(edges[1].0, &mut admit) {
++                profile.fill(snap, edges, groups, &mut *probe, check);
++            }
++        }
++        Some(profile)
++    }
++
++    // Enumerate distinct inner centers without decoding long leaf lists.
++    // Accumulate the exact product in u128. The checks on both edge
++    // masses bound it by outer_rows * inner_rows, even at u64::MAX.
++    fn fill<S: Snapshot + ?Sized>(
++        &mut self,
++        snap: &S,
++        [(outer, p, mut left), (inner, q, mut right)]: [Relation; 2],
++        groups: u64,
++        probe: &mut dyn Probe,
++        check: &impl Fn(),
++    ) {
++        let mut next = UNBOUND;
++        let mut total = 0u128;
++        for _ in 0..groups {
++            if right == 0 {
++                break;
++            }
++            check();
++            let key = probe
++                .seek(&[q], next)
++                .unwrap_or_else(|e| storage_failure(e))
++                .unwrap_or_else(|| invalid());
++            check();
++            self.builds += 1;
++            if key == UNBOUND || key < next {
++                invalid();
++            }
++            let Some(id) = code(key) else { return };
++            let degree = probe
++                .count(&[q, key])
++                .unwrap_or_else(|e| storage_failure(e));
++            check();
++            self.builds += 1;
++            if degree == 0 || degree > right {
++                invalid();
++            }
++            let (at, found) = self.find(id);
++            if found || self.slots[at] != 0 || degree > MASK {
++                return;
++            }
++            self.slots[at] = (id << DEGREE_BITS) | degree;
++            let height = if (outer, p) == (inner, q) {
++                degree
++            } else {
++                let n = snap
++                    .count(outer, &[p, key])
++                    .unwrap_or_else(|e| storage_failure(e));
++                check();
++                self.builds += 1;
++                n
++            };
++            if height > left {
++                invalid();
++            }
++            total += u128::from(height) * u128::from(degree);
++            left -= height;
++            right -= degree;
++            next = TermId(key.0 + 1);
++        }
++        if right == 0 {
++            self.total = Some(total);
++        }
++    }
++
++    // Bounded linear probing. A saturated window replaces its home slot
++    // only in memo mode. A complete support never changes.
++    #[inline]
++    fn find(&self, id: u64) -> (usize, bool) {
++        let mask = self.slots.len() - 1;
++        let home = (id.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize & mask;
++        for i in 0..PROBES {
++            let at = (home + i) & mask;
++            let stored = self.slots[at] >> DEGREE_BITS;
++            if stored == 0 || stored == id {
++                return (at, stored == id);
++            }
++        }
++        (home, false)
++    }
++
++    // A concurrent budget user can consume headroom after admission.
++    // A dispensable memo must never force a mandatory page refusal.
++    pub(super) fn make_room(&mut self, cells: usize, budget: Option<&MemoryBudget>) {
++        let extra = (cells * size_of::<TermId>()) as u64;
++        if budget.is_some_and(|b| b.available() < extra) {
++            self.slots = Vec::new();
++            self._charge = None;
++        }
++    }
++
++    #[inline]
++    pub(super) fn degree(&mut self, key: TermId, point: impl FnOnce() -> u64) -> u64 {
++        if self.slots.is_empty() {
++            return point();
++        }
++        if let Some(id) = code(key) {
++            let (at, found) = self.find(id);
++            if found {
++                self.hits += 1;
++                return self.slots[at] & MASK;
++            }
++            if self.total.is_none() {
++                let degree = point();
++                if degree <= MASK {
++                    self.slots[at] = (id << DEGREE_BITS) | degree;
++                }
++                return degree;
++            }
++        }
++        if self.total.is_some() {
++            self.hits += 1;
++            0
++        } else {
++            point()
++        }
++    }
++
++    // Read-only certification does not count as an avoided outer probe.
++    pub(super) fn known(&self, key: TermId) -> Option<u64> {
++        self.total?;
++        if self.slots.is_empty() {
++            return None;
++        }
++        let Some(id) = code(key) else { return Some(0) };
++        let (at, found) = self.find(id);
++        Some(if found { self.slots[at] & MASK } else { 0 })
++    }
++
++    pub(super) fn total(&self) -> Option<u128> {
++        self.total
++    }
++
++    pub(super) fn trace(&self, trace: &mut plan_trace::Trace, lookups: u64) {
++        trace.note("page_profile_bytes", 8 * self.slots.len());
++        trace.note("page_profile_hits", self.hits);
++        trace.note("page_profile_points", lookups - self.hits);
++        trace.note("page_profile_build_reads", self.builds);
++        trace.note("page_profile_complete", u8::from(self.total.is_some()));
++        if let Some(total) = self.total {
++            trace.note("page_profile_total", total);
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn profile_keys_width_collisions_and_reclamation() {
++        let budget = MemoryBudget::new(1024).with_accounting();
++        let mut profile = Profile {
++            slots: vec![0; 64],
++            _charge: Some(budget.try_charge(512).unwrap()),
++            ..Profile::default()
++        };
++        for (key, d) in [(1, 0), (1 << 60 | 1, 8), (0xf000_0000_ffff_ffff, MASK)] {
++            assert_eq!(profile.degree(TermId(key), || d), d);
++        }
++        assert_eq!(profile.degree(TermId(1), || unreachable!()), 0);
++        assert_eq!(profile.degree(TermId(1 << 60 | 1), || unreachable!()), 8);
++        assert_eq!(
++            profile.degree(TermId(0xf000_0000_ffff_ffff), || unreachable!()),
++            MASK
++        );
++        // Same low 32 bits as a cached key, or overflow of the degree.
++        assert_eq!(profile.degree(TermId(1 << 32 | 1), || 77), 77);
++        assert_eq!(profile.degree(TermId(2), || MASK + 1), MASK + 1);
++        assert_eq!(profile.degree(TermId(2), || MASK + 1), MASK + 1);
++        for key in (3..2048).cycle().take(8192) {
++            assert_eq!(profile.degree(TermId(key), || 2 * key), 2 * key);
++        }
++        let _concurrent = budget.try_charge(500).unwrap();
++        profile.make_room(2, Some(&budget));
++        assert_eq!(budget.used(), 500);
++        assert_eq!(profile.degree(TermId(7), || 14), 14);
++        assert_eq!(budget.report().unwrap().refusals, 0);
++    }
++}
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/suffix.rs b/crates/triplelight-exec/src/bgp/flat/page/suffix.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2db8a3fcf4e2835b085a4e315ba238e3856cc1f8
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page/suffix.rs
+@@ -0,0 +1,148 @@
++//! Recover a page near the end of a scattered PSO join using only forward
++//! cursors. Numeric spacing proposes a start, never an ordinal. Certification
++//! requires a complete support and the exact weight of that entire suffix.
++use crate::{
++    MemoryBudget, Perm, Snapshot, StorageError, TermId, bgp::PROBE_ROWS, plan_trace,
++    storage_failure,
++};
++
++const BATCH: u64 = 4096;
++const BATCH_BYTES: u64 = BATCH * size_of::<[TermId; 3]>() as u64;
++
++fn invalid() -> ! {
++    storage_failure(StorageError::other("inconsistent page suffix"))
++}
++
++#[derive(Default)]
++pub(super) struct Trial {
++    seeks: u64,
++    rows: u64,
++    accepted: Option<u128>,
++}
++
++impl Trial {
++    // A seek yields a witness >= target, or certifies all later values
++    // absent. Each step removes at least half the remaining ID interval.
++    fn last<S: Snapshot + ?Sized>(
++        &mut self,
++        snap: &S,
++        [p, mut lo]: [TermId; 2],
++        check: &impl Fn(),
++    ) -> TermId {
++        let mut hi = u64::MAX;
++        while lo.0 < hi {
++            let mid = lo.0 + (hi - lo.0).div_ceil(2);
++            check();
++            let next = snap
++                .seek(Perm::Pso, &[p], TermId(mid))
++                .unwrap_or_else(|e| storage_failure(e));
++            check();
++            self.seeks += 1;
++            match next {
++                Some(id) if (mid..=hi).contains(&id.0) => lo = id,
++                Some(_) => invalid(),
++                None => hi = mid - 1,
++            }
++        }
++        lo
++    }
++
++    pub(super) fn select<S: Snapshot + ?Sized>(
++        &mut self,
++        snap: &S,
++        budget: Option<&MemoryBudget>,
++        [p, current]: [TermId; 2],
++        (outer, total, offset): (u64, u128, usize),
++        degree: impl Fn(TermId) -> Option<u64>,
++        check: &impl Fn(),
++    ) -> Option<(TermId, u128)> {
++        let residual = total.checked_sub(offset as u128)?;
++        if !(1..=u128::from(BATCH)).contains(&residual) || outer < BATCH {
++            return None;
++        }
++        // Unknown views may implement scan_from by reading the whole
++        // relation. Treat metadata solely as an admission hint.
++        snap.prefix_profile(Perm::Pso, &[p])?;
++        let _charge = if let Some(b) = budget {
++            if b.available() < BATCH_BYTES {
++                return None;
++            }
++            Some(b.try_charge(BATCH_BYTES).ok()?)
++        } else {
++            None
++        };
++        let end = self.last(snap, [p, current], check);
++        let span = u128::from(end.0 - current.0);
++        if span == 0 {
++            return None;
++        }
++        let cap = (8 * BATCH).min(outer.saturating_sub(64 * PROBE_ROWS) / 4);
++        if cap < 8 {
++            return None;
++        }
++        // At most two attempts, charging repeated visits against the same
++        // cap. A short or unusually dense suffix cannot change page order.
++        let mut previous = None;
++        for goal in [cap / 8, cap / 2] {
++            let width = (span * u128::from(goal)).div_ceil(u128::from(outer));
++            let from = TermId(end.0 - (width as u64 - 1));
++            if previous == Some(from) {
++                break;
++            }
++            previous = Some(from);
++            let mut weight = 0u128;
++            let mut last = None;
++            check();
++            for batch in snap.scan_from(Perm::Pso, &[p], from) {
++                let batch = batch.unwrap_or_else(|e| storage_failure(e));
++                check();
++                if batch.cols.iter().any(|col| col.len() != batch.len()) {
++                    invalid();
++                }
++                let n = batch.len() as u64;
++                if batch.cols.iter().any(|col| col.capacity() as u64 > BATCH) || n > cap - self.rows
++                {
++                    return None;
++                }
++                self.rows += n;
++                for i in 0..batch.len() {
++                    let s = batch.cols[1][i];
++                    let key = batch.cols[2][i];
++                    if batch.cols[0][i] != p
++                        || s < from
++                        || s > end
++                        || last.is_some_and(|prior| prior >= (s, key))
++                    {
++                        invalid();
++                    }
++                    last = Some((s, key));
++                    weight += u128::from(degree(key)?);
++                }
++            }
++            check();
++            if last.map(|(s, _)| s) != Some(end) || weight > total {
++                invalid();
++            }
++            if weight >= residual {
++                // Prefix weight = total - weight. The offset inside this
++                // suffix is offset - (total - weight) = weight - residual.
++                self.accepted = Some(weight);
++                return Some((from, weight - residual));
++            }
++        }
++        None
++    }
++
++    pub(super) fn used(&self) -> bool {
++        self.accepted.is_some()
++    }
++
++    pub(super) fn trace(&self, trace: &mut plan_trace::Trace) {
++        trace.note("page_suffix_seeks", self.seeks);
++        trace.note("page_suffix_rows", self.rows);
++        trace.note("page_suffix_used", u8::from(self.used()));
++        if let Some(weight) = self.accepted {
++            trace.note("page_suffix_weight", weight);
++        }
++    }
++}
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests.rs b/crates/triplelight-exec/src/bgp/flat/page/tests.rs
+index d2a393b0ce6fe7e4b290a57e502c4093b3faff62..7ccc55dec0b204104de727bc41c57e6adcc87232 100644
+--- a/crates/triplelight-exec/src/bgp/flat/page/tests.rs
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests.rs
+@@ -3,0 +4 @@ mod adaptive;
++mod scattered;
+@@ -336,0 +338,2 @@ enum Read {
++    BadSeek(Option<QueryErrorKind>),
++    Positioned(Option<QueryErrorKind>),
+@@ -423,0 +427,29 @@ impl Snapshot for ProbeSnap {
++    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<storage::PrefixProfile> {
++        if matches!(self.read, Read::Positioned(_)) && perm == Perm::Pso && prefix.len() == 1 {
++            return Some(storage::PrefixProfile::new(
++                storage::Encoding::Packed,
++                (0, u64::MAX),
++                1,
++                4096,
++                0,
++                0,
++                false,
++                true,
++            ));
++        }
++        None
++    }
++    fn scan_from<'b>(
++        &'b self,
++        perm: Perm,
++        prefix: &[TermId],
++        from: TermId,
++    ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
++        if let Read::Positioned(Some(kind)) = self.read {
++            if kind == QueryErrorKind::Storage {
++                return Box::new(std::iter::once(Err(StorageError::other("suffix read"))));
++            }
++            self.stop.cancel();
++        }
++        storage::scan_from_by_scan(self, perm, prefix, from)
++    }
+@@ -435 +467 @@ impl Snapshot for ProbeSnap {
+-            Read::Batches(..) => Delivery::Exact,
++            Read::Batches(..) | Read::Positioned(_) => Delivery::Exact,
+@@ -487,0 +520,7 @@ impl Snapshot for ProbeSnap {
++        if let Read::BadSeek(kind) = self.read {
++            match kind {
++                Some(QueryErrorKind::Storage) => return Err(StorageError::other("profile read")),
++                Some(QueryErrorKind::Cancelled) => self.stop.cancel(),
++                _ => return Ok(None),
++            }
++        }
+@@ -638 +677,4 @@ fn factor_page_switch() {
+-        let enabled = matches!(mode.as_str(), "1" | "rank" | "adaptive");
++        let enabled = matches!(
++            mode.as_str(),
++            "1" | "rank" | "adaptive" | "profile" | "suffix"
++        );
+@@ -657,0 +700,4 @@ fn factor_page_switch() {
++            } else if mode == "profile" {
++                scattered::cases();
++            } else if mode == "suffix" {
++                scattered::suffixes();
+@@ -662 +708 @@ fn factor_page_switch() {
+-    for mode in ["unset", "yes", "1", "rank", "adaptive"] {
++    for mode in ["unset", "yes", "1", "rank", "adaptive", "profile", "suffix"] {
+diff --git a/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs b/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a2dce01e6beb2f59932e3e3e38427f89c100a10
+--- /dev/null
++++ b/crates/triplelight-exec/src/bgp/flat/page/tests/scattered.rs
+@@ -0,0 +1,245 @@
++//! Compare exact slices against unsliced execution. The PSO order visits
++//! 64 different keys each round. The last rounds have no inner support.
++use super::*;
++
++const MIXED: &str = "PREFIX : <urn:> SELECT ?a ?k ?b ?missing WHERE { ?a :p ?k . ?b :q ?k }";
++const SAME: &str = "PREFIX : <urn:> SELECT ?a ?k ?b WHERE { ?a :p ?k . ?b :p ?k }";
++
++fn scattered() -> ProbeSnap {
++    let mut triples = Vec::new();
++    for i in 0..2048 {
++        let key = if i < 1856 { i % 64 } else { 32 + i % 32 };
++        triples.push((term(&format!("a{i}")), term("p"), int(key)));
++    }
++    for i in 0..2080 {
++        triples.push((term(&format!("b{i}")), term("q"), int(i % 32)));
++    }
++    let mut view = ProbeSnap::new(0, Read::Batches(257, None));
++    view.snap = MemSnap::new(&triples);
++    view
++}
++
++fn check(
++    view: &ProbeSnap,
++    text: &str,
++    full: &IdSolutions,
++    offset: usize,
++    limit: usize,
++    cap: u64,
++) -> String {
++    let budget = MemoryBudget::new(cap).with_accounting();
++    let options = Options {
++        raw_ids: true,
++        memory_budget: Some(&budget),
++        ..Options::default()
++    };
++    let page = format!("{text} OFFSET {offset} LIMIT {limit}");
++    let (result, trace) = plan_trace::capture(|| query_with(view, &page, &options).unwrap());
++    let QueryResult::Ids(ids) = result else {
++        unreachable!()
++    };
++    let lo = offset.min(full.rows);
++    let hi = (lo + limit).min(full.rows);
++    assert_eq!(ids.rows, hi - lo);
++    assert_eq!(ids.ids, full.ids[lo * full.width()..hi * full.width()]);
++    assert_eq!(budget.used(), 0);
++    let report = budget.report().unwrap();
++    assert_eq!(report.refusals, 0);
++    assert!(report.peak_reserved_bytes <= cap);
++    trace
++        .into_iter()
++        .find(|t| t.contains("page_mode=profile") || t.contains("page_mode=suffix"))
++        .unwrap()
++}
++
++pub(super) fn cases() {
++    partial_path();
++    let mut view = scattered();
++    let full = raw(&view.snap, MIXED, false);
++    assert_eq!(full.rows, 29 * 32 * 65);
++    let budget = 4 << 20;
++    let fast = check(&view, MIXED, &full, 1, 7, budget);
++    assert!(
++        fast.contains("page_profile_bytes=0 ") && fast.contains("page_profile_points=1 "),
++        "{fast}"
++    );
++
++    // Residual tail, all later mismatches, exactly empty and beyond-end.
++    for offset in [full.rows - 70, full.rows, full.rows + 19] {
++        let t = check(&view, MIXED, &full, offset, 127, budget);
++        assert!(
++            t.contains(
++                "page_profile_points=64 page_profile_build_reads=96 page_profile_complete=1"
++            ) && t.contains("page_profile_total=60320"),
++            "{t}"
++        );
++        if offset < full.rows {
++            assert!(
++                t.contains("page_runs=1824 ") && t.contains("page_profile_hits=1760 "),
++                "{t}"
++            );
++        } else {
++            assert!(
++                t.contains("page_runs=65 ") && t.contains("page_skipped=60320 "),
++                "{t}"
++            );
++        }
++    }
++    // A tight cap bypasses the table, exact room for 1024 slots leaves
++    // no probe headroom. Both must still return the very same slice.
++    let output = 127 * 4 * 8;
++    let t = check(&view, MIXED, &full, full.rows - 127, 127, output);
++    assert!(t.contains("page_profile_bytes=0 "), "{t}");
++    let t = check(&view, MIXED, &full, full.rows - 127, 127, output + 8192);
++    assert!(
++        t.contains("page_profile_bytes=8192 ")
++            && t.contains("page_profile_build_reads=0 ")
++            && t.contains("page_profile_complete=0")
++            && !t.contains("page_profile_hits=0 "),
++        "{t}"
++    );
++    let t = check(&view, MIXED, &full, full.rows / 2 - 2, 127, budget);
++    assert!(
++        t.contains("page_profile_build_reads=0 ") && !t.contains("page_profile_hits=0 "),
++        "{t}"
++    );
++
++    let same = raw(&view.snap, SAME, false);
++    assert_eq!(same.rows, 32 * (29 * 29 + 35 * 35));
++    let t = check(&view, SAME, &same, same.rows + 1, 10, budget);
++    assert!(
++        t.contains("page_profile_build_reads=128 page_profile_complete=1")
++            && t.contains("page_runs=65 "),
++        "{t}"
++    );
++
++    for (read, kind) in [
++        (
++            Read::BadSeek(Some(QueryErrorKind::Cancelled)),
++            QueryErrorKind::Cancelled,
++        ),
++        (
++            Read::BadSeek(Some(QueryErrorKind::Storage)),
++            QueryErrorKind::Storage,
++        ),
++        (Read::BadSeek(None), QueryErrorKind::Storage),
++        (Read::CancelCount(67), QueryErrorKind::Cancelled),
++    ] {
++        view.read = read;
++        view.counts.store(0, Ordering::Relaxed);
++        view.stop = Interrupt::new();
++        let memory = MemoryBudget::new(budget).with_accounting();
++        let options = Options {
++            raw_ids: true,
++            interrupt: Some(&view.stop),
++            memory_budget: Some(&memory),
++            ..Options::default()
++        };
++        let result = query_with(&view, &format!("{MIXED} OFFSET 60320 LIMIT 1"), &options);
++        assert!(matches!(result,Err(e) if e.kind == kind));
++        assert_eq!(memory.used(), 0);
++        assert!(memory.report().unwrap().unwound_bytes > 0);
++    }
++}
++
++fn partial_path() {
++    let mut edges = Vec::new();
++    for i in 0..2048 {
++        let key = term(&format!("c{i}"));
++        edges.push((term(&format!("l{i}")), term("p"), key.clone()));
++        edges.push((key, term("q"), int(i)));
++    }
++    let mut view = ProbeSnap::new(0, Read::Batches(257, None));
++    view.snap = MemSnap::new(&edges);
++    let text = "PREFIX : <urn:> SELECT ?a ?k ?b WHERE { ?a :p ?k . ?k :q ?b }";
++    let full = raw(&view.snap, text, false);
++    // The selected key is beyond the affordable support prefix. Missing
++    // entries in a partial profile have no authority to suppress matches.
++    let t = check(&view, text, &full, 2047, 2, 4 << 20);
++    assert!(
++        t.contains("page_profile_build_reads=246 page_profile_complete=0")
++            && t.contains("page_rank_reads=1 "),
++        "{t}"
++    );
++}
++
++// A 64-key alternating support followed by misses. The first estimate
++// lies inside the gap. A wider trial either certifies a complete suffix
++// or declines, and both paths must keep the original ordered bag.
++fn with_gap(trailing: i64) -> ProbeSnap {
++    let mut edges = Vec::new();
++    for i in 0..4096 {
++        let key = if i < 4096 - trailing {
++            i % 128
++        } else {
++            64 + i % 64
++        };
++        edges.push((term(&format!("a{i}")), term("p"), int(key)));
++    }
++    for i in 0..4160 {
++        edges.push((term(&format!("b{i}")), term("q"), int(i % 64)));
++    }
++    let mut view = ProbeSnap::new(0, Read::Positioned(None));
++    view.snap = MemSnap::new(&edges);
++    view
++}
++
++pub(super) fn suffixes() {
++    let mut view = with_gap(128);
++    let full = raw(&view.snap, MIXED, false);
++    let cap = 4 << 20;
++    assert_eq!(full.rows, 31 * 64 * 65);
++    for (residual, limit) in [(127, 127), (17, 127), (130, 11), (1, 9)] {
++        let t = check(&view, MIXED, &full, full.rows - residual, limit, cap);
++        assert!(
++            t.contains("page_suffix_used=1 page_suffix_weight=")
++                && t.contains("page_profile_points=64 "),
++            "{t}"
++        );
++    }
++    // Both a past-end page and a non-tail page avoid every suffix probe.
++    for offset in [full.rows, full.rows - 4097] {
++        let t = check(&view, MIXED, &full, offset, 7, cap);
++        assert!(
++            t.contains("page_suffix_seeks=0 page_suffix_rows=0 page_suffix_used=0"),
++            "{t}"
++        );
++    }
++    let same = raw(&view.snap, SAME, false);
++    let t = check(&view, SAME, &same, same.rows - 5, 7, cap);
++    assert!(t.contains("page_suffix_used=1 "), "{t}");
++    let t = check(&view, MIXED, &full, full.rows - 127, 127, 32768);
++    assert!(
++        t.contains("page_profile_complete=1 ") && t.contains("page_suffix_seeks=0 "),
++        "{t}"
++    );
++    view.read = Read::Batches(257, None);
++    let t = check(&view, MIXED, &full, full.rows - 127, 127, cap);
++    assert!(t.contains("page_suffix_seeks=0 "), "{t}");
++    for kind in [QueryErrorKind::Storage, QueryErrorKind::Cancelled] {
++        view.read = Read::Positioned(Some(kind));
++        view.stop = Interrupt::new();
++        let memory = MemoryBudget::new(cap).with_accounting();
++        let options = Options {
++            raw_ids: true,
++            interrupt: Some(&view.stop),
++            memory_budget: Some(&memory),
++            ..Options::default()
++        };
++        let result = query_with(
++            &view,
++            &format!("{MIXED} OFFSET {} LIMIT 9", full.rows - 7),
++            &options,
++        );
++        assert!(matches!(result, Err(e) if e.kind == kind));
++        assert_eq!(memory.used(), 0);
++        assert!(memory.report().unwrap().unwound_bytes > 0);
++    }
++    let sparse = with_gap(512);
++    let full = raw(&sparse.snap, MIXED, false);
++    let t = check(&sparse, MIXED, &full, full.rows - 3, 7, cap);
++    assert!(
++        t.contains("page_suffix_used=0") && !t.contains("page_suffix_rows=0 "),
++        "{t}"
++    );
++}
+diff --git a/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs b/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs
+index c52f900e91050118187b51dad1acf639531ac637..833d7713dc5cddfa6575719cfdc382379113eeb3 100644
+--- a/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs
++++ b/crates/triplelight-storage/src/disk_snapshot/rank_tests.rs
+@@ -24 +24 @@ fn rank_page_uses_only_unchanged_v5_prefixes() {
+-    for mode in ["1", "rank", "adaptive"] {
++    for mode in ["1", "rank", "adaptive", "profile", "suffix"] {
+@@ -58,0 +59,10 @@ fn exercise(mode: &str) {
++    let groups = if mode == "suffix" { 128 } else { 64 };
++    if matches!(mode, "profile" | "suffix") {
++        for i in 0..groups * 32 {
++            edges.push(triple(
++                &format!("subject{i:04}"),
++                "u",
++                &format!("k{}", i % groups),
++            ));
++        }
++    }
+@@ -80,0 +91,7 @@ fn exercise(mode: &str) {
++    if matches!(mode, "profile" | "suffix") {
++        compare_profile(&base, groups * 32 * 32, mode, true);
++        let (edited, _) = base
++            .with_changes(&[(Change::Insert, triple("subject9999", "u", "k0"))])
++            .unwrap();
++        compare_profile(&edited, groups * 32 * 32 + 65, mode, false);
++    }
+@@ -172,0 +190,44 @@ fn compare_merged(view: &Overlay) {
++
++// Scattered object IDs force a profile over POS. Updating one center
++// must change the certificate, including for the empty page at the end.
++fn compare_profile(view: &Overlay, rows: usize, mode: &str, clean: bool) {
++    let text = "PREFIX : <urn:> SELECT ?a ?k ?b WHERE { ?a :u ?k . ?b :u ?k }";
++    let options = Options {
++        raw_ids: true,
++        ..Default::default()
++    };
++    let QueryResult::Ids(full) = query_with(view, text, &options).unwrap() else {
++        unreachable!()
++    };
++    assert_eq!(full.rows, rows);
++    let budget = MemoryBudget::new(4 << 20).with_accounting();
++    let options = Options {
++        memory_budget: Some(&budget),
++        ..options
++    };
++    for offset in [rows - 35, rows] {
++        let page = format!("{text} OFFSET {offset} LIMIT 41");
++        let (answer, trace) = plan_trace::capture(|| query_with(view, &page, &options).unwrap());
++        let QueryResult::Ids(ids) = answer else {
++            unreachable!()
++        };
++        assert_eq!(ids.ids, full.ids[offset * 3..]);
++        assert_eq!(budget.used(), 0);
++        assert_eq!(budget.report().unwrap().refusals, 0);
++        assert!(
++            trace
++                .iter()
++                .any(|s| s.contains(&format!("page_mode={mode}"))
++                    && (mode != "suffix"
++                        || s.contains(&format!(
++                            "page_suffix_used={}",
++                            u8::from(clean && offset < rows)
++                        )))
++                    && s.contains("page_profile_points=64 ")
++                    && s.contains(&format!(
++                        "page_profile_complete=1 page_profile_total={rows}"
++                    ))),
++            "{trace:?}"
++        );
++    }
++}
