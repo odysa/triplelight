@@ -221,6 +221,46 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### Does grouping inverse lookups by block save time?
+
+A degree product count can skip unit corrections and still spend most of
+its time looking up subject degrees. The inverse list is ordered by object.
+Nearby entries can point into distant parts of the subject order. The
+[staged reader](../bench/results/incidence-lanes-source-01/README.md)
+buffers up to 2,048 corrections per block and drains them in order within
+each block. With q blocks and buffer width W this costs 4qW bytes of
+scratch. Across the two large frames it adds 3.10 GB of logical buffer
+reads and writes before initialization. No hardware cache counters were
+collected.
+It changes the order of additions to an exact integer count. A query that
+returns individual bindings would need its own output-order argument.
+
+The [two timing schedules](../bench/results/incidence-lanes-01/README.md)
+use the same 4,339 inverse frames and independent answers as the packed
+experiment below. Each total sums four single-worker passes, with
+process order reversed and first and repeat passes paired.
+
+| Experiment | Reader | Total pass time, s |
+|---|---|---:|
+| Routing | Guard | 113.18 |
+| Routing | Choose guard or packed by object density | 105.68 |
+| Routing | Also stage 256 on two qualifying frames | 80.80 |
+| Routing | Also stage 2,048 on those frames | 68.22 |
+| Fixed backend | Packed | 112.01 |
+| Fixed backend | Always stage 256 | 81.95 |
+| Fixed backend | Always stage 2,048 | 68.87 |
+
+The routing rule chose the guard for at most one distinct object per
+four edges. The hybrid replaced it on frames with fewer than one object
+per four edges, at least 2^26 edges and blocks of 2^18 positions. These parameters
+were selected after observing the earlier packed experiment. On the two
+qualifying predicates, switching to the staged reader also switches
+backend. The second schedule isolates staging by holding the backend
+fixed. Staging 2,048 reduced total pass time by 38.51%, yet increased
+combined kernel time by 7.43% outside those two predicates. The aggregate
+win therefore gives very little evidence about a new graph. No stored
+index, SPARQL planner or default setting changes in this trial.
+
 ### What happens when the serving policy changes on the same graph?
 
 We kept the 1,253,567,798-triple SEG graph and the binary for each
