@@ -1,0 +1,5 @@
+arm	row_refusals	reported	reported_min	reported_max	threshold_only	min_byte_witnesses	http_503	wire_ok_unsupported
+ids.A	184	99	100475	42657235	85	0	0	1
+http.B	539	0	NA	NA	539	1	910	2
+ids.B	844	420	100475	61875397	424	1	0	3
+http.A	34	0	NA	NA	34	0	50	0

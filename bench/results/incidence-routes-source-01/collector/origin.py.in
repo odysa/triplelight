@@ -1,0 +1,54 @@
+"""Audit common collector code offline. Optional baseline is the original bounded-v1 directory."""
+import argparse
+import ast
+from hashlib import sha256
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BASE = "6852e753811dfe0a5407c6eb74647ffe7bccda6824f1c4a2f689277a22667c24"
+CHANGED = {"README.md", "engine.py", "full.py", "ledger.py", "negotiation_tests.py", "public.py",
+           "race_tests.py", "stats.py", "tests.py"}
+PARTS = {
+    "full.py": ("exclusive host say stopped timed",
+                "4a6ad1468170a91318e58f5f575ddb13a0e3eda5c5fe8cbf09622588fd33f35e"),
+    "engine.py": ("__init__ clocks command emit environment observe recycle request stop",
+                  "0e99a09d9b9fe5d747898ef2a4542ead09460828d4038db8ef54bffc28add3c4"),
+}
+
+
+def check(data,pin):
+    if sha256(data).hexdigest()!=pin:
+        raise ValueError(f"expected content {pin}")
+
+
+def verify(root,original=False):
+    inventory = (ROOT/"origin.sha256").read_bytes()
+    check(inventory,BASE)
+    if original:
+        check((root/"SHA256SUMS").read_bytes(),BASE)
+    count = 0
+    for line in inventory.decode().splitlines():
+        digest,name = line.split("  ")
+        if original or name not in CHANGED:
+            check((root/name).read_bytes(),digest)
+            count += 1
+    for name,(members,pin) in PARTS.items():
+        raw = (root/name).read_bytes()
+        lines = raw.splitlines(keepends=True)
+        parts = {}
+        for f in ast.walk(ast.parse(raw)):
+            if isinstance(f,ast.FunctionDef) and f.name in members.split():
+                if f.name in parts:
+                    raise ValueError("ambiguous definitions")
+                parts[f.name] = b"".join(lines[f.lineno-1:f.end_lineno])
+        check(b"".join(parts[k] for k in members.split()),pin)
+    print("original" if original else "trial", "pinned files",count,"pinned functions",14)
+
+
+if __name__=="__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--baseline",type=Path)
+    args = ap.parse_args()
+    verify(ROOT)
+    if args.baseline:
+        verify(args.baseline,True)

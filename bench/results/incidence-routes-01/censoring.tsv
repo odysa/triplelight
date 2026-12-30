@@ -1,0 +1,5 @@
+left	right	assigned	left_recorded	left_ceiling	right_recorded	right_ceiling	recorded_right_minus_left	min_difference	max_difference
+ids.A	ids.B	2658	284	1249	1245	1245	961	-4	961
+http.A	http.B	2658	53	1262	793	1254	740	-469	1201
+ids.A	http.A	2658	284	1249	53	1262	-231	-1196	978
+ids.B	http.B	2658	1245	1245	793	1254	-452	-452	9

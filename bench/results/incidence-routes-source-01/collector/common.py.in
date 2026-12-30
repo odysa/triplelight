@@ -1,0 +1,229 @@
+"""Pinned workload, immutable reference cohorts and campaign design."""
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE / "driver/wdbench"), str(HERE / "references")]
+import prepare
+import run as base
+import check as hdt
+import stores
+from stores import require
+
+COUNT = 2658
+DELIVERY = "bounded-v1"
+OLD_KIT = "8c63ec4a3773ef1a6e6709301afe7a02494d8086dde7637b3b6a463d645a8a63"
+CUT_NS = 25_000_000
+ALLOC_NS = 1_000_000_000
+MONITOR = dict(protocol="child-exit-v1", interval_ms=100, abort_grace_ns=CUT_NS,
+               allocation_grace_ns=ALLOC_NS, drain_step_ms=50)
+RECYCLE = (0,100)
+MANIFEST = "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e"
+ELIGIBILITY = "580d19c5811d0d9c6d37185b9ecf5e596e614e2c010b7bed1bfd367fba20964b"
+PRIMARY = "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504"
+STOCK = "7f6a8e2306d05afa2edfd293482c50418eaccfa368f9e011ba8e36da5839ab89"
+AS = 12 << 30
+BIN = {"ids": "wdbench-ids", "http": "triplelight", "owned": "wdbench-owned"}
+PAGES = ("off", "weighted-sparse")
+PARAMS = dict(timeout=60, grace=2, startup_timeout=300, memory_mb=1024, cache_mb=1024,
+              max_rows=100_000, max_bytes=32 << 20, expected_triples=stores.N,
+              startup_failures=2, scratch_mb=8192, free_mb=2048, address_bytes=AS,
+              threads=1, stats=False)
+sha = prepare.digest
+
+
+def pin(value):
+    require(type(value) is str and re.fullmatch("[0-9a-f]{64}", value), "invalid SHA256")
+    return value
+
+
+def unsigned(value):
+    return type(value) is int and 0 <= value < 1 << 64
+
+
+def packed(obj):
+    return (json.dumps(obj, sort_keys=True, allow_nan=False, separators=(",", ":")) + "\n").encode()
+
+
+def parse(raw):
+    return json.loads(raw, object_pairs_hook=base.unique_object)
+
+
+def pinned(path, checksum=None):
+    stores.stamp(path)
+    raw = path.read_bytes()
+    if checksum is not None:
+        require(sha(raw) == pin(checksum), f"wrong checksum for {path.name}")
+    return raw
+
+
+def load(path, checksum=None):
+    return parse(pinned(path, checksum))
+
+
+def save(path, obj):
+    raw = packed(obj)
+    with path.open("xb") as out:
+        out.write(raw)
+        out.flush()
+        os.fsync(out.fileno())
+    return sha(raw)
+
+
+def file_sha(path):
+    stores.stamp(path)
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def kit():
+    raw = pinned(HERE / "SHA256SUMS")
+    names = set()
+    for line in raw.decode().splitlines():
+        digest, name = line.split("  ", 1)
+        require(not name.startswith("/") and ".." not in Path(name).parts and name not in names
+                and file_sha(HERE / name) == pin(digest), "kit changed")
+        names.add(name)
+    actual = {p.relative_to(HERE).as_posix() for p in HERE.rglob("*") if not p.is_dir()}
+    require(actual == names | {"SHA256SUMS"}, "unregistered files in kit")
+    return sha(raw)
+
+
+def roster():
+    raw = pinned(HERE / "eligibility.csv", ELIGIBILITY)
+    rows = list(csv.DictReader(raw.decode("ascii").splitlines()))
+    require(len(rows) == COUNT and all(int(r["position"]) == i and
+            r["eligible"] == r["has_limit"] == r["has_offset"] == "0" and
+            r["reason"] == "no_slice_limit" for i, r in enumerate(rows, 1)), "broken roster")
+    return rows
+
+
+def workload(source):
+    selected = prepare.cases(source, "full")
+    meta = prepare.manifest(selected, "full")
+    raw = (json.dumps(meta, indent=2) + "\n").encode()
+    require(sha(raw) == MANIFEST, "wrong ordered workload")
+    for case, row in zip(selected, roster(), strict=True):
+        require(case.key == row["case"] and sha(case.query) == row["query_sha256"]
+                and b"LIMIT" not in case.query.upper() and b"OFFSET" not in case.query.upper()
+                and b"\n" not in case.query and b"\r" not in case.query, "query or page eligibility drift")
+    return selected
+
+
+def references(path):
+    rows = roster()
+    hashes = {r["case"]: r["query_sha256"] for r in rows}
+    data = load(path, PRIMARY)
+    require(data["format"] == "wdbench-combined-v3" and data["query_sha256"] == hashes
+            and data["provenance"]["manifest"] == MANIFEST, "primary enrollment")
+    meta = dict(**base.graph(False), source_commit=prepare.REVISION, query_sha256=hashes,
+                expected_triples=stores.N, blank_node_check=base.ISOLATED_BNODES)
+    primary = base.reference(path, meta)
+    require(not meta["cross_variant"] and meta["reference_sha256"] == PRIMARY
+            and set(primary) == {r["case"] for r in rows if r["authority"] == "v3"}
+            and len(primary) == 1249 and sorted(n for n, _ in primary.values() if n > 100000)
+            == [709993, 1193507], "unrecognized primary cohort")
+    root = HERE / "references"
+    receipt = hdt.pinned(root / "secondary.json", hdt.PIN)
+    hdt.check_summary(receipt)
+    paths = [root / (name + ".json") for name in ("supplement", "pairs", "witness")]
+    hdt.check_sources(receipt, paths)
+    supplement, first, second = map(load, paths)
+    require(supplement["manifest_sha256"] == MANIFEST and
+            supplement["isolated_v3_sha256"] == PRIMARY, "wrong HDT panel")
+    secondary = {}
+    refused = set()
+    for kind, panel in (("pairs", first), ("witness", second)):
+        for key in panel["targets"]:
+            require(key not in primary and panel["query_sha256"][key] == hashes[key], "target drift")
+            answer = supplement[kind]["cases"][key]
+            if answer == "oversized_rows":
+                refused.add(key)
+            else:
+                secondary[key] = answer
+    require(set(secondary) == {r["case"] for r in rows if r["authority"] == "hdt"}
+            and refused == {r["case"] for r in rows if r["authority"] == "hdt_refusal"}
+            and len(secondary) == 16 and len(refused) == 1, "HDT identity drift")
+    return primary, secondary
+
+
+def grades(sample, refs):
+    primary, secondary = refs
+    key = sample["case"]
+    result = base.compare(sample, primary.get(key))
+    other = base.compare(sample, secondary[key][:2] if key in secondary else None)
+    if other == "match" and sample.get("blank_nodes", 0) != secondary[key][2]:
+        other = "mismatch"
+    return dict(primary=result, secondary=other)
+
+
+def schedule(pages, owned):
+    require(pages in (*PAGES, "both") and type(owned) is bool, "invalid schedule")
+    jobs = []
+    for i, mode in enumerate(BIN if owned else ("ids", "http")):
+        layouts = stores.LAYOUTS[::(-1 if i % 2 else 1)]
+        for j, page in enumerate(PAGES if pages == "both" else (pages,)):
+            for layout in layouts[::(-1 if j else 1)]:
+                idx = len(jobs)
+                name = f"{idx:02d}-{mode}-{layout}-{page}"
+                jobs.append(dict(index=idx, key=name, mode=mode, layout=layout, page=page))
+    return jobs
+
+
+def limits(**overrides):
+    params = {**PARAMS, **overrides}
+    for name in ("timeout", "cache_mb", "startup_timeout", "scratch_mb", "free_mb"):
+        n = params[name]
+        require(unsigned(n) and n > 0, "positive integer limit required")
+    require(1 <= params["timeout"] <= 3600 and params["cache_mb"] <= 8192
+            and params["startup_timeout"] <= 1200, "invalid controls")
+    for key in set(params) - {"timeout", "cache_mb", "startup_timeout", "scratch_mb", "free_mb"}:
+        require(key in PARAMS and packed(PARAMS[key]) == packed(params[key]), "changed protocol")
+    return params
+
+
+def validate_design(design):
+    keys = "workload eligibility primary secondary graph kit images jobs binaries prlimit pages owned cool limits seed monitor recycle_every delivery"
+    require(set(design) == set(keys.split()), "unexpected design fields")
+    require(unsigned(design["recycle_every"]) and design["recycle_every"] in RECYCLE
+            and packed(design["monitor"]) == packed(MONITOR), "changed observation controls")
+    require(design["seed"] is None and design["delivery"] == DELIVERY, "unregistered delivery")
+    require(packed(design["jobs"]) == packed(schedule(design["pages"], design["owned"])) and
+            type(design["cool"]) is bool and design["limits"] == limits(**design["limits"]),
+            "unregistered design")
+    require(design["workload"] == MANIFEST and design["eligibility"] == ELIGIBILITY and
+            design["primary"] == PRIMARY and design["secondary"] == hdt.PIN and
+            design["graph"] == base.graph(False), "unregistered input")
+    stores.verify_manifest(load(HERE / "stock.json", STOCK), design["images"])
+    require({j["mode"] for j in design["jobs"]} == design["binaries"].keys(), "binary set")
+    for value in (design["kit"], design["prlimit"], *design["binaries"].values()):
+        pin(value)
+    require(len(set(design["binaries"].values())) == len(design["binaries"]), "aliased binaries")
+    require(design["kit"] == kit(), "wrong pinned kit")
+
+
+def delivery_check(row, mode):
+    """A cap refusal is an incomplete request, never a witness of an exact bag."""
+    wire = row.get("wire_status")
+    count = row.get("reported_rows", row.get("id_rows", row.get("owned_rows")))
+    rows, size = PARAMS["max_rows"], PARAMS["max_bytes"]
+    low = row.get("minimum_rows")
+    min_bytes = row.get("minimum_bytes")
+    if row.get("aborted") or not row["issued"] or wire not in ("oversized_rows", "oversized_bytes"):
+        require(low is None and min_bytes is None, "spurious refusal bound")
+        return
+    require(row["status"] == wire, "refusal result changed")
+    if mode == "http":
+        require(row.get("http_status") == 503 and count is None, "missing HTTP refusal")
+    if wire == "oversized_rows":
+        require(min_bytes is None and (
+            (unsigned(low) and low == rows + 1 and count is None)
+            or (low is None and unsigned(count) and count > rows)), "missing row witness")
+    else:
+        require(low is None and unsigned(min_bytes) and min_bytes == size + 1 and
+                (mode == "http" or (unsigned(count) and count <= rows)), "missing byte witness")

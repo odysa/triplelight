@@ -206,6 +206,13 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+[WDBench on the same compressed store](bench/results/incidence-routes-01/README.md)
+shows why coverage matters. A route with page checks, domain discovery
+and merge joins delivered 961 more answers in embedded mode. Of those
+net gains, 951 came from positions the baseline never attempted. On the
+596 shared attempts the new settings gained 13 answers and lost three.
+Both HTTP and embedded p99 latency rose among common answers.
+
 For a three-edge COUNT, a middle edge can contribute the product of two
 degrees. The [compressed join study](bench/results/incidence-packed-01/README.md)
 computes these counts directly over 937 million edges. Streaming and

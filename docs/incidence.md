@@ -221,6 +221,42 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### What happens when the serving policy changes on the same graph?
+
+We kept the 1,253,567,798-triple SEG graph and the binary for each
+interface fixed. A used the ordinary SEG path. B added page and node
+certificates, domain discovery and merge routing. Each of four sweeps
+received the original 2,658 WDBench requests in the same order. The
+receipt identifies the configured policy. It cannot establish which
+join operator a particular query used.
+
+| Interface | Attempts A / B | Answers A / B | Only A / only B on shared attempts | Extra answers after A stopped |
+|---|---:|---:|---:|---:|
+| Embedded IDs | 596 / 2,658 | 284 / 1,245 | 3 / 13 | 951 |
+| HTTP | 107 / 1,706 | 53 / 793 | 2 / 2 | 740 |
+
+All 2,375 delivered responses agreed with the independent references.
+A worker halt left a suffix unissued in three sweeps. Each halt coincided
+with a monitoring failure. See the [failure records](../bench/results/incidence-routes-01/README.md)
+for the limits of that observation. Across the four sweeps, 5,565
+positions received no attempt. Row limits, byte limits, timeouts and
+errors remain separate among the 5,067 attempts.
+
+| Both delivered | Pairs | Exchange p50 A → B, ms | p95, ms | p99, ms |
+|---|---:|---:|---:|---:|
+| Embedded IDs | 281 | 118.50 → 21.49 | 3,542.37 → 1,481.16 | 9,546.56 → 10,961.15 |
+| HTTP | 51 | 142.44 → 52.79 | 3,246.11 → 1,456.55 | 3,759.80 → 4,679.96 |
+
+Both settings answered the same number of shared HTTP attempts.
+The requests `multiple_bgps/17` and `c2rpqs/130` lost their answers
+in both interfaces. A third request, `paths/181`, timed out in B after
+a verified answer in embedded A. HTTP A never reached that request.
+This one serial trial cannot isolate the effects of individual switches,
+and its p99 estimates rely on very few tail observations. The experimental
+policy stays off by default. The [collector and worker reconstruction](../bench/results/incidence-routes-source-01/README.md)
+and [independent replay](../bench/results/incidence-routes-01/README.md)
+preserve both successful and failed requests.
+
 ### When can the reader evaluate a join inside a compressed block?
 
 Consider a fixed predicate `p` and this query, with `p` replaced by its IRI.

@@ -1,0 +1,6 @@
+reference	assigned_cases	any_issued	deliveries	distinct_verified	all_four_verified	none_verified
+all	2658	2658	2375	1248	50	1410
+v3	1249	1249	2346	1232	50	17
+hdt	16	16	29	16	0	0
+hdt_refusal	1	1	0	0	0	1
+none	1392	1392	0	0	0	1392

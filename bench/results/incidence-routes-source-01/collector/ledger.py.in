@@ -1,0 +1,151 @@
+"""Durable single-sweep boundaries, grading, and refusal-preserving recovery."""
+from collections import Counter
+import os
+from pathlib import Path
+
+import common as c
+from common import require
+import worker
+import controls
+
+STATUSES = worker.PIPE_STATUSES | {"invalid_answer", "unsupported_bnode", "client_timeout",
+    "transport_error", "startup_failure", "startup_timeout", "unissued", "interrupted", "exception"}
+HALTS = {"complete", "startup_cap", "scratch_limit", "disk_floor", "monitor_error",
+         "exception", "interrupted", "recovered", "not_started"}
+
+
+def load_plan(out, pin):
+    plan = c.load(out / "plan.json", pin)
+    controls.validate_plan(plan)
+    return plan
+
+
+def inventory(folder):
+    files = {}
+    for path in sorted(folder.rglob("*")):
+        require(not path.is_symlink(), "link in evidence")
+        if path == folder / "seal.json" or path.is_dir():
+            continue
+        files[path.relative_to(folder).as_posix()] = c.file_sha(path)
+    return files
+
+
+def progress(out, plan, pin, deep=False):
+    done, current = [], None
+    jobs = plan["design"]["jobs"]
+    previous = pin
+    for job in jobs:
+        folder = out / job["key"]
+        if not folder.exists():
+            break
+        c.stores.direct(folder)
+        path = folder / "seal.json"
+        if not path.exists():
+            current = job
+            break
+        raw = c.pinned(path)
+        item = c.parse(raw)
+        require(item["plan"] == pin and item["previous"] == previous and item["job"] == job
+                and item["outcome"] in HALTS and item["assigned"] == c.COUNT, "seal chain drift")
+        if deep:
+            require(item["files"] == inventory(folder), "sweep inventory changed")
+        previous = c.sha(raw)
+        done.append(previous)
+    require(not any((out / job["key"]).exists() for job in jobs[len(done) + 1:]),
+            "out of order sweep")
+    return done, current
+
+
+def check_row(row, item, index, refs, job):
+    require(row["position"] == index and row["case"] == item["case"]
+            and row["query_sha256"] == item["query_sha256"] and row["job"] == job["key"],
+            "ordered identity changed")
+    require(row["status"] in STATUSES and type(row["issued"]) is bool,
+            "bad delivery status")
+    c.delivery_check(row, job["mode"])
+    if row["status"] == "ok":
+        count, signature = row["typed"]
+        c.pin(signature)
+        require(c.unsigned(count) and count <= c.PARAMS["max_rows"] and
+                row["bytes"] <= c.PARAMS["max_bytes"] and row.get("wire_status") == "ok"
+                and row.get("id_rows", row.get("owned_rows", count)) == count and
+                c.unsigned(row[job["mode"] + "_ns"]), "invalid typed completion")
+    else:
+        require("typed" not in row, "partial answer promoted")
+    if row["issued"]:
+        require(c.unsigned(row["wall_ns"]) and row["wire_status"] in STATUSES and
+                row["status"] not in ("unissued", "startup_failure", "startup_timeout"),
+                "invalid issued state")
+    else:
+        require(row["status"] in ("startup_failure", "startup_timeout", "unissued", "exception", "interrupted")
+                and "wall_ns" not in row, "unissued request has a measured response")
+    require(all(row[k] == v for k, v in c.grades(row, refs).items()), "wrong grade")
+
+
+def annotated(data, item, index, refs, job):
+    data.update(position=index, case=item["case"], query_sha256=item["query_sha256"], job=job["key"])
+    data.update(c.grades(data, refs))
+    return data
+
+
+def records(folder, job, refs, recover=False):
+    """Replay the exact prefix. Only explicit recovery can admit a missing tail."""
+    roster = c.roster()
+    rows, torn = [], 0
+    path = folder / "samples.jsonl"
+    if path.is_file():
+        raw = c.pinned(path)
+        for line in raw.splitlines(keepends=True):
+            if not line.endswith(b"\n"):
+                require(recover, "torn JSONL")
+                torn = len(line)
+                break
+            row = c.parse(line)
+            i = len(rows)
+            require(i < c.COUNT, "extra request")
+            check_row(row, roster[i], i + 1, refs, job)
+            rows.append(row)
+    require(len(rows) == c.COUNT or recover, "missing request")
+    actual = len(rows)
+    for i in range(actual, c.COUNT):
+        row = dict(status="interrupted" if i == actual else "unissued", issued=False,
+                   delivery_unknown=i == actual, reason="recovered")
+        rows.append(annotated(row, roster[i], i + 1, refs, job))
+    return rows, actual, torn
+
+
+def totals(rows):
+    return dict(assigned=len(rows), issued=sum(row["issued"] for row in rows),
+                status=Counter(row["status"] for row in rows),
+                primary=Counter(row["primary"] for row in rows),
+                secondary=Counter(row["secondary"] for row in rows))
+
+
+def close(out, job, refs, pin, done, **result):
+    folder = out / job["key"]
+    rows, written, torn = records(folder, job, refs, result["outcome"] == "recovered")
+    require(result["outcome"] in HALTS and len(done) == job["index"], "wrong close")
+    seal = dict(job=job, plan=pin, previous=done[-1] if done else pin, files=inventory(folder),
+                written=written, torn=torn, **totals(rows), **result)
+    # Write and link atomically so a truncated seal never appears complete.
+    tmp = out / (job["key"] + ".pending")
+    digest = c.save(tmp, seal)
+    os.link(tmp, folder / "seal.json")
+    tmp.unlink()
+    return digest, seal
+
+
+def finish_check(out, plan, pin, refs, final=None):
+    done, current = progress(out, plan, pin, deep=True)
+    jobs = plan["design"]["jobs"]
+    require(not current and len(done) == len(jobs), "campaign not closed")
+    if final:
+        doc = c.load(out / "final.json", final)
+        require(doc == dict(plan=pin, sweeps=done, post_hash=True), "final receipt changed")
+    for digest, job in zip(done, jobs, strict=True):
+        folder = out / job["key"]
+        seal = c.load(folder / "seal.json", digest)
+        rows, written, torn = records(folder, job, refs, seal["outcome"] == "recovered")
+        expected = dict(written=written, torn=torn, **totals(rows))
+        require(all(seal[k] == v for k, v in expected.items()), "status count drift")
+    return done

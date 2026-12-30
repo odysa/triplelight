@@ -1,0 +1,133 @@
+"""Immutable input enrollment for a new Linux assignment."""
+from contextlib import ExitStack,contextmanager
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+
+import common as c
+from common import require
+import controls as ctl
+import nodes
+import pages
+import stores
+
+
+def prior(root,pin):
+    anchor = c.load(root/"plan.json",pin)
+    policy = anchor["design"]
+    require(str(root)==anchor["output"] and policy["workload"]==c.MANIFEST
+            and policy["eligibility"]==c.ELIGIBILITY and policy["primary"]==c.PRIMARY
+            and policy["secondary"]==c.hdt.PIN and policy["limits"]==c.limits()
+            and policy["graph"]==c.base.graph(False) and policy["pages"]=="off"
+            and policy["images"]["seg"]==ctl.images()["seg"] and policy["images"]["triples"]==stores.N,
+            "prior policy or inputs differ")
+    if pin==ctl.CLOSED_PLAN:
+        done = c.load(root/"final.json",ctl.CLOSED_FINAL)
+        require(anchor["format"]=="wd-full-697-v1" and done["plan"]==pin and done["post_hash"],
+                "unverified historical inventory")
+        kind = "legacy"
+    else:
+        require(anchor["format"]=="wd-full-856-bounded-v1" and policy["kit"]==ctl.BASE_KIT
+                and policy["delivery"]==c.DELIVERY and policy["monitor"]==c.MONITOR
+                and policy["seed"] is None and policy["recycle_every"]==0
+                and policy["jobs"]==c.schedule("off",False) and policy["cool"] is True,
+                "requires frozen four-sweep bounded-v1 baseline with matched controls")
+        kind = "bounded"
+    return anchor,dict(kind=kind,sha256=c.pin(pin))
+
+
+def inventory(root):
+    expected = ctl.images()["seg"]["bytes"]
+    require(root.is_dir() and {p.name for p in root.iterdir()}==expected.keys(),"extra SEG entries")
+    info = {name:stores.stamp(root/name) for name in expected}
+    require(all(info[name][2]==size for name,size in expected.items()) and
+            len({tuple(s[:2]) for s in info.values()})==2,"SEG file stamps")
+    return dict(directory=stores.identity(root.lstat()),files=info)
+
+
+def check_stamps(plan):
+    for path,stamp in plan["executables"].items():
+        require(stores.stamp(Path(path))==stamp,"executable changed")
+    if plan["pages"]:
+        page = plan["pages"]
+        require(stores.stamp(Path(page["path"]))==page["stamp"],"page seal changed")
+    nodes.unchanged(plan)
+    require(inventory(stores.direct(plan["stores"]["seg"]))==plan["inventory"],"SEG changed")
+
+
+def verify(plan,host):
+    ctl.validate_plan(plan)
+    root = stores.direct(plan["prior_path"])
+    old,identity = prior(root,plan["design"]["prior"]["sha256"])
+    require(identity==plan["design"]["prior"] and host==plan["host"]==old["host"],"host/boot mismatch")
+    require(plan["stores"]["seg"]==old["stores"]["seg"] and plan["inventory"]==old["inventory"]["seg"]
+            and all(plan[key]==old[key] for key in ("source","reference","prlimit")),"prior file cohort")
+    check_stamps(plan)
+    pins = plan["design"]["binaries"]
+    require(c.file_sha(Path(plan["prlimit"]))==old["design"]["prlimit"]==plan["design"]["prlimit"],
+            "prlimit pin")
+    for key,path in plan["programs"].items():
+        require(os.access(path,os.X_OK) and c.file_sha(Path(path))==pins[key],"worker pin")
+    return c.workload(stores.direct(plan["source"])),c.references(stores.direct(plan["reference"]))
+
+
+def freeze(args,host):
+    root = stores.direct(args.prior)
+    prior_plan,identity = prior(root,args.prior_pin)
+    seg = stores.direct(prior_plan["stores"]["seg"])
+    binaries = stores.direct(args.bin)
+    out = stores.direct(args.out,fresh=True)
+    excluded = [c.HERE,root,binaries,seg,Path(prior_plan["source"]),Path(prior_plan["stores"]["v5"])]
+    require(not out.exists() and not any(out.is_relative_to(path) for path in excluded),"output path")
+    programs = {m:str(binaries/c.BIN[m]) for m in ("ids","http")}
+    pins = dict(ids=c.pin(args.ids_sha),http=c.pin(args.http_sha))
+    args.page_policy = "off-"+args.page_mode if args.page_mode else None
+    args.node_bound = None
+    name = args.variant
+    design = dict(limits=c.limits(),images=ctl.images())
+    plan = dict(format=ctl.PRIVATE,output=str(out),prior_path=str(root),programs=programs,
+                prlimit=prior_plan["prlimit"],stores=dict(seg=str(seg)),source=prior_plan["source"],
+                reference=prior_plan["reference"],inventory=prior_plan["inventory"]["seg"],host=host,
+                variant=name,trace=args.trace,pages=pages.option(args),node_bound=None,design=design)
+    plan["executables"] = {v:stores.stamp(Path(v)) for v in [*programs.values(),plan["prlimit"]]}
+    if plan["pages"]:
+        require(not any(Path(plan["pages"]["path"]).is_relative_to(x) for x in excluded),
+                "page file must be separate")
+    plan["nodes"] = nodes.option(args,plan,excluded)
+    plan["design"] = ctl.design(args.campaign,identity,pins,prior_plan["design"]["prlimit"],ctl.profile(plan))
+    verify(plan,host)
+    return plan
+
+
+@contextmanager
+def snapshot(plan,rehash):
+    root = Path(plan["stores"]["seg"])
+    with ExitStack() as held:
+        check_stamps(plan)
+        files = {}
+        for name,stamp in plan["inventory"]["files"].items():
+            flags = os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
+            f = held.enter_context(os.fdopen(os.open(root/name,flags),"rb"))
+            fcntl.flock(f,fcntl.LOCK_SH|fcntl.LOCK_NB)
+            require(stores.identity(os.fstat(f.fileno()))==stamp,"SEG descriptor mismatch")
+            if rehash:
+                expected = plan["design"]["images"]["seg"]["sha256"][name]
+                require(hashlib.file_digest(f,"sha256").hexdigest()==expected,"SEG content mismatch")
+            files[name] = f
+        stores.check_segment(files["graph.seg"],stores.SEG_BYTES)
+        with pages.locked(plan,files),nodes.locked(plan,files):
+            check_stamps(plan)
+            try:
+                yield
+            finally:
+                check_stamps(plan)
+
+
+def cold_files(plan):
+    root = Path(plan["stores"]["seg"])
+    files = {name:(root/name,size) for name,size in plan["design"]["images"]["seg"]["bytes"].items()}
+    for key,tag in (("pages","TLSEGP02"),("nodes","TLNODE01")):
+        if plan[key]:
+            files[tag]=(Path(plan[key]["path"]),plan[key]["stamp"][2])
+    return files

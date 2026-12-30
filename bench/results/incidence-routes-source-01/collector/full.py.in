@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Run one immutable, same-boot, serial full-WDBench campaign on Linux."""
+import argparse
+from contextlib import contextmanager
+import ctypes
+import fcntl
+import mmap
+import os
+from pathlib import Path
+import platform
+import resource
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import traceback
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as c
+from common import require
+import engine
+import ledger
+import stores
+import controls
+import registration
+
+
+def say(**event):
+    print(c.packed(event).decode().strip(), flush=True)
+
+
+def host():
+    require(sys.platform == "linux" and sys.version_info >= (3, 11), "Linux Python 3.11+ required")
+    limit = resource.getrlimit(resource.RLIMIT_AS)[1]
+    require(limit == resource.RLIM_INFINITY or limit >= c.AS, "inherited AS ceiling below 12 GiB")
+    return dict(boot_sha256=c.sha(Path("/proc/sys/kernel/random/boot_id").read_bytes()),
+                cpus=sorted(os.sched_getaffinity(0)), kernel=platform.release(),
+                python=platform.python_version(), machine=platform.machine())
+
+
+def cache(plan, cool):
+    """File-only cache request. A nonzero residual is evidence against a cold label."""
+    report = {"page_bytes":mmap.PAGESIZE}
+    size = mmap.PAGESIZE
+    libc = ctypes.CDLL(None, use_errno=True)
+    filemap, unmap = libc.mmap, libc.munmap
+    filemap.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
+                        ctypes.c_int, ctypes.c_longlong)
+    filemap.restype = ctypes.c_void_p
+    unmap.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+    unmap.restype = ctypes.c_int
+    mincore = libc.mincore
+    mincore.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p)
+    mincore.restype = ctypes.c_int
+    files = {}
+    for name,(path,length) in registration.cold_files(plan).items():
+        count = (length + size - 1) // size
+        with path.open("rb") as raw:
+            if cool:
+                os.posix_fadvise(raw.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+            flags = ctypes.create_string_buffer(count)
+            addr = filemap(None, length, mmap.PROT_READ, mmap.MAP_PRIVATE, raw.fileno(), 0)
+            if addr == ctypes.c_void_p(-1).value:
+                raise OSError(ctypes.get_errno(), "read-only file mapping")
+            try:
+                if mincore(addr, length, flags) != 0:
+                    raise OSError(ctypes.get_errno(), "mincore")
+            finally:
+                if unmap(addr, length) != 0:
+                    raise OSError(ctypes.get_errno(), "munmap")
+            resident = flags.raw.count(1)
+            require(resident + flags.raw.count(0) == count, "unexpected mincore result")
+            files[name] = dict(pages=count, resident=resident)
+    report["seg"] = files
+    return report
+
+
+def timed(plan, job, folder, selected, refs, lock):
+    rows = c.roster()
+    (folder / "scratch").mkdir()
+    (folder / "stderr").mkdir()
+    outcome = "complete"
+    with (folder / "segments.jsonl").open("xb") as events, (folder / "samples.jsonl").open("xb") as log:
+        w = engine.Engine(plan, job, folder, lock, events)
+        begin = engine.CLOCK()
+        try:
+            for i, (case, item) in enumerate(zip(selected, rows, strict=True), 1):
+                if outcome == "complete":
+                    start = engine.CLOCK()
+                    try:
+                        row = w.request(case)
+                    except Exception:
+                        # Preserve the original exception privately. No retry at this position.
+                        (folder / "failure.txt").write_text(traceback.format_exc())
+                        row = dict(status="exception", issued=False, delivery_unknown=True)
+                        outcome = "exception"
+                    row.update(call_ns=engine.CLOCK() - start)
+                    interval = plan["design"]["recycle_every"]
+                    if outcome == "complete" and interval and i < c.COUNT and i % interval == 0:
+                        w.recycle(i)
+                    if w.halt_reason:
+                        outcome = w.halt_reason
+                    elif w.failures >= w.args.startup_failures:
+                        outcome = "startup_cap"
+                else:
+                    row = dict(status="unissued", issued=False, reason=outcome)
+                ledger.annotated(row, item, i, refs, job)
+                ledger.check_row(row, item, i, refs, job)
+                log.write(c.packed(row))
+                log.flush()
+                if i % 100 == 0 or i == c.COUNT:
+                    say(sweep=job["index"], recorded=i, starts=w.starts, elapsed_s=(engine.CLOCK() - begin)//10**9)
+        except BaseException:
+            outcome = "interrupted"
+            raise
+        finally:
+            w.stop(outcome)
+        elapsed = engine.CLOCK() - begin
+        return dict(outcome=w.halt_reason or outcome, starts=w.starts, elapsed_ns=elapsed,
+                    child=engine.clocks())
+
+
+@contextmanager
+def exclusive(out):
+    fd = os.open(out, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield fd
+    finally:
+        # Closing, rather than explicitly unlocking, preserves an orphan's inherited lock.
+        os.close(fd)
+
+
+def freeze(args):
+    require(c.kit()==c.pin(args.kit_sha),"kit identity")
+    with exclusive(stores.direct(args.prior)):
+        plan = registration.freeze(args,host())
+        with registration.snapshot(plan,True):
+            plan["frozen"] = time.time_ns()
+        registration.verify(plan,host())
+        out = Path(plan["output"])
+        out.mkdir(mode=0o700)
+        pin = c.save(out/"plan.json",plan)
+        say(plan=pin,jobs=plan["design"]["jobs"],treatment=plan["design"]["treatment"])
+
+
+def empty_tail(out,plan,pin,done,refs):
+    """Close an intentionally abandoned suffix. Never synthesize attempts or timings."""
+    roster = c.roster()
+    for job in plan["design"]["jobs"][len(done):]:
+        folder = out/job["key"]
+        folder.mkdir()
+        with (folder/"samples.jsonl").open("xb") as log:
+            for i,item in enumerate(roster,1):
+                row = dict(issued=False,status="unissued",reason="not_started")
+                log.write(c.packed(ledger.annotated(row,item,i,refs,job)))
+        seal,record = ledger.close(out,job,refs,pin,done,outcome="not_started")
+        done.append(seal)
+        say(sweep=job["index"],outcome=record["outcome"],seal=seal)
+
+
+def action(out,pin,verb,index=None):
+    plan = ledger.load_plan(out,pin)
+    require(plan["output"]==str(out),"campaign moved")
+    with exclusive(stores.direct(plan["prior_path"])) as lock,exclusive(out):
+        require(not (out/"final.json").exists(),"campaign closed")
+        selected,refs = registration.verify(plan,host())
+        done,current = ledger.progress(out,plan,pin)
+        design = plan["design"]
+        with registration.snapshot(plan,verb=="finish"):
+            if verb=="finish":
+                done = ledger.finish_check(out,plan,pin,refs)
+            elif verb=="close-tail":
+                require(current is None and len(done)<len(design["jobs"]),"no unstarted suffix")
+                empty_tail(out,plan,pin,done,refs)
+                return 0
+            else:
+                require(index==len(done)<len(design["jobs"]),"not the next sweep")
+                job = design["jobs"][index]
+                folder = out/job["key"]
+                if verb=="recover":
+                    require(current==job,"no interrupted sweep")
+                    stats = dict(outcome="recovered")
+                else:
+                    require(current is None,"unfinished sweep requires explicit recovery")
+                    require(shutil.disk_usage(out).free>=design["limits"]["free_mb"]<<20,"disk floor")
+                    require(engine.clocks()["rss_peak"]==0,"dedicated sweep interpreter required")
+                    before = cache(plan,True)
+                    folder.mkdir()
+                    c.save(folder/"start.json",dict(plan=pin,job=job,at=time.time_ns(),host=host(),cache=before))
+                    stats = timed(plan,job,folder,selected,refs,lock)
+                    stats["after"] = cache(plan,False)
+                    stats["ended"] = time.time_ns()
+        registration.verify(plan,host())
+        if verb=="finish":
+            digest = c.save(out/"final.json",dict(plan=pin,sweeps=done,post_hash=True))
+            say(final=digest,sweeps=done)
+            return 0
+        pending = out/(job["key"]+".pending")
+        if verb=="recover" and pending.is_file():
+            pending.rename(folder/"prior-pending")
+        seal,rec = ledger.close(out,job,refs,pin,done,**stats)
+        say(sweep=index,seal=seal,outcome=rec["outcome"],status=rec["status"],
+            primary=rec["primary"],secondary=rec["secondary"])
+        return 0 if rec["outcome"] in ("complete","recovered") else 2
+
+
+def stopped(*_):
+    raise KeyboardInterrupt
+
+
+def run_all(out,pin,plan):
+    done,current = ledger.progress(out,plan,pin)
+    require(current is None,"interrupted sweep")
+    for job,digest in zip(plan["design"]["jobs"],done):
+        seal = c.load(out/job["key"]/"seal.json",digest)
+        require(seal["outcome"]=="complete","inspect incomplete prefix before any manual next sweep")
+    for index in range(len(done),len(plan["design"]["jobs"])):
+        cmd = [sys.executable,"-IBS","-Werror",str(c.HERE/"full.py"),"run",str(out),
+               "--pin",pin,"--sweep",str(index)]
+        child = subprocess.Popen(cmd)
+        try:
+            code = child.wait()
+        except BaseException:
+            if child.poll() is None:
+                child.terminate()
+                child.wait()
+            raise
+        if code:
+            return 2
+    return 0
+
+
+def main():
+    os.umask(0o077)
+    require(sys.flags.isolated and sys.flags.dont_write_bytecode and sys.flags.no_site,"use -IBS")
+    parser = argparse.ArgumentParser(allow_abbrev=False,description=__doc__)
+    verbs = parser.add_subparsers(dest="verb",required=True)
+    ap = verbs.add_parser("freeze",allow_abbrev=False)
+    ap.add_argument("out",type=Path)
+    for key in ("prior","bin"):
+        ap.add_argument("--"+key,type=Path,required=True)
+    for key in ("prior-pin","kit-sha","ids-sha","http-sha"):
+        ap.add_argument("--"+key,required=True)
+    ap.add_argument("--campaign",choices=controls.GROUPS,required=True)
+    ap.add_argument("--variant",choices=controls.VARIANTS,required=True)
+    ap.add_argument("--trace",action="store_true")
+    ap.add_argument("--page-mode",choices=("proof","probe"))
+    ap.add_argument("--page-seal",type=Path)
+    ap.add_argument("--page-root")
+    ap.add_argument("--page-sha")
+    ap.add_argument("--rdf12",action="store_true")
+    ap.add_argument("--node-seal",type=Path)
+    ap.add_argument("--node-sha")
+    for name in ("run","finish","status","recover","close-tail"):
+        cmd = verbs.add_parser(name,allow_abbrev=False)
+        cmd.add_argument("out",type=Path)
+        cmd.add_argument("--pin",required=True)
+        if name in ("run","recover"):
+            cmd.add_argument("--sweep",type=int,required=name=="recover")
+    args = parser.parse_args()
+    if args.verb=="freeze":
+        return freeze(args)
+    out = stores.direct(args.out)
+    pin = c.pin(args.pin)
+    plan = ledger.load_plan(out,pin)
+    if args.verb=="status":
+        done,current = ledger.progress(out,plan,pin,deep=True)
+        say(sealed=done,unsealed=current,total=len(plan["design"]["jobs"]),
+            closed=(out/"final.json").is_file())
+        return 0
+    signal.signal(signal.SIGTERM,stopped)
+    if args.verb=="run" and args.sweep is None:
+        return run_all(out,pin,plan)
+    return action(out,pin,args.verb,getattr(args,"sweep",None))
+
+
+if __name__=="__main__":
+    sys.exit(main())

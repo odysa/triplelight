@@ -1,0 +1,103 @@
+# Full WDBench on SEG under bounded-v1
+
+This is a fresh Linux assignment over one immutable 1,253,567,798-triple image. It needs a prior frozen enrollment and two release files that implement bounded-v1. It includes no engine, query corpus, graph, binary, or trusted sidecar. The labels A and B denote launch controls on the **same binary per API**.
+
+## Prespecified assignment
+
+| Campaign | Serial sweep order | Assigned slots |
+| --- | --- | ---: |
+| `paired` | IDs A, HTTP B, IDs B, HTTP A | 10,632 |
+| `optimized` | HTTP B, IDs B | 5,316 |
+
+Each sweep uses the same ranked roster of 2,658 original `SELECT *` patterns. No query selection, pagination, retry, survivor filter, reshuffle, or planned worker recycling. The runner accepts only the next sweep in the frozen order. Failures, including monitor stops, remain in their assigned positions.
+
+Prefer the four-sweep campaign. Analyze completion and status transitions over **all** 2,658 positions per API before interpreting latency on verified paired completions. A precedes B for IDs and follows B for HTTP. A single quartet cannot eliminate load or temporal drift. The two-sweep design is a separate predeclared choice for a shorter budget. It supports descriptive comparison against a separately closed baseline. Keep any randomized sentinel experiment separate and retain all its own arms. Never fill a missing arm from a different campaign.
+
+A starts ordinary SEG with `TL_SEGMENT_STORE=1`. B adds one policy for the entire sweep.
+
+| `--variant` | B additions | Page route |
+| --- | --- | --- |
+| `pages` | page certificate only | required |
+| `domain` | discovery and node certificate | required |
+| `domain-merge` or `domain-memo` | domain and checked wildcard routing | probe only |
+| `domain-anchor-merge` or `domain-anchor-memo` | domain, anchor and checked wildcard routing | probe only |
+| `domain-anchor` | domain plus `TL_SEGMENT_ANCHOR=1` | required |
+| `domain-proof` | domain plus `TL_NODE_PROOF=1` | required |
+| `node-proof` | `TL_NODE_PROOF=1` | optional |
+| `anchor` | `TL_SEGMENT_ANCHOR=1` | optional |
+
+Each page route needs `--page-mode proof` or `--page-mode probe` plus `--page-seal`, `--page-root`, `--page-sha` together. The corresponding engine variables are `TL_SEGMENT_PAGE_MODE`, `TL_SEGMENT_PAGE_SEAL` and `TL_SEGMENT_PAGE_PIN`. The PIN is the independent issuer's TLSEGP02 **spine** digest. The full-file digest is a separate enrollment check. The optional `--rdf12` selects that exact page generation for non-domain arms. Every domain arm additionally needs `--node-seal` and `--node-sha` for TLNODE01 on the approved RDF 1.1 image. These set `TL_SEGMENT_DISCOVERY=1`, `TL_SEGMENT_NODE_SEAL` and `TL_SEGMENT_NODE_PIN`, using the full role-file digest.
+
+The route arms additionally set TL_SEGMENT_ROUTE=merge or memo. With --trace they also request TL_SEGMENT_ROUTE_TRACE=1 and require the matching route opening before readiness. This establishes admission only. A remains ordinary SEG throughout. Consequently these full sweeps compare bundles. To isolate routing, use a separate series with identical page and domain options on all arms. Avoid trace overhead and potentially large logs for timed whole sweeps.
+
+The legacy field `page=off` concerns query slicing only. Every pattern has zero slice eligibility. File access authentication is a separate treatment in `design.treatment.page`.
+
+Default measurement runs record `flags_only`. Exact argv, environment and executable identity attest the assignment. They cannot prove an operator was chosen. A separate predeclared `--trace` diagnostic enrollment requires a page route. It requests the page trace on B and discovery trace on domain B, verifies page open mode, spine and capacity, and checks the domain's loaded node and byte counts before declaring a worker ready. Failure is a startup fault. Trace overhead belongs to that diagnostic campaign. Report treatment combinations together unless a separate controlled contrast isolates one component.
+
+## Offline checks
+
+Use Linux CPython 3.11 or later and standard library only. Verify the archive and the SHA-256 of `kit/SHA256SUMS` against trusted delivery pins before execution. Keep the kit directory read-only, with no extra files. Set `K` to its absolute path. `Q` is the root containing `Queries/`, `V3` is the exact combined-v3 reference file.
+
+```sh
+set -eu
+umask 077
+(cd "$K" && sha256sum -c SHA256SUMS)
+py() { python3 -IBS -Werror "$@"; }
+py "$K/origin.py"
+py "$K/wire_tests.py"
+py "$K/tests.py" --source "$Q" --reference "$V3"
+```
+
+Without the optional source/reference pair the simulated tests need no external files. They cover launch mutations, startup diagnostics, monitor stop, torn recovery, refused bodies, sealed-tail accounting, and public replay. `origin.py --baseline "$COLLECTOR"` also verifies the original 29-file bounded-v1 collector. Its SHA256SUMS is reproduced as `origin.sha256`. Twenty files and fourteen additional functions match byte for byte, including the request and timed loops. The new driver changes assignment, cache scope, enrollment, closure and reporting. The launcher adds the exact treatment, checks that environment independently and optionally verifies startup markers. There is no live code rewriting.
+
+## Fresh enrollment
+
+Use a quiet machine on the same boot, kernel, affinity, Python version and architecture as the pinned prior. The ordinary prior is the `wd-full-856-bounded-v1` four-sweep plan with the original collector, default limits, `--cool`, no recycling, no paging and no owned API. Its pin binds the physical SEG directory, files, source, V3, `prlimit` and host. It can be frozen before the prior completes. Run sweeps serially **after** the baseline. Only `paired` also accepts the one pinned historical `wd-full-697-v1` inventory and its closed final receipt as an image source. This exception supplies no baseline outcomes.
+
+Use absolute physical paths with no symlinks or `..`. `PRIOR` is the directory containing the prior `plan.json`. `RELEASE` contains `wdbench-ids` and `triplelight`. Obtain both executable digests from the audited build before registration. Stage immutable seals as separate single-link files, outside kit, prior, binary, corpus and store directories, with no group/world write permissions. Supply pins from trusted **independent issuance**. The reader validates envelope, checksums, roster, graph and dictionary bindings. A file hashing to its own claimed digest cannot establish its semantic correctness.
+
+Choose a fresh `OUT` with an existing private parent. Keep logs, release targets and seals outside it. This example predeclares the combined probe, domain and node-proof treatment.
+
+```sh
+freeze() {
+  py "$K/full.py" freeze "$OUT" --kit-sha "$KIT_SHA" \
+    --prior "$PRIOR" --prior-pin "$BASELINE_PLAN" \
+    --bin "$RELEASE" --ids-sha "$IDS_SHA" --http-sha "$HTTP_SHA" "$@"
+}
+freeze --campaign paired --variant domain-proof \
+  --page-mode probe --page-seal "$PAGE" --page-root "$ROOT_PIN" --page-sha "$PAGE_SHA" \
+  --node-seal "$NODE" --node-sha "$NODE_SHA"
+```
+
+For a short domain-only campaign, choose `--campaign optimized --variant domain` with the same sidecar arguments in that **one** freeze call. For proof of existing node presence alone use `freeze --campaign paired --variant node-proof`, with no seal arguments. A changed treatment, release, or trace choice requires a new enrollment and output directory. Preserve the returned `plan` value externally as `PLAN` before starting.
+
+```sh
+action() {
+  op=$1
+  shift
+  py "$K/full.py" "$op" "$OUT" --pin "$PLAN" "$@"
+}
+action run
+action status
+action finish
+```
+
+The scheduler uses a separate interpreter per sweep. `action run --sweep 0` instead starts only the first sweep. Indices are zero based. A non-complete outcome stops automatic progression. Record it, inspect status and resolve any resource problem before explicitly starting the next untouched sweep with `action run --sweep I`. A hard interruption leaves an unsealed folder. After confirming all workers exited, `action recover --sweep I` retains complete records, marks the first missing delivery unknown and fills the remaining unissued positions. Never replay that sweep. For an abandoned suffix use `action close-tail` after any recovery. This seals every remaining assigned sweep as `not_started` with zero issued, no clocks and no process claims. Run `action finish` only when all sweeps are sealed. It rechecks graph and dictionary bytes and emits `final`. Store it independently as `FINAL`. Input drift or a missing trusted pin must be reported as a failed campaign, with its original files retained.
+
+## Public export and two checks
+
+```sh
+py "$K/public.py" extract "$OUT" "$PUBLIC" --pin "$PLAN" --final "$FINAL" --reference "$V3"
+# Record the returned index externally as INDEX.
+py "$K/public.py" replay "$PUBLIC" --index "$INDEX"
+py "$K/audit.py" "$PUBLIC" --index "$INDEX"
+```
+
+Only distribute the new five-file `PUBLIC` directory and its index digest. Keep private raw logs, seals, absolute paths, query text, signatures and process identifiers out of it. Extraction rechecks sealed private records, launch arguments, reference grading and agreement. Replay checks the closed file set and rederives summary scores with no private data. The separate `audit.py` imports no collector code. It recalculates denominators, status, timeout counts, percentiles, throughput and within-trial arm transitions from the public records. For a matching independently verified closed baseline, append `--baseline "$BASELINE_PUBLIC" --baseline-index "$BASELINE_INDEX"`. That comparison uses case identity and the same reference authorities. Answer classes have meaning only within one campaign and case. Public replay cannot reconstruct original answers or independently prove the truth of source references.
+
+## Fixed statistical and resource contract
+
+* One thread, statistics off, one serial client, 1,024 MiB query and cache settings each, 12 GiB process address-space cap, 300 s startup deadline, 60 s query timeout plus 2 s client grace. Stop at two consecutive startup failures. Preserve the 100 ms monitor, visible and open-descriptor scratch checks, 8,192 MiB scratch and 2,048 MiB free-space guard. Peaks are sampled where so labeled. A sampled guard is not a filesystem quota.
+* Accept only negotiated bounded-v1 SELECT deliveries, at most 100,000 rows and 33,554,432 bytes. Oversized answers are refusals. Client aborts, engine and client timeouts, failures and unissued suffixes remain distinct. No completed result body is spooled. Worker stderr is private evidence under the original disk guard and can grow, especially with diagnostics. Provision an isolated volume if a hard log-space ceiling is required.
+* Advisory locks and file stamps surround every sweep. Full SEG and dictionary digests are verified at enrollment and final closure. Enrolled sidecars are independently checked on both sides of each sweep. Before each fresh sweep the driver requests `POSIX_FADV_DONTNEED` for SEG, dictionary and all enrolled sidecars, including on A. `mincore` records residency per file before and after. Report actual residency. This is a file-cache intervention only. Individual later requests and process restarts have no guaranteed cold state.
+* Use nearest-rank p50, p95 and p99. Report engine-native and wall clocks separately by API. Throughput divides issued requests, completions or V3 matches by the measured sweep interval including starts, restarts and stops. Recovery has no synthetic duration. Completed means a fully parsed accepted result. Report primary matches, secondary matches, mismatches and unverified completions separately. The immutable references cover 1,249 V3 and 16 HDT typed answers with the registered blank-node policy, plus one HDT refusal. Two primary references are above the row cap. Never count a refusal as a verified answer.

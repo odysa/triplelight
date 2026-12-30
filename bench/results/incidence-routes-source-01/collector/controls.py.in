@@ -1,0 +1,173 @@
+"""Fixed whole-SEG assignment. This module never receives query text or outcomes."""
+from pathlib import Path
+
+import common as c
+from common import require
+import nodes
+import pages
+import stores
+
+PRIVATE = "wd-seg-private-1"
+RELEASE = "wd-seg-public-1"
+BASE_KIT = "6852e753811dfe0a5407c6eb74647ffe7bccda6824f1c4a2f689277a22667c24"
+CLOSED_PLAN = "a6e36baed41d9ffe85227d9b0bf6e00ab0ee1f55b07f78cf263df1fc6a20f190"
+CLOSED_FINAL = "0c64a17f51f2c4aaf2c5ecac2da5a40581d224df800aa0d0e1ae17cb98c47a52"
+SEG = "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8"
+VARIANTS = ("anchor","node-proof","pages",*nodes.DOMAINS)
+GROUPS = ("paired","optimized")
+ORDER = (("ids","A"),("http","B"),("ids","B"),("http","A"))
+
+
+def jobs(group):
+    require(group in GROUPS,"unknown campaign")
+    pairs = [x for x in ORDER if group=="paired" or x[1]=="B"]
+    return [dict(index=i,key=f"{i:02d}-{mode}-seg-{arm}",layout="seg",page="off",
+                 mode=mode,arm=arm) for i,(mode,arm) in enumerate(pairs)]
+
+
+def images():
+    base = c.load(c.HERE/"stock.json",c.STOCK)
+    image = stores.manifest(base,SEG,stores.SEG_BYTES,base["sha256"][stores.DICT])
+    return dict(triples=stores.N,seg=image["seg"])
+
+
+def profile(plan):
+    seal,role = plan["pages"],plan["nodes"]
+    page = None if seal is None else dict(mode=pages.mode(seal,"B"),root=seal["root"],
+        sha256=seal["sha256"],rdf12=seal["rdf12"],bytes=seal["stamp"][2])
+    node = None if role is None else dict(sha256=role["pin"],nodes=role["nodes"],bytes=role["bytes"])
+    return dict(variant=plan["variant"],trace=plan["trace"],page=page,node=node)
+
+
+def valid_profile(data):
+    require(set(data)=={"variant","trace","page","node"} and type(data["trace"]) is bool,"profile")
+    name,page,node = data["variant"],data["page"],data["node"]
+    require(name in VARIANTS and (name in nodes.DOMAINS)==(node is not None),"node treatment")
+    if page is None:
+        require(name in ("anchor","node-proof") and not data["trace"],"unsealed mode")
+        return
+    require(set(page)=={"mode","root","sha256","bytes","rdf12"} and page["mode"] in ("proof","probe")
+            and type(page["rdf12"]) is bool and c.pin(page["root"])!=c.pin(page["sha256"])
+            and page["bytes"]==15_892_528,"page profile")
+    if name in nodes.ROUTES:
+        require(page["mode"]=="probe","route needs page probes")
+    if node is not None:
+        require(set(node)=={"sha256","nodes","bytes"} and not page["rdf12"] and c.pin(node["sha256"])
+                and c.unsigned(node["nodes"]) and 0<node["nodes"]<=2*stores.N and node["bytes"]==1260,
+                "role profile")
+
+
+def design(group,prior,binaries,prlimit,treatment):
+    return dict(workload=c.MANIFEST,eligibility=c.ELIGIBILITY,primary=c.PRIMARY,secondary=c.hdt.PIN,
+                graph=c.base.graph(False),kit=c.kit(),images=images(),jobs=jobs(group),
+                binaries=binaries,prlimit=prlimit,pages="off",owned=False,cool=True,limits=c.limits(),
+                delivery=c.DELIVERY,monitor=c.MONITOR,seed=None,recycle_every=0,
+                group=group,prior=prior,treatment=treatment,source_collector=BASE_KIT)
+
+
+def validate(design0):
+    group,prior = design0["group"],design0["prior"]
+    require(set(prior)=={"kind","sha256"} and prior["kind"] in ("legacy","bounded"),"source enrollment")
+    if prior["kind"]=="legacy":
+        require(group=="paired" and prior["sha256"]==CLOSED_PLAN,"legacy historical cohort")
+    else:
+        require(c.pin(prior["sha256"])!=CLOSED_PLAN,"wrong bounded enrollment")
+    binaries = design0["binaries"]
+    require(set(binaries)=={"http","ids"} and c.pin(binaries["ids"])!=c.pin(binaries["http"]),"binary set")
+    valid_profile(design0["treatment"])
+    expected = design(group,prior,binaries,c.pin(design0["prlimit"]),design0["treatment"])
+    require(c.packed(design0)==c.packed(expected),"registration drift")
+
+
+def validate_plan(plan):
+    require(plan["format"]==PRIVATE and plan["node_bound"] is None,"incorrect campaign driver")
+    validate(plan["design"])
+    require(profile(plan)==plan["design"]["treatment"],"private and public policy differ")
+    pages.validate(plan["pages"],plan["variant"])
+    if plan["pages"]:
+        require(pages.mode(plan["pages"],"A")=="off" and plan["pages"]["stamp"][-1]==1 and
+                not plan["pages"]["stamp"][-2]&0o022,"A must be ordinary SEG")
+    nodes.validate(plan)
+    require(set(plan["programs"])=={"ids","http"} and set(plan["stores"])=={"seg"} and
+            all(Path(path).name==c.BIN[mode] for mode,path in plan["programs"].items()),"program set")
+
+
+def extra(plan,job):
+    if job["arm"]=="A":
+        return {}
+    env = nodes.switches(plan,"B") | pages.switches(plan["pages"],"B")
+    if plan["variant"]=="anchor":
+        env["TL_SEGMENT_ANCHOR"] = "1"
+    if not plan["trace"]:
+        env.pop("TL_SEGMENT_PAGE_TRACE",None)
+    elif plan["nodes"]:
+        env["TL_SEGMENT_DISCOVERY_TRACE"] = "1"
+    return env
+
+
+def expected(plan,job):
+    """Second spelling from the frozen path-free profile for launch and release audit."""
+    doc = plan["design"]
+    require(job==doc["jobs"][job["index"]] and job["index"]>=0,"unexpected job")
+    if job["arm"]=="A":
+        return {}
+    opts = doc["treatment"]
+    variant = opts["variant"]
+    env = {}
+    if variant in ("node-proof","domain-proof"):
+        env["TL_NODE_PROOF"] = "1"
+    if variant in ("domain-merge","domain-anchor-merge","domain-memo","domain-anchor-memo"):
+        env["TL_SEGMENT_ROUTE"] = "merge" if variant.endswith("-merge") else "memo"
+        if opts["trace"]:
+            env["TL_SEGMENT_ROUTE_TRACE"] = "1"
+    if variant in ("anchor","domain-anchor","domain-anchor-merge","domain-anchor-memo"):
+        env["TL_SEGMENT_ANCHOR"] = "1"
+    if opts["page"]:
+        env.update(TL_SEGMENT_PAGE_MODE=opts["page"]["mode"],TL_SEGMENT_PAGE_SEAL=plan["pages"]["path"],
+                   TL_SEGMENT_PAGE_PIN=opts["page"]["root"])
+        if opts["trace"]:
+            env["TL_SEGMENT_PAGE_TRACE"] = "1"
+    if opts["node"]:
+        env.update(TL_SEGMENT_DISCOVERY="1",TL_SEGMENT_NODE_PIN=opts["node"]["sha256"],
+                   TL_SEGMENT_NODE_SEAL=plan["nodes"]["path"])
+        if opts["trace"]:
+            env["TL_SEGMENT_DISCOVERY_TRACE"] = "1"
+    return env
+
+
+def attestation(design0,job):
+    treatment = design0["treatment"]
+    if job["arm"]=="A" or not treatment["trace"]:
+        return "flags_only"
+    if treatment["variant"] in nodes.ROUTES:
+        return "route_loaded"
+    return "domain_loaded" if treatment["node"] else "pages_open"
+
+
+def attest(design0,job,path):
+    """Only in diagnostic mode. Check load receipts before any target request."""
+    expected0 = attestation(design0,job)
+    if expected0=="flags_only":
+        return expected0
+    with path.open("rb") as log:
+        lines = log.read(1<<20).split(b"\n")[:-1]
+    def event(tag):
+        matches = [line for line in lines if line.startswith(tag+b"\t")]
+        require(len(matches)==1,"expected one startup receipt")
+        pairs = [f.split(b"=",1) for f in matches[0].split(b"\t")[1:]]
+        require(all(len(pair)==2 for pair in pairs) and len(dict(pairs))==len(pairs),"bad receipt")
+        return dict(pairs)
+    cfg = design0["treatment"]
+    opened = event(b"segment_pages_open")
+    sparse = b"true" if cfg["page"]["mode"]=="probe" else b"false"
+    require(opened[b"sparse"]==sparse and opened[b"spine"]==b"62000"
+            and 0<int(opened[b"capacity"])<=128<<20,"page activation")
+    if expected0=="route_loaded":
+        size = b"137664" if cfg["variant"].endswith("-memo") else b"0"
+        require(event(b"segment_route_open")=={b"memo_bytes":size,b"head_bytes":b"32",
+                b"heap_limit":b"16777216"},"route opening")
+    if cfg["node"]:
+        rows = [line for line in lines if line.startswith(b"segment_discovery\tloaded=")]
+        require(rows==[f"segment_discovery\tloaded=1\tnodes={cfg['node']['nodes']}\tbytes={cfg['node']['bytes']}".encode()],
+                "role activation")
+    return expected0
