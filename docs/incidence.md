@@ -23,6 +23,87 @@ flowchart TB
   end
 ```
 
+## Try a page on V5
+
+Use the default N-Triples layout for this example. It needs no SEG1 image or
+`incidence` feature. From the repository root, build the CLI with HTTP support
+and create a snapshot in a fresh temporary directory. Keep this shell open.
+
+```bash
+set -eu
+unset TL_SEGMENT_STORE TL_FACTOR_PAGE
+demo=$(mktemp -d)
+printf 'Working directory: %s\n' "$demo"
+cargo build --locked --release --features server --bin triplelight --target-dir target
+cat > "$demo/graph.nt" <<'NT'
+<urn:ada> <urn:studies> <urn:rdf> .
+<urn:ben> <urn:studies> <urn:rdf> .
+<urn:book> <urn:covers> <urn:rdf> .
+<urn:talk> <urn:covers> <urn:rdf> .
+NT
+target/release/triplelight build-disk "$demo/graph.nt" "$demo/v5"
+target/release/triplelight verify "$demo/v5"
+```
+
+Two learners and two resources give four ways to join on the topic. Projecting
+only `?topic` preserves all four occurrences. With `LIMIT 2 OFFSET 1` both
+interfaces should return `urn:rdf` twice.
+
+### Embedded Rust on V5
+
+Create a small application outside the checkout. It opens the verified snapshot
+directly. For updates, see the [embedded database guide](embedded/README.md).
+
+```bash
+cargo new --quiet --vcs none --bin "$demo/client"
+cargo add --manifest-path "$demo/client/Cargo.toml" --path "$PWD"
+cat > "$demo/client/src/main.rs" <<'RS'
+use std::{env, error::Error};
+use triplelight::exec::{query, results::serialize};
+use triplelight::storage::DiskSnapshot;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let snapshot = DiskSnapshot::open(env::args_os().nth(1).ok_or("missing snapshot")?)?;
+    let text = "SELECT ?topic WHERE {
+        ?learner <urn:studies> ?topic . ?item <urn:covers> ?topic
+    } LIMIT 2 OFFSET 1";
+    println!("{}", serialize(&query(&snapshot, text)?).1);
+    Ok(())
+}
+RS
+cargo run --quiet --manifest-path "$demo/client/Cargo.toml" -- "$demo/v5"
+TL_FACTOR_PAGE=rank TRIPLELIGHT_TRACE_PLAN=1 \
+  cargo run --quiet --manifest-path "$demo/client/Cargo.toml" -- "$demo/v5"
+```
+
+The second run requests the page operator. Look for `strategy=factor-page`
+and `page_mode=rank` on standard error. This example checks multiplicity.
+A center-only projection can use counts without requesting inner leaf IDs.
+
+### Read-only HTTP on V5
+
+Stop any earlier example using port 7878. Start the server in the same shell.
+Stop it with Ctrl+C. For ordinary execution, omit `TL_FACTOR_PAGE=rank` and restart the server.
+
+```bash
+TRIPLELIGHT_HOST=127.0.0.1 TL_FACTOR_PAGE=rank TRIPLELIGHT_TRACE_PLAN=1 \
+  target/release/triplelight serve "$demo/v5" 7878 \
+  --disk --no-stats --query-memory-mb=64 --query-timeout=10
+```
+
+In another terminal, submit the same query.
+
+```bash
+curl -fsS http://127.0.0.1:7878/sparql \
+  -H 'Content-Type: application/sparql-query' \
+  --data-binary 'SELECT ?topic WHERE {
+    ?learner <urn:studies> ?topic . ?item <urn:covers> ?topic
+  } LIMIT 2 OFFSET 1'
+```
+
+This example has a single projected value. If you need stable page boundaries
+on other data, use a total `ORDER BY`. Ordering takes the ordinary execution path.
+
 ## What the image stores
 
 S, P and O denote subject, predicate and object. V5 normally stores SPO, PSO, POS and OSP and derives SOP and OPS. A six-index build retains every order. SEG1 pairs the original `dictionary.unified` with a single `graph.seg`.
@@ -77,7 +158,7 @@ From the repository root, start a read-only server with background statistics di
 
 ```bash
 cargo build --locked --release --features server,incidence --bin triplelight --target-dir target
-TRIPLELIGHT_HOST=127.0.0.1 TL_SEGMENT_STORE=1 TL_FACTOR_PAGE=weighted-sparse \
+TRIPLELIGHT_HOST=127.0.0.1 TL_SEGMENT_STORE=1 TL_FACTOR_PAGE=weighted \
   TRIPLELIGHT_TRACE_PLAN=1 target/release/triplelight serve "$IMAGE" 7878 \
   --disk --no-stats --query-memory-mb=128 --query-timeout=60
 ```
@@ -142,6 +223,13 @@ The [page operator](../crates/triplelight-exec/src/bgp/flat/page.rs) follows the
 Unset or unknown values disable fusion. On an otherwise eligible page, unsupported weighted access falls back to rank reads, then to scans if necessary. A refused scratch reservation can trigger direct traversal. Fallback stays on the selected snapshot. Storage errors, invalid ranks or a provider declining after emitting IDs fail the query.
 
 For a controlled comparison, keep the snapshot and planner fixed and run once with `TL_FACTOR_PAGE` unset. Compare projected rows including duplicates. Inspect the trace for `factor-page`, `page_mode`, `page_skipped` and `page_weighted` when applicable. A page count describes only the slice.
+
+## When can the reader omit reverse positions?
+
+[Join addresses](join-addresses.md) shows why a known join size, a known
+position and a known binding require different evidence. It includes a
+two-subject counterexample, a census of two Wikidata predicates and
+offline checks. These experiments use the existing formats as references.
 
 ## Measured tradeoffs
 

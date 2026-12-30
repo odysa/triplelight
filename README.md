@@ -8,7 +8,7 @@ TripleLight runs in your application over an in-memory graph or a durable local 
 > **Early development (0.1).** Build from source on Linux or macOS with Rust 1.100.0, as pinned in
 > [rust-toolchain.toml](rust-toolchain.toml). APIs and the on-disk format may change.
 
-[Quickstart](#quickstart) · [Language bindings](#embedded-apis) · [Benchmarks](#performance) · [Documentation](#learn-more)
+[Quickstart](#quickstart) · [Embedded APIs](#embedded-apis) · [Indexes and joins](#index-and-join-amplification) · [Benchmarks](#performance) · [Documentation](#learn-more)
 
 ## Quickstart
 
@@ -34,6 +34,9 @@ For updates, open a separate store with the [shell](#interactive-sparql-shell) o
 A store manages its own snapshots and write-ahead log. See [storage and recovery](docs/persistence.md).
 
 ### Embedded APIs
+
+Try the [same two-edge query in Rust and over HTTP](docs/incidence.md#try-a-page-on-v5)
+with a four-triple snapshot. The example compares ordinary execution with opt-in paging.
 
 | Language | Start here |
 | --- | --- |
@@ -96,7 +99,7 @@ Build with the `server` feature and start a read-only endpoint on the quickstart
 
 ```sh
 cargo build --release --locked --features server
-./target/release/triplelight serve example.nt 7878
+TRIPLELIGHT_HOST=127.0.0.1 ./target/release/triplelight serve example.nt 7878
 ```
 
 In another terminal, query the default graph.
@@ -125,9 +128,59 @@ on first creation. Keep `--disk` when reopening a store created by the embedded 
   Up to four extra writers can finish eligible JSON responses for slow clients. This can increase
   memory use and latency. A query memory budget keeps writes on query workers.
 
+## Index and join amplification
+
+**Index amplification** is the extra space spent keeping the same facts in several orders.
+By default, `build-disk` on N-Triples stores four orders and derives two on demand.
+`--orders=6` retains all six. Turtle builds always retain six. The experimental
+[SEG1 reader](docs/incidence.md#what-the-image-stores) shares one packed relation per
+predicate across all six orders. It requires the `incidence` feature and a separately
+prepared, immutable default graph.
+
+**Join amplification** is the work spent finding bindings that the client never sees.
+For example, a page deep inside a join can discard millions of matches. On eligible
+two-edge queries, the [opt-in page operator](docs/incidence.md#which-joins-qualify)
+counts whole groups and skips them before expanding the requested bindings.
+Try it on a [V5 snapshot](docs/incidence.md#try-a-page-on-v5) without changing the index.
+Leave `TL_FACTOR_PAGE` unset for ordinary execution.
+
+### What changed on 1,253,567,798 triples?
+
+| Historical configuration | Bytes/triple including dictionary | First HTTP p50 | Repeat HTTP p50 |
+| --- | ---: | ---: | ---: |
+| Four-order V5 with suffix checking | 21.10 | 101.37 ms | 14.40 ms |
+| SEG1 with weighted selection | 8.85 | 378.41 ms | 6.68 ms |
+
+The [snapshot inventory](bench/results/factor-pages-cross-01/evidence/full/storage.csv)
+shows **58.07% less storage**. The [conversion](bench/results/incidence-billion-01/README.md)
+started with sorted IDs, so it does not measure RDF ingestion. [Six full scans](bench/results/incidence-six-01/README.md)
+of the 8.00 GB numeric image matched four streams byte for byte and two by length and digest.
+Holding every predicate in memory raised reader RSS to 8.01 GB.
+
+Both rows use experimental paging on **13 bounded variants of two WDBench joins**.
+The segmented reader loads predicates on first use. Across Rust IDs, owned Rust terms and
+HTTP, SEG1 with weighted selection reduced repeat time in 76 of 78 paired blocks. Including the first call
+with three repeats raised summed API time by 30–37%.
+
+All [2,808 successful responses](bench/results/factor-pages-jena-01/README.md)
+matched the checked pages. With paging off, all 78 diagnostics hit the 1 GiB query
+memory limit and 624 timed calls went unissued. The [study](docs/factor-pages.md)
+separates the cost of changing the index from the cost of changing the operator and
+includes [offline checks](docs/factor-pages.md#reproduce-the-evidence).
+
+A [separate 100M-triple test](bench/results/incidence-linux-01/README.md) compared numeric
+indexes without dictionaries. Adaptive object stars used 7.07 bytes per triple against
+20.76 for four orders and 31.88 for six. They built faster but used more peak memory
+during construction and took longer to export the four common orders.
+
 ## Performance
 
-[Engine coverage](#engine-coverage) · [Embedded comparisons](#embedded-queries) · [HTTP comparisons](#http-servers) · [Earlier studies](#other-comparisons)
+[Embedded charts](#embedded-queries) · [HTTP charts](#http-servers) · [Paired and historical charts](#other-comparisons) · [Coverage by engine](#engine-coverage)
+
+The [comparison guide](docs/competitors.md) links the charts to their workloads, answer
+checks and exclusions. The billion-triple paging experiment above compares two TripleLight
+configurations. The [Oxigraph graph check](bench/results/wd-linux-oxigraph-01/README.md)
+found 39,672 fewer triples and stopped before any paired query timings.
 
 [Experiments and replay guides](docs/experimental-evidence.md) separate default builds, opt-in
 operators and storage prototypes. Each report identifies its queries, comparison rules and failures.
@@ -165,14 +218,6 @@ operators and storage prototypes. Each report identifies its queries, comparison
 - In [two synthetic merge studies](docs/experimental-evidence.md#skipping-pso-blocks-during-merge-joins),
   skipping blocks on a skewed predicate cut repeated Rust ID time by 35% and 37%.
   Dense repeats slowed on both interfaces. The filter remains opt-in.
-- [Six full scans](bench/results/incidence-six-01/README.md) recovered all
-  six RDF orders from a single 8.00 GB numeric index on 1,253,567,798 triples.
-  Four matched live references byte for byte. Two matched earlier lengths and
-  digests. Holding all predicates at once cost up to 8.01 GB of reader RSS.
-- On [13 bounded join pages](docs/factor-pages.md), the experimental incidence
-  store used 58% fewer bytes than four-order V5 including the dictionary.
-  Weighted selection beat V5 suffix in 76 of 78 repeat blocks across Rust and
-  HTTP. Including the first call raised total API time by 30–37%.
 - [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
   with 4,192 successful calls linked to typed summaries across two Rust result modes and HTTP.
 - [Reader costs on ranked triples](docs/experimental-evidence.md#reader-costs-on-ranked-triples)
@@ -282,10 +327,6 @@ Oxigraph was the only peer in the paired Rust runs with owned results. The embed
 column also includes language bindings and SQL translations. **Chart** marks the
 embedded controls, HTTP controls or six-block study. Other cells mark separate
 timings, checks, stopped runs and exclusions. See the [coverage table and sources](docs/competitors.md#coverage-by-interface).
-
-The [WDBench Oxigraph run](bench/results/wd-linux-oxigraph-01/README.md) stopped
-before query dispatch. Its graph had 39,672 fewer triples, leaving no paired
-latencies for that workload.
 
 ![Embedded and HTTP evidence by system or binding. TripleLight, Oxigraph, DuckDB SQL, Apache Jena and Eclipse RDF4J have timings on both interfaces across separate studies.](docs/site/assets/comparison-coverage.svg)
 

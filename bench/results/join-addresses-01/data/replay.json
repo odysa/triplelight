@@ -1,0 +1,37 @@
+{
+  "pairs": {
+    "106-106": {
+      "exhausted": 2,
+      "offsets": 45,
+      "prefixes": 45,
+      "restricted": 3045620480124,
+      "rows": 8531447,
+      "total": 3798059560441
+    },
+    "106-279": {
+      "exhausted": 2,
+      "offsets": 45,
+      "prefixes": 45,
+      "restricted": 233013595,
+      "rows": 8531447,
+      "total": 368869491
+    },
+    "279-106": {
+      "exhausted": 2,
+      "offsets": 44,
+      "prefixes": 45,
+      "restricted": 146032840,
+      "rows": 3127958,
+      "total": 368869491
+    },
+    "279-279": {
+      "exhausted": 2,
+      "offsets": 45,
+      "prefixes": 45,
+      "restricted": 1248628823077,
+      "rows": 3127958,
+      "total": 1682487280540
+    }
+  },
+  "sha256": "3833ff0d82803dac854f949a305a95b830aab65781a2f760eab09e5f7bf032a3"
+}

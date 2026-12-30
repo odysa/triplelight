@@ -1,0 +1,985 @@
+[
+  {
+    "coverage": {
+      "address": 67.9950003,
+      "baseline": 66.8076431,
+      "before_entry": 67.0891469,
+      "entry": 34404854056,
+      "entry_min": 30419123596,
+      "entry_pp": 0.9058535,
+      "entry_share": 76.2915674,
+      "first": 39017522530,
+      "first_entry": 34301188384,
+      "first_key": 4716332261,
+      "first_min": 30419123592,
+      "first_min_pp": 0.8009122,
+      "first_pp": 1.0273015,
+      "first_share": 86.5199993,
+      "gain": 45096535871,
+      "gain_pp": 1.1873573,
+      "head": 70653164,
+      "heads_share": 0.1566709,
+      "inside": 6008360177,
+      "interior_share": 13.3233297,
+      "joint_address": 67.9950003,
+      "key": 67.0891468,
+      "total": 3798059560441
+    },
+    "inner": 106,
+    "outer": 106,
+    "price_entries": {
+      "best": 3529136,
+      "count": 1411641,
+      "dense": 3529136,
+      "sparse": 3716624,
+      "width": 20
+    },
+    "price_first": {
+      "best": 3705592,
+      "count": 1411640,
+      "dense": 3705592,
+      "sparse": 3893080,
+      "width": 21
+    },
+    "requests": {
+      "ambiguous": 15,
+      "end": 2,
+      "whole-key": 28
+    },
+    "target": 4
+  },
+  {
+    "coverage": {
+      "address": 43.8624454,
+      "baseline": 39.4821525,
+      "before_entry": 39.7752933,
+      "entry": 15076257,
+      "entry_min": 12917816,
+      "entry_pp": 4.0871521,
+      "entry_share": 93.307735,
+      "first": 15240132,
+      "first_entry": 14984729,
+      "first_key": 224067,
+      "first_min": 12917382,
+      "first_min_pp": 3.5018841,
+      "first_pp": 4.1315783,
+      "first_share": 94.3219659,
+      "gain": 16157564,
+      "gain_pp": 4.3802929,
+      "head": 28223,
+      "heads_share": 0.1746736,
+      "inside": 889209,
+      "interior_share": 5.5033605,
+      "joint_address": 43.6873756,
+      "key": 39.7473815,
+      "total": 368869491
+    },
+    "inner": 279,
+    "outer": 106,
+    "price_entries": {
+      "best": 1707484,
+      "count": 1404139,
+      "dense": 1930728,
+      "sparse": 1707484,
+      "width": 11
+    },
+    "price_first": {
+      "best": 1708300,
+      "count": 1402103,
+      "dense": 1927928,
+      "sparse": 1708300,
+      "width": 11
+    },
+    "requests": {
+      "ambiguous": 18,
+      "end": 2,
+      "first-pair": 1,
+      "whole-key": 24
+    },
+    "target": 4
+  },
+  {
+    "coverage": {
+      "address": 35.9640559,
+      "baseline": 35.6954098,
+      "before_entry": 35.8668232,
+      "entry": 3692954731,
+      "entry_min": 3485336518,
+      "entry_pp": 0.0972327,
+      "entry_share": 36.1935941,
+      "first": 5292064050,
+      "first_entry": 3674996709,
+      "first_key": 1617067341,
+      "first_min": 3485324314,
+      "first_min_pp": 0.0917659,
+      "first_pp": 0.139336,
+      "first_share": 51.8660077,
+      "gain": 10203337961,
+      "gain_pp": 0.2686461,
+      "head": 4450869061,
+      "heads_share": 43.6216959,
+      "inside": 460404850,
+      "interior_share": 4.5122964,
+      "joint_address": 35.9640559,
+      "key": 35.8668232,
+      "total": 3798059560441
+    },
+    "inner": 106,
+    "outer": 106,
+    "price_entries": {
+      "best": 1182272,
+      "count": 472895,
+      "dense": 1182272,
+      "sparse": 1245080,
+      "width": 20
+    },
+    "price_first": {
+      "best": 1241384,
+      "count": 472893,
+      "dense": 1241384,
+      "sparse": 1304192,
+      "width": 21
+    },
+    "requests": {
+      "ambiguous": 26,
+      "end": 2,
+      "first-pair": 2,
+      "whole-key": 15
+    },
+    "target": 16
+  },
+  {
+    "coverage": {
+      "address": 16.0169199,
+      "baseline": 15.506855,
+      "before_entry": 15.6428155,
+      "entry": 1379957,
+      "entry_min": 1287054,
+      "entry_pp": 0.3741044,
+      "entry_share": 73.3444629,
+      "first": 1443396,
+      "first_entry": 1367140,
+      "first_key": 76067,
+      "first_min": 1287027,
+      "first_min_pp": 0.3489112,
+      "first_pp": 0.3913026,
+      "first_share": 76.7162342,
+      "gain": 1881474,
+      "gain_pp": 0.510065,
+      "head": 374745,
+      "heads_share": 19.9176284,
+      "inside": 63333,
+      "interior_share": 3.3661374,
+      "joint_address": 15.7731207,
+      "key": 15.6372721,
+      "total": 368869491
+    },
+    "inner": 279,
+    "outer": 106,
+    "price_entries": {
+      "best": 267420,
+      "count": 471234,
+      "dense": 471272,
+      "sparse": 267420,
+      "width": 8
+    },
+    "price_first": {
+      "best": 267740,
+      "count": 471204,
+      "dense": 471240,
+      "sparse": 267740,
+      "width": 8
+    },
+    "requests": {
+      "ambiguous": 32,
+      "end": 2,
+      "whole-key": 11
+    },
+    "target": 16
+  },
+  {
+    "coverage": {
+      "address": 9.3189372,
+      "baseline": 9.1477051,
+      "before_entry": 9.3050549,
+      "entry": 527258897,
+      "entry_min": 514079400,
+      "entry_pp": 0.0138823,
+      "entry_share": 8.107309,
+      "first": 894508264,
+      "first_entry": 522732340,
+      "first_key": 371775924,
+      "first_min": 514079400,
+      "first_min_pp": 0.0135353,
+      "first_pp": 0.0235517,
+      "first_share": 13.754258,
+      "gain": 6503500685,
+      "gain_pp": 0.1712322,
+      "head": 5555514285,
+      "heads_share": 85.4234443,
+      "inside": 53478136,
+      "interior_share": 0.8222977,
+      "joint_address": 9.3189372,
+      "key": 9.3050549,
+      "total": 3798059560441
+    },
+    "inner": 106,
+    "outer": 106,
+    "price_entries": {
+      "best": 323104,
+      "count": 129228,
+      "dense": 323104,
+      "sparse": 340276,
+      "width": 20
+    },
+    "price_first": {
+      "best": 339256,
+      "count": 129228,
+      "dense": 339256,
+      "sparse": 356428,
+      "width": 21
+    },
+    "requests": {
+      "ambiguous": 37,
+      "end": 2,
+      "first-pair": 2,
+      "head-key": 1,
+      "whole-key": 3
+    },
+    "target": 64
+  },
+  {
+    "coverage": {
+      "address": 4.2746913,
+      "baseline": 4.1205753,
+      "before_entry": 4.2252296,
+      "entry": 182449,
+      "entry_min": 176367,
+      "entry_pp": 0.0494617,
+      "entry_share": 32.0937858,
+      "first": 194184,
+      "first_entry": 179441,
+      "first_key": 14743,
+      "first_min": 176366,
+      "first_min_pp": 0.0478126,
+      "first_pp": 0.052643,
+      "first_share": 34.158037,
+      "gain": 568487,
+      "gain_pp": 0.154116,
+      "head": 369057,
+      "heads_share": 64.9191626,
+      "inside": 5246,
+      "interior_share": 0.9228003,
+      "joint_address": 4.061296,
+      "key": 4.2202501,
+      "total": 368869491
+    },
+    "inner": 279,
+    "outer": 106,
+    "price_entries": {
+      "best": 37760,
+      "count": 128901,
+      "dense": 128936,
+      "sparse": 37760,
+      "width": 8
+    },
+    "price_first": {
+      "best": 37816,
+      "count": 128900,
+      "dense": 128936,
+      "sparse": 37816,
+      "width": 8
+    },
+    "requests": {
+      "ambiguous": 41,
+      "end": 2,
+      "whole-key": 2
+    },
+    "target": 64
+  },
+  {
+    "coverage": {
+      "address": 0.2316196,
+      "baseline": 0.1854192,
+      "before_entry": 0.2310205,
+      "entry": 22753244,
+      "entry_min": 22341786,
+      "entry_pp": 0.0005991,
+      "entry_share": 1.2966888,
+      "first": 58400752,
+      "first_entry": 22355327,
+      "first_key": 36045425,
+      "first_min": 22341786,
+      "first_min_pp": 0.0005882,
+      "first_pp": 0.0015376,
+      "first_share": 3.3282112,
+      "gain": 1754718907,
+      "gain_pp": 0.0462004,
+      "head": 1692302713,
+      "heads_share": 96.442952,
+      "inside": 4015442,
+      "interior_share": 0.2288368,
+      "joint_address": 0.2316196,
+      "key": 0.2310205,
+      "total": 3798059560441
+    },
+    "inner": 106,
+    "outer": 106,
+    "price_entries": {
+      "best": 83272,
+      "count": 33295,
+      "dense": 83272,
+      "sparse": 87704,
+      "width": 20
+    },
+    "price_first": {
+      "best": 87432,
+      "count": 33295,
+      "dense": 87432,
+      "sparse": 91864,
+      "width": 21
+    },
+    "requests": {
+      "ambiguous": 41,
+      "end": 2,
+      "first-pair": 2
+    },
+    "target": 256
+  },
+  {
+    "coverage": {
+      "address": 0.2354564,
+      "baseline": 0.1936661,
+      "before_entry": 0.2333305,
+      "entry": 7842,
+      "entry_min": 7715,
+      "entry_pp": 0.002126,
+      "entry_share": 5.0871867,
+      "first": 8815,
+      "first_entry": 7517,
+      "first_key": 1298,
+      "first_min": 7715,
+      "first_min_pp": 0.0020915,
+      "first_pp": 0.0023897,
+      "first_share": 5.7183819,
+      "gain": 154152,
+      "gain_pp": 0.0417904,
+      "head": 144813,
+      "heads_share": 93.9416939,
+      "inside": 524,
+      "interior_share": 0.3399242,
+      "joint_address": 0.1370338,
+      "key": 0.2332611,
+      "total": 368869491
+    },
+    "inner": 279,
+    "outer": 106,
+    "price_entries": {
+      "best": 5876,
+      "count": 33260,
+      "dense": 24984,
+      "sparse": 5876,
+      "width": 6
+    },
+    "price_first": {
+      "best": 6348,
+      "count": 33260,
+      "dense": 33296,
+      "sparse": 6348,
+      "width": 8
+    },
+    "requests": {
+      "ambiguous": 43,
+      "end": 2
+    },
+    "target": 256
+  },
+  {
+    "coverage": {
+      "address": 0.0071687,
+      "baseline": 0.0,
+      "before_entry": 0.0071623,
+      "entry": 241354,
+      "entry_min": 240333,
+      "entry_pp": 6.4e-06,
+      "entry_share": 0.0886449,
+      "first": 907630,
+      "first_entry": 240892,
+      "first_key": 666738,
+      "first_min": 240333,
+      "first_min_pp": 6.3e-06,
+      "first_pp": 2.39e-05,
+      "first_share": 0.333356,
+      "gain": 272270458,
+      "gain_pp": 0.0071687,
+      "head": 270696090,
+      "heads_share": 99.4217632,
+      "inside": 666738,
+      "interior_share": 0.2448808,
+      "joint_address": 0.0071687,
+      "key": 0.0071623,
+      "total": 3798059560441
+    },
+    "inner": 106,
+    "outer": 106,
+    "price_entries": {
+      "best": 14616,
+      "count": 8333,
+      "dense": 14616,
+      "sparse": 15732,
+      "width": 14
+    },
+    "price_first": {
+      "best": 20872,
+      "count": 8333,
+      "dense": 20872,
+      "sparse": 21988,
+      "width": 20
+    },
+    "requests": {
+      "ambiguous": 41,
+      "end": 2,
+      "first-pair": 2
+    },
+    "target": 1024
+  },
+  {
+    "coverage": {
+      "address": 0.0093065,
+      "baseline": 0.0,
+      "before_entry": 0.0092911,
+      "entry": 57,
+      "entry_min": 57,
+      "entry_pp": 1.55e-05,
+      "entry_share": 0.1660404,
+      "first": 137,
+      "first_entry": 53,
+      "first_key": 84,
+      "first_min": 57,
+      "first_min_pp": 1.55e-05,
+      "first_pp": 3.71e-05,
+      "first_share": 0.3990795,
+      "gain": 34329,
+      "gain_pp": 0.0093065,
+      "head": 34108,
+      "heads_share": 99.3562294,
+      "inside": 84,
+      "interior_share": 0.2446911,
+      "joint_address": 0.0093065,
+      "key": 0.0092911,
+      "total": 368869491
+    },
+    "inner": 279,
+    "outer": 106,
+    "price_entries": {
+      "best": 1164,
+      "count": 8333,
+      "dense": 3160,
+      "sparse": 1164,
+      "width": 3
+    },
+    "price_first": {
+      "best": 1188,
+      "count": 8333,
+      "dense": 7328,
+      "sparse": 1188,
+      "width": 7
+    },
+    "requests": {
+      "ambiguous": 43,
+      "end": 2
+    },
+    "target": 1024
+  },
+  {
+    "coverage": {
+      "address": 6.4749597,
+      "baseline": 6.2427139,
+      "before_entry": 6.2788627,
+      "entry": 723342,
+      "entry_min": 126125,
+      "entry_pp": 0.196097,
+      "entry_share": 84.4351009,
+      "first": 738169,
+      "first_entry": 723120,
+      "first_key": 15028,
+      "first_min": 126125,
+      "first_min_pp": 0.0341923,
+      "first_pp": 0.2001166,
+      "first_share": 86.1658441,
+      "gain": 856684,
+      "gain_pp": 0.2322458,
+      "head": 0,
+      "heads_share": 0.0,
+      "inside": 118515,
+      "interior_share": 13.8341559,
+      "joint_address": 6.4727882,
+      "key": 6.2788367,
+      "total": 368869491
+    },
+    "inner": 106,
+    "outer": 279,
+    "price_entries": {
+      "best": 8720,
+      "count": 44808,
+      "dense": 95256,
+      "sparse": 8720,
+      "width": 17
+    },
+    "price_first": {
+      "best": 8752,
+      "count": 44804,
+      "dense": 95248,
+      "sparse": 8752,
+      "width": 17
+    },
+    "requests": {
+      "ambiguous": 39,
+      "end": 2,
+      "whole-key": 3
+    },
+    "target": 4
+  },
+  {
+    "coverage": {
+      "address": 65.8345711,
+      "baseline": 56.7838597,
+      "before_entry": 56.9835456,
+      "entry": 148917378520,
+      "entry_min": 148889221808,
+      "entry_pp": 8.8510255,
+      "entry_share": 97.7936997,
+      "first": 148919968089,
+      "first_entry": 148917354867,
+      "first_key": 2610649,
+      "first_min": 148889221634,
+      "first_min_pp": 8.849352,
+      "first_pp": 8.8511794,
+      "first_share": 97.7954002,
+      "gain": 152277067979,
+      "gain_pp": 9.0507114,
+      "head": 24635,
+      "heads_share": 1.62e-05,
+      "inside": 3357075255,
+      "interior_share": 2.2045836,
+      "joint_address": 65.8345578,
+      "key": 56.9835103,
+      "total": 1682487280540
+    },
+    "inner": 279,
+    "outer": 279,
+    "price_entries": {
+      "best": 948720,
+      "count": 379473,
+      "dense": 948720,
+      "sparse": 999128,
+      "width": 20
+    },
+    "price_first": {
+      "best": 948560,
+      "count": 379410,
+      "dense": 948560,
+      "sparse": 998960,
+      "width": 20
+    },
+    "requests": {
+      "ambiguous": 15,
+      "end": 2,
+      "first-pair": 2,
+      "whole-key": 26
+    },
+    "target": 4
+  },
+  {
+    "coverage": {
+      "address": 1.509738,
+      "baseline": 1.508122,
+      "before_entry": 1.508128,
+      "entry": 5939,
+      "entry_min": 5587,
+      "entry_pp": 0.0016101,
+      "entry_share": 99.6309344,
+      "first": 5947,
+      "first_entry": 5936,
+      "first_key": 9,
+      "first_min": 5587,
+      "first_min_pp": 0.0015146,
+      "first_pp": 0.0016122,
+      "first_share": 99.7651401,
+      "gain": 5961,
+      "gain_pp": 0.001616,
+      "head": 10,
+      "heads_share": 0.1677571,
+      "inside": 4,
+      "interior_share": 0.0671028,
+      "joint_address": 1.509734,
+      "key": 1.5081231,
+      "total": 368869491
+    },
+    "inner": 106,
+    "outer": 279,
+    "price_entries": {
+      "best": 3628,
+      "count": 25890,
+      "dense": 38872,
+      "sparse": 3628,
+      "width": 12
+    },
+    "price_first": {
+      "best": 3628,
+      "count": 25888,
+      "dense": 38864,
+      "sparse": 3628,
+      "width": 12
+    },
+    "requests": {
+      "ambiguous": 42,
+      "end": 2
+    },
+    "target": 16
+  },
+  {
+    "coverage": {
+      "address": 54.2085183,
+      "baseline": 52.016238,
+      "before_entry": 52.1127954,
+      "entry": 35260272039,
+      "entry_min": 35219825916,
+      "entry_pp": 2.0957229,
+      "entry_share": 95.5955721,
+      "first": 35274079243,
+      "first_entry": 35259732416,
+      "first_key": 14346817,
+      "first_min": 35219825909,
+      "first_min_pp": 2.093319,
+      "first_pp": 2.0965436,
+      "first_share": 95.6330054,
+      "gain": 36884838126,
+      "gain_pp": 2.1922804,
+      "head": 71828502,
+      "heads_share": 0.1947372,
+      "inside": 1538930381,
+      "interior_share": 4.1722574,
+      "joint_address": 54.2085183,
+      "key": 52.1127803,
+      "total": 1682487280540
+    },
+    "inner": 279,
+    "outer": 279,
+    "price_entries": {
+      "best": 275328,
+      "count": 110116,
+      "dense": 275328,
+      "sparse": 289960,
+      "width": 20
+    },
+    "price_first": {
+      "best": 275312,
+      "count": 110109,
+      "dense": 275312,
+      "sparse": 289944,
+      "width": 20
+    },
+    "requests": {
+      "ambiguous": 20,
+      "end": 2,
+      "first-pair": 2,
+      "whole-key": 21
+    },
+    "target": 16
+  },
+  {
+    "coverage": {
+      "address": 1.1363656,
+      "baseline": 1.1361623,
+      "before_entry": 1.1361634,
+      "entry": 746,
+      "entry_min": 746,
+      "entry_pp": 0.0002022,
+      "entry_share": 99.4666667,
+      "first": 747,
+      "first_entry": 746,
+      "first_key": 0,
+      "first_min": 746,
+      "first_min_pp": 0.0002022,
+      "first_pp": 0.0002025,
+      "first_share": 99.6,
+      "gain": 750,
+      "gain_pp": 0.0002033,
+      "head": 0,
+      "heads_share": 0.0,
+      "inside": 3,
+      "interior_share": 0.4,
+      "joint_address": 1.1363621,
+      "key": 1.1361623,
+      "total": 368869491
+    },
+    "inner": 106,
+    "outer": 279,
+    "price_entries": {
+      "best": 1392,
+      "count": 9775,
+      "dense": 11032,
+      "sparse": 1392,
+      "width": 9
+    },
+    "price_first": {
+      "best": 1400,
+      "count": 9775,
+      "dense": 11032,
+      "sparse": 1400,
+      "width": 9
+    },
+    "requests": {
+      "ambiguous": 42,
+      "end": 2
+    },
+    "target": 64
+  },
+  {
+    "coverage": {
+      "address": 46.1714158,
+      "baseline": 45.7367262,
+      "before_entry": 45.7583808,
+      "entry": 6949260713,
+      "entry_min": 6909746553,
+      "entry_pp": 0.413035,
+      "entry_share": 95.0183715,
+      "first": 6951020303,
+      "first_entry": 6949161906,
+      "first_key": 1858397,
+      "first_min": 6909746553,
+      "first_min_pp": 0.4106864,
+      "first_pp": 0.4131395,
+      "first_share": 95.0424306,
+      "gain": 7313596946,
+      "gain_pp": 0.4346896,
+      "head": 2392011,
+      "heads_share": 0.0327064,
+      "inside": 360184632,
+      "interior_share": 4.924863,
+      "joint_address": 46.1714158,
+      "key": 45.7583705,
+      "total": 1682487280540
+    },
+    "inner": 279,
+    "outer": 279,
+    "price_entries": {
+      "best": 76576,
+      "count": 30616,
+      "dense": 76576,
+      "sparse": 80648,
+      "width": 20
+    },
+    "price_first": {
+      "best": 76576,
+      "count": 30616,
+      "dense": 76576,
+      "sparse": 80648,
+      "width": 20
+    },
+    "requests": {
+      "ambiguous": 26,
+      "end": 2,
+      "first-pair": 1,
+      "whole-key": 16
+    },
+    "target": 64
+  },
+  {
+    "coverage": {
+      "address": 0.510624,
+      "baseline": 0.510519,
+      "before_entry": 0.510519,
+      "entry": 387,
+      "entry_min": 387,
+      "entry_pp": 0.0001049,
+      "entry_share": 100.0,
+      "first": 387,
+      "first_entry": 387,
+      "first_key": 0,
+      "first_min": 387,
+      "first_min_pp": 0.0001049,
+      "first_pp": 0.0001049,
+      "first_share": 100.0,
+      "gain": 387,
+      "gain_pp": 0.0001049,
+      "head": 0,
+      "heads_share": 0.0,
+      "inside": 0,
+      "interior_share": 0.0,
+      "joint_address": 0.5106212,
+      "key": 0.510519,
+      "total": 368869491
+    },
+    "inner": 106,
+    "outer": 279,
+    "price_entries": {
+      "best": 532,
+      "count": 3573,
+      "dense": 2272,
+      "sparse": 532,
+      "width": 5
+    },
+    "price_first": {
+      "best": 532,
+      "count": 3573,
+      "dense": 2272,
+      "sparse": 532,
+      "width": 5
+    },
+    "requests": {
+      "ambiguous": 42,
+      "end": 2
+    },
+    "target": 256
+  },
+  {
+    "coverage": {
+      "address": 32.2659655,
+      "baseline": 32.2059602,
+      "before_entry": 32.2101422,
+      "entry": 939220445,
+      "entry_min": 910694734,
+      "entry_pp": 0.0558233,
+      "entry_share": 93.0305586,
+      "first": 939228457,
+      "first_entry": 939220444,
+      "first_key": 8013,
+      "first_min": 910694734,
+      "first_min_pp": 0.0541279,
+      "first_pp": 0.0558238,
+      "first_share": 93.0313522,
+      "gain": 1009582721,
+      "gain_pp": 0.0600054,
+      "head": 2003251,
+      "heads_share": 0.1984237,
+      "inside": 68351013,
+      "interior_share": 6.7702241,
+      "joint_address": 32.2659655,
+      "key": 32.2101382,
+      "total": 1682487280540
+    },
+    "inner": 279,
+    "outer": 279,
+    "price_entries": {
+      "best": 22688,
+      "count": 9062,
+      "dense": 22688,
+      "sparse": 23896,
+      "width": 20
+    },
+    "price_first": {
+      "best": 22688,
+      "count": 9062,
+      "dense": 22688,
+      "sparse": 23896,
+      "width": 20
+    },
+    "requests": {
+      "ambiguous": 30,
+      "end": 2,
+      "first-pair": 1,
+      "whole-key": 12
+    },
+    "target": 256
+  },
+  {
+    "coverage": {
+      "address": 0.0369312,
+      "baseline": 0.0369215,
+      "before_entry": 0.0369215,
+      "entry": 36,
+      "entry_min": 36,
+      "entry_pp": 9.8e-06,
+      "entry_share": 100.0,
+      "first": 36,
+      "first_entry": 36,
+      "first_key": 0,
+      "first_min": 36,
+      "first_min_pp": 9.8e-06,
+      "first_pp": 9.8e-06,
+      "first_share": 100.0,
+      "gain": 36,
+      "gain_pp": 9.8e-06,
+      "head": 0,
+      "heads_share": 0.0,
+      "inside": 0,
+      "interior_share": 0.0,
+      "joint_address": 0.0369312,
+      "key": 0.0369215,
+      "total": 368869491
+    },
+    "inner": 106,
+    "outer": 279,
+    "price_entries": {
+      "best": 236,
+      "count": 1472,
+      "dense": 952,
+      "sparse": 236,
+      "width": 5
+    },
+    "price_first": {
+      "best": 236,
+      "count": 1472,
+      "dense": 952,
+      "sparse": 236,
+      "width": 5
+    },
+    "requests": {
+      "ambiguous": 42,
+      "end": 2
+    },
+    "target": 1024
+  },
+  {
+    "coverage": {
+      "address": 12.2706856,
+      "baseline": 12.2554202,
+      "before_entry": 12.2666564,
+      "entry": 67790612,
+      "entry_min": 59198064,
+      "entry_pp": 0.0040292,
+      "entry_share": 26.394268,
+      "first": 68282991,
+      "first_entry": 67340987,
+      "first_key": 942004,
+      "first_min": 59198064,
+      "first_min_pp": 0.0035185,
+      "first_pp": 0.0040585,
+      "first_share": 26.5859757,
+      "gain": 256838386,
+      "gain_pp": 0.0152654,
+      "head": 122910145,
+      "heads_share": 47.8550527,
+      "inside": 65645250,
+      "interior_share": 25.5589715,
+      "joint_address": 12.2706856,
+      "key": 12.2666564,
+      "total": 1682487280540
+    },
+    "inner": 279,
+    "outer": 279,
+    "price_entries": {
+      "best": 6928,
+      "count": 2758,
+      "dense": 6928,
+      "sparse": 7304,
+      "width": 20
+    },
+    "price_first": {
+      "best": 6928,
+      "count": 2758,
+      "dense": 6928,
+      "sparse": 7304,
+      "width": 20
+    },
+    "requests": {
+      "ambiguous": 39,
+      "end": 2,
+      "first-pair": 1,
+      "whole-key": 3
+    },
+    "target": 1024
+  }
+]

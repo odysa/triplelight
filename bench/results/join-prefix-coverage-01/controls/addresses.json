@@ -1,0 +1,30 @@
+{
+  "106-106": {
+    "ambiguous_addresses": 1884,
+    "blocks": 1,
+    "fixed_addresses": 8,
+    "mass": 1892,
+    "positive_blocks": 1
+  },
+  "106-279": {
+    "ambiguous_addresses": 4,
+    "blocks": 1,
+    "fixed_addresses": 0,
+    "mass": 4,
+    "positive_blocks": 1
+  },
+  "279-106": {
+    "ambiguous_addresses": 0,
+    "blocks": 56,
+    "fixed_addresses": 0,
+    "mass": 0,
+    "positive_blocks": 0
+  },
+  "279-279": {
+    "ambiguous_addresses": 3060324,
+    "blocks": 56,
+    "fixed_addresses": 320,
+    "mass": 3060644,
+    "positive_blocks": 56
+  }
+}

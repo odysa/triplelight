@@ -1,0 +1,43 @@
+{
+  "code": {
+    "PackedHdt.java": "055b9b6d97f196c2c9a13fc8da67eb226c22ac3eed1d7178ec7d39a89b98acff",
+    "bgp.py": "75e7fe96e311490fcfa74226d19463aaf81b7c63749774f985a78628f827dd13",
+    "extract.py": "f3e5a1e8b1ebb85f3fde1f80333e810339307601e9d739b7a88a0e8aa4b9c5f0",
+    "motif.py": "9703154469e35d9eabb0003e5d9d98c93186a0822d64ccf1047a66ab16b3c49e",
+    "packed.py": "5040c972b114f30a835c01ea1574159a5293c446f1c8aed6875a8b6f4daba2c7",
+    "study.py": "74863cef5312296c6f1fe4726dbebbb3f9307f16f432a94370ad95fe617c78ff"
+  },
+  "example": "multiple_bgps/158",
+  "format": "sorted unique, little-endian u64 subject, WD property number, object",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "kit": "bd68f3addca16cba7a40dfe7d93905874e8abed4bcd96209160079497bb8f223",
+  "sample": {
+    "case": "multiple_bgps/158",
+    "complete_tables": true,
+    "first_sidecar": false,
+    "indices": [
+      1,
+      2
+    ],
+    "output": "select_bag",
+    "packed_bytes": 279825720,
+    "properties": [
+      106,
+      279
+    ],
+    "query_sha256": "920475c5a9a43e99c51e4f27e177d877d2081b201f11e3a31c2f2ea79582e48e",
+    "scope": "whole",
+    "shape": "in_star",
+    "triples": 11659405
+  },
+  "source": "tables"
+}

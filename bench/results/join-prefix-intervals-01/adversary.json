@@ -1,0 +1,17 @@
+{
+  "dense": {
+    "closed_form_prefixes": 16512,
+    "interval_records": 127,
+    "slots": 128
+  },
+  "holes": {
+    "general_events": 120,
+    "scalar_vs_time_tree": 195,
+    "slots": 64
+  },
+  "singletons": {
+    "general_events": 126,
+    "interval_records": 63,
+    "slots": 64
+  }
+}

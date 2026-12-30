@@ -1,0 +1,143 @@
+{
+  "checked": 4549,
+  "n": 4096,
+  "single_sum": [
+    {
+      "s": 0,
+      "layer_lower": 4096,
+      "central_lower": 4096,
+      "violated_at_previous_cap": [
+        0,
+        4096
+      ],
+      "upper": 4096
+    },
+    {
+      "s": 1,
+      "layer_lower": 4095,
+      "central_lower": 4095,
+      "violated_at_previous_cap": [
+        1199,
+        2897
+      ],
+      "upper": 4095
+    },
+    {
+      "s": 2,
+      "layer_lower": 4087,
+      "central_lower": 4088,
+      "violated_at_previous_cap": [
+        1447,
+        2649
+      ],
+      "upper": 4093
+    },
+    {
+      "s": 3,
+      "layer_lower": 4056,
+      "central_lower": 4056,
+      "violated_at_previous_cap": [
+        1643,
+        2453
+      ],
+      "upper": 4089
+    },
+    {
+      "s": 4,
+      "layer_lower": 3933,
+      "central_lower": 3934,
+      "violated_at_previous_cap": [
+        1584,
+        2512
+      ],
+      "upper": 4081
+    },
+    {
+      "s": 5,
+      "layer_lower": 3494,
+      "central_lower": 3446,
+      "violated_at_previous_cap": [
+        1470,
+        2626
+      ],
+      "upper": 4065
+    },
+    {
+      "s": 6,
+      "layer_lower": 2373,
+      "central_lower": 1490,
+      "violated_at_previous_cap": [
+        1324,
+        2772
+      ],
+      "upper": 4033
+    },
+    {
+      "s": 7,
+      "layer_lower": 985,
+      "central_lower": 0,
+      "violated_at_previous_cap": [
+        1144,
+        2952
+      ],
+      "upper": 3969
+    },
+    {
+      "s": 8,
+      "layer_lower": 264,
+      "central_lower": 0,
+      "violated_at_previous_cap": [
+        927,
+        3169
+      ],
+      "upper": 3841
+    },
+    {
+      "s": 9,
+      "layer_lower": 55,
+      "central_lower": 0,
+      "violated_at_previous_cap": [
+        667,
+        3429
+      ],
+      "upper": 3585
+    },
+    {
+      "s": 10,
+      "layer_lower": 9,
+      "central_lower": 0,
+      "violated_at_previous_cap": [
+        386,
+        3710
+      ],
+      "upper": 3073
+    },
+    {
+      "s": 11,
+      "layer_lower": 2,
+      "central_lower": 0,
+      "violated_at_previous_cap": [
+        0,
+        4096
+      ],
+      "upper": 2049
+    },
+    {
+      "s": 12,
+      "layer_lower": 1,
+      "central_lower": 0,
+      "violated_at_previous_cap": [
+        0,
+        4096
+      ],
+      "upper": 1
+    },
+    {
+      "s": 13,
+      "layer_lower": 0,
+      "central_lower": 0,
+      "violated_at_previous_cap": null,
+      "upper": 0
+    }
+  ]
+}

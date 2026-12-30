@@ -1,0 +1,219 @@
+{
+  "arbitrary": {
+    "(3, 3)": {
+      "classes": 5616,
+      "domain_degree_sets": 1728,
+      "from_margins": 23,
+      "interior": 51408,
+      "located_despite_ambiguity": 5470,
+      "matrices": 6859,
+      "ordinals": 199584,
+      "prefixes": 208656,
+      "single_locations": 826,
+      "single_tests": 875,
+      "slot_minima": 169344,
+      "uncertain": 9362,
+      "unknown_ordinals": 11768
+    },
+    "(4, 2)": {
+      "classes": 3808,
+      "domain_degree_sets": 1024,
+      "from_margins": 16,
+      "interior": 55616,
+      "located_despite_ambiguity": 1595,
+      "matrices": 4225,
+      "ordinals": 175648,
+      "prefixes": 181280,
+      "single_locations": 684,
+      "single_tests": 737,
+      "slot_minima": 139392,
+      "uncertain": 4531,
+      "unknown_ordinals": 5721
+    }
+  },
+  "convex": {
+    "(2, 3)": {
+      "classes": 112,
+      "domain_degree_sets": 64,
+      "from_margins": 1,
+      "interior": 360,
+      "located_despite_ambiguity": 58,
+      "matrices": 125,
+      "ordinals": 2956,
+      "prefixes": 2600,
+      "record_bound_hits": 0,
+      "records": 11,
+      "single_locations": 16,
+      "single_tests": 20,
+      "slot_minima": 2040,
+      "uncertain": 68,
+      "unknown_ordinals": 104
+    },
+    "(3, 3)": {
+      "classes": 3280,
+      "domain_degree_sets": 1000,
+      "from_margins": 14,
+      "interior": 31080,
+      "located_despite_ambiguity": 3728,
+      "matrices": 4096,
+      "ordinals": 121226,
+      "prefixes": 122920,
+      "record_bound_hits": 13,
+      "records": 734,
+      "single_locations": 546,
+      "single_tests": 567,
+      "slot_minima": 99960,
+      "uncertain": 6202,
+      "unknown_ordinals": 7774
+    },
+    "(4, 3)": {
+      "classes": 51710,
+      "domain_degree_sets": 8000,
+      "from_margins": 207,
+      "interior": 1219350,
+      "located_despite_ambiguity": 131270,
+      "matrices": 74088,
+      "ordinals": 3124745,
+      "prefixes": 3494590,
+      "record_bound_hits": 287,
+      "records": 20536,
+      "single_locations": 12574,
+      "single_tests": 14058,
+      "slot_minima": 2925780,
+      "uncertain": 260006,
+      "unknown_ordinals": 284629
+    }
+  },
+  "examples": [
+    {
+      "mats": 70,
+      "minima": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "two-extremes-miss",
+      "prefixes": [
+        0,
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        7,
+        8,
+        null,
+        null,
+        null,
+        null,
+        null,
+        14
+      ]
+    },
+    {
+      "mats": 2,
+      "minima": [
+        1,
+        3,
+        9,
+        2,
+        1
+      ],
+      "name": "no-partition",
+      "prefixes": [
+        0,
+        null,
+        5,
+        14,
+        null,
+        19
+      ]
+    },
+    {
+      "mats": 2,
+      "minima": [
+        1,
+        5,
+        1
+      ],
+      "name": "same-slot-varied-offset",
+      "prefixes": [
+        0,
+        null,
+        null,
+        8
+      ]
+    },
+    {
+      "mats": 2,
+      "minima": [
+        1,
+        1
+      ],
+      "name": "minimum-binds",
+      "prefixes": [
+        0,
+        null,
+        3
+      ]
+    },
+    {
+      "mats": 1,
+      "minima": [],
+      "name": "empty",
+      "prefixes": [
+        0
+      ]
+    },
+    {
+      "mats": 1,
+      "minima": [],
+      "name": "all-empty",
+      "prefixes": [
+        0
+      ]
+    }
+  ],
+  "wide_arbitrary": {
+    "classes": 360,
+    "from_margins": 360,
+    "interior": 3380,
+    "located_despite_ambiguity": 676,
+    "matrices": 405,
+    "ordinals": 21645,
+    "prefixes": 9015,
+    "single_locations": 21645,
+    "single_tests": 9015,
+    "slot_minima": 7215,
+    "uncertain": 408,
+    "unknown_ordinals": 1225
+  },
+  "wide_convex": {
+    "classes": 360,
+    "from_margins": 360,
+    "interior": 3210,
+    "located_despite_ambiguity": 1239,
+    "matrices": 424,
+    "ordinals": 21504,
+    "prefixes": 9010,
+    "record_bound_hits": 2,
+    "records": 58,
+    "single_locations": 21504,
+    "single_tests": 9010,
+    "slot_minima": 7210,
+    "uncertain": 560,
+    "unknown_ordinals": 1584
+  }
+}

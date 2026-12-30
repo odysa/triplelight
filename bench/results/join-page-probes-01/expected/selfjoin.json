@@ -1,0 +1,52 @@
+{
+  "1": {
+    "marker_checks": 12,
+    "pages_posting": 42,
+    "pages_slot": 42,
+    "reads_posting": 22,
+    "reads_slot": 22,
+    "rows_posting": 42,
+    "rows_slot": 42,
+    "snapshots": 2
+  },
+  "2": {
+    "marker_checks": 96,
+    "pages_posting": 1176,
+    "pages_slot": 1176,
+    "reads_posting": 616,
+    "reads_slot": 616,
+    "rows_posting": 1760,
+    "rows_slot": 1760,
+    "snapshots": 4
+  },
+  "3": {
+    "marker_checks": 432,
+    "pages_posting": 11376,
+    "pages_slot": 11376,
+    "reads_posting": 6600,
+    "reads_slot": 6600,
+    "rows_posting": 22704,
+    "rows_slot": 22704,
+    "snapshots": 8
+  },
+  "4": {
+    "marker_checks": 1536,
+    "pages_posting": 70272,
+    "pages_slot": 70272,
+    "reads_posting": 43520,
+    "reads_slot": 43520,
+    "rows_posting": 175360,
+    "rows_slot": 175360,
+    "snapshots": 16
+  },
+  "5": {
+    "marker_checks": 4800,
+    "pages_posting": 338400,
+    "pages_slot": 338400,
+    "reads_posting": 225440,
+    "reads_slot": 225440,
+    "rows_posting": 1013600,
+    "rows_slot": 1013600,
+    "snapshots": 32
+  }
+}

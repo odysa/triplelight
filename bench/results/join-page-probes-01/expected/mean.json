@@ -1,0 +1,266 @@
+[
+  {
+    "length": 1,
+    "n": 2,
+    "posts": 34,
+    "results": [
+      {
+        "bits": 0,
+        "classes": [
+          "0xf"
+        ],
+        "lower": "9/17",
+        "optimum": "35/34"
+      },
+      {
+        "bits": 1,
+        "classes": [
+          "0x3",
+          "0xc"
+        ],
+        "lower": "3/17",
+        "optimum": "35/68"
+      },
+      {
+        "bits": 2,
+        "classes": [
+          "0x1",
+          "0x2",
+          "0x4",
+          "0x8"
+        ],
+        "lower": "0",
+        "optimum": "0"
+      }
+    ]
+  },
+  {
+    "length": 2,
+    "n": 2,
+    "posts": 33,
+    "results": [
+      {
+        "bits": 0,
+        "classes": [
+          "0xf"
+        ],
+        "lower": "5/11",
+        "optimum": "12/11"
+      },
+      {
+        "bits": 1,
+        "classes": [
+          "0x5",
+          "0xa"
+        ],
+        "lower": "5/33",
+        "optimum": "35/66"
+      },
+      {
+        "bits": 2,
+        "classes": [
+          "0x1",
+          "0x2",
+          "0x4",
+          "0x8"
+        ],
+        "lower": "0",
+        "optimum": "0"
+      }
+    ]
+  },
+  {
+    "length": 1,
+    "n": 3,
+    "posts": 75,
+    "results": [
+      {
+        "bits": 0,
+        "classes": [
+          "0xff"
+        ],
+        "lower": "18/25",
+        "optimum": "38/25"
+      },
+      {
+        "bits": 1,
+        "classes": [
+          "0xf",
+          "0xf0"
+        ],
+        "lower": "9/25",
+        "optimum": "76/75"
+      },
+      {
+        "bits": 2,
+        "classes": [
+          "0x11",
+          "0x6",
+          "0x28",
+          "0xc0"
+        ],
+        "lower": "3/25",
+        "optimum": "21/50"
+      },
+      {
+        "bits": 3,
+        "classes": [
+          "0x1",
+          "0x2",
+          "0x4",
+          "0x8",
+          "0x10",
+          "0x20",
+          "0x40",
+          "0x80"
+        ],
+        "lower": "0",
+        "optimum": "0"
+      }
+    ]
+  },
+  {
+    "length": 3,
+    "n": 3,
+    "posts": 73,
+    "results": [
+      {
+        "bits": 0,
+        "classes": [
+          "0xff"
+        ],
+        "lower": "42/73",
+        "optimum": "118/73"
+      },
+      {
+        "bits": 1,
+        "classes": [
+          "0x33",
+          "0xcc"
+        ],
+        "lower": "21/73",
+        "optimum": "78/73"
+      },
+      {
+        "bits": 2,
+        "classes": [
+          "0x11",
+          "0x6",
+          "0x28",
+          "0xc0"
+        ],
+        "lower": "7/73",
+        "optimum": "67/146"
+      },
+      {
+        "bits": 3,
+        "classes": [
+          "0x1",
+          "0x2",
+          "0x4",
+          "0x8",
+          "0x10",
+          "0x20",
+          "0x40",
+          "0x80"
+        ],
+        "lower": "0",
+        "optimum": "0"
+      }
+    ]
+  },
+  {
+    "length": 1,
+    "n": 4,
+    "posts": 132,
+    "results": [
+      {
+        "bits": 0,
+        "classes": [
+          "0xffff"
+        ],
+        "lower": "10/11",
+        "optimum": "133/66"
+      },
+      {
+        "bits": 1,
+        "classes": [
+          "0x9999",
+          "0x6666"
+        ],
+        "lower": "5/11",
+        "optimum": "383/264"
+      },
+      {
+        "bits": 4,
+        "classes": [
+          "0x1",
+          "0x2",
+          "0x4",
+          "0x8",
+          "0x10",
+          "0x20",
+          "0x40",
+          "0x80",
+          "0x100",
+          "0x200",
+          "0x400",
+          "0x800",
+          "0x1000",
+          "0x2000",
+          "0x4000",
+          "0x8000"
+        ],
+        "lower": "0",
+        "optimum": "0"
+      }
+    ]
+  },
+  {
+    "length": 4,
+    "n": 4,
+    "posts": 129,
+    "results": [
+      {
+        "bits": 0,
+        "classes": [
+          "0xffff"
+        ],
+        "lower": "30/43",
+        "optimum": "275/129"
+      },
+      {
+        "bits": 1,
+        "classes": [
+          "0x9999",
+          "0x6666"
+        ],
+        "lower": "15/43",
+        "optimum": "199/129"
+      },
+      {
+        "bits": 4,
+        "classes": [
+          "0x1",
+          "0x2",
+          "0x4",
+          "0x8",
+          "0x10",
+          "0x20",
+          "0x40",
+          "0x80",
+          "0x100",
+          "0x200",
+          "0x400",
+          "0x800",
+          "0x1000",
+          "0x2000",
+          "0x4000",
+          "0x8000"
+        ],
+        "lower": "0",
+        "optimum": "0"
+      }
+    ]
+  }
+]

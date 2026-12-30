@@ -1,0 +1,8 @@
+{
+  "rows": 4096,
+  "labels": 4096,
+  "potential_edges": 16777216,
+  "used": 4096,
+  "unused_runs": 8190,
+  "equality_pairs": 4095
+}
