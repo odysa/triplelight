@@ -1,0 +1,107 @@
+{
+  "parents": {
+    "base": {
+      "commit": "37569c4438a9cfeb98b6551814b034a64def9c1c",
+      "tree": "6b5e3114676923cacfe46dae7aca0870b1f95a9b"
+    },
+    "mac": {
+      "commit": "e2bd37c96d01721388d3878f0d349fba43295bdf",
+      "tree": "6ba4520e290aed681c2b696625ed3139e69e8577"
+    },
+    "safe": {
+      "commit": "74338c8435d86e72466a4c737138c2662dc22a76",
+      "tree": "2e58de221045f3a2e604f8b73bbdb1ff6cfb3b8a"
+    }
+  },
+  "versions": {
+    "base": {
+      "files": 1064,
+      "manifest": "cbac2fde9e6249215ba422989893ffd22f7c248f374a5ae558afb972f3350eb0",
+      "parent": "base",
+      "patches": [],
+      "seal": "45a4ea5058a28157f3f40bfb7baa4762f2ed1657d331c39e3bd1f1fb3e196c5f",
+      "tree": "6b5e3114676923cacfe46dae7aca0870b1f95a9b"
+    },
+    "candidate": {
+      "files": 1070,
+      "manifest": "bbb6d9e3afafe4b6538ccbc2f8609ddd412ae069ecf9e738c79c6eee8fb3d2b5",
+      "parent": "base",
+      "patch": {
+        "added": 6,
+        "original_diff_sha256": "859ecdddc8a6415501debfa23e9b89d0bffd32ed74b44b0c37775c5cc1084b1e",
+        "removed": 0,
+        "sha256": "f8da192f3912aa9365f02528d4c910718fb36898c0b7fdbd2aa5125d71f9c3fe",
+        "touched": 12
+      },
+      "patches": [
+        "candidate"
+      ],
+      "seal": "224139cb5a4267c8e5aa5d7834298f8acabe9b581a7e6ed7283fb3639a972993",
+      "tree": "126831f36e8d0a4270d7655b2222a1c2f5d69f72"
+    },
+    "duo": {
+      "files": 1083,
+      "manifest": "a421a169f84eef2c305ea97ea48fb48ba424a51d346b30de99cbdf8920a698bb",
+      "parent": "base",
+      "patch": {
+        "added": 11,
+        "original_diff_sha256": "0876b17aa38c32869f5d8b6072e410d99dada205e1ebc5aeae077926a745fb74",
+        "removed": 1,
+        "sha256": "8296893fcb647e53069d11134f45bc35e512f98b62d498ac3c61d344627e4b87",
+        "touched": 26
+      },
+      "patches": [
+        "candidate",
+        "profile",
+        "duo"
+      ],
+      "seal": "b59427551d824d6b65f597fee671ade32479717d37fa59afe7b103813fa86f52",
+      "tree": "878a8e66e08b491d126a86a05e0a9b02c3742bdb"
+    },
+    "mac-stock": {
+      "files": 1064,
+      "manifest": "cbac2fde9e6249215ba422989893ffd22f7c248f374a5ae558afb972f3350eb0",
+      "parent": "mac",
+      "patches": [],
+      "tree": "6ba4520e290aed681c2b696625ed3139e69e8577"
+    },
+    "profile": {
+      "files": 1073,
+      "manifest": "c0a43f75f9950696c289b5e5e6a2606a4170b355d59b83499fbccc18b5c597cc",
+      "parent": "base",
+      "patch": {
+        "added": 3,
+        "original_diff_sha256": "1f3797ae2665fd76e69d279153338afafaa130a8d55e3bbe13b63c1bb8aaff59",
+        "removed": 0,
+        "sha256": "6ea482e818d37e708df28f44950e80b6f2c8b7629219e19a7843b1d30fa0f9a8",
+        "touched": 6
+      },
+      "patches": [
+        "candidate",
+        "profile"
+      ],
+      "seal": "817699fd31ac192cdfeceac67bdfaa530b6274b03f9e8681fc0763be711deceb",
+      "tree": "5ed7afa04a3c4dcaee989ec9961e6bb1d5e483a9"
+    },
+    "safe725": {
+      "files": 1085,
+      "manifest": "c4935551931f8c4c5fdfb9043cf585df292470d8f2dfce89826080ddbadc51d8",
+      "parent": "safe",
+      "patch": {
+        "added": 2,
+        "original_diff_sha256": "3c3eab6140a77a847ff3fc714f57b8a11b706711e10b2e6b625cf031debcc60b",
+        "removed": 0,
+        "sha256": "e3d639730bb6d1cc63c1204f3e736d40dad84505d8b130a631ed3265d782384a",
+        "touched": 17
+      },
+      "patches": [
+        "candidate",
+        "profile",
+        "duo",
+        "safe725"
+      ],
+      "seal": "7ae63d3652eb76b28c443b971237bbfd1b85ee24c7aa033e889b2be26ba4f81f",
+      "tree": "d8b9d0179290310a55301ffc95d804ce18bf5aba"
+    }
+  }
+}

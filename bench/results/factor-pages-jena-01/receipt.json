@@ -1,0 +1,70 @@
+{
+  "builds": {
+    "candidate": {
+      "http": "bb6cc3307c6ba6d0939cad6cfb0cdb9412d8517c86843702c623159f25634c27",
+      "ids": "9a89546a2c6a2ca7dad351edc43620a0eec372e0f2cd569f067b4f3833aa3222",
+      "owned": "88aae8876afda736312df1303365f207cb0471b0c6690faec45cb9e4b391d407"
+    }
+  },
+  "calls_jsonl": "0191e91d2bd574199ffb332eb75132c7cd520c513c2fe0c781a397a8aadc592e",
+  "inventory": {
+    "seg": {
+      "bytes": {
+        "dictionary.unified": 3086177252,
+        "graph.seg": 8004449712
+      },
+      "sha256": {
+        "dictionary.unified": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+        "graph.seg": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8"
+      }
+    },
+    "triples": 1253567798,
+    "v5": {
+      "bytes": {
+        "MANIFEST": 170,
+        "dictionary.unified": 3086177252,
+        "osp": 5230626183,
+        "pos": 4723253938,
+        "pso": 5695211725,
+        "spo": 7716328826
+      },
+      "sha256": {
+        "MANIFEST": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+        "dictionary.unified": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+        "osp": "fce6e216f16ec708d72de68d4411ee4aef69851e62a4b54a51d245cd0a9fd721",
+        "pos": "9273b825aad517ac5a0a81d9a6d2d7c41f305d1ec2f0d27ad802a14117fce476",
+        "pso": "b6c0e858f4df29fcf4a2f0e84b11cc853936e1ad10a2f449a261de5fcbd4de95",
+        "spo": "1036247d079fa818b128cc45df0f753b096a3927790d35acd4428f385b41ffe1"
+      }
+    }
+  },
+  "ledger": "996315814d9d7270282298a4b6ff6941461cd41c2d531aecc2908f36ca41e8d8",
+  "public_manifest": "c473d7eec856b11f5fa218bd11e896916965b792e5c3ef8736f573a7de4fb267",
+  "qa": {
+    "assigned": 1170,
+    "blocked": 156,
+    "calls": 3510,
+    "complete": false,
+    "final_sha": "8bbe1aee734cbbb2222b3a1cbd6af751d59367a9dae75ffe65bb1991a3ce30fe",
+    "paired": 2184,
+    "passed": 936,
+    "plan_sha": "a507a2d4c1d87f94158f0c25cc2a5505f5b4c61820f05190fc7b4e8cc1e5a3ff",
+    "statuses": {
+      "memory_limit": 78,
+      "ok": 2808,
+      "unissued": 624
+    },
+    "timed": 624,
+    "trusted": true,
+    "valid": 2808
+  },
+  "receipts": {
+    "batch_sha": "5d03f6f6c8fb4a897912cc6b309e0eb26bdf7608edd700012a899e3d1d303fdf",
+    "final_sha": "8bbe1aee734cbbb2222b3a1cbd6af751d59367a9dae75ffe65bb1991a3ce30fe",
+    "inventory_sha": "7f6a8e2306d05afa2edfd293482c50418eaccfa368f9e011ba8e36da5839ab89",
+    "kit_sha": "7d89aea83f42d356723ab1ae532416189e0db025016902d29e23b12761f0e096",
+    "pages_sha": "52c1315bac2e1d923e3838b2a53eba557ae19ce1f1739b8633b0875d2de5ac00",
+    "plan_sha": "a507a2d4c1d87f94158f0c25cc2a5505f5b4c61820f05190fc7b4e8cc1e5a3ff"
+  },
+  "report_manifest": "e7b148e55728b6fe3d6d4b94fa531ba10a8081faa91ca5a2d95f6379522484f7"
+}

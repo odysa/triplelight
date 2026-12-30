@@ -36,6 +36,20 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           PYTHON=python3 bash verify.sh
+      - name: Check all six full-graph scan receipts and resource counters
+        run: PYTHON=python3 bash bench/results/incidence-six-01/verify.sh
+      - name: Verify historical page sources and build identities
+        run: PYTHON=python3 bash bench/results/factor-pages-source-01/verify.sh
+      - name: Replay the synthetic macOS paging study
+        run: PYTHON=python3 bash bench/results/factor-pages-mac-01/verify.sh
+      - name: Verify the bounded Linux V5 reader comparisons
+        run: PYTHON=python3 bash bench/results/factor-pages-linux-01/verify.sh
+      - name: Separate layout and reader costs on the two Linux stores
+        run: PYTHON=python3 bash bench/results/factor-pages-cross-01/verify.sh
+      - name: Match the measured responses to the Jena witness
+        run: >-
+          PYTHON=python3 bash bench/results/factor-pages-jena-01/verify.sh
+          --archive ../factor-pages-cross-01/evidence/full/observations.json.gz
       - name: Check the incidence reader, executor and server
         run: cargo clippy --locked --workspace --all-targets --features incidence,server -- -D warnings
       - name: Test both graph layouts and every page strategy

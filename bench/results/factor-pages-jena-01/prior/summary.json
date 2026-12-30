@@ -1,0 +1,27 @@
+{
+  "dual": {
+    "calls": 90,
+    "diag_ok": 72,
+    "http_ok": 24,
+    "ids_ok": 24,
+    "memory_limit": 18,
+    "ok": 72,
+    "owned_ok": 24,
+    "rows": 9144,
+    "unissued": 0,
+    "workers": 90
+  },
+  "mix": {
+    "calls": 2457,
+    "diag_ok": 195,
+    "http_ok": 585,
+    "ids_ok": 585,
+    "memory_limit": 78,
+    "ok": 1755,
+    "owned_ok": 585,
+    "rows": 158895,
+    "timed_ok": 1560,
+    "unissued": 624,
+    "workers": 819
+  }
+}

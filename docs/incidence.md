@@ -31,6 +31,8 @@ The [reader](../crates/triplelight-storage/src/incidence/relation.rs) finds a so
 
 On [one 1,253,567,798-triple conversion](../bench/results/incidence-billion-01/README.md), `graph.seg` used 6.385 bytes per triple versus 8.311 for the V5 PSO and POS files together, a **23.17% reduction**. Both sizes exclude the dictionary. The experiment verified these two orders byte for byte. Conversion from sorted PSO establishes no ingestion or query speedup.
 
+A [subsequent full scan](../bench/results/incidence-six-01/README.md) checked all six orders from the same bytes. SPO, OSP, SOP and OPS matched live references. PSO and POS matched the lengths and digests of the earlier streams. This standalone reader held all 8,604 predicate frames in memory. Its peak RSS reached 8.01 GB, about 2.13 times that of streaming one predicate at a time on PSO and POS.
+
 ## Prepare a verified image
 
 Set `IMAGE` to the directory containing both files. Verify their hashes against a trusted record from the same conversion and keep them immutable. Structural checks cannot detect a dictionary that gives valid IDs different meanings.
@@ -140,6 +142,17 @@ The [page operator](../crates/triplelight-exec/src/bgp/flat/page.rs) follows the
 Unset or unknown values disable fusion. On an otherwise eligible page, unsupported weighted access falls back to rank reads, then to scans if necessary. A refused scratch reservation can trigger direct traversal. Fallback stays on the selected snapshot. Storage errors, invalid ranks or a provider declining after emitting IDs fail the query.
 
 For a controlled comparison, keep the snapshot and planner fixed and run once with `TL_FACTOR_PAGE` unset. Compare projected rows including duplicates. Inspect the trace for `factor-page`, `page_mode`, `page_skipped` and `page_weighted` when applicable. A page count describes only the slice.
+
+## Measured tradeoffs
+
+In the [Linux paging experiment](factor-pages.md), SEG1 used 8.85 bytes per
+triple with its dictionary and four-order V5 used 21.10. On the 13 bounded
+pages, the first HTTP request had a median of 378.41 ms for SEG1 weighted
+and 101.37 ms for V5 suffix. Same-process repeats had medians of 6.68 ms
+and 14.40 ms respectively. Check first use, repeated access and worker
+startup separately when deciding which path fits a service. The study used
+[historical builds](../bench/results/factor-pages-source-01/README.md)
+and one request at a time.
 
 ## Deployment limits
 

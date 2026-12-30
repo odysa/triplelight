@@ -1,0 +1,499 @@
+--- a/SHA256SUMS
++++ b/SHA256SUMS
+@@ -6 +6 @@
+-08f215d206baa3bcde09dbbdb0ae2ab35157eb67f066dd1454e7d203e5c523fe  index.rs
++055a94dfea029ab86f75e30aae10b217d5cd07a62194774b02c7d91e69118bf7  index.rs
+@@ -8 +8 @@
+-0e6f162e4a6a4bf1688009fd290ccf17a06bbf34d3f63ad9e24d89e41ce528f1  main.rs
++4089374169741cbeaee1aebfb94edda5991409905054e3459f0f73262921b373  main.rs
+@@ -19,3 +18,0 @@
+-49d61be9edfab1e3fea5a25cb9fa407b4905451a4827ff06d0b9250a5ed59fbd  scan.rs
+-ca0ccb0523e9e9149a802e025bf588372c24093acfec38f2ec510569b14d7e41  segment.rs
+-fff10f2a495b60b2d0e6e3ecb44ffabca7e159961cd06e87cf27a25197309e75  visit.rs
+@@ -25,2 +22,6 @@
+-ed8d51fa1dbc1bc42fac6d9bee128aa9bc2175ea61579afc164be8c1417f3705  segment/layout.rs
+-d0a86ea9823ef1cdf290a0de06a0f456012344d78d5e7c42f6ced02185f5f903  segment/tests.rs
++49d61be9edfab1e3fea5a25cb9fa407b4905451a4827ff06d0b9250a5ed59fbd  scan.rs
++7aae293580ce955dc922379db004f3ede49fba41ff08238644e3822d18e72fc2  segment/all.rs
++6cdddbb3c81f0e3726b599ad5a89f880fbb862ab4643b61002caddcfaea48f05  segment/layout.rs
++03169bb7fc54b5fd0d7efbc9bf0773223b8d0508b6ec35517b9bf1185af288fb  segment/tests.rs
++6386a28a0a4d51faf51d536eb13362044fa228b6d2a5fb192e43c897b40317bd  segment.rs
++fff10f2a495b60b2d0e6e3ecb44ffabca7e159961cd06e87cf27a25197309e75  visit.rs
+--- a/index.rs
++++ b/index.rs
+@@ -204,0 +205,32 @@
++    /// Combine already validated single-predicate frames. Move their
++    /// compact columns into a single metadata vector without re-encoding.
++    pub(crate) fn from_predicates(
++        frames: impl ExactSizeIterator<Item = Result<Self>>,
++        limits: Limits,
++    ) -> Result<Self> {
++        let mut relations = Vec::new();
++        relations
++            .try_reserve_exact(frames.len())
++            .map_err(io::Error::other)?;
++        let mut rows = 0usize;
++        let mut prev = None;
++        for frame in frames {
++            let mut image = frame?;
++            ensure(image.relations.len() == 1, "expected one predicate")?;
++            let rel = image.relations.pop().unwrap();
++            ensure(prev.is_none_or(|p| p < rel.id), "predicate order")?;
++            prev = Some(rel.id);
++            rows = rows
++                .checked_add(rel.rows)
++                .ok_or_else(|| invalid("row count overflow"))?;
++            ensure(rows <= limits.rows, "aggregate row limit")?;
++            relations.push(rel);
++        }
++        ensure(rows == limits.rows, "aggregate row count")?;
++        Ok(Self {
++            relations,
++            rows,
++            limits,
++        })
++    }
++
+--- a/main.rs
++++ b/main.rs
+@@ -208 +208,16 @@
+-fn main() -> Result<()> {
++fn main() -> std::process::ExitCode {
++    let args: Vec<_> = env::args().skip(1).collect();
++    let command = match args.as_slice() {
++        [flag, _, _, _, tail @ ..] if flag == "--limits" => tail,
++        other => other,
++    };
++    if let [cmd, action, ..] = command
++        && cmd == "segment"
++        && action == "all"
++    {
++        return segment::all::cli(&args);
++    }
++    std::process::Termination::report(execute(&args))
++}
++
++fn execute(args: &[String]) -> Result<()> {
+@@ -210,2 +225 @@
+-    let args: Vec<_> = env::args().skip(1).collect();
+-    let (limits, args) = Limits::parse(&args)?;
++    let (limits, args) = Limits::parse(args)?;
+--- /dev/null
++++ b/segment/all.rs
+@@ -0,0 +1,117 @@
++//! Whole-image ordered scans. Open and validate all compact predicates
++//! before exposing the first byte. The output order is also the wire order.
++use super::{OUTPUT_BUFFER, access};
++use crate::{
++    Image, Limits, Result, ensure, invalid,
++    scan::{self, Mode, Traffic},
++};
++use std::{
++    io::{self, BufWriter, Write},
++    process::ExitCode,
++    time::Instant,
++};
++
++pub(super) fn emit(
++    image: &Image,
++    order: &str,
++    expected: u64,
++    out: &mut impl Write,
++) -> Result<Traffic> {
++    let mut last = None;
++    let mut rows = 0u64;
++    let stats = scan::walk_mode(image, order, &[], Mode::Winner, |row| {
++        ensure(last.is_none_or(|prev| prev < row), "scan disorder")?;
++        ensure(rows < expected, "excess scan row")?;
++        out.write_all(row.map(u64::to_le_bytes).as_flattened())?;
++        last = Some(row);
++        rows += 1;
++        Ok(())
++    })?;
++    ensure(
++        stats.aligned && stats.rows == rows && rows == expected,
++        "incomplete scan",
++    )?;
++    out.flush()?;
++    Ok(stats)
++}
++
++fn execute(args: &[String]) -> Result<String> {
++    ensure(usize::BITS == 64, "requires a 64-bit host")?;
++    let (mut limits, command) = Limits::parse(args)?;
++    let [_, _, path, order] = command else {
++        return Err(invalid("expected segment all FILE ORDER"));
++    };
++    ensure(scan::ORDERS.contains(&order.as_str()), "invalid scan order")?;
++    if args.len() == command.len() {
++        // Only the new all command adopts the large-frame settings.
++        // Explicit --limits always takes precedence, including small limits.
++        limits = Limits {
++            rows: 300_000_000,
++            bytes: 3 << 30,
++            cells: 300_000_000,
++        };
++    }
++    let start = Instant::now();
++    let (summary, image, work) = access(path, limits, |file, table| table.whole(file))?;
++    let open = start.elapsed().as_nanos();
++    let mut output = BufWriter::with_capacity(OUTPUT_BUFFER, io::stdout().lock());
++    let stats = emit(&image, order, summary.rows, &mut output)?;
++    let elapsed = start.elapsed().as_nanos();
++    Ok(format!(
++        concat!(
++            "{{\"ok\":true,\"command\":\"all\",\"mode\":\"winner\",\"order\":\"{}\",",
++            "\"rows\":{},\"predicates\":{},\"bytes\":{},\"container_bytes\":{},",
++            "\"open_ns\":{},\"scan_ns\":{},\"elapsed_ns\":{},\"work_bytes\":{},",
++            "\"peak_unresolved\":{},\"peak_cursors\":{},\"runs\":{},",
++            "\"pushes\":{},\"moves\":{},\"bypass\":{},\"aligned\":{}}}"
++        ),
++        order,
++        summary.rows,
++        summary.predicates,
++        summary.rows * 24,
++        summary.bytes,
++        open,
++        elapsed - open,
++        elapsed,
++        work,
++        stats.max_open,
++        stats.peak,
++        stats.runs,
++        stats.pushes,
++        stats.moves,
++        stats.bypass,
++        stats.aligned
++    ))
++}
++
++fn escape(message: &str) -> String {
++    let mut json = String::new();
++    for c in message.chars() {
++        match c {
++            '"' => json.push_str("\\\""),
++            '\\' => json.push_str("\\\\"),
++            '\0'..='\u{1f}' => json.push_str(&format!("\\u{:04x}", c as u32)),
++            _ => json.push(c),
++        }
++    }
++    json
++}
++
++/// One diagnostic record even for an invalid limit or a disconnected sink.
++/// The caller must discard any partial stdout when the exit code is nonzero.
++pub(crate) fn cli(args: &[String]) -> ExitCode {
++    let (status, report) = match execute(args) {
++        Ok(report) => (ExitCode::SUCCESS, report),
++        Err(e) => (
++            ExitCode::FAILURE,
++            format!(
++                "{{\"ok\":false,\"command\":\"all\",\"error\":\"{}\"}}",
++                escape(&e.to_string())
++            ),
++        ),
++    };
++    if writeln!(io::stderr().lock(), "{report}").is_err() {
++        return ExitCode::FAILURE;
++    }
++    status
++}
+--- a/segment/layout.rs
++++ b/segment/layout.rs
+@@ -216,0 +217,12 @@
++    fn frames<'a>(
++        &'a self,
++        input: &'a mut impl Read,
++    ) -> impl ExactSizeIterator<Item = Result<(Extent, Image)>> + 'a {
++        // Bound the underlying prefetch to the payload. Each frame
++        // separately limits logical consumption through that same buffer.
++        let mut stream = BufReader::with_capacity(WINDOW, input.take(self.payload));
++        self.parts
++            .iter()
++            .map(move |&item| Ok((item, item.load(&mut stream, self.limits)?)))
++    }
++
+@@ -222,5 +234,2 @@
+-        // Bound the underlying prefetch to the payload. Each frame
+-        // separately limits logical consumption through that same buffer.
+-        let mut stream = BufReader::with_capacity(WINDOW, input.take(self.payload));
+-        for &item in &self.parts {
+-            let img = item.load(&mut stream, self.limits)?;
++        for frame in self.frames(input) {
++            let (item, img) = frame?;
+@@ -229,0 +239,34 @@
++    }
++
++    /// Peak model excludes the allocator and process overhead. Each
++    /// packed page and data word is reserved exactly once. Charge for
++    /// both phases' scratch, even though admission precedes scanning.
++    fn work_bytes(&self) -> u64 {
++        let n = self.parts.len() as u64;
++        let directory = (self.parts.capacity() * size_of::<Extent>()) as u64;
++        let metadata = (n + 1) * size_of::<crate::index::Relation>() as u64;
++        // Up to 2^20 direct cursors and 2^24 staged inverse positions.
++        let scratch = 4 * (self.limits.cells.min(1 << 20) + self.limits.cells.min(1 << 24)) as u64;
++        // Span plus the two radix queues, allowing for geometric growth
++        // and a retiring allocation during the growth of either queue.
++        let queues = 96 * n + (64 << 10);
++        self.payload
++            + directory
++            + metadata
++            + scratch
++            + queues
++            + WINDOW as u64
++            + super::OUTPUT_BUFFER as u64
++    }
++
++    pub(super) fn whole(&self, input: &mut impl Read) -> Result<(Summary, Image, u64)> {
++        let work = self.work_bytes();
++        ensure(work <= 10 << 30, "whole-image working set limit")?;
++        let frames = self.frames(input).map(|pair| pair.map(|(_, img)| img));
++        let limits = Limits {
++            rows: self.rows as usize,
++            bytes: self.bytes() as usize,
++            ..self.limits
++        };
++        let image = Image::from_predicates(frames, limits)?;
++        Ok((self.summary(), image, work))
+@@ -294,0 +338,41 @@
++
++#[test]
++fn whole_image_guard_precedes_payload_reads() {
++    let limits = Limits {
++        rows: 300_000_000,
++        bytes: 3 << 30,
++        cells: 300_000_000,
++    };
++    let mut table = Directory::new(limits, MAX_FILE_BYTES).unwrap();
++    // Five hypothetical frames reproduce the target envelope without
++    // allocating or reading any of the corresponding data.
++    for predicate in 0..5 {
++        table
++            .record(Extent {
++                predicate,
++                rows: if predicate < 4 {
++                    252_406_041
++                } else {
++                    243_943_634
++                },
++                offset: table.payload,
++                length: 1_600_889_904,
++            })
++            .unwrap();
++    }
++    assert_eq!(table.rows, 1_253_567_798);
++    assert_eq!(table.bytes(), 8_004_449_712);
++    assert!(table.work_bytes() < 9 << 30);
++    for predicate in 5..7 {
++        table
++            .record(Extent {
++                predicate,
++                rows: 252_406_041,
++                offset: table.payload,
++                length: 2_001_112_384,
++            })
++            .unwrap();
++    }
++    let err = table.whole(&mut &[][..]).err().unwrap();
++    assert_eq!(err.to_string(), "whole-image working set limit");
++}
+--- a/segment/tests.rs
++++ b/segment/tests.rs
+@@ -435,0 +436,175 @@
++
++fn load_all(bytes: &[u8], limits: Limits) -> Result<(Summary, Image, u64)> {
++    let mut input = Cursor::new(bytes);
++    let table = Directory::parse(&mut input, bytes.len() as u64, limits)?;
++    let result = table.whole(&mut input)?;
++    assert_eq!(
++        input.position(),
++        bytes.len() as u64 - 32 * (result.0.predicates as u64 + 1)
++    );
++    Ok(result)
++}
++
++fn check_all(rows: &[[u64; 3]]) {
++    let bytes = frame(rows);
++    let (info, img, work) = load_all(&bytes, Limits::default()).unwrap();
++    assert_eq!(info.rows, rows.len() as u64);
++    assert_eq!(info.bytes, bytes.len() as u64);
++    assert_eq!(img.pack(), joined(rows));
++    assert!(work <= 10 << 30);
++    for order in scan::ORDERS {
++        let mut sorted: Vec<_> = rows
++            .iter()
++            .map(|&[p, s, o]| match order {
++                "SPO" => [s, p, o],
++                "SOP" => [s, o, p],
++                "PSO" => [p, s, o],
++                "POS" => [p, o, s],
++                "OSP" => [o, s, p],
++                "OPS" => [o, p, s],
++                _ => unreachable!(),
++            })
++            .collect();
++        sorted.sort_unstable();
++        let mut actual = Vec::new();
++        let counters = all::emit(&img, order, info.rows, &mut actual).unwrap();
++        assert_eq!(actual, encode(&sorted), "{order}");
++        assert!(counters.aligned);
++        assert_eq!(counters.rows, info.rows);
++        assert_eq!(
++            counters.peak,
++            if order.starts_with('P') {
++                info.predicates.min(1)
++            } else {
++                info.predicates
++            }
++        );
++    }
++}
++
++#[test]
++fn all_two_by_two_by_three_subsets_and_widths() {
++    let rows: Vec<_> = [0, u32::MAX as u64 + 1, u64::MAX]
++        .into_iter()
++        .flat_map(|p| {
++            [0, u64::MAX]
++                .into_iter()
++                .flat_map(move |s| [0, u64::MAX].into_iter().map(move |o| [p, s, o]))
++        })
++        .collect();
++    for mask in 0..1usize << rows.len() {
++        let subset: Vec<_> = rows
++            .iter()
++            .enumerate()
++            .filter_map(|(i, &row)| ((mask >> i) & 1 == 1).then_some(row))
++            .collect();
++        check_all(&subset);
++    }
++    let mut skew = Vec::new();
++    for p in 1..=8u64 {
++        for i in 0..513u64 {
++            let s = if i < 129 { 0 } else { i * 0x100000003 };
++            let o = if i < 129 {
++                i
++            } else if i < 300 {
++                u64::MAX
++            } else {
++                (i * 37 + p * 3) % 113
++            };
++            skew.push([p, s, o]);
++        }
++    }
++    check_all(&skew);
++}
++
++#[test]
++fn all_respects_frame_limits_and_aggregate_cursor_limits() {
++    let rows = [
++        [0, 0, 0],
++        [0, 0, 5],
++        [1, 0, 0],
++        [1, 0, 5],
++        [2, 0, 7],
++        [2, 0, 8],
++    ];
++    let bytes = frame(&rows);
++    let frame_limit = Limits {
++        rows: 2,
++        cells: 3,
++        ..Limits::default()
++    };
++    let (info, img, _) = load_all(&bytes, frame_limit).unwrap();
++    assert_eq!(info.rows, 6);
++    let mut out = Vec::new();
++    let error = all::emit(&img, "SOP", 6, &mut out).err().unwrap();
++    assert_eq!(error.to_string(), "operator cell limit");
++    assert!(out.is_empty());
++    all::emit(&img, "OPS", 6, &mut out).unwrap();
++    assert_eq!(out.len(), 6 * 24);
++    for bad in [
++        Limits {
++            rows: 1,
++            ..frame_limit
++        },
++        Limits {
++            bytes: 247,
++            ..frame_limit
++        },
++    ] {
++        assert!(load_all(&bytes, bad).is_err());
++    }
++    let (_, tiny, _) = load_all(
++        &bytes,
++        Limits {
++            cells: 2,
++            ..frame_limit
++        },
++    )
++    .unwrap();
++    let mut out = Vec::new();
++    assert!(all::emit(&tiny, "SPO", 6, &mut out).is_err());
++    assert!(out.is_empty());
++    all::emit(&tiny, "PSO", 6, &mut out).unwrap();
++    assert_eq!(out, encode(&rows));
++}
++
++#[test]
++fn all_rejects_count_mismatch_and_failed_sinks() {
++    struct NoFlush;
++    impl Write for NoFlush {
++        fn write(&mut self, bytes: &[u8]) -> Result<usize> {
++            Ok(bytes.len())
++        }
++        fn flush(&mut self) -> Result<()> {
++            Err(io::Error::other("flush failed"))
++        }
++    }
++    let bytes = frame(&[[3, 0, 1], [7, 1, 2]]);
++    let (_, img, _) = load_all(&bytes, Limits::default()).unwrap();
++    for n in [1, 3] {
++        assert!(all::emit(&img, "POS", n, &mut Vec::new()).is_err());
++    }
++    let mut small = [0; 47];
++    let err = all::emit(&img, "SPO", 2, &mut &mut small[..])
++        .err()
++        .unwrap();
++    assert_eq!(err.kind(), io::ErrorKind::WriteZero);
++    let err = all::emit(&img, "OSP", 2, &mut NoFlush).err().unwrap();
++    assert_eq!(err.to_string(), "flush failed");
++}
++
++#[test]
++fn all_checks_final_frame_before_output() {
++    let a = frame(&[[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 1]]);
++    let n = a.len();
++    let offset = u64::from_le_bytes(a[n - 48..n - 40].try_into().unwrap()) as usize;
++    assert_eq!(&a[offset..offset + 8], b"TLRECT02");
++    for pos in [0, 8, 16, 24, 32, 40, 48, 56, 72] {
++        let mut damaged = a.clone();
++        damaged[offset + pos..offset + pos + 8].fill(255);
++        assert!(load_all(&damaged, Limits::default()).is_err());
++    }
++    for len in 0..n {
++        assert!(load_all(&a[..len], Limits::default()).is_err());
++    }
++}
+--- a/segment.rs
++++ b/segment.rs
+@@ -2,0 +3 @@
++pub(crate) mod all;
+@@ -13,0 +15,2 @@
++
++const OUTPUT_BUFFER: usize = 1 << 20;
+@@ -84 +87 @@
+-fn access(
++fn access<T>(
+@@ -87,2 +90,2 @@
+-    inspect: impl FnOnce(&mut File, &Directory) -> Result<Summary>,
+-) -> Result<Summary> {
++    inspect: impl FnOnce(&mut File, &Directory) -> Result<T>,
++) -> Result<T> {
+@@ -102 +105 @@
+-    let mut out = BufWriter::with_capacity(1 << 20, io::stdout().lock());
++    let mut out = BufWriter::with_capacity(OUTPUT_BUFFER, io::stdout().lock());
+@@ -151 +154 @@
+-                "segment build|buffered ROWS TARGET [MAX_FILE_BYTES] | read FILE PSO|POS | check FILE | extract FILE P[,Q...] TARGET",
++                "segment build|buffered ROWS TARGET [MAX_FILE_BYTES] | read FILE PSO|POS | all FILE ORDER | check FILE | extract FILE P[,Q...] TARGET",

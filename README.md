@@ -165,6 +165,14 @@ operators and storage prototypes. Each report identifies its queries, comparison
 - In [two synthetic merge studies](docs/experimental-evidence.md#skipping-pso-blocks-during-merge-joins),
   skipping blocks on a skewed predicate cut repeated Rust ID time by 35% and 37%.
   Dense repeats slowed on both interfaces. The filter remains opt-in.
+- [Six full scans](bench/results/incidence-six-01/README.md) recovered all
+  six RDF orders from a single 8.00 GB numeric index on 1,253,567,798 triples.
+  Four matched live references byte for byte. Two matched earlier lengths and
+  digests. Holding all predicates at once cost up to 8.01 GB of reader RSS.
+- On [13 bounded join pages](docs/factor-pages.md), the experimental incidence
+  store used 58% fewer bytes than four-order V5 including the dictionary.
+  Weighted selection beat V5 suffix in 76 of 78 repeat blocks across Rust and
+  HTTP. Including the first call raised total API time by 30–37%.
 - [Grouped SP²Bench variants](bench/vldb/sp2/ordered/README.md) cover eight projections of Q4,
   with 4,192 successful calls linked to typed summaries across two Rust result modes and HTTP.
 - [Reader costs on ranked triples](docs/experimental-evidence.md#reader-costs-on-ranked-triples)

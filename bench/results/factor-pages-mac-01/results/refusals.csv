@@ -1,0 +1,13 @@
+panel,api,arm,diagnostics,http_503,peak_rss_bytes,max_failure_wall_ns,sampled_peak_bytes
+stress01,ids,stock,1,0,1087127552,348483375,0
+stress01,ids,off,1,0,1087160320,264332709,0
+stress01,owned,off,1,0,1086980096,265108167,0
+stress01,owned,stock,1,0,1087193088,265552833,0
+stress01,http,stock,1,1,1089110016,263480417,0
+stress01,http,off,1,1,1089421312,262532459,0
+trillion01,ids,stock,6,0,97140736,49093667,0
+trillion01,ids,off,6,0,97320960,47840834,0
+trillion01,owned,off,6,0,97304576,49642417,0
+trillion01,owned,stock,6,0,97075200,49213917,0
+trillion01,http,stock,6,6,99237888,46525042,0
+trillion01,http,off,6,6,99483648,51474125,0
