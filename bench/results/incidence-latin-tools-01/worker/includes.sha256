@@ -1,0 +1,7 @@
+1825dee6a6b84a210a80baf982a867d638f55be86821b02f38ac32ccaa1e0450  crates/triplelight-core/src/text_data/fold_ranges.bin
+11f3f721d21f13499a99695cde890749cb82e18bb52dfaa1a8586206d737823c  crates/triplelight-core/src/text_data/fold_utf8.bin
+8edd2ddbf752f2363517493d5901e8c0d03198903e24844f9e8e4e2638f433ae  crates/triplelight-core/src/text_data/word_ranges.bin
+d73df04e03d3fdf0a17b2a524fe8c43e11541b112c1ace68b7808ede858d45d4  crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred/compact.txt
+e8ff7cc01e2a2f1dcd8a3c4eba2048ce6582c4b439c3d2a7023415f2591d858e  crates/triplelight-exec/src/path/crj/search/postings/calibrated/deferred/saturation.tsv
+de34f71785fc4878dbae51fdb2bc1c7d8b00b16f4190bdc1b26c99b24865dbff  crates/triplelight-storage/src/store/fixtures/CURRENT-main
+8257ac4cf103e6cea6d35daeab2067251ea77cfd0c71e8c618de7723723c3357  crates/triplelight-storage/src/store/fixtures/wal-main.log
