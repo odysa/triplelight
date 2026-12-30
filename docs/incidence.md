@@ -221,6 +221,34 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### What does a smaller index cost to build?
+
+We rebuilt the same 1,253,567,798 triples twice per configuration in
+opposite orders on one Mac. Each build started with the same HDT file,
+applied the same 55 substitutions and constructed the same dictionary.
+The importer passed 2.918 GB of dictionary IDs to the next stage by
+file or pipe. We timed construction and checked the output separately.
+
+| Writer and input | First block (s) | Reverse block (s) | Peak work (GiB) | Graph (GB) |
+|---|---:|---:|---:|---:|
+| SEG, file | 678.14 | 658.49 | 13.05 | 8.004 |
+| SEG, pipe | 681.10 | 692.15 | 10.33 | 8.004 |
+| HELD, file | 676.85 | 675.78 | 10.91 | 5.710 |
+| HELD, pipe | 664.82 | 673.55 | 8.19 | 5.710 |
+
+Peak work includes the dictionary, final image and temporary files at the
+same sample. Graph bytes exclude the 3.086 GB dictionary. The pipe saved
+about 2.72 GiB of sampled work space with either writer. Against SEG with
+a pipe, HELD with a pipe saved 16.28 and 18.60 seconds. With a file the
+writers traded places. Cache state and background activity were uncontrolled.
+
+The [experiment and verification protocol](../bench/results/incidence-intake-source-01/README.md)
+explain why the SEG and HELD readback checks differ. The
+[measurements and replay](../bench/results/incidence-intake-01/README.md)
+retain process, RSS, temporary disk and sensitivity data for all eight slots.
+These measurements cover a fixed HDT conversion. They do not predict
+the cost of parsing arbitrary RDF or serving the resulting graph.
+
 ### Which predicate lists can the two directions share?
 
 To enumerate triples for a fixed subject or object, the engine needs to

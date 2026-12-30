@@ -206,6 +206,11 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+[Eight builds of 1.254 billion triples](bench/results/incidence-intake-01/README.md)
+separate the cost of the index layout from the cost of passing IDs to the writer.
+Piping IDs reduced peak working disk for both writers. Only HELD also finished
+sooner with a pipe in both blocks. The fastest individual build used SEG and a file.
+
 Two independent readers agree on the [predicate sets for every subject and object](bench/results/incidence-support-01/README.md).
 Of 1.181 billion distinct endpoint–predicate pairs, only 14.03 million
 occur on both sides. Combining the two maps by storing differences cost

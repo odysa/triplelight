@@ -1,0 +1,8 @@
+0 seg file
+1 held pipe
+2 seg pipe
+3 held file
+4 held file
+5 seg pipe
+6 held pipe
+7 seg file
