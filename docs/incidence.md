@@ -137,6 +137,35 @@ explain how the stable partitions recover each order and where lookup can cost
 more. This standalone file has its own format. The SEG1 instructions below
 continue to use `graph.seg`.
 
+### What information do two orders have in common?
+
+Consider four subjects, each with one edge for the same predicate. In subject
+order their objects are `b a | a c`. The bar marks a block boundary.
+The first block contains one `a`, one `b` and no `c`. Those counts tell us
+which block holds each occurrence in object order. They leave one question
+open. Does `a` come first or second in the first block?
+
+We can keep the labels in subject order and scan within a block to answer
+the inverse. Or we can list the local positions in object order. Here the
+positions are `1 0 | 0 1` when grouped by block and numbered from zero.
+Recovering the labels then requires inverting each local permutation.
+The [encoding](../bench/results/incidence-coarse-source-01/METHODS.md)
+chooses per predicate and includes a short code for frequent objects.
+
+The [measured file](../bench/results/incidence-coarse-01/README.md) occupies
+4,814,939,928 bytes. That includes 699,635,800 bytes of histograms and
+151,944,232 of samples. Adding the common dictionary once gives 6.303 bytes
+per triple. Both full predicate-first scans matched the V5 commitments.
+This conversion started with SEG1, so it gives no HDT build rate.
+
+The [probe study](../bench/results/incidence-coarse-probes-01/README.md)
+exposes the cost of finding a single answer. Both readers agreed with a
+third implementation on all 1,154 probes in 62 frames. The new reader
+requested more bytes in 1,115 cases. Its worst ratio was 598,021 bytes
+against 702. The aggregate ratio of logical bytes was 22.93×. Counting
+each 4 KiB page once per request gave a much narrower gap of 1.20×.
+These counts do not measure device traffic or latency.
+
 ## How much do six physical orders cost?
 
 A fully ordered scan can be reconstructed without storing a file for every

@@ -186,6 +186,13 @@ one at a time on this graph. Their lengths sum to **28.79 numeric bytes per trip
 Four V5 files use 18.64, PSO and POS alone use 8.31, and SEG1 uses 6.39.
 The [rebuild kit](bench/results/incidence-extents-source-01/README.md) includes a tiny six-file snapshot.
 
+Can two orders approach the cost of one? A [block-count layout](bench/results/incidence-coarse-01/README.md)
+recovered PSO and POS from **3.84 numeric bytes per triple**, 1.94% above POS
+alone. The price showed up in [selective reads](bench/results/incidence-coarse-probes-01/README.md).
+Across 1,154 paired probes, its reader requested 22.93× the logical bytes of
+SEG1 and touched 1.20× as many distinct 4 KiB pages per request in aggregate.
+These are reader counters. The HTTP results below use SEG1.
+
 **The smaller store lost coverage on the [full WDBench workload](bench/results/incidence-wd-01/README.md).**
 With paging off, SEG1 delivered 1,178 of 2,658 HTTP requests against 1,252 for
 four-order V5. All 74 losses hit the client deadline. The embedded SEG1 worker

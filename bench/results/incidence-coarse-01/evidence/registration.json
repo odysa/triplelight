@@ -1,0 +1,15 @@
+{
+  "binary_tests": "d05f2a126f5fd2e99e46cab06cdc99c8bdee978cb811ce23484b1aa798a8d422",
+  "exe": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+  "expected": {
+    "POS": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e",
+    "PSO": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c",
+    "bytes": 8004449712,
+    "image": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8",
+    "predicates": 8604,
+    "rows": 1253567798
+  },
+  "package": "d62bab4206cbf2f21fbc457e77f9dd97784c6acf82ea6228f161e9ee2650fa88",
+  "plan": "6b7669d42c2f97346da8ce2ecd28d58607281172a9cfe72a0f91762b57e26702",
+  "toolchain": "408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809"
+}

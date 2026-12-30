@@ -1,0 +1,48 @@
+# Paired access to one relation in two orders
+
+This registration compares **logical reads per request** on a previously certified numeric graph. It asks whether storing one local permutation and a histogram increases the cost of recovering a particular answer. Retain both savings and regressions. There is no timing, cold-cache, HTTP, SPARQL, RDF-level or population-average inference here.
+
+## Replay
+
+Use Unix and standard CPython 3.12 or 3.14. Keep [the frozen plan](../coarse1079/plan.tsv) and [access reader](../coarse1079/access/) adjacent to this directory. Run here with fresh output directories outside the inputs. The first line checks the source pins and regenerates the sample without a graph. The second exercises all three layouts on the existing miniature native fixtures. That input is the `tests` directory produced by the sibling build.
+
+```sh
+PYTHON=python3.12 ./verify.sh
+PYTHON=python3.12 ./verify.sh "$BUILD/tests" "$FRESH_TINY"
+python3.12 -IBS -Werror study.py run "$GRAPH_SEG" "$COARSE_RUN" "$VERIFIED_SHA" "$FRESH"
+python3.12 -IBS -Werror study.py audit "$FRESH" "$RECEIPT_SHA"
+```
+
+`COARSE_RUN` is one successful [full validation](../coarse1079/run.py) directory. Supply its separately recorded SHA-256 of `verified.json`. Record the printed SHA-256 of `receipt.json` for `audit`. Audit verifies the admission commitments, exact ledger structure and arithmetic without reopening either image. Repeating acquisition against trusted immutable inputs is required to check the actual offsets and data again. A digest calculated from an untrusted result directory alone cannot establish provenance.
+
+The full run checks the original SEG and coarse image sizes, sequentially hashes both files on the descriptors used for sampling, and rechecks file identity and timestamps. Admission also checks the registered SEG SHA-256, frozen plan, complete `streams.tsv` per-frame PSO/POS digests and `orders.json` for both 30,085,627,152-byte orders. All pins are in [study.py](study.py) and [schedule.py](schedule.py). This depends on the earlier whole-stream check. No triple stream gets materialized or scanned again here.
+
+Budget at most 13,018,720,904 bytes of sequential image admission plus the separately measured sampling reads. Each operation and frame preparation independently caps one read at 8 MiB, cumulative reads at 32 MiB and calls at 65,536. Reserve 16 MiB free disk. The ledger cap is 4 MiB and each other file has a 2 MiB cap. The intended operating point is a local SSD with one worker. No duration is guaranteed.
+
+## Frozen before probing real images
+
+[panel.tsv](panel.tsv) is the predeclared sample. Within F (forward), H (two-bit hot roots) and I (local inverse), split predicates at inclusive upper bounds 512, 16,384, 262,144 and 4,194,304 edges, followed by the open upper tier. In each cell take up to four smallest SHA-256 values of `coarse-matrix-v1/` followed by the decimal numeric predicate. This yields 59 frames. Also take each mode's largest frame, its maximizer of `min(n−g+c, c(q−1))` for `c=min(R,g)` and `q=ceil(n/2^b)`, and the two nominated partner frames 66 and 1690. Break ties by lowest frame number and deduplicate in that order. The expression bounds the number of histogram entries in one group. It does not predict its encoded bytes. Only 452, 66 and 1690 add stress frames.
+
+The total is **62 of 8,604 predicates** with 19 F, 22 H and 21 I. These frames contain 704,455,475 edges. The probe sample covers only a few positions per frame. There are 1,092 fixed requests plus at most one extra membership miss per frame. The structural sample deliberately overrepresents large frames. Stress requests are identified separately.
+
+All arguments come from the original SEG and the plan. Hashes below append the literal suffix to the frame's seed input and interpret the digest as a big-endian unsigned integer modulo the relevant extent.
+
+* Address the first and last slot and a hashed slot in each order (`/pso` and `/pos`). Also address the two PSO positions around the final internal block cut. Deduplicate positions within each order. Both return canonical subject, predicate and object IDs.
+* At the hashed PSO slot check rank before and after, invert its occurrence and check membership. Select the middle occurrence of a second label picked uniformly by ordinal (`/label`), which can coincide with the first. For negative probes use a missing object ID and, when the subject does not cover every label, an existing object absent from this subject.
+* Count a positive window of up to 127 PSO slots around the hit. For a miss start at a different label's first slot and stop by the next target occurrence, at EOF or after 127 slots. A single-label fixture uses an empty interval instead.
+* For this fixed center the incoming self-star count is the window hit count times the full posting degree. Check the final answer and the first out-of-range rank. Diagonal pairs are included. For both orientations of 66 and 1690, search at most the first 256 object IDs on the smaller axis for a shared center, then select the middle answer in a window about the center's middle occurrence. A failed search is marked `cross_unresolved` and probes the original key at rank zero. It cannot prove disjointness. Fixture partners are frames 1 and 6.
+
+## Controls and accounting
+
+[columns.py](columns.py) is the unchanged, digest-pinned first-party `bench/results/incidence-joins-01/reader/columns.py`. The oracle adapts its word reads to a byte meter. It locates POS labels from posting ends, verifies inverse witnesses against forward labels, checks rank neighbors, searches incoming subjects for membership, and literally inspects up to 127 outer rows for counts and answer selection. This is independent of the coarse inverse and histogram code. It relies on certified SEG ordering and shares frame addressing with the SEG control.
+
+The matched SEG control reads only each field's covering bytes. It uses the stored inverse or implicit identity for POS and select, lower bounds in posting runs for rank and forward membership inside the subject run. The coarse arm runs the pinned reader with no extra lookup tables. The two measured arms share the same incoming-star arithmetic. [report.py](report.py) requires exact three-way equality, boundary laws and balanced byte ledgers. `verify.sh` on miniature inputs additionally requires the fixture ledger pin and six rejection checks against in-memory perturbations.
+
+Every request opens its logical view afresh from the footer on a shared descriptor. All three roles use the same `pread` meter. Directory, frame, axes, posting and repeat reads count. Header parsing and file hashes for admission, source-only workload preparation and query fetches are separate. Page counts deduplicate aligned pages **within each request**. The ledger reports both rounded page bytes and final-page clipping. No operating-system cache traffic or peak resident memory is inferred.
+
+* `ledger.jsonl` retains all arguments, role answers or errors, preparation cost, raw byte regions and page counts.
+* `frames.tsv` records per-frame requests, negative and failed cases, aggregate read bytes and individual maxima. `larger_bytes` counts requests costing more bytes on coarse.
+* `footprints.tsv` groups matched operations by layout, operation and scope. `*` pools requests. Units 4096 and 16384 count distinct pages. `pooled_x` divides total coarse cost by total SEG cost. Request-wise ratios use exact fractions, nearest-rank p50 and p95, and the first worst frame and zero-based request. `larger` counts regressions. `regions.tsv` separates fixed headers and directory costs from remaining payload, including axis metadata.
+* `receipt.json` binds code, input and output pins and the status. A mismatch or refusal invalidates the run and exits nonzero. Completed paired rows remain inspectable. Interrupted runs may leave partial files and no receipt. Preserve them and use a new output path.
+
+On the 45,968-edge native miniature alone, all 174 requests matched, including 38 negative cases. Coarse requested more bytes in 163 cases and fewer in 11. Total logical bytes were 132,156 versus 78,358. Distinct 4 KiB pages summed to 397 versus 486. These opposing outcomes illustrate why both measures matter. They say nothing about latency or the real graph.
