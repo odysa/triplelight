@@ -1,0 +1,21 @@
+{
+  "binaries": {
+    "http": "85b032bd9ec3fab7e47be950acffb5648697bd33edbc30850e2500370ab0f970",
+    "ids": "b6af414659b8407ebc53de4836e0f09ca13b39399f88069046fcb1f664087f59",
+    "owned": "2305ae213e22e0f8ccad9614e7e7f596ce101f3f32f888379e9cff7731379ff6"
+  },
+  "build_log": "3292e7ff3eef2697039b8ad1ae9350b4663047710b8f5ee382bbd98b86dbb441",
+  "tree": "b0c7652b516b9849fc7a10ed20bdb91364f18807",
+  "witnesses": {
+    "seg": [
+      "crates/triplelight-storage/src/incidence/mod.rs"
+    ],
+    "switch": [
+      "crates/triplelight-storage/src/disk_snapshot/weighted/v5/tests.rs",
+      "crates/triplelight-storage/src/disk_snapshot/weighted/v5.rs"
+    ],
+    "v5": [
+      "crates/triplelight-storage/src/disk_snapshot/mod.rs"
+    ]
+  }
+}

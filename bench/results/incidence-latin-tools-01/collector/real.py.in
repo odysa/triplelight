@@ -1,0 +1,207 @@
+"""Private controlled WDBench bounded-page worker and complete offline replay."""
+import argparse
+from base64 import b64encode,b64decode
+from copy import deepcopy
+import zlib
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+import fcntl
+import os
+from pathlib import Path
+import sys
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import enrollment as p
+from enrollment import require
+import live
+import review
+
+ROOT = p.HERE
+
+
+@contextmanager
+def locked(out,pin):
+    root = p.direct(out)
+    with (root/"ledger.jsonl").open("rb") as f:
+        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        require(not (root/"final.json").exists(),"already closed")
+        plan,cases,pages = p.load(root,pin,local=True)
+        ledger = entries(root,plan,pin,incremental=True)
+        yield root,plan,cases,pages,ledger
+
+
+_ledger_cache = (None,b"",(),None)
+
+
+def entries(root,plan,pin,incremental=False):
+    global _ledger_cache
+    data = (root/"ledger.jsonl").read_bytes()
+    slot_id,prefix,prior,last = _ledger_cache
+    if incremental and (root,pin)==slot_id:
+        require(data.startswith(prefix),"earlier receipt edited")
+        items,prev,new_lines = list(prior),last,data[len(prefix):]
+    else:
+        items,prev,new_lines = [],pin,data
+    for i,line in enumerate(new_lines.splitlines(keepends=True),len(items)):
+        item = p.parse(line)
+        require(item["slot"]==i and p.wire(item)==line and item["previous"]==prev,"broken ledger")
+        prev = p.digest(line)
+        items.append(item)
+    require(len(items)<=len(plan["jobs"]),"extra assignments")
+    if incremental:
+        _ledger_cache = (root,pin),data,tuple(items),prev
+    return items
+
+
+def next_slot(out,pin):
+    with locked(out,pin) as (_,plan,_,_,ledger):
+        i = len(ledger)
+        return plan["jobs"][i].copy() if i<len(plan["jobs"]) else None
+
+
+def status(out,pin):
+    """Untrusted progress snapshot. Does not take the writer lock or touch the graph."""
+    root = Path(out).resolve(strict=True)
+    plan = p.get(root/"plan.json",pin)
+    data = (root/"ledger.jsonl").read_bytes()
+    lines = data.splitlines(keepends=True)
+    if lines and not lines[-1].endswith(b"\n"):
+        lines.pop()
+    ledger = [p.parse(line) for line in lines]
+    done = len(ledger)
+    target = plan["jobs"][done] if done<len(plan["jobs"]) else None
+    return dict(plan=pin,assigned=len(plan["jobs"]),recorded=done,passed=sum(x["ok"] for x in ledger),
+                closed=(root/"final.json").exists(),next=target,
+                started_unsealed=bool(target and p.folder(root,done).exists()))
+
+
+def diagnostic(root,job,items):
+    if job["phase"]=="diag":
+        return None
+    n = job["diagnostic"]
+    result = p.get(p.folder(root,n)/"review.json",items[n]["review"])
+    require(result["slot"]==n and all(result["job"][k]==job[k] for k in ("api","arm","case")),
+            "wrong diagnostic gate")
+    return result
+
+
+def save_worker(path,rec):
+    """Lossless per-worker response pool. Compression occurs after teardown."""
+    blobs = {}
+    calls = []
+    for c in rec["calls"]:
+        data = review.unpack(c["body"],65536)
+        key = p.digest(data)
+        if key not in blobs:
+            blobs[key] = b64encode(zlib.compress(data,1)).decode()
+        packed = c.copy()
+        del packed["body"]
+        calls.append(dict(packed,body_sha=key))
+    return p.save(path,dict(rec,calls=calls,zlib_bodies=blobs))
+
+
+def read_worker(path,pin):
+    """Reconstitute the original raw frames for the established verifier."""
+    rec = p.get(path,pin)
+    blobs = rec.pop("zlib_bodies")
+    require(set(blobs)=={x["body_sha"] for x in rec["calls"]},"response pool roster")
+    for key,value in list(blobs.items()):
+        decoder = zlib.decompressobj()
+        body = decoder.decompress(review.unpack(value,66000),65537)
+        require(len(body)<=65536 and decoder.eof and not decoder.unused_data
+                and not decoder.unconsumed_tail and p.digest(body)==key,"bad compressed payload")
+        blobs[key] = b64encode(body).decode()
+    for c in rec["calls"]:
+        c["body"] = blobs[c.pop("body_sha")]
+    return rec
+
+
+def record(root,job,plan,cases,pages,gate,before,after,ready):
+    directory = p.folder(root,job["slot"])
+    directory.mkdir()
+    rec_hash = None
+    if gate is not None and not gate["ok"]:
+        verdict = review.blocked(job,"failed diagnostic "+str(job["diagnostic"]))
+    else:
+        idx = job["case"]
+        exe = p.program(plan,job)
+        require(p.stamp(Path(exe["path"]))==exe["stamp"],"executable drift")
+        rec = live.acquire(plan,job,cases[idx],directory,before,ready,after)
+        if p.stamp(Path(exe["path"]))!=exe["stamp"]:
+            rec["exceptions"].append("executable drift")
+        if p.boot()!=plan["boot"]:
+            rec["exceptions"].append("boot drift")
+        rec_hash = save_worker(directory/"worker.json",rec)
+        prior = gate["details"][0] if gate is not None else None
+        verdict = review.inspect(plan,job,cases[idx],pages[idx],rec,(directory/"stderr").read_bytes(),prior)
+    token = p.save(directory/"review.json",verdict)
+    return verdict,dict(slot=job["slot"],receipt=rec_hash,review=token,ok=verdict["ok"])
+
+
+def run(out,pin,slot,before=None,after=None,ready=None):
+    """One canonical slot. No retry or skip. Call on a serial, unlocked main thread."""
+    with locked(out,pin) as (root,plan,cases,pages,ledger):
+        p.integer(slot,0,len(plan["jobs"])-1)
+        require(slot==len(ledger),"out of order")
+        job = plan["jobs"][slot]
+        gate = diagnostic(root,job,ledger)
+        with p.snapshot(plan["stores"],plan["inventory"],plan["files"]):
+            result,entry = record(root,job,plan,cases,pages,gate,before,after,ready)
+        entry["previous"] = p.digest(p.wire(ledger[-1])) if ledger else pin
+        with (root/"ledger.jsonl").open("ab") as f:
+            f.write(p.wire(entry))
+            f.flush()
+            os.fsync(f.fileno())
+        return dict(deepcopy(result),entry_sha=p.digest(p.wire(entry)))
+
+
+def finish(out,pin):
+    with locked(out,pin) as (root,plan,cases,pages,ledger):
+        require(len(ledger)==len(plan["jobs"]),"unfinished roster")
+        start = time.monotonic_ns()
+        drift = ""
+        try:
+            with p.snapshot(plan["stores"],plan["inventory"],plan["files"],full=True):
+                for build in plan["builds"].values():
+                    for item in build.values():
+                        require(p.binary(Path(item["path"]))==item,"changed build")
+                require(p.sha(Path(sys.executable))==plan["interp"],"changed interpreter")
+                p.load(root,pin,local=True)
+        except (OSError,ValueError) as exc:
+            drift = type(exc).__name__+" "+str(exc)
+        close = dict(plan=pin,boot=p.boot(),drift=drift,ledger=p.sha(root/"ledger.jsonl"),
+                     slots=len(ledger),successful=sum(entry["ok"] for entry in ledger),
+                     recheck_ns=time.monotonic_ns()-start)
+        return p.save(root/"final.json",close),close
+
+
+def replay(root,pin,final):
+    closed = p.get(root/"final.json",final)
+    plan,cases,pages = p.load(root,pin)
+    require(closed["plan"]==pin and closed["ledger"]==p.sha(root/"ledger.jsonl"),"closure mismatch")
+    roster = entries(root,plan,pin)
+    require(len(roster)==len(plan["jobs"])==closed["slots"],"omitted slots")
+    prior = 0
+    results = []
+    for job,entry in zip(plan["jobs"],roster,strict=True):
+        slot,idx = job["slot"],job["case"]
+        d = p.folder(root,slot)
+        diag = results[job["diagnostic"]] if job["phase"]=="timed" else None
+        if diag is not None and not diag["ok"]:
+            require(entry["receipt"] is None and not (d/"worker.json").exists(),"bypassed diagnostic failure")
+            result = review.blocked(job,"failed diagnostic "+str(job["diagnostic"]))
+        else:
+            require(entry["receipt"],"missing worker receipt")
+            rec = read_worker(d/"worker.json",entry["receipt"])
+            require(prior<=rec["begin"]<rec["done"],"worker overlap")
+            prior = rec["done"]
+            result = review.inspect(plan,job,cases[idx],pages[idx],rec,(d/"stderr").read_bytes(),
+                                    None if diag is None else diag["details"][0])
+        saved = p.get(d/"review.json",entry["review"])
+        require(p.wire(saved)==p.wire(result) and result["ok"]==entry["ok"],"replay differs")
+        results.append(result)
+    require(closed["successful"]==sum(r["ok"] for r in results),"incorrect completion")
+    trusted = not closed["drift"] and closed["boot"]==plan["boot"]
+    return results,trusted

@@ -76,6 +76,38 @@ separate startup from worker lifetime. The same 1 GiB cache option
 permits different retention policies. Reuse over many predicates remains
 untested.
 
+## How much does each decision save?
+
+The [follow-up study](../bench/results/incidence-latin-01/README.md)
+crossed the storage layout with the join algorithm in a single build per
+interface. It added the weighted V5 arm missing from the earlier comparison.
+Each setting ran the same 13 derived pages in four blocks,
+with a fresh process for each page and a balanced launch order. Each process answered
+one first request and three repeats. The two studies have separate clocks.
+
+![API sums, then worker lifetimes. With weighted selection, four calls took 9.43 s on V5 and 20.32 s on SEG for Rust IDs, 10.02 and 20.52 s for owned Rust terms, and 10.47 and 21.18 s over HTTP. Worker time including startup favored SEG for every interface.](../bench/results/incidence-latin-01/figures/clocks.svg)
+
+**Hold the layout fixed.** Weighted selection reduced four-call HTTP time
+from 15.08 s to 10.47 s on V5 and from 33.18 s to 21.18 s on SEG1. On V5
+it won only six pages. Removing two interior pages after the fact erased
+the entire V5 gain. On SEG1 it won all thirteen HTTP pages. The
+[per-page results](../bench/results/incidence-latin-01/strata.tsv)
+show which requests changed the totals.
+
+**Hold the join algorithm fixed.** With weighted selection, SEG1 took 20.25 s
+for the first HTTP calls and 0.93 s for repeats. V5 took 6.00 s and 4.46 s.
+Across all three APIs, SEG1 lost all 39 four-call comparisons. Its workers
+spent much less time getting ready. On HTTP, launch through exit took 45.24 s
+in total on SEG1 versus 126.31 s on V5. Each value sums 52 processes.
+The store files had zero resident pages immediately before each timed launch.
+Startup could repopulate the cache before the first request.
+
+Which cost matters depends on the application. The experiment covers a
+specific four-request lifetime. It does not estimate the crossover for a
+longer session. See the [worker totals](../bench/results/incidence-latin-01/totals.tsv),
+[public replay](../bench/results/incidence-latin-01/README.md#reproduction-and-evidence-boundary)
+and [fresh Linux run instructions](../bench/results/incidence-latin-tools-01/README.md).
+
 ## What the experiment establishes
 
 - **Scope.** These are bounded derivatives of WDBench 155 and 158.

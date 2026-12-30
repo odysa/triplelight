@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 722" width="1080" height="722" role="img" aria-labelledby="title desc">
+<title id="title">Four calls and the full worker lifetime</title>
+<desc id="desc">Each row totals 52 workers serving thirteen pages. SEG with weighted selection took roughly twice as long in the API as weighted V5, but about 35 percent of its total worker time across all three interfaces. The scales differ.</desc>
+<rect width="1080" height="722" fill="#ffffff"/>
+<g font-family="DejaVu Sans,Arial,sans-serif">
+<text x="26" y="36" font-size="25" fill="#163245" text-anchor="start" font-weight="bold">Where does the time go?</text>
+<text x="26" y="63" font-size="16" fill="#455e6d" text-anchor="start">13 derived pages  ·  4 balanced blocks  ·  52 fresh processes per row  ·  seconds summed across processes</text>
+<text x="223" y="103" font-size="18" fill="#163245" text-anchor="start" font-weight="bold">API time</text>
+<rect x="332.00" y="90" width="14.00" height="14" fill="#284e75"/>
+<text x="353" y="103" font-size="15" fill="#455e6d" text-anchor="start">First call</text>
+<rect x="447.00" y="90" width="14.00" height="14" fill="#13a086"/>
+<text x="468" y="103" font-size="15" fill="#455e6d" text-anchor="start">Next three calls</text>
+<text x="741" y="103" font-size="18" fill="#163245" text-anchor="start" font-weight="bold">Worker lifetime</text>
+<text x="741" y="126" font-size="14" fill="#455e6d" text-anchor="start">Startup through exit, including calls</text>
+<text x="223" y="126" font-size="14" fill="#455e6d" text-anchor="start">Excludes startup and teardown</text>
+<rect x="705.00" y="83" width="1.00" height="578" fill="#c2d1d9"/>
+<text x="223.0" y="153" font-size="13" fill="#455e6d" text-anchor="middle">0</text>
+<rect x="223.00" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="337.0" y="153" font-size="13" fill="#455e6d" text-anchor="middle">10</text>
+<rect x="337.00" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="451.0" y="153" font-size="13" fill="#455e6d" text-anchor="middle">20</text>
+<rect x="451.00" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="565.0" y="153" font-size="13" fill="#455e6d" text-anchor="middle">30</text>
+<rect x="565.00" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="741.0" y="153" font-size="13" fill="#455e6d" text-anchor="middle">0</text>
+<rect x="741.00" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="808.2" y="153" font-size="13" fill="#455e6d" text-anchor="middle">40</text>
+<rect x="808.20" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="875.4" y="153" font-size="13" fill="#455e6d" text-anchor="middle">80</text>
+<rect x="875.40" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="942.6" y="153" font-size="13" fill="#455e6d" text-anchor="middle">120</text>
+<rect x="942.60" y="161" width="1.00" height="500" fill="#e2e9ec"/>
+<text x="26" y="183" font-size="17" fill="#163245" text-anchor="start" font-weight="bold">Embedded Rust IDs</text>
+<text x="26" y="213" font-size="15" fill="#163245" text-anchor="start">V5  ·  suffix</text>
+<rect x="223.00" y="199" width="74.36" height="18" fill="#284e75"/>
+<rect x="297.36" y="199" width="85.65" height="18" fill="#13a086"/>
+<text x="681" y="213" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">14.04</text>
+<rect x="741.00" y="199" width="219.27" height="18" fill="#98501e"/>
+<text x="1051" y="213" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">130.52</text>
+<text x="26" y="244" font-size="15" fill="#163245" text-anchor="start">V5  ·  weighted</text>
+<rect x="223.00" y="230" width="62.46" height="18" fill="#284e75"/>
+<rect x="285.46" y="230" width="45.03" height="18" fill="#13a086"/>
+<text x="681" y="244" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">9.43</text>
+<rect x="741.00" y="230" width="210.76" height="18" fill="#98501e"/>
+<text x="1051" y="244" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">125.45</text>
+<text x="26" y="275" font-size="15" fill="#163245" text-anchor="start">SEG  ·  suffix</text>
+<rect x="223.00" y="261" width="256.99" height="18" fill="#284e75"/>
+<rect x="479.99" y="261" width="103.21" height="18" fill="#13a086"/>
+<text x="681" y="275" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">31.60</text>
+<rect x="741.00" y="261" width="93.23" height="18" fill="#98501e"/>
+<text x="1051" y="275" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">55.49</text>
+<text x="26" y="306" font-size="15" fill="#163245" text-anchor="start">SEG  ·  weighted</text>
+<rect x="223.00" y="292" width="223.41" height="18" fill="#284e75"/>
+<rect x="446.41" y="292" width="8.28" height="18" fill="#13a086"/>
+<text x="681" y="306" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">20.32</text>
+<rect x="741.00" y="292" width="74.10" height="18" fill="#98501e"/>
+<text x="1051" y="306" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">44.11</text>
+<text x="26" y="350" font-size="17" fill="#163245" text-anchor="start" font-weight="bold">Owned Rust terms</text>
+<text x="26" y="380" font-size="15" fill="#163245" text-anchor="start">V5  ·  suffix</text>
+<rect x="223.00" y="366" width="78.26" height="18" fill="#284e75"/>
+<rect x="301.26" y="366" width="84.78" height="18" fill="#13a086"/>
+<text x="681" y="380" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">14.30</text>
+<rect x="741.00" y="366" width="219.87" height="18" fill="#98501e"/>
+<text x="1051" y="380" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">130.88</text>
+<text x="26" y="411" font-size="15" fill="#163245" text-anchor="start">V5  ·  weighted</text>
+<rect x="223.00" y="397" width="67.75" height="18" fill="#284e75"/>
+<rect x="290.75" y="397" width="46.50" height="18" fill="#13a086"/>
+<text x="681" y="411" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">10.02</text>
+<rect x="741.00" y="397" width="212.11" height="18" fill="#98501e"/>
+<text x="1051" y="411" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">126.26</text>
+<text x="26" y="442" font-size="15" fill="#163245" text-anchor="start">SEG  ·  suffix</text>
+<rect x="223.00" y="428" width="260.15" height="18" fill="#284e75"/>
+<rect x="483.15" y="428" width="101.62" height="18" fill="#13a086"/>
+<text x="681" y="442" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">31.73</text>
+<rect x="741.00" y="428" width="93.75" height="18" fill="#98501e"/>
+<text x="1051" y="442" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">55.80</text>
+<text x="26" y="473" font-size="15" fill="#163245" text-anchor="start">SEG  ·  weighted</text>
+<rect x="223.00" y="459" width="226.09" height="18" fill="#284e75"/>
+<rect x="449.09" y="459" width="7.84" height="18" fill="#13a086"/>
+<text x="681" y="473" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">20.52</text>
+<rect x="741.00" y="459" width="74.43" height="18" fill="#98501e"/>
+<text x="1051" y="473" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">44.31</text>
+<text x="26" y="517" font-size="17" fill="#163245" text-anchor="start" font-weight="bold">Loopback HTTP</text>
+<text x="26" y="547" font-size="15" fill="#163245" text-anchor="start">V5  ·  suffix</text>
+<rect x="223.00" y="533" width="77.70" height="18" fill="#284e75"/>
+<rect x="300.70" y="533" width="94.23" height="18" fill="#13a086"/>
+<text x="681" y="547" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">15.08</text>
+<rect x="741.00" y="533" width="218.90" height="18" fill="#98501e"/>
+<text x="1051" y="547" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">130.30</text>
+<text x="26" y="578" font-size="15" fill="#163245" text-anchor="start">V5  ·  weighted</text>
+<rect x="223.00" y="564" width="68.43" height="18" fill="#284e75"/>
+<rect x="291.43" y="564" width="50.88" height="18" fill="#13a086"/>
+<text x="681" y="578" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">10.47</text>
+<rect x="741.00" y="564" width="212.20" height="18" fill="#98501e"/>
+<text x="1051" y="578" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">126.31</text>
+<text x="26" y="609" font-size="15" fill="#163245" text-anchor="start">SEG  ·  suffix</text>
+<rect x="223.00" y="595" width="267.99" height="18" fill="#284e75"/>
+<rect x="490.99" y="595" width="110.28" height="18" fill="#13a086"/>
+<text x="681" y="609" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">33.18</text>
+<rect x="741.00" y="595" width="95.89" height="18" fill="#98501e"/>
+<text x="1051" y="609" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">57.08</text>
+<text x="26" y="640" font-size="15" fill="#163245" text-anchor="start">SEG  ·  weighted</text>
+<rect x="223.00" y="626" width="230.85" height="18" fill="#284e75"/>
+<rect x="453.85" y="626" width="10.61" height="18" fill="#13a086"/>
+<text x="681" y="640" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">21.18</text>
+<rect x="741.00" y="626" width="76.01" height="18" fill="#98501e"/>
+<text x="1051" y="640" font-size="15" fill="#163245" text-anchor="end" font-weight="bold">45.24</text>
+<rect x="26.00" y="672" width="1025.00" height="1" fill="#b6c6cf"/>
+<text x="26" y="701" font-size="15" fill="#455e6d" text-anchor="start">Each process served one first request and three repeats. Panels have different scales. Page selection was enabled.</text>
+</g>
+</svg>

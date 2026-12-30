@@ -168,6 +168,13 @@ memory limit and 624 timed calls went unissued. The [study](docs/factor-pages.md
 separates the cost of changing the index from the cost of changing the operator and
 includes [offline checks](docs/factor-pages.md#reproduce-the-evidence).
 
+The [four-way follow-up](docs/factor-pages.md#how-much-does-each-decision-save)
+tested the same two page policies on both layouts. In that trial, weighted
+selection reduced summed API time within each layout. With both using
+weights, SEG1 won the repeat total but lost every comparison that included
+the first request and three repeats. Starting a new process for every four
+requests reversed the result once startup and shutdown were included.
+
 A [second storage experiment](bench/results/incidence-reversible-01/README.md)
 replaced the forward and inverse navigation columns with one reversible sequence
 where it saved space. The numeric graph shrank from 8.00 to **5.71 GB** on the

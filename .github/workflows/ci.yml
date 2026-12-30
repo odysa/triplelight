@@ -141,6 +141,17 @@ jobs:
       - name: Replay the direct HDT build and both full stream fingerprints
         working-directory: bench/results/incidence-direct-01
         run: PYTHON=python3 sh verify.sh
+      - name: Replay balanced storage and join comparisons and rebuild the clocks diagram
+        run: |
+          export PYTHON=python3
+          sh bench/results/incidence-latin-tools-01/verify.sh --history "$PWD/bench/results"
+          cd bench/results/incidence-latin-01
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror verify.py
+          python3 -IBS -Werror tests.py
+          cd figures
+          sha256sum -c SHA256SUMS
+          python3 -IBS -Werror render.py | cmp - clocks.svg
       - name: Check all six index lengths, source restoration and full query outcomes
         run: |
           export PYTHON=python3
