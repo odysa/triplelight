@@ -152,6 +152,12 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Check the two-order coarse relation and selective read costs
+        run: |
+          export PYTHON=python3
+          sh bench/results/incidence-coarse-source-01/verify.sh --plan
+          sh bench/results/incidence-coarse-01/verify.sh
+          sh bench/results/incidence-coarse-probes-01/verify.sh
       - name: Recompute HTTP cutoff cohorts including implicit path endpoints
         run: PYTHON=python3 sh bench/results/incidence-discovery-01/verify.sh
       - name: Check all six index lengths, source restoration and full query outcomes

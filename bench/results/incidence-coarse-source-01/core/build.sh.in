@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+umask 077
+[ "$#" -eq 2 ] || { echo 'usage: build.sh CENSUS_PUBLIC FRESH_BUILD' >&2; exit 64; }
+py=${PYTHON:-python3.12}
+public=$(cd "$1" && pwd -P)
+mkdir "$2"
+build=$(cd "$2" && pwd -P)
+cd "$(dirname "$0")"
+if command -v sha256sum >/dev/null; then
+    sha256sum -c SHA256SUMS
+else
+    shasum -a 256 -c SHA256SUMS
+fi
+"$py" -IBS -Werror prepare.py "$public" "$build/source"
+"$py" -IBS -Werror -c 'import hashlib, pathlib; print(hashlib.sha256(pathlib.Path("SHA256SUMS").read_bytes()).hexdigest())' >"$build/package.sha256"
+export TMPDIR="$build"
+export RUSTUP_TOOLCHAIN=1.100.0
+rustc -vV >"$build/toolchain.txt"
+grep -q '^release: 1\.100\.0$' "$build/toolchain.txt"
+rustc --edition 2024 -Dwarnings -Ccodegen-units=1 -Coverflow-checks=yes -O "$build/source/main.rs" -o "$build/coarse"
+"$py" -IBS -Werror fixtures.py "$build/coarse" "$build/tests"
+cat "$build/tests/passed.json"

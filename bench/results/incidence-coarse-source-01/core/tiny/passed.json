@@ -1,0 +1,49 @@
+{
+  "changed_subject_rejected": true,
+  "exe": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+  "image": "091f8fa7be8b094e5ab68b4534631a84f9cd058631f0983db2e6c5bef590dfb3",
+  "negative_cases": 26,
+  "orders": {
+    "POS": "1fba44573ef603d6a4cd5b00596934a9d344a979fe20171068e7e10fa6a62ba8",
+    "PSO": "d41f6f3f28cade9572980a6e72a0c82a2320e2e33954f7801a0640dc611a7b71",
+    "bytes_per_order": 1103232,
+    "predicates": 10,
+    "rows": 45968
+  },
+  "source": "5d3a777b54e388cc54c194ba0a4df8b5a58d361a8c6d0bb015afe1cc08de34d0",
+  "summary": {
+    "bytes": 63040,
+    "charge_audit": 201520428,
+    "charge_pack": 201397488,
+    "components": {
+      "axes": 5200,
+      "descriptor": 640,
+      "directory": 352,
+      "hist_bytes": 2368,
+      "main": 50048,
+      "prior_fixed": 1280,
+      "samples": 1560,
+      "tail": 1304,
+      "walk": 288
+    },
+    "frames": 10,
+    "modes": {
+      "F": {
+        "bytes": 4496,
+        "frames": 3,
+        "triples": 1733
+      },
+      "H": {
+        "bytes": 3008,
+        "frames": 2,
+        "triples": 2627
+      },
+      "I": {
+        "bytes": 55184,
+        "frames": 5,
+        "triples": 41608
+      }
+    },
+    "triples": 45968
+  }
+}

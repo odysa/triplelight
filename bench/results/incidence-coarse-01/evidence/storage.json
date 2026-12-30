@@ -1,0 +1,35 @@
+{
+  "bytes": 4814939928,
+  "charge_audit": 2351662236,
+  "charge_pack": 2077461424,
+  "components": {
+    "axes": 1611725496,
+    "descriptor": 550656,
+    "directory": 275360,
+    "hist_bytes": 699635800,
+    "main": 2161931096,
+    "prior_fixed": 1101312,
+    "samples": 151944232,
+    "tail": 186271640,
+    "walk": 1504336
+  },
+  "frames": 8604,
+  "modes": {
+    "F": {
+      "bytes": 277786024,
+      "frames": 3800,
+      "triples": 96343005
+    },
+    "H": {
+      "bytes": 438393144,
+      "frames": 465,
+      "triples": 219966973
+    },
+    "I": {
+      "bytes": 4098485400,
+      "frames": 4339,
+      "triples": 937257820
+    }
+  },
+  "triples": 1253567798
+}

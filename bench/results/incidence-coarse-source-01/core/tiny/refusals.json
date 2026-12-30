@@ -1,0 +1,127 @@
+[
+  {
+    "case": "existing_output",
+    "code": 1,
+    "message": "Error: Os { code: 17, kind: AlreadyExists, message: \"File exists\" }"
+  },
+  {
+    "case": "truncated_input",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"invalid segment footer\" }"
+  },
+  {
+    "case": "plan_header",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"wrong plan version\" }"
+  },
+  {
+    "case": "short_plan",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"plan arity\" }"
+  },
+  {
+    "case": "bad_geometry",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"plan geometry\" }"
+  },
+  {
+    "case": "budget",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"plan charge mismatch\" }"
+  },
+  {
+    "case": "magic",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"wrong coarse frame\" }"
+  },
+  {
+    "case": "descriptor",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"bad descriptor\" }"
+  },
+  {
+    "case": "mode",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"bad descriptor\" }"
+  },
+  {
+    "case": "block",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"bad descriptor\" }"
+  },
+  {
+    "case": "stride",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"bad descriptor\" }"
+  },
+  {
+    "case": "leaders",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"wrong hot labels\" }"
+  },
+  {
+    "case": "hist_extent",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"nonzero navigation padding\" }"
+  },
+  {
+    "case": "singleton",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"noncanonical singleton axes\" }"
+  },
+  {
+    "case": "directory",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"invalid predicate order or row count\" }"
+  },
+  {
+    "case": "footer",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"invalid segment footer\" }"
+  },
+  {
+    "case": "cold_sample",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"cold sample\" }"
+  },
+  {
+    "case": "block_sample",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"I block sample\" }"
+  },
+  {
+    "case": "walk",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"record offset\" }"
+  },
+  {
+    "case": "histogram_padding",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"nonzero navigation padding\" }"
+  },
+  {
+    "case": "main_padding",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"nonzero navigation padding\" }"
+  },
+  {
+    "case": "later_walk",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"record offset\" }"
+  },
+  {
+    "case": "duplicate_local_slot",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"repeated or invalid position\" }"
+  },
+  {
+    "case": "truncated",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"invalid segment footer\" }"
+  },
+  {
+    "case": "extra",
+    "code": 1,
+    "message": "Error: Custom { kind: InvalidData, error: \"invalid segment footer\" }"
+  }
+]

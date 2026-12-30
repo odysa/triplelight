@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+umask 077
+py=$(command -v "${PYTHON:-python3}")
+if [ "$#" -ne 0 ] && [ "$#" -ne 2 ]; then
+    echo "use verify.sh [NATIVE_TESTS FRESH_OUTPUT]" >&2
+    exit 2
+fi
+base=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+(
+    cd "$base"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum -c SHA256SUMS
+    else
+        shasum -a 256 -c SHA256SUMS
+    fi
+    "$py" -IBS -Werror schedule.py | cmp - panel.tsv
+    "$py" -IBS -Werror - <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path.cwd()))
+import study
+study.package()
+study.population(False)
+study.population(True)
+PY
+)
+if [ "$#" -eq 2 ]; then
+    "$py" -IBS -Werror "$base/study.py" tiny "$1" "$2"
+    pin=$("$py" -IBS -Werror -c 'from pathlib import Path; from hashlib import sha256; import sys; print(sha256(Path(sys.argv[1]).read_bytes()).hexdigest())' "$2/receipt.json")
+    "$py" -IBS -Werror "$base/study.py" audit "$2" "$pin"
+    "$py" -IBS -Werror "$base/sanity.py" "$2/ledger.jsonl"
+fi

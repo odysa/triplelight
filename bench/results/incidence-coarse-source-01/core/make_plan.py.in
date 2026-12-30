@@ -1,0 +1,60 @@
+"""Freeze only the budgeted layout decisions. No database access."""
+
+import csv
+import hashlib
+import sys
+from pathlib import Path
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("enable assertions")
+    root = Path(__file__).resolve().parent.parent / "locality1067"
+    assert (
+        hashlib.sha256((root / "SHA256SUMS").read_bytes()).hexdigest()
+        == "c4b77b8697fa5991513a9a412bd63036330a36385a1618c5fe689cb46986eee7"
+    )
+    for line in (root / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
+    sys.path.insert(0, str(root))
+    from budget import ledger
+    from optimize import frontier, choose
+
+    frames = list(ledger())
+    plan, cert = choose(
+        frames,
+        [frontier(f, f.choices()) for f in frames],
+        4 * sum(f.n for f in frames) - 32 * (1 + len(frames)),
+    )
+    assert cert["edge_weighted_bytes"] == 656771600210904
+    out = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    out.writerow(
+        "i p n g source axes hot mode b R hist_max anchors residual frame_max".split()
+    )
+    with (root.parent / "census965/public/evidence/frames.tsv").open() as src:
+        for f, p, row in zip(
+            frames, plan, csv.DictReader(src, delimiter="\t"), strict=True
+        ):
+            out.writerow(
+                (
+                    f.i,
+                    row["p"],
+                    f.n,
+                    f.g,
+                    f.seg,
+                    f.axes - 128,
+                    f.hot,
+                    p.mode,
+                    p.block.bit_length() - 1,
+                    p.group,
+                    p.hist,
+                    p.anchors,
+                    p.residual,
+                    p.size,
+                )
+            )
+
+
+if __name__ == "__main__":
+    main()
