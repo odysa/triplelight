@@ -1,0 +1,56 @@
+#![forbid(unsafe_code)]
+//! Reverse-only joint-degree oracle for immutable, externally validated TLSEG001.
+mod group;
+mod reverse;
+mod seg;
+
+use std::{
+    env,
+    fs::{DirBuilder, File},
+    io::{self, BufWriter, Write},
+    os::unix::fs::{DirBuilderExt, FileExt},
+    path::Path,
+};
+
+fn invalid(reason: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, reason)
+}
+fn check(ok: bool, reason: &'static str) -> io::Result<()> {
+    if ok { Ok(()) } else { Err(invalid(reason)) }
+}
+
+fn build(input: &Path, out: &Path) -> io::Result<()> {
+    DirBuilder::new().mode(0o700).create(out)?;
+    let mut joint = BufWriter::new(File::create_new(out.join("joint.bin"))?);
+    let mut direct = BufWriter::new(File::create_new(out.join("direct.tsv"))?);
+    joint.write_all(b"TLJDM001")?;
+    // Leave a deliberately invalid count until all frames and input checks pass.
+    joint.write_all(&u32::MAX.to_le_bytes())?;
+    direct.write_all(group::HEADER)?;
+    let mut id = 0u32;
+    seg::inspect(input, |frame| {
+        let report = reverse::scan(&frame).and_then(|t| t.write(id, &mut joint, &mut direct));
+        report.map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!("frame {id}, predicate {}: {e}", frame.predicate),
+            )
+        })?;
+        id += 1;
+        Ok(())
+    })?;
+    direct.flush()?;
+    direct.get_ref().sync_all()?;
+    joint.flush()?;
+    joint.get_ref().write_all_at(&id.to_le_bytes(), 8)?;
+    joint.get_ref().sync_all()
+}
+
+fn main() -> io::Result<()> {
+    let args: Vec<_> = env::args_os().collect();
+    check(
+        args.len() == 4 && args[1] == "build",
+        "usage: jointoracle build SEG OUT",
+    )?;
+    build(Path::new(&args[2]), Path::new(&args[3]))
+}

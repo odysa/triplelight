@@ -1,0 +1,125 @@
+//! One stream over E, then a bounded-lookahead merge of S runs and F.
+//! The unit observer in the query-only path never creates cells.
+use crate::{check, degrees::Degrees, score::Scores, seg::Frame};
+use std::io;
+
+pub(crate) trait Observer {
+    fn row(&mut self, d: u32, width: usize) -> io::Result<()>;
+    fn edge(&mut self, class: u16);
+}
+
+impl Observer for () {
+    #[inline]
+    fn row(&mut self, _: u32, _: usize) -> io::Result<()> {
+        Ok(())
+    }
+    #[inline]
+    fn edge(&mut self, _: u16) {}
+}
+
+struct Columns {
+    keys: Vec<u16>,
+    classes: Degrees,
+    squares: u64,
+    maximum: u32,
+    cursor_bytes: usize,
+}
+
+impl Columns {
+    fn read(f: &Frame<'_>) -> io::Result<Self> {
+        let mut ends = f.ends.cursor();
+        let mut keys = Vec::with_capacity(f.g as usize);
+        let mut classes = Degrees::new(f.n);
+        let mut squares = 0;
+        let mut maximum = 0;
+        let mut last = 0;
+        let cursor_bytes = ends.heap();
+        for _ in 0..f.g {
+            let end = ends.value()?;
+            check(last < end && end <= f.n, "column extent")?;
+            let e = (end - last) as u32;
+            keys.push(classes.id(e)?);
+            squares += u64::from(e) * u64::from(e);
+            maximum = maximum.max(e);
+            last = end;
+        }
+        ends.close()?;
+        check(last == f.n, "column coverage")?;
+        Ok(Self {
+            keys,
+            classes,
+            squares,
+            maximum,
+            cursor_bytes,
+        })
+    }
+}
+
+pub(crate) struct ResultRow {
+    pub(crate) columns: Degrees,
+    pub(crate) score: Scores,
+    pub(crate) scratch: usize,
+    pub(crate) lookup: usize,
+}
+
+pub(crate) fn evaluate<const BATCH: bool>(
+    frame: &Frame<'_>,
+    observer: &mut impl Observer,
+) -> io::Result<ResultRow> {
+    let columns = Columns::read(frame)?;
+    let mut subjects = frame.subjects.cursor();
+    let mut labels = frame.labels.cursor();
+    let lookup = 2 * columns.keys.capacity() + columns.classes.bytes();
+    let scratch = lookup + columns.cursor_bytes.max(subjects.heap() + labels.heap());
+    let mut key = subjects.value()?;
+    let mut first = 0;
+    let mut rows = 0;
+    let mut observed = 0_u64;
+    let mut score = Scores::default();
+    for end in 1..=frame.n {
+        if end != frame.n {
+            let next = subjects.value()?;
+            if next == key {
+                continue;
+            }
+            check(next > key, "subject order")?;
+            key = next;
+        }
+        let d = (end - first) as u32;
+        check(u64::from(d) <= frame.g, "row extent")?;
+        observer.row(d, columns.classes.len())?;
+        let mut previous = None;
+        for _ in 0..d {
+            let j = labels.value()?;
+            check(
+                j < frame.g && previous.is_none_or(|p| p < j),
+                "label extent or order",
+            )?;
+            previous = Some(j);
+            let class = columns.keys[j as usize];
+            let e = columns.classes.degree(class);
+            observed += u64::from(e);
+            score.edge::<BATCH>(d, e)?;
+            observer.edge(class);
+        }
+        rows += 1;
+        first = end;
+    }
+    labels.close()?;
+    subjects.close()?;
+    check(
+        first == frame.n && columns.maximum <= rows && columns.squares == observed,
+        "degree coverage",
+    )?;
+    check(
+        score.q11 >= u128::from(columns.squares)
+            && score.q11 <= u128::from(frame.n) * u128::from(frame.n),
+        "degree product",
+    )?;
+    Ok(ResultRow {
+        columns: columns.classes,
+        score,
+        scratch,
+        lookup,
+    })
+}

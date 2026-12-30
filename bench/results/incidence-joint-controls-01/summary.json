@@ -1,0 +1,239 @@
+{
+  "artifacts": {
+    "cases.tsv": "9c90a9251fa53da9d4672b422459b39c04133b6a40d916754a2e5c2b5aa0765f",
+    "centers.tsv": "3b9db881e4c91e2d23fd4dd808cdafb5e8fe58b3ea3ae2ec562d0262ec6de90d",
+    "count_candidates.tsv": "e49c91e8c0e0f1c8870f07d87cf20a6430d7c33fe41d8ed6f88f42e591ce0a2f",
+    "new_workloads.tsv": "76e6ed407b0603b7a934208c57e71f752f49bdce3e81c95410bd0408ca80a582"
+  },
+  "body_count_candidates": 66,
+  "derived_new_q11_predicates": 15,
+  "disjoint_scope": {
+    "all": {
+      "full_edge": 64,
+      "full_joint": 0,
+      "full_star": 2,
+      "other_plain": 863,
+      "reduced_joint_only": 1,
+      "unsupported": 1728
+    },
+    "c2rpqs": {
+      "full_edge": 0,
+      "full_joint": 0,
+      "full_star": 0,
+      "other_plain": 0,
+      "reduced_joint_only": 0,
+      "unsupported": 539
+    },
+    "multiple_bgps": {
+      "full_edge": 0,
+      "full_joint": 0,
+      "full_star": 2,
+      "other_plain": 666,
+      "reduced_joint_only": 1,
+      "unsupported": 12
+    },
+    "opts": {
+      "full_edge": 0,
+      "full_joint": 0,
+      "full_star": 0,
+      "other_plain": 0,
+      "reduced_joint_only": 0,
+      "unsupported": 498
+    },
+    "paths": {
+      "full_edge": 0,
+      "full_joint": 0,
+      "full_star": 0,
+      "other_plain": 0,
+      "reduced_joint_only": 0,
+      "unsupported": 660
+    },
+    "single_bgps": {
+      "full_edge": 64,
+      "full_joint": 0,
+      "full_star": 0,
+      "other_plain": 197,
+      "reduced_joint_only": 0,
+      "unsupported": 19
+    }
+  },
+  "disjoint_statuses": {
+    "all": {
+      "blocked_alias_or_topology": 7,
+      "blocked_constant": 800,
+      "blocked_mixed": 57,
+      "count_edge": 64,
+      "count_joint": 0,
+      "count_star": 2,
+      "unsupported_construct": 0,
+      "unsupported_encoding": 0,
+      "unsupported_grammar": 0,
+      "unsupported_optional": 498,
+      "unsupported_path_or_operator": 1199,
+      "unsupported_predicate_variable": 31,
+      "unsupported_size": 0
+    },
+    "c2rpqs": {
+      "blocked_alias_or_topology": 0,
+      "blocked_constant": 0,
+      "blocked_mixed": 0,
+      "count_edge": 0,
+      "count_joint": 0,
+      "count_star": 0,
+      "unsupported_construct": 0,
+      "unsupported_encoding": 0,
+      "unsupported_grammar": 0,
+      "unsupported_optional": 0,
+      "unsupported_path_or_operator": 539,
+      "unsupported_predicate_variable": 0,
+      "unsupported_size": 0
+    },
+    "multiple_bgps": {
+      "blocked_alias_or_topology": 6,
+      "blocked_constant": 604,
+      "blocked_mixed": 57,
+      "count_edge": 0,
+      "count_joint": 0,
+      "count_star": 2,
+      "unsupported_construct": 0,
+      "unsupported_encoding": 0,
+      "unsupported_grammar": 0,
+      "unsupported_optional": 0,
+      "unsupported_path_or_operator": 0,
+      "unsupported_predicate_variable": 12,
+      "unsupported_size": 0
+    },
+    "opts": {
+      "blocked_alias_or_topology": 0,
+      "blocked_constant": 0,
+      "blocked_mixed": 0,
+      "count_edge": 0,
+      "count_joint": 0,
+      "count_star": 0,
+      "unsupported_construct": 0,
+      "unsupported_encoding": 0,
+      "unsupported_grammar": 0,
+      "unsupported_optional": 498,
+      "unsupported_path_or_operator": 0,
+      "unsupported_predicate_variable": 0,
+      "unsupported_size": 0
+    },
+    "paths": {
+      "blocked_alias_or_topology": 0,
+      "blocked_constant": 0,
+      "blocked_mixed": 0,
+      "count_edge": 0,
+      "count_joint": 0,
+      "count_star": 0,
+      "unsupported_construct": 0,
+      "unsupported_encoding": 0,
+      "unsupported_grammar": 0,
+      "unsupported_optional": 0,
+      "unsupported_path_or_operator": 660,
+      "unsupported_predicate_variable": 0,
+      "unsupported_size": 0
+    },
+    "single_bgps": {
+      "blocked_alias_or_topology": 1,
+      "blocked_constant": 196,
+      "blocked_mixed": 0,
+      "count_edge": 64,
+      "count_joint": 0,
+      "count_star": 0,
+      "unsupported_construct": 0,
+      "unsupported_encoding": 0,
+      "unsupported_grammar": 0,
+      "unsupported_optional": 0,
+      "unsupported_path_or_operator": 0,
+      "unsupported_predicate_variable": 19,
+      "unsupported_size": 0
+    }
+  },
+  "files": {
+    "c2rpqs": [
+      539,
+      "a3fa446a74c3c05a901708f41616d6d7861ddab7f082ce6107caeba372a7c233"
+    ],
+    "multiple_bgps": [
+      681,
+      "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348"
+    ],
+    "opts": [
+      498,
+      "e6f8d1a24df1af3893f3f7ce4a372c494f5d101133ce5398b59fbd79988f5c7a"
+    ],
+    "paths": [
+      660,
+      "d2a1aa87a2b256d22b71765648b7136eaa7942a8aa737e0b933e5106d2a81cec"
+    ],
+    "single_bgps": [
+      280,
+      "9cc37e9fab345adde151f04c3596c26cd716c049f1141cfb232f6cdfee53aa24"
+    ]
+  },
+  "original_answers": 0,
+  "overlapping_case_totals": {
+    "all": {
+      "fresh_mixed": 7,
+      "fresh_same": 0,
+      "fresh_same_shared_leaf": 1,
+      "left_only_pair": 14,
+      "other_mixed": 18,
+      "right_only_pair": 13,
+      "same_alias": 0,
+      "same_anchor": 2
+    },
+    "c2rpqs": {
+      "fresh_mixed": 0,
+      "fresh_same": 0,
+      "fresh_same_shared_leaf": 0,
+      "left_only_pair": 0,
+      "other_mixed": 0,
+      "right_only_pair": 0,
+      "same_alias": 0,
+      "same_anchor": 0
+    },
+    "multiple_bgps": {
+      "fresh_mixed": 7,
+      "fresh_same": 0,
+      "fresh_same_shared_leaf": 1,
+      "left_only_pair": 14,
+      "other_mixed": 18,
+      "right_only_pair": 13,
+      "same_alias": 0,
+      "same_anchor": 2
+    },
+    "opts": {
+      "fresh_mixed": 0,
+      "fresh_same": 0,
+      "fresh_same_shared_leaf": 0,
+      "left_only_pair": 0,
+      "other_mixed": 0,
+      "right_only_pair": 0,
+      "same_alias": 0,
+      "same_anchor": 0
+    },
+    "paths": {
+      "fresh_mixed": 0,
+      "fresh_same": 0,
+      "fresh_same_shared_leaf": 0,
+      "left_only_pair": 0,
+      "other_mixed": 0,
+      "right_only_pair": 0,
+      "same_alias": 0,
+      "same_anchor": 0
+    },
+    "single_bgps": {
+      "fresh_mixed": 0,
+      "fresh_same": 0,
+      "fresh_same_shared_leaf": 0,
+      "left_only_pair": 0,
+      "other_mixed": 0,
+      "right_only_pair": 0,
+      "same_alias": 0,
+      "same_anchor": 0
+    }
+  },
+  "queries": 2658,
+  "revision": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab"
+}

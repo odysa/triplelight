@@ -1,0 +1,102 @@
+//! Query-only baseline. Every iteration constructs new cursors and degree
+//! lookups, visits all edges, materializes every frame answer, then compares
+//! against the independently admitted control outside the measured region.
+use crate::{
+    check, forward, invalid,
+    score::{self, Scores},
+    seg::Frame,
+};
+use std::{
+    io::{self, Write},
+    path::Path,
+    time::Instant,
+};
+
+#[derive(Default)]
+struct Memory {
+    scratch: usize,
+    lookup: usize,
+}
+
+fn sweep<const BATCH: bool>(frames: &[Frame<'_>], answers: &mut [Scores]) -> io::Result<Memory> {
+    let mut memory = Memory::default();
+    for (f, output) in frames.iter().zip(answers) {
+        let result = forward::evaluate::<BATCH>(f, &mut ())?;
+        *output = result.score;
+        memory.scratch = memory.scratch.max(result.scratch);
+        memory.lookup = memory.lookup.max(result.lookup);
+    }
+    Ok(memory)
+}
+
+fn compare<const BATCH: bool>(answers: &[Scores], wanted: &[Scores]) -> io::Result<u128> {
+    check(answers.len() == wanted.len(), "frame count")?;
+    let mut sum = 0_u128;
+    for (a, b) in answers.iter().zip(wanted) {
+        check(
+            if BATCH { a == b } else { a.q11 == b.q11 },
+            "answer mismatch",
+        )?;
+        sum = sum
+            .checked_add(a.q11)
+            .ok_or_else(|| invalid("query total"))?;
+    }
+    Ok(sum)
+}
+
+pub(crate) fn precheck(frames: &[Frame<'_>], reference: &Path) -> io::Result<()> {
+    let wanted = score::controls(reference, frames.iter().map(|f| f.n))?;
+    let mut answers = vec![Scores::default(); frames.len()];
+    sweep::<true>(frames, &mut answers)?;
+    compare::<true>(&answers, &wanted)?;
+    Ok(())
+}
+
+pub(crate) fn run<const BATCH: bool>(
+    frames: &[Frame<'_>],
+    n: u64,
+    bytes: u64,
+    reference: &Path,
+    repeats: u32,
+) -> io::Result<()> {
+    let wanted = score::controls(reference, frames.iter().map(|f| f.n))?;
+    let mode = if BATCH { "batch" } else { "q11" };
+    let count = frames.len();
+    let mut values = vec![Scores::default(); count];
+    let axis_bytes = frames.iter().map(Frame::axis_bytes).sum::<u64>();
+    let mut out = io::stdout().lock();
+    writeln!(
+        out,
+        "trial\tmode\tframes\tn\tq11\tdecode_ns\tbytes\tscratch_bytes\taxis_bytes\tlookup_bytes"
+    )?;
+    for trial in 0..=repeats {
+        let start = Instant::now();
+        let memory = sweep::<BATCH>(frames, &mut values)?;
+        let duration = start.elapsed().as_nanos();
+        let q = compare::<BATCH>(&values, &wanted)?;
+        writeln!(
+            out,
+            "{trial}\t{mode}\t{count}\t{n}\t{q}\t{duration}\t{bytes}\t{}\t{axis_bytes}\t{}",
+            memory.scratch, memory.lookup
+        )?;
+        out.flush()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn individual_mismatches_survive_equal_totals() {
+        let mut first = Scores::default();
+        first.edge::<true>(2, 4).unwrap();
+        let mut second = Scores::default();
+        second.edge::<true>(1, 1).unwrap();
+        assert!(compare::<false>(&[first, second], &[second, first]).is_err());
+        let mut swapped = Scores::default();
+        swapped.edge::<true>(4, 2).unwrap();
+        assert!(compare::<true>(&[first], &[swapped]).is_err());
+        assert_eq!(compare::<false>(&[first], &[swapped]).unwrap(), 8);
+    }
+}

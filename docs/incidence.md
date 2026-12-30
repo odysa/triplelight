@@ -221,6 +221,43 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### Can one stored record account for many join matches?
+
+Take an edge s → o of predicate p. Extend it with one outgoing p edge
+from s and one incoming p edge to o, each binding its own fresh variable.
+If the two degrees are d and e, the edge contributes d × e bindings.
+No binding has to be constructed to count them. With h edges in that degree
+pair, one multiplication by h accounts for the group. The count retains
+duplicates, including uses of the central triple in either extension.
+
+On the same 8,604 predicates, 1,253,567,798 edges occupy 3,276,390 pairs.
+A forward construction that also computes nine scores took 48.09 seconds
+from an existing SEG. The reverse construction reproduced every cell and
+score. A separate 0.33-second pass wrote both forms below.
+
+| Source | Bytes | One count, ms | Nine scores together, ms |
+|---|---:|---:|---:|
+| Scan SEG | 8,004,449,712 | 33,544 | 50,807 |
+| Extra sparse table | 6,320,794 | 19.50 | 44.55 |
+| Extra table with per-predicate encoding | 6,082,083 | 19.48 | 70.25 |
+
+These are mean internal sweep times after warm-up, over all predicates.
+The adaptive encoding saved 3.78% of the extra bytes and lost both
+nine-score trials. All nine fixed answers per predicate fit in 383,383
+bytes as text. A table makes sense when the next scoring function can
+change. Keep the graph for requests that need endpoint identities.
+
+A narrow [original workload census and scalar controls](../bench/results/incidence-joint-controls-01/README.md)
+found no whole two-sided case among 2,658 WDBench requests. The recognizer
+excluded 1,728 inputs. All original requests ask for bindings. None of
+the timings above measures a SPARQL endpoint.
+
+See the [paired sweeps](../bench/results/incidence-joint-01/README.md),
+[reproduction kit](../bench/results/incidence-joint-source-01/README.md)
+and [fixed-list theorem](../bench/results/incidence-joint-switches-01/PROOF.md).
+The theorem covers the harder case where two vertices of the same degree
+supply different numbers of matches from another predicate.
+
 ### Should a join minimize the number of entries it reads?
 
 Adjacent lists often occupy the same compressed page. Once the engine

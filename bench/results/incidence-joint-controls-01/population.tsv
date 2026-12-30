@@ -1,0 +1,7 @@
+suite	queries	original_answers	full_joint	full_star	full_edge	reduced_joint_only	other_plain	unsupported
+single_bgps	280	0	0	0	64	0	197	19
+multiple_bgps	681	0	0	2	0	1	666	12
+opts	498	0	0	0	0	0	0	498
+paths	660	0	0	0	0	0	0	660
+c2rpqs	539	0	0	0	0	0	0	539
+all	2658	0	0	2	64	1	863	1728
