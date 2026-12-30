@@ -1,0 +1,235 @@
+{
+  "ordered_joint": {
+    "106": {
+      "blocks": 2209556,
+      "rows": 6468378,
+      "slots": 8531447,
+      "subset": {
+        "mixed_mobile_different": 22325,
+        "mixed_mobile_displaced": 1,
+        "mixed_mobile_exact": 12,
+        "tested": 22338
+      },
+      "witnesses": {
+        "mixed_mobile_different": {
+          "alternative": [
+            0,
+            1,
+            0,
+            2
+          ],
+          "original": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "start": 797,
+          "weights": [
+            [
+              124616,
+              56
+            ],
+            [
+              1694827,
+              62
+            ],
+            [
+              243,
+              1
+            ]
+          ]
+        },
+        "mixed_mobile_displaced": {
+          "alternative": [
+            1,
+            2,
+            0,
+            1
+          ],
+          "original": [
+            0,
+            1,
+            1,
+            2
+          ],
+          "start": 69821,
+          "weights": [
+            [
+              4,
+              0
+            ],
+            [
+              942,
+              2
+            ],
+            [
+              4,
+              0
+            ]
+          ]
+        },
+        "mixed_mobile_exact": {
+          "alternative": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "original": [
+            0,
+            1,
+            0,
+            2
+          ],
+          "start": 4305450,
+          "weights": [
+            [
+              124616,
+              56
+            ],
+            [
+              31,
+              0
+            ],
+            [
+              31,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    "279": {
+      "blocks": 788780,
+      "rows": 2528793,
+      "slots": 3127958,
+      "subset": {
+        "mixed_mobile_different": 8679,
+        "mixed_mobile_displaced": 56,
+        "mixed_mobile_exact": 608,
+        "tested": 9394,
+        "uniform_mobile": 51
+      },
+      "witnesses": {
+        "mixed_mobile_different": {
+          "alternative": [
+            0,
+            2,
+            1,
+            2
+          ],
+          "original": [
+            1,
+            2,
+            0,
+            2
+          ],
+          "start": 1294,
+          "weights": [
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              9
+            ],
+            [
+              0,
+              5
+            ]
+          ]
+        },
+        "mixed_mobile_displaced": {
+          "alternative": [
+            0,
+            1,
+            1,
+            2
+          ],
+          "original": [
+            1,
+            2,
+            0,
+            1
+          ],
+          "start": 34369,
+          "weights": [
+            [
+              0,
+              17
+            ],
+            [
+              0,
+              248
+            ],
+            [
+              0,
+              17
+            ]
+          ]
+        },
+        "mixed_mobile_exact": {
+          "alternative": [
+            0,
+            1,
+            0,
+            2
+          ],
+          "original": [
+            0,
+            2,
+            0,
+            1
+          ],
+          "start": 26,
+          "weights": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        "uniform_mobile": {
+          "alternative": [
+            1,
+            2,
+            0,
+            2
+          ],
+          "original": [
+            0,
+            2,
+            1,
+            2
+          ],
+          "start": 2882,
+          "weights": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "sha256": "3833ff0d82803dac854f949a305a95b830aab65781a2f760eab09e5f7bf032a3"
+}

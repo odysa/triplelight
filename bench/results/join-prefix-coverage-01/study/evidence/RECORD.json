@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "rustc",
+    "--edition",
+    "2024",
+    "-Dwarnings",
+    "-Ccodegen-units=1",
+    "-O",
+    "src/main.rs",
+    "-o",
+    "tmp/profiles"
+  ],
+  "binary": "cbe317b29a8e6c6875996ee5ac5c166c1212c9a23ab53b0cc45a332e9b826b5c",
+  "census": "87fa5904e470943b79b4006e3701b22552512a21ba97d0b9e02650688716ad63",
+  "files": {
+    "bands.rs": "75a3421ecce69025ce8d87b5f0e332ebdbc33d2367e090c8cc71466a07cd7c45",
+    "main.rs": "89d4feab60c04e1fd5f38ccc5e6d32718c46b6c7ab363eb5238201793159e627"
+  },
+  "input_bytes": 279825720,
+  "input_sha256": "3833ff0d82803dac854f949a305a95b830aab65781a2f760eab09e5f7bf032a3",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: aarch64-apple-darwin\nrelease: 1.100.0\nLLVM version: 23.1.5"
+}

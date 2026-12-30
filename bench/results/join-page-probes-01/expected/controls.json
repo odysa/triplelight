@@ -1,0 +1,49 @@
+{
+  "batch": {
+    "length": 127,
+    "n": 4096,
+    "payload_bytes": 80,
+    "payload_sha256": "3f2bef86356ed1c004be251f0bd1bd5d72bf24ebad81b80ded7131a7c5b88183",
+    "plans": {
+      "B": {
+        "posting": {
+          "advice_fields": 315,
+          "max_probes": 32,
+          "pages": 315,
+          "probes": 5200,
+          "tuples": 40005
+        },
+        "slot": {
+          "advice_fields": 315,
+          "max_probes": 32,
+          "pages": 315,
+          "probes": 5200,
+          "tuples": 40005
+        }
+      },
+      "self": {
+        "posting": {
+          "advice_fields": 315,
+          "max_probes": 32,
+          "pages": 315,
+          "probes": 5200,
+          "tuples": 40005
+        },
+        "slot": {
+          "advice_fields": 315,
+          "max_probes": 32,
+          "pages": 315,
+          "probes": 5200,
+          "tuples": 40005
+        }
+      }
+    }
+  },
+  "frequency_tests": 89440,
+  "high_cost": {
+    "B_pages": 29162,
+    "B_probes": 53176,
+    "self_pages": 61506,
+    "self_probes": 58942
+  }
+}

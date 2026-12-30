@@ -1,0 +1,51 @@
+{
+  "exit": 0,
+  "inputs": {
+    "audit/exchange.rs": "2d43856de22966bf51fa08520e5317a45c1a6bec3ca35d297a253a4cb649f83f",
+    "audit/main.rs": "f334461620770787c1e5049a62c33a8c26d08512249d304046d2c907c3e99461",
+    "check.py": "9bfb681c8a8cec48ca671115ebc9ce58f4f47f4bce2966b03d702c6a1bf7d02d",
+    "controls/raw.json": "8b38d892702434a858505a546566b8fc2f3f886b96bd21b0a59110008d910058",
+    "displacements.tsv": "9d9cad47ad6d160074ec6bd68fb3dca4e6611b15e62e14639fb87893229af01d",
+    "study/evidence/census.tsv": "87fa5904e470943b79b4006e3701b22552512a21ba97d0b9e02650688716ad63",
+    "study/evidence/oracle.json": "74aee6ad32a3eadf5469953bd92f2b9a29309bdad9258e1abfbc625b20197e5c",
+    "verify.sh": "a3372dbd1de80d0111caee695a9d178f3b2307de9fd0031b9253680e805dd530",
+    "witnesses.py": "bb9785516efde1c97edb7665aa6b0fc0069f9ab82169ecb66ba489814771d470"
+  },
+  "mode": "offline",
+  "python": "Python 3.14.3",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "stdout": [
+    "{\"baseline_navigation\": 12145348, \"census\": 210, \"common_axes\": 13979016, \"lossless_model\": 13153320, \"p279_reverse_budget\": 707231, \"summary\": 30}",
+    "Generated fixtures only. Java round trip skipped",
+    "PRICE.md: OK",
+    "PROOF.md: OK",
+    "README.md: OK",
+    "TABLES.md: OK",
+    "evidence/RECORD.json: OK",
+    "evidence/build.err: OK",
+    "evidence/census.err: OK",
+    "evidence/census.tsv: OK",
+    "evidence/oracle.err: OK",
+    "evidence/oracle.json: OK",
+    "evidence/summary.tsv: OK",
+    "evidence/witness.err: OK",
+    "evidence/witness.json: OK",
+    "oracle.py: OK",
+    "report.py: OK",
+    "src/bands.rs: OK",
+    "src/main.rs: OK",
+    "tables.py: OK",
+    "verify.sh: OK",
+    "witness.py: OK",
+    "Census checks passed.",
+    "Both classifiers match all 57,008 oracle inputs. All 57 disclosed displacement cases pass.",
+    "Graph replay skipped. Supply raw SPO to verify the census against the source."
+  ],
+  "tests": [
+    "test_all_orders (__main__.Tiny.test_all_orders) ... ok",
+    "test_frozen_shape (__main__.Tiny.test_frozen_shape) ... ok",
+    "test_panel (__main__.Tiny.test_panel) ... ok",
+    "test_ranks (__main__.Tiny.test_ranks) ... ok",
+    "test_stream_errors (__main__.Tiny.test_stream_errors) ... ok"
+  ]
+}

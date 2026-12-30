@@ -1,0 +1,3 @@
+{"ambiguous_profiles": 336, "assignments": 3184, "certificates": 3184, "domain_families": 56, "free_weight_profiles": 2360, "gaps": 3, "intervals": true, "labels": 3, "multiple_weight_classes": 1932, "supply_profiles": 2696}
+{"ambiguous_profiles": 126134, "assignments": 743856, "certificates": 743856, "domain_families": 715, "free_weight_profiles": 287514, "gaps": 4, "intervals": true, "labels": 4, "multiple_weight_classes": 351313, "supply_profiles": 413648}
+{"ambiguous_profiles": 59866, "assignments": 364472, "certificates": 364472, "domain_families": 680, "free_weight_profiles": 165814, "gaps": 3, "intervals": true, "labels": 5, "multiple_weight_classes": 198421, "supply_profiles": 225680}

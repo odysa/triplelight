@@ -1,0 +1,785 @@
+{
+  "2": {
+    "B_n": {
+      "by_read_cap": [
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 1,
+          "maximal": 4,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 2,
+          "maximal": 6,
+          "witness": [
+            "0x9",
+            "0x6"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 4,
+          "maximal": 1,
+          "witness": [
+            "0xf"
+          ]
+        }
+      ],
+      "undominated": 1
+    },
+    "B_one": {
+      "by_read_cap": [
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 1,
+          "maximal": 4,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 2,
+          "maximal": 6,
+          "witness": [
+            "0x9",
+            "0x6"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 4,
+          "maximal": 1,
+          "witness": [
+            "0xf"
+          ]
+        }
+      ],
+      "undominated": 3
+    },
+    "C_half": {
+      "by_read_cap": [
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 1,
+          "maximal": 4,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 4,
+          "maximal": 1,
+          "witness": [
+            "0xf"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 4,
+          "maximal": 1,
+          "witness": [
+            "0xf"
+          ]
+        }
+      ],
+      "undominated": 2
+    },
+    "markers": {
+      "by_read_cap": [
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 1,
+          "maximal": 4,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 2,
+          "maximal": 6,
+          "witness": [
+            "0x9",
+            "0x6"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 4,
+          "maximal": 1,
+          "witness": [
+            "0xf"
+          ]
+        }
+      ],
+      "undominated": 3
+    },
+    "one_sum": {
+      "by_read_cap": [
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 2,
+          "maximal": 3,
+          "witness": [
+            "0x1",
+            "0x6",
+            "0x8"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 2,
+          "maximal": 6,
+          "witness": [
+            "0x9",
+            "0x6"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 4,
+          "maximal": 1,
+          "witness": [
+            "0xf"
+          ]
+        }
+      ],
+      "undominated": 1
+    }
+  },
+  "3": {
+    "B_n": {
+      "by_read_cap": [
+        {
+          "bits": 3,
+          "classes": 8,
+          "max_class": 1,
+          "maximal": 8,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 2,
+          "maximal": 28,
+          "witness": [
+            "0x81",
+            "0x42",
+            "0x24",
+            "0x18"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 4,
+          "maximal": 62,
+          "witness": [
+            "0xe1",
+            "0x1e"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        }
+      ],
+      "undominated": 4
+    },
+    "B_one": {
+      "by_read_cap": [
+        {
+          "bits": 3,
+          "classes": 8,
+          "max_class": 1,
+          "maximal": 8,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 2,
+          "maximal": 28,
+          "witness": [
+            "0x81",
+            "0x42",
+            "0x24",
+            "0x18"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 4,
+          "maximal": 62,
+          "witness": [
+            "0xe1",
+            "0x1e"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        }
+      ],
+      "undominated": 7
+    },
+    "C_half": {
+      "by_read_cap": [
+        {
+          "bits": 3,
+          "classes": 8,
+          "max_class": 1,
+          "maximal": 8,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        }
+      ],
+      "undominated": 3
+    },
+    "markers": {
+      "by_read_cap": [
+        {
+          "bits": 3,
+          "classes": 8,
+          "max_class": 1,
+          "maximal": 8,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 3,
+          "maximal": 24,
+          "witness": [
+            "0x81",
+            "0x16",
+            "0x68"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 4,
+          "maximal": 62,
+          "witness": [
+            "0xe1",
+            "0x1e"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        }
+      ],
+      "undominated": 5
+    },
+    "one_sum": {
+      "by_read_cap": [
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 3,
+          "maximal": 4,
+          "witness": [
+            "0x1",
+            "0x16",
+            "0x68",
+            "0x80"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 4,
+          "maximal": 18,
+          "witness": [
+            "0x61",
+            "0x1a",
+            "0x84"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 4,
+          "maximal": 62,
+          "witness": [
+            "0xe1",
+            "0x1e"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 8,
+          "maximal": 1,
+          "witness": [
+            "0xff"
+          ]
+        }
+      ],
+      "undominated": 1
+    }
+  },
+  "4": {
+    "B_n": {
+      "by_read_cap": [
+        {
+          "bits": 4,
+          "classes": 16,
+          "max_class": 1,
+          "maximal": 16,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80",
+            "0x100",
+            "0x200",
+            "0x400",
+            "0x800",
+            "0x1000",
+            "0x2000",
+            "0x4000",
+            "0x8000"
+          ]
+        },
+        {
+          "bits": 3,
+          "classes": 7,
+          "max_class": 4,
+          "maximal": 115,
+          "witness": [
+            "0x8001",
+            "0x4002",
+            "0x2004",
+            "0x1008",
+            "0x810",
+            "0x660",
+            "0x180"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 8,
+          "maximal": 1229,
+          "witness": [
+            "0x8661",
+            "0x6882",
+            "0x111c"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 8,
+          "maximal": 8406,
+          "witness": [
+            "0xfe01",
+            "0x1fe"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        }
+      ],
+      "undominated": 6
+    },
+    "B_one": {
+      "by_read_cap": [
+        {
+          "bits": 4,
+          "classes": 16,
+          "max_class": 1,
+          "maximal": 16,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80",
+            "0x100",
+            "0x200",
+            "0x400",
+            "0x800",
+            "0x1000",
+            "0x2000",
+            "0x4000",
+            "0x8000"
+          ]
+        },
+        {
+          "bits": 3,
+          "classes": 7,
+          "max_class": 4,
+          "maximal": 115,
+          "witness": [
+            "0x8001",
+            "0x4002",
+            "0x2004",
+            "0x1008",
+            "0x810",
+            "0x660",
+            "0x180"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 8,
+          "maximal": 1008,
+          "witness": [
+            "0x8661",
+            "0x7802",
+            "0x19c"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 8,
+          "maximal": 8406,
+          "witness": [
+            "0xfe01",
+            "0x1fe"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        }
+      ],
+      "undominated": 13
+    },
+    "C_half": {
+      "by_read_cap": [
+        {
+          "bits": 4,
+          "classes": 16,
+          "max_class": 1,
+          "maximal": 16,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80",
+            "0x100",
+            "0x200",
+            "0x400",
+            "0x800",
+            "0x1000",
+            "0x2000",
+            "0x4000",
+            "0x8000"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 4,
+          "maximal": 80,
+          "witness": [
+            "0x505",
+            "0xa0a",
+            "0x5050",
+            "0xa0a0"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        }
+      ],
+      "undominated": 4
+    },
+    "markers": {
+      "by_read_cap": [
+        {
+          "bits": 4,
+          "classes": 16,
+          "max_class": 1,
+          "maximal": 16,
+          "witness": [
+            "0x1",
+            "0x2",
+            "0x4",
+            "0x8",
+            "0x10",
+            "0x20",
+            "0x40",
+            "0x80",
+            "0x100",
+            "0x200",
+            "0x400",
+            "0x800",
+            "0x1000",
+            "0x2000",
+            "0x4000",
+            "0x8000"
+          ]
+        },
+        {
+          "bits": 3,
+          "classes": 6,
+          "max_class": 4,
+          "maximal": 105,
+          "witness": [
+            "0x8001",
+            "0x442",
+            "0x114",
+            "0x228",
+            "0x6080",
+            "0x1800"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 8,
+          "maximal": 913,
+          "witness": [
+            "0x3c29",
+            "0x4192",
+            "0x8244"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 8,
+          "maximal": 8406,
+          "witness": [
+            "0xfe01",
+            "0x1fe"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        }
+      ],
+      "undominated": 7
+    },
+    "one_sum": {
+      "by_read_cap": [
+        {
+          "bits": 3,
+          "classes": 5,
+          "max_class": 6,
+          "maximal": 5,
+          "witness": [
+            "0x1",
+            "0x116",
+            "0x1668",
+            "0x6880",
+            "0x8000"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 4,
+          "max_class": 6,
+          "maximal": 48,
+          "witness": [
+            "0x6801",
+            "0x186",
+            "0x1668",
+            "0x8010"
+          ]
+        },
+        {
+          "bits": 2,
+          "classes": 3,
+          "max_class": 8,
+          "maximal": 808,
+          "witness": [
+            "0x6661",
+            "0x181a",
+            "0x8184"
+          ]
+        },
+        {
+          "bits": 1,
+          "classes": 2,
+          "max_class": 8,
+          "maximal": 8406,
+          "witness": [
+            "0xfe01",
+            "0x1fe"
+          ]
+        },
+        {
+          "bits": 0,
+          "classes": 1,
+          "max_class": 16,
+          "maximal": 1,
+          "witness": [
+            "0xffff"
+          ]
+        }
+      ],
+      "undominated": 1
+    }
+  }
+}

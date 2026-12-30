@@ -1,0 +1,9 @@
+{
+  "offset": 526912537,
+  "bytes": 46983,
+  "sha256": "f5c6492d3d58e43d8015c5130f0fe2e0bc2c85e497eb3dd84ea5245ff0e0428d",
+  "ids": {
+    "http://www.wikidata.org/prop/direct/P106": 61,
+    "http://www.wikidata.org/prop/direct/P279": 1682
+  }
+}

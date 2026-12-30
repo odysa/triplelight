@@ -50,6 +50,21 @@ jobs:
         run: >-
           PYTHON=python3 bash bench/results/factor-pages-jena-01/verify.sh
           --archive ../factor-pages-cross-01/evidence/full/observations.json.gz
+      - name: Verify address proofs, census certificates and scalar probe bounds
+        run: |
+          set -euo pipefail
+          export PYTHON=python3
+          cd bench/results
+          out=$(mktemp -d)
+          bash join-prefix-proof-01/verify.sh
+          bash join-prefix-intervals-01/verify.sh
+          bash join-prefix-coverage-01/verify.sh
+          bash join-addresses-01/verify.sh "$out/addresses"
+          bash join-page-probes-01/verify.sh
+          cd join-prefix-coverage-01
+          "$PYTHON" -IBS -Werror addresses.py \
+              --proof ../join-prefix-intervals-01 --ordinal ../join-prefix-proof-01 \
+              | cmp - controls/addresses.json
       - name: Check the incidence reader, executor and server
         run: cargo clippy --locked --workspace --all-targets --features incidence,server -- -D warnings
       - name: Test both graph layouts and every page strategy

@@ -1,0 +1,11 @@
+{
+  "directory": "bench/results/incidence-raw-kit-01",
+  "files": {
+    "HdtTables.java": "b732154deba580622007db2025953d1644be880c5a54b76b58c4c814be33ccfc",
+    "pins.json": "5df9a057a054e08b5e37f25c845dba0f2e82012f3b3856b85daf5788cad3eb00",
+    "raw.py": "e4eb0211e2338dacff1c9344e452665d96c0105a68cb0a74d1a0293b5ca8450a",
+    "relations.py": "5c48aa3b2e4a2d73636a396abbb8f294ab86cf63131ff22aa031b0aad5948b8b",
+    "tests.py": "cb9333f0365f3c66a953d995aa58a3efa69268f79ea8e3d1d478fe138e0d9fc2"
+  },
+  "revision": "7760c2b5fdde523816e3da6f5aca95562003b650"
+}

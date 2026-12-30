@@ -1,0 +1,94 @@
+{
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "domains": {
+      "objects": 305877616,
+      "predicates": 8604,
+      "shared": 33580954,
+      "subjects": 92498623
+    },
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_bytes": 13455782866,
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "jars": {
+    "commons-compress-1.21.jar": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a",
+    "commons-io-2.11.0.jar": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908",
+    "commons-lang3-3.12.0.jar": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e",
+    "hdt-api-3.0.10.jar": "f734029592904ad57065f6f665f5c548a8c9e142d1a5e8def245d0a6d112b002",
+    "hdt-java-core-3.0.10.jar": "16d565a0801e1765214b0059cb0745a36b65d9ecb719a198e75b8767a0241515",
+    "slf4j-api-1.7.30.jar": "cdba07964d1bb40a0761485c6b1e8c2f8fd9eb1d19c53928ac0d7f9510105c57",
+    "slf4j-nop-1.7.30.jar": "2d550dcefaea23d223b72027dbc7cbdb7327676ccefdd9cfe49cf9ea8e9ac8e0",
+    "xz-1.6.jar": "a594643d73cc01928cf6ca5ce100e094ea9d73af760a5d4fb6b75fa673ecec96"
+  },
+  "panels": {
+    "linux100": {
+      "bytes": 2400000000,
+      "native_spo_sha256": "1c7d997a146538cb5c0db3bdada9139e3e95af1bae7e032ac2815c70dfdc8805",
+      "rows": 100000000,
+      "sha256": {
+        "OPS": "acf2a010359777614aade50445543d91654183dea5754ede8f47587c2e751163",
+        "OSP": "688b3d76816f2ac37f5b19a87cd262e7d3d7f9b538edd93a166e79e4d0bd7716",
+        "POS": "ce5660e63417981842f46d508aba261b76084c9b12c2cdbbd078032ac166e18d",
+        "PSO": "a68c423e50a95098576dfd4bc5d67cfa9ffb33bdffe4c284c08acdd186369583",
+        "SOP": "26adccb1192cc559ac39c09c881b55b0c071f9b4b33ae0a0b4738bd7dd99bd41",
+        "SPO": "722baf6b505e0d254ddd8a7bb37527e0cc46cc83adea6928734679b9511b381c"
+      }
+    },
+    "s155": {
+      "bytes": 204754728,
+      "case": "multiple_bgps/155",
+      "properties": [
+        106,
+        106
+      ],
+      "query_sha256": "e45bd47fc948eb28662634fbc2ea3ef0824df3f8a3091ec9504ac3cb6a1be077",
+      "rows": 8531447,
+      "sha256": {
+        "SPO": "ebfe11701f0eb85a6b7807dcc24d46abfbcfb130f35877a3414179b70ac05e72"
+      }
+    },
+    "s158": {
+      "bytes": 279825720,
+      "case": "multiple_bgps/158",
+      "properties": [
+        106,
+        279
+      ],
+      "query_sha256": "920475c5a9a43e99c51e4f27e177d877d2081b201f11e3a31c2f2ea79582e48e",
+      "rows": 11659405,
+      "sha256": {
+        "SPO": "3833ff0d82803dac854f949a305a95b830aab65781a2f760eab09e5f7bf032a3"
+      }
+    }
+  },
+  "queries": {
+    "bytes": 143209,
+    "file": "multiple_bgps.txt",
+    "sha256": "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348",
+    "source": "https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab/Queries"
+  },
+  "source": {
+    "files": {
+      "bench/results/wdbench-hdt-tail/projection.json": "aea52fb6f1a8002157f6243b082566b0666be5d6bfca4f4ced185c143079eb77",
+      "bench/vldb/hdt/Cargo.lock": "ed16a6b220c69a860ca680d875812078b7ad5baabc1c2b4c540abc564d179676",
+      "bench/vldb/unified/population/population.py": "899583c423bc1e73cbd7749db21906514663b8a22ec06c88e3fe2ab64b20f0a6",
+      "bench/vldb/unified/production/Cargo.lock": "f4c11fadc4320acbb30c961aa2dda494aa98c4e5c60ca5bb9fa4fa54ffe478f9",
+      "bench/vldb/unified/production/src/bin/production-feed.rs": "8fecc303224ade0174d41aed3fa39264f4c19f0313dc33bd80ddcbf78bed275c",
+      "bench/vldb/wdbench/variant.json": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+    },
+    "revision": "e7110ab72614d89283e0318f4a3519232be670b6"
+  },
+  "tables": {
+    "106": {
+      "rows": 8531447,
+      "sha256": "6ee2e657cc100343236aaf97a9470a8e20fb6f65b4e73ca4822ed1653541532c"
+    },
+    "279": {
+      "rows": 3127958,
+      "sha256": "1ee5e9179e9332444f4158605b78e381c904c3bcfce50326bd38407d61e7f846"
+    }
+  }
+}

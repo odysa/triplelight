@@ -1,0 +1,147 @@
+{
+  "counts": {
+    "address_without_key": 40,
+    "certain_cuts": 1258,
+    "cut_tests": 1396,
+    "end": 340,
+    "fixed": 968,
+    "margins": 25,
+    "matrices": 33,
+    "owner_only": 31,
+    "partial_entries": 16,
+    "profiles": 170,
+    "rank_tests": 1492,
+    "singleton_keys": 578
+  },
+  "dimensions": [
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      2,
+      3
+    ]
+  ],
+  "examples": {
+    "equal_weight_key_ambiguity": {
+      "actual": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "address": "0,0,-",
+      "counts": [
+        1,
+        1
+      ],
+      "degrees": [
+        1,
+        1
+      ],
+      "rank": 0,
+      "weights": [
+        1,
+        1
+      ],
+      "words": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    "owner_without_ordinal": {
+      "actual": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0
+        ]
+      ],
+      "address": "?",
+      "counts": [
+        1,
+        1
+      ],
+      "degrees": [
+        1,
+        1
+      ],
+      "rank": 2,
+      "weights": [
+        1,
+        2
+      ],
+      "words": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    "partial_entry": {
+      "actual": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "address": "0,0,-",
+      "counts": [
+        1,
+        1
+      ],
+      "degrees": [
+        1,
+        1
+      ],
+      "rank": 0,
+      "weights": [
+        1,
+        2
+      ],
+      "words": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "sha256": "94d30d8dea80120674c21214fcd63fcd0acad78d11b97d94fc499bc55be6e3d3"
+}
