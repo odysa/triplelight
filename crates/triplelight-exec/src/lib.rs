@@ -410,6 +410,15 @@ fn run_with_select<S: Snapshot, T: From<QueryResult>>(
 }
 
 fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPattern, opts: &Options<'_>) -> Result<QueryResult, QueryError> {
+    let sol = select_ids(ctx, snap, pattern, opts);
+    if opts.raw_ids { return Ok(QueryResult::Ids(sol)) }
+    Ok(sol.decode_with_interrupt(snap, opts.interrupt))
+}
+
+fn select_ids<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPattern, opts: &Options<'_>) -> IdSolutions {
+    if let Some(sol) = ctx.optional_bag(pattern, opts) {
+        return sol;
+    }
     // The projection sits under any LIMIT/OFFSET and DISTINCT/REDUCED wrappers.
     fn projected(p: &GraphPattern) -> Option<&Vec<Variable>> {
         match p {
@@ -419,7 +428,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
-    let sol = match ctx.try_ordered_counts(pattern, &vars, opts)
+    match ctx.try_ordered_counts(pattern, &vars, opts)
         .or_else(|| ctx.try_flat_select(pattern, &vars))
         .or_else(|| ctx.try_path_ids(pattern))
         .or_else(|| ctx.try_product_count(pattern))
@@ -451,9 +460,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
             let scratch = ctx.collect_scratch(&ids);
             IdSolutions { vars, ids, scratch, rows: rows.len() }
         }
-    };
-    if opts.raw_ids { return Ok(QueryResult::Ids(sol)) }
-    Ok(sol.decode_with_interrupt(snap, opts.interrupt))
+    }
 }
 
 fn run_ask<S: Snapshot>(ctx: &mut Ctx<'_, S>, pattern: &GraphPattern) -> Result<QueryResult, QueryError> {

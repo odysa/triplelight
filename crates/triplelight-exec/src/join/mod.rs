@@ -1,5 +1,6 @@
 //! Joins of materialized solution sets (subquery results joined back into the outer rows, OPTIONAL's merge).
 mod optional;
+mod star;
 #[cfg(test)]
 mod ordered_counts_tests;
 mod ordered_pairs;

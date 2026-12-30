@@ -6,7 +6,6 @@ mod intersect;
 mod live;
 mod optional_chain;
 mod route;
-mod shape;
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -14,15 +13,14 @@ mod value;
 
 use crate::model::TermId;
 use crate::pattern::Slot;
-use crate::sparql::{GraphPattern, TriplePattern};
+use crate::pattern::star::{MAX_ATOMS, Proof};
+use crate::sparql::{GraphPattern, TermPattern, TriplePattern};
 use crate::storage::Snapshot;
 use crate::{Ctx, MemoryBudget, plan_trace};
 pub(super) use guarded::Guarded;
-use shape::Proof;
 use stream::Spoke;
 use value::Mass;
 
-const MAX_ATOMS: usize = 16;
 #[derive(Clone, Copy)]
 enum Mode {
     Direct,
@@ -270,8 +268,43 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
     }
 }
 
+/// Upper bound before any dictionary access. A compiled constant
+/// can remove a posting, never introduce another repeatable one.
+fn union_width(proof: &Proof<'_>, joined: bool) -> usize {
+    let mut width = 0;
+    for (_, atoms) in proof.stars() {
+        let (mut base, mut optional, mut binary) = (0, 0, 0);
+        for (triple, group) in atoms {
+            if group == 0 {
+                base += 1;
+            } else {
+                optional += 1;
+                if matches!(triple.subject, TermPattern::Variable(_))
+                    && matches!(triple.object, TermPattern::Variable(_))
+                {
+                    binary += 1;
+                }
+            }
+        }
+        if (base == 1 && binary > 1) || (joined && base > 1 && binary > 0) {
+            width = width.max(optional);
+        }
+    }
+    width
+}
+
+// A single buffer is reused across stars. Count admission belongs to
+// the consumer alongside the choice of whether to merge optional heads.
+fn descriptor_count(proof: &Proof<'_>) -> usize {
+    proof
+        .stars()
+        .map(|(_, parts)| parts.count())
+        .max()
+        .unwrap_or(0)
+}
+
 fn descriptors(proof: &Proof<'_>) -> Option<u64> {
-    Some(proof.width().checked_mul(size_of::<Spoke>())? as u64)
+    Some(descriptor_count(proof).checked_mul(size_of::<Spoke>())? as u64)
 }
 
 /// The caller holds the descriptor charge across every component. A
@@ -284,9 +317,9 @@ fn visit_components<S: Snapshot + ?Sized>(
     check: &dyn Fn(),
     mut emit: impl FnMut(Mass),
 ) -> Work {
-    let mut buffer = Vec::with_capacity(proof.width());
+    let mut buffer = Vec::with_capacity(descriptor_count(proof));
     let mut work = Work::default();
-    proof.visit(|key, parts| {
+    for (key, parts) in proof.stars() {
         check();
         buffer.clear();
         buffer.extend(parts.map(|(p, group)| Spoke::new(compile(p), key, group)));
@@ -299,8 +332,10 @@ fn visit_components<S: Snapshot + ?Sized>(
         };
         let component = route::count(&star, selected, &mut work, check);
         emit(component);
-        component != Mass::ZERO
-    });
+        if component == Mass::ZERO {
+            break;
+        }
+    }
     work
 }
 
@@ -320,7 +355,7 @@ fn execute<S: Snapshot + ?Sized>(
     let _held = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
     let mut selected = mode;
     let heads = if mode.merges() {
-        intersect::workspace(proof.union_width(mode.joins()))
+        intersect::workspace(union_width(proof, mode.joins()))
     } else {
         0
     };

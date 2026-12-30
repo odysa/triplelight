@@ -24,22 +24,20 @@ impl<'a> Guarded<'a> {
             return None;
         }
         let proof = Proof::recognize(body, column)?;
-        let mut bounded = true;
-        proof.visit(|_, atoms| {
+        let bounded = proof.stars().all(|(_, atoms)| {
             check();
             // Every unary restriction is a set on the root. With
             // at most one private leaf, each successful binding maps
             // injectively to one triple of its binary posting. Without
             // a leaf, any unary posting gives the same upper bound.
-            bounded = atoms
+            atoms
                 .filter(|(p, _)| {
                     matches!(p.subject, TermPattern::Variable(_))
                         && matches!(p.object, TermPattern::Variable(_))
                 })
                 .take(2)
                 .count()
-                <= 1;
-            bounded
+                <= 1
         });
         bounded.then_some(Self(proof))
     }

@@ -3,6 +3,7 @@
 //! Each subject, predicate or object slot holds a dictionary constant or a
 //! row column shared by planning and BGP execution.
 pub(super) mod range;
+pub(crate) mod star;
 mod scope;
 pub(super) use scope::accepts_bindings;
 
