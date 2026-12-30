@@ -141,6 +141,12 @@ jobs:
       - name: Replay the direct HDT build and both full stream fingerprints
         working-directory: bench/results/incidence-direct-01
         run: PYTHON=python3 sh verify.sh
+      - name: Check all six index lengths, source restoration and full query outcomes
+        run: |
+          export PYTHON=python3
+          sh bench/results/incidence-extents-01/verify.sh --history "$PWD/bench/results"
+          sh bench/results/incidence-extents-source-01/verify.sh --history "$PWD/bench/results"
+          sh bench/results/incidence-wd-01/verify.sh
       - name: Verify posting cursor pairs, full answers and refused requests
         working-directory: bench/results/incidence-runs-01
         run: PYTHON=python3 sh verify.sh

@@ -1,0 +1,307 @@
+"""Bounded, serial capture and replay of native physical RDFIDX05 extents."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import resource
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import time
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from register import KEPT, NAMES, ROOT, digest, need, sha, spec
+
+GIB=1<<30
+MAX_FILE=13*GIB
+HEADER=struct.Struct("<8sQQ")
+BLOCK=struct.Struct("<3QIQ")
+PLANS={
+    "tiny":NAMES,
+    "pair":("sop","ops"),
+    "bridge":("pso","sop","ops"),
+    "all":("pso","sop","ops","pos","spo","osp"),
+}
+ANCHORS=ROOT/"anchors.json"
+PIN="00eb9c403712df38e7b061c012cd86541b866ac1333eb3001cf7b35208b5418e"
+
+def image(plan):
+    need(digest(ANCHORS)==PIN,"registration changed")
+    return json.loads(ANCHORS.read_bytes())["tiny" if plan=="tiny" else "whole"]
+
+def create(file,data):
+    with file.open("xb") as out:
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+
+def save(file,item):
+    create(file,(json.dumps(item,sort_keys=True,indent=2)+"\n").encode())
+
+def load(file):
+    return json.loads(file.read_bytes())
+
+def stamp(file):
+    s=file.lstat()
+    need(stat.S_ISREG(s.st_mode),"ordinary file required")
+    return (s.st_dev,s.st_ino,s.st_size,s.st_ctime_ns,s.st_mtime_ns)
+
+def checked(file,anchor):
+    before=stamp(file)
+    need(before[2]==anchor["size"] and spec(file)==anchor and stamp(file)==before,"input hash mismatch")
+    return before
+
+def hashes(directory):
+    return {f.name:digest(f) for f in sorted(directory.iterdir()) if f.is_file() and f.name!="seal.json"}
+
+def footer(file):
+    with file.open("rb") as handle:
+        handle.seek(-32,2)
+        return handle.read(32).hex()
+
+def inspect(file,length,rows,identity,sidecar=None):
+    """Verify all directory extents. Emit or consume a payload-free metadata mirror."""
+    blocks=(rows+255)//256
+    nav=blocks*BLOCK.size
+    fixed=HEADER.size+nav+32
+    need(fixed<length<=MAX_FILE,"compressed length")
+    detached=sidecar is None
+    need(file.stat().st_size==(fixed if detached else length),"wrong source size")
+    with file.open("rb") as src:
+        header=src.read(HEADER.size)
+        need(HEADER.unpack(header)==(b"RDFIDX05",rows,256),"V5 header")
+        if not detached:
+            src.seek(length-nav-32)
+            sidecar.write(header)
+        h=hashlib.sha256(header)
+        last=(0,0,0)
+        body=0
+        left=blocks
+        while left:
+            count=min(left,32768)
+            raw=src.read(count*BLOCK.size)
+            need(len(raw)==count*BLOCK.size,"short directory")
+            h.update(raw)
+            if not detached:
+                sidecar.write(raw)
+            for a,b,c,crc,size in BLOCK.iter_unpack(raw):
+                key=a,b,c
+                need(a and b and c and key>last and 0<size<1<<32,"anchor or extent")
+                last=key
+                body+=size
+            left-=count
+        sig=src.read(32)
+        need(sig==h.digest() and sig.hex()==identity and src.read(1)==b"","footer identity")
+        need(body+fixed==length,"payload and directory disagree")
+        if not detached:
+            sidecar.write(sig)
+    return dict(header_bytes=HEADER.size,directory_bytes=nav,footer_bytes=32,
+                blocks=blocks,payload_bytes=body,last_key=list(last),metadata_bytes=fixed)
+
+def manifest(dictionary,identities,names):
+    need(names in (NAMES,KEPT),"order mask")
+    fields=[bytes.fromhex(dictionary),*(bytes.fromhex(identities[k]) for k in names)]
+    need(all(len(x)==32 for x in fields),"identity length")
+    head=b"RDFSNAP4" if names==NAMES else b"RDFSNAP6\x1d\0"
+    return head+b"".join(fields)
+
+def receipt(line,name,registry):
+    fields=line.decode("ascii").split("\t")
+    need(len(fields)==6 and line.endswith(b"\n") and line.count(b"\n")==1,"worker frame")
+    order,count,size,source,output,sig=fields
+    need(order==name and count==str(registry["rows"]),"wrong order or count")
+    need(source==output==registry["raw"][name],"raw stream mismatch")
+    need(size.isdecimal() and len(sig)==65 and len(bytes.fromhex(sig))==32,"worker numbers")
+    return int(size),sig[:-1]
+
+def verify_order(out,registry,name,acquire=False):
+    size,sig=receipt((out/(name+".stdout")).read_bytes(),name,registry)
+    need(not (out/(name+".stderr")).read_bytes(),"worker diagnostics")
+    order=out/name
+    meta=out/(name+".meta")
+    if acquire:
+        status=stamp(order)
+        full=spec(order)
+        with meta.open("xb") as dest:
+            info=inspect(order,size,registry["rows"],sig,dest)
+            dest.flush()
+            os.fsync(dest.fileno())
+        need(stamp(order)==status,"candidate changed during verification")
+        record=dict(file=full,identity=sig,stream_sha256=registry["raw"][name],
+                    metadata=info,meta_sha256=digest(meta),allocated_bytes=order.stat().st_blocks*512)
+        save(out/(name+".json"),record)
+    data=load(out/(name+".json"))
+    need(data["file"]["size"]==size and data["identity"]==sig,"wrong physical bytes")
+    need(data["stream_sha256"]==registry["raw"][name],"stream pin")
+    need(len(bytes.fromhex(data["file"]["sha256"]))==32,"file pin")
+    if name in KEPT:
+        need(data["file"]==registry["files"][name],"re-encoding differs from archived V5")
+    need(data["metadata"]==inspect(meta,size,registry["rows"],sig) and
+         data["meta_sha256"]==digest(meta),"detached metadata mismatch")
+    return data
+
+def summary(plan,registry,measured,dict_id):
+    need(set(measured)==set(PLANS[plan]),"incomplete acquisition")
+    files={}
+    for k in NAMES:
+        if k in measured:
+            files[k]=dict(source="native-persisted-readback",**measured[k]["file"])
+        else:
+            need(k in KEPT,"missing physical order")
+            files[k]=dict(source="prior-physical-anchor",**registry["files"][k])
+    extent=sum(f["size"] for f in files.values())
+    base=sum(files[k]["size"] for k in KEPT)
+    shared=registry["source"]["graph.seg"]["size"]
+    count=registry["rows"]
+    result=dict(scope=plan,rows=count,orders=files,physical_orders_in_this_run=len(measured),
+                simultaneous_snapshot=plan=="tiny",four_index_bytes=base,
+                extra_sop_ops=extent-base,six_index_extent_sum=extent,
+                six_index_bytes_per_triple=extent/count,seg_bytes=shared,
+                seg_bytes_per_triple=shared/count,saved_numeric_bytes=extent-shared,
+                retained_directory_mirror_bytes=sum(t["metadata"]["metadata_bytes"] for t in measured.values()))
+    if len(measured)==6:
+        ids={k:t["identity"] for k,t in measured.items()}
+        old=manifest(dict_id,ids,KEPT)
+        need(dict(size=len(old),sha256=sha(old))==registry["files"]["MANIFEST"],"original snapshot identity")
+        new=manifest(dict_id,ids,NAMES)
+        result.update(six_manifest=dict(sha256=sha(new),size=len(new)),
+                      dictionary_bytes=registry["source"]["dictionary.unified"]["size"])
+    return result
+
+def limits():
+    resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+    ceiling=resource.getrlimit(resource.RLIMIT_FSIZE)[1]
+    size=MAX_FILE if ceiling==resource.RLIM_INFINITY else min(MAX_FILE,ceiling)
+    resource.setrlimit(resource.RLIMIT_FSIZE,(size,size))
+
+def worker(exe,args,out,name):
+    # One process at a time. No raw stream traverses a pipe or a temporary file.
+    with (out/(name+".stdout")).open("xb") as stdout,(out/(name+".stderr")).open("xb") as stderr:
+        before=time.monotonic_ns()
+        p=subprocess.Popen([exe,*args],cwd=out,stdin=subprocess.DEVNULL,stdout=stdout,stderr=stderr,
+                           env={"TMPDIR":str(out),"RAYON_NUM_THREADS":"1","PATH":"/usr/bin:/bin"},
+                           preexec_fn=limits)
+        timeout=False
+        try:
+            while True:
+                pid,status,ru=os.wait4(p.pid,os.WNOHANG)
+                if pid:
+                    break
+                if time.monotonic_ns()-before>1800*10**9:
+                    timeout=True
+                    os.kill(p.pid,9)
+                    _,status,ru=os.wait4(p.pid,0)
+                    break
+                time.sleep(.1)
+            p.returncode=os.waitstatus_to_exitcode(status)
+        finally:
+            if p.returncode is None:
+                p.kill()
+                p.wait()
+        save(out/(name+".usage"),dict(status=p.returncode,timeout=timeout,wall_ns=time.monotonic_ns()-before,
+             maxrss_bytes=ru.ru_maxrss*(1 if sys.platform=="darwin" else 1024),user_s=ru.ru_utime,system_s=ru.ru_stime))
+    need(p.returncode==0 and not timeout,"worker failure")
+
+def verify_usage(out,name):
+    data=load(out/(name+".usage"))
+    need(data["status"]==0 and data["timeout"] is False and data["wall_ns"]>0,"process failure")
+
+def tiny_verified(out,reg):
+    verify_usage(out,"verify")
+    need((out/"verify.stderr").read_bytes()==b"","native six-file verification warnings")
+    expect="".join(k+"\t"+reg["raw"][k]+"\n" for k in NAMES)
+    need((out/"verify.stdout").read_text()==expect,"native six-file verification")
+    for k in NAMES:
+        need(spec(out/k)==load(out/(k+".json"))["file"],"retained tiny order")
+
+def replay(out,pin):
+    need(digest(out/"seal.json")==pin,"seal")
+    need(hashes(out)==load(out/"seal.json"),"missing, modified or unexpected evidence")
+    record=load(out/"registration.json")
+    plan=record["plan"]
+    reg=image(plan)
+    need(record["anchors"]==PIN and record["source"]==reg["source"],"wrong registration")
+    seen={}
+    for name in PLANS[plan]:
+        verify_usage(out,name)
+        seen[name]=verify_order(out,reg,name)
+    result=summary(plan,reg,seen,record["dictionary_identity"])
+    if len(seen)==6:
+        need(result["six_manifest"]==spec(out/"MANIFEST"),"six manifest")
+    if plan=="tiny":
+        tiny_verified(out,reg)
+    need(result==load(out/"summary.json"),"wrong summary")
+    return result
+
+
+def run(args):
+    plan=args.plan
+    reg=image(plan)
+    db=args.source.resolve(strict=True)
+    exe=args.worker.resolve(strict=True)
+    out=args.destination.resolve()
+    need(sys.platform in ("darwin","linux"),"POSIX platform required")
+    need(db!=out and db not in out.parents and ROOT not in out.parents,"isolate destination")
+    need(plan!="tiny" or db==(ROOT/"tiny/seg").resolve(),"use the registered tiny graph")
+    need(set(f.name for f in db.iterdir())==set(reg["source"]),"wrong image inventory")
+    out.mkdir(mode=0o700)
+    try:
+        need(digest(exe)==args.binary_pin,"binary changed")
+        refs={n:checked(db/n,anchor) for n,anchor in reg["source"].items()}
+        dict_id=footer(db/"dictionary.unified")
+        save(out/"registration.json",dict(plan=plan,anchors=PIN,worker=args.binary_pin,source=reg["source"],
+             dictionary_identity=dict_id,tool=digest(Path(__file__)),platform=sys.platform))
+        values={}
+        for name in PLANS[plan]:
+            need(digest(exe)==args.binary_pin and all(stamp(db/n)==s for n,s in refs.items()),"drift before order")
+            need(plan=="tiny" or shutil.disk_usage(out).free>=15*GIB,"less than 15 GiB free")
+            print("started",name,flush=True)
+            worker(exe,[db,name,str(reg["rows"])],out,name)
+            values[name]=verify_order(out,reg,name,True)
+            need(all(stamp(db/n)==s for n,s in refs.items()),"source changed")
+            if plan!="tiny":
+                (out/name).unlink()
+            print("verified",name,values[name]["file"],flush=True)
+        result=summary(plan,reg,values,dict_id)
+        if len(values)==6:
+            create(out/"MANIFEST",manifest(dict_id,{k:v["identity"] for k,v in values.items()},NAMES))
+        if plan=="tiny":
+            shutil.copyfile(db/"dictionary.unified",out/"dictionary.unified")
+            worker(exe,["verify-tiny",out],out,"verify")
+            tiny_verified(out,reg)
+        need(digest(exe)==args.binary_pin,"worker changed")
+        need(refs=={n:checked(db/n,a) for n,a in reg["source"].items()},"input changed")
+        save(out/"summary.json",result)
+        save(out/"seal.json",hashes(out))
+        seal=digest(out/"seal.json")
+        need(replay(out,seal)==result,"automatic replay failed")
+        print("seal",seal,flush=True)
+        print(json.dumps(result,sort_keys=True),flush=True)
+    except BaseException as e:
+        save(out/"failure.json",dict(stage=plan,kind=type(e).__name__,error=str(e)))
+        raise
+
+def cli():
+    os.umask(0o077)
+    parser=argparse.ArgumentParser(description=__doc__)
+    commands=parser.add_subparsers(dest="cmd",required=True)
+    acquire=commands.add_parser("run")
+    acquire.add_argument("plan",choices=PLANS)
+    acquire.add_argument("worker",type=Path)
+    acquire.add_argument("binary_pin")
+    acquire.add_argument("source",type=Path)
+    acquire.add_argument("destination",type=Path)
+    audit=commands.add_parser("replay")
+    audit.add_argument("directory",type=Path)
+    audit.add_argument("seal")
+    args=parser.parse_args()
+    if args.cmd=="run":
+        run(args)
+    else:
+        print(json.dumps(replay(args.directory,args.seal),sort_keys=True))
+
+if __name__=="__main__":
+    cli()

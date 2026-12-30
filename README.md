@@ -174,6 +174,17 @@ where it saved space. The numeric graph shrank from 8.00 to **5.71 GB** on the
 same 1.25 billion triples. Both predicate-first scans matched the reference.
 These sizes exclude the dictionary. The HTTP times above use the 8.00 GB image.
 
+How much space does each access order cost? We [wrote and decoded all six](bench/results/incidence-extents-01/README.md)
+one at a time on this graph. Their lengths sum to **28.79 numeric bytes per triple**.
+Four V5 files use 18.64, PSO and POS alone use 8.31, and SEG1 uses 6.39.
+The [rebuild kit](bench/results/incidence-extents-source-01/README.md) includes a tiny six-file snapshot.
+
+**The smaller store lost coverage on the [full WDBench workload](bench/results/incidence-wd-01/README.md).**
+With paging off, SEG1 delivered 1,178 of 2,658 HTTP requests against 1,252 for
+four-order V5. All 74 losses hit the client deadline. The embedded SEG1 worker
+aborted at request 137, leaving 2,521 requests unissued. This is a separate
+experiment from the 13 bounded variants above.
+
 A [separate 100M-triple test](bench/results/incidence-linux-01/README.md) compared numeric
 indexes without dictionaries. Adaptive object stars used 7.07 bytes per triple against
 20.76 for four orders and 31.88 for six. They built faster but used more peak memory

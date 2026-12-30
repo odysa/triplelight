@@ -1,0 +1,6 @@
+family	assigned	ids_v5_ok	ids_seg_attempted	ids_seg_ok	http_v5_ok	http_seg_ok	http_seg_client_timeout	http_v5_only
+c2rpqs	539	350	21	14	350	320	45	30
+multiple_bgps	681	176	32	10	176	170	12	6
+opts	498	110	30	9	110	109	2	1
+paths	660	412	35	22	412	391	59	21
+single_bgps	280	204	19	14	204	188	19	16
