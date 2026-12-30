@@ -198,6 +198,29 @@ procedure touches more residual pages than a scan stopping at its first match. T
 reuse earlier requests, so they measure the cost of revised reads on a
 known workload. None of the three studies measures service latency.
 
+### When does an output bound help?
+
+A large join can exceed the response limit before the reader constructs
+its first row. Once a lower bound on the bag exceeds 100,000 rows, the
+[bounded worker](../bench/results/incidence-caps-source-01/README.md) can refuse
+the query. This experiment counts a refusal as an incomplete response,
+even when the lower bound is exact.
+
+The [four sweeps](../bench/results/incidence-caps-01/README.md) assigned all
+2,658 WDBench queries to both V5 and SEG, each in embedded ID and HTTP
+mode. The workers attempted 3,989 of 10,632 positions. All 1,900 answers
+matched the available reference records, including repeated observations
+across interfaces. Three sweeps halted and 6,643 requests never ran.
+Memory allocation failures coincided with errors in the process observer.
+The [terminal records](../bench/results/incidence-caps-01/halts.tsv)
+preserve both symptoms.
+
+Only embedded V5 reached every position under both protocols. Its elapsed
+time fell from 2,830 to 2,314 seconds, while the total exchange time for
+common answers rose from 500 to 533 seconds. One previously delivered
+answer timed out. Both builds ran on the same Linux boot. Worker and
+collector changes prevent attribution to one optimization.
+
 ## How much do six physical orders cost?
 
 A fully ordered scan can be reconstructed without storing a file for every

@@ -1,0 +1,286 @@
+"""Guard one worker's scratch and free space. Keep visible and procfs evidence separate."""
+import errno
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import threading
+import time
+
+from common import require, unsigned, ALLOC_NS, CUT_NS as PROOF_NS
+
+GUARDS = {"scratch_limit", "disk_floor", "monitor_error"}
+FD_STAGES = {"open", "list", "readlink", "stat"}
+EXIT_ERRORS = {errno.EACCES, errno.EPERM, errno.ENOENT, errno.ESRCH}
+COUNTS = ("ticks", "drain", "visible", "free", "gone", "vanished", "kills", "space_low", "scratch_high")
+
+
+def add(files, st):
+    if stat.S_ISREG(st.st_mode):
+        files[st.st_dev, st.st_ino] = st.st_blocks * 512
+
+
+def visible(root, files):
+    # Do not use Path.rglob; filtering traversal errors can hide a live spill.
+    pending = [root]
+    while pending:
+        here = pending.pop()
+        try:
+            with os.scandir(here) as stream:
+                for item in stream:
+                    try:
+                        st = item.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
+                    if stat.S_ISDIR(st.st_mode):
+                        pending.append(item.path)
+                    else:
+                        add(files, st)
+        except FileNotFoundError:
+            if here == root:
+                raise
+
+
+class ProbeError(Exception):
+    def __init__(self, stage, cause):
+        super().__init__(stage, cause)
+        self.stage, self.cause = stage, cause
+
+
+def probe(stage, operation, *args, **kwargs):
+    try:
+        return operation(*args, **kwargs)
+    except OSError as exc:
+        raise ProbeError(stage, exc) from exc
+
+
+def descriptors(proc, root, files, sample):
+    # A directory descriptor keeps subsequent reads on the same task.
+    # Recheck after opening before inspecting names in case the child exited.
+    directory = probe("open", os.open, f"/proc/{proc.pid}/fd",
+                      os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        if proc.poll() is not None:
+            return False
+        prefix = str(root) + "/"
+        for name in probe("list", os.listdir, directory):
+            try:
+                target = probe("readlink", os.readlink, name, dir_fd=directory)
+                if target.startswith(prefix):
+                    add(files, probe("stat", os.stat, name, dir_fd=directory))
+            except ProbeError as exc:
+                # A single FD can close between enumeration and readlink/stat.
+                if not isinstance(exc.cause, FileNotFoundError):
+                    raise
+                sample["vanished"] += 1
+    finally:
+        probe("close", os.close, directory)
+    return True
+
+
+def allocation_size(line):
+    hit = re.fullmatch(rb"memory allocation (?:of )?([1-9][0-9]{0,19})(?: bytes)? failed", line)
+    if hit and unsigned(int(hit[1])):
+        return int(hit[1])
+
+
+def terminal_bytes(log):
+    if log is None:
+        return None
+    with log.open("rb") as fp:
+        offset = max(0, os.fstat(fp.fileno()).st_size-256)
+        fp.seek(offset)
+        tail = fp.read(256)
+    if tail.endswith(b"\n"):
+        lines = tail.splitlines()
+        if lines and (not offset or len(lines)>1):
+            return allocation_size(lines[-1])
+
+
+def confirm_exit(proc, error, log, recheck):
+    """Only direct child wait status counts. No retries against a possibly recycled PID."""
+    if error.stage not in FD_STAGES or error.cause.errno not in EXIT_ERRORS:
+        return None
+    begin = time.monotonic_ns()
+    code = proc.poll()
+    method, bound, allocation = "poll", PROOF_NS, None
+    if code is None:
+        # SIGABRT teardown can invalidate procfs before the parent can reap the child.
+        allocation = terminal_bytes(log)
+        method = "allocation" if allocation else "abort"
+        bound = ALLOC_NS if allocation else PROOF_NS
+        remaining = bound
+        for _ in range(20):
+            if remaining <= 0:
+                return None
+            try:
+                code = proc.wait(timeout=min(0.05, remaining / 1e9))
+                break
+            except subprocess.TimeoutExpired:
+                if not allocation or not recheck():
+                    return None
+                remaining = bound - (time.monotonic_ns() - begin)
+        if code != -signal.SIGABRT:
+            return None
+    elapsed = time.monotonic_ns() - begin
+    if code != proc.returncode or not isinstance(code, int) or elapsed > bound:
+        return None
+    return dict(method=method, exit=code, elapsed_ns=elapsed, allocation_bytes=allocation)
+
+
+class Watch:
+    def __init__(self, proc, root, args, record, log=None):
+        self.proc = proc
+        self.root = root
+        self.log = log
+        self.decided = threading.Event()
+        self.decided.set()
+        self.args = args
+        self.record = record
+        self.data = dict(**dict.fromkeys(COUNTS, 0), cuts=[], errors=[])
+        record.update(scratch_peak=0, observations=0, monitor=self.data)
+        self.halt = threading.Event()
+        self.thread = threading.Thread(target=self.watch, daemon=True)
+
+    def fault(self, stage, error):
+        # Only a closed vocabulary and numeric errno leave the private raw archive.
+        self.data["errors"].append(dict(stage=stage, tick=self.data["ticks"],
+                                        errno=error.errno if isinstance(error, OSError) else None))
+        self.record.setdefault("monitor_error", repr(error))
+        self.record["guard"] = "monitor_error"
+
+    def scan_fds(self, files):
+        proc, data = self.proc, self.data
+        try:
+            if proc.poll() is None and descriptors(proc, self.root, files, data):
+                self.record["observations"] += 1
+            else:
+                data["gone"] += 1
+        except ProbeError as exc:
+            self.decided.clear()
+            extend = "guard" not in self.record and sum(files.values()) <= self.args.scratch_mb << 20
+            proof = confirm_exit(proc, exc, self.log if extend else None, self.recheck)
+            if proof is None:
+                self.fault(exc.stage, exc.cause)
+            else:
+                data["cuts"].append(dict(stage=exc.stage, tick=data["ticks"],
+                                          errno=exc.cause.errno, **proof))
+
+    def tick(self):
+        try:
+            self.measure(True)
+        finally:
+            self.decided.set()
+
+    def recheck(self):
+        # A preexisting Rust allocation abort can take time to release large mappings.
+        # While waiting, never admit a new request or suspend the disk guard.
+        self.measure(False)
+        return "guard" not in self.record
+
+    def measure(self, scan):
+        # An FD probe can never suppress a linked-file or global free-space breach.
+        files = {}
+        rec, data = self.record, self.data
+        data["ticks" if scan else "drain"] += 1
+        try:
+            visible(self.root, files)
+            data["visible"] += 1
+        except Exception as exc:
+            self.fault("visible", exc)
+        try:
+            if scan:
+                self.scan_fds(files)
+        except Exception as exc:
+            self.fault("proof", exc)
+        used = sum(files.values())
+        rec["scratch_peak"] = max(rec["scratch_peak"], used)
+        if used > self.args.scratch_mb << 20:
+            data["scratch_high"] += 1
+            rec.setdefault("guard", "scratch_limit")
+        try:
+            free = shutil.disk_usage(self.root).free
+            data["free"] += 1
+            if free < self.args.free_mb << 20:
+                data["space_low"] += 1
+                rec.setdefault("guard", "disk_floor")
+        except Exception as exc:
+            self.fault("free", exc)
+        if "guard" in rec:
+            try:
+                if self.proc.poll() is None:
+                    data["kills"] += 1
+                    self.proc.kill()
+            except ProcessLookupError:
+                pass
+            except Exception as exc:
+                self.fault("kill", exc)
+
+    def watch(self):
+        while not self.halt.wait(0.10):
+            self.tick()
+            if "guard" in self.record:
+                break
+
+    def close(self):
+        self.halt.set()
+        if self.thread.ident is not None:
+            self.thread.join()
+        self.tick()
+
+
+def validate(seg, limits):
+    """Fail closed on altered exit proofs and copied private process observations."""
+    data = seg.get("monitor")
+    if data is None:
+        require(not seg["ready"] and seg.get("exit") is None, "worker lost monitor")
+        return
+    require(set(data) == {*COUNTS, "cuts", "errors"} and
+            all(unsigned(data[k]) for k in COUNTS), "invalid watch counters")
+    ticks = data["ticks"]
+    require(ticks >= 2, "missing boundary observations")
+    samples = ticks + data["drain"]
+    complete = seg["observations"]
+    cuts, errors = data["cuts"], data["errors"]
+    require(data["drain"] <= 20*ticks, "drain sample overflow")
+    require(type(cuts) is list and type(errors) is list and unsigned(complete)
+            and unsigned(seg["scratch_peak"]), "invalid monitor envelope")
+    require(max(data[k] for k in ("free", "visible", "space_low", "scratch_high", "kills")) <= samples
+            and data["space_low"] <= data["free"] and len(cuts) <= 1, "sample census")
+    require(bool(data["scratch_high"]) == (seg["scratch_peak"] > limits["scratch_mb"] << 20),
+            "scratch ceiling drift")
+    failed_probe = 0
+    for event in errors:
+        require(set(event) == {"tick", "stage", "errno"}
+                and unsigned(event["tick"]) and 1 <= event["tick"] <= ticks
+                and event["stage"] in FD_STAGES | {"close", "visible", "proof", "free", "kill"}
+                and (event["errno"] is None or unsigned(event["errno"])), "invalid watch fault")
+        failed_probe += event["stage"] not in {"visible", "free", "kill"}
+    require(complete + failed_probe + len(cuts) + data["gone"] == ticks, "missing FD scans")
+    for event in cuts:
+        require(set(event) == {"tick", "stage", "errno", "method", "exit", "elapsed_ns", "allocation_bytes"}
+                and unsigned(event["tick"]) and 1 <= event["tick"] <= ticks
+                and event["stage"] in FD_STAGES and unsigned(event["errno"]) and event["errno"] in EXIT_ERRORS
+                and type(event["exit"]) is int and event["exit"] == seg["exit"]
+                and unsigned(event["elapsed_ns"]), "unconfirmed process death")
+        if event["method"] == "allocation":
+            require(event["exit"] == -signal.SIGABRT and event["elapsed_ns"] <= ALLOC_NS
+                    and unsigned(event["allocation_bytes"])
+                    and event["allocation_bytes"] in seg["allocation_failures"], "unconfirmed allocation abort")
+        else:
+            require(event["allocation_bytes"] is None and event["elapsed_ns"] <= PROOF_NS
+                    and (event["method"] == "poll" or
+                         (event["method"] == "abort" and event["exit"] == -signal.SIGABRT)),
+                    "unconfirmed concurrent exit")
+    guard = seg.get("guard")
+    if errors:
+        require(guard == "monitor_error", "lost monitor failure")
+    else:
+        require(data["visible"] == data["free"] == samples, "missing disk observations")
+        if data["scratch_high"] or data["space_low"]:
+            require((guard == "scratch_limit" and data["scratch_high"]) or
+                    (guard == "disk_floor" and data["space_low"]), "unreported breach")
+        else:
+            require(guard is None and not data["kills"], "unsupported intervention")
