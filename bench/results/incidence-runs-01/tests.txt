@@ -1,0 +1,6 @@
+640 exhaustive degree vectors, hidden grouped misses and 120 permutations
+4032 ordered driver and non-driver pairs satisfy the seek bounds
+two synthetic posting families, eight human masks and seven corruption checks
+synthetic reader, retained refusal and rejected metadata or counter changes
+synthetic panel, 32 jobs, 40 passes, refusal, missing case, manifest and transcript checks
+no candidate output or real posting files read

@@ -25,6 +25,7 @@ pub struct IncidenceSnapshot {
     table: relation::Table,
     dictionary: LazyIndex,
     memo: ObjectMemo,
+    run_mode: Option<relation::RunMode>,
 }
 
 impl IncidenceSnapshot {
@@ -54,6 +55,7 @@ impl IncidenceSnapshot {
             table,
             dictionary,
             memo: ObjectMemo::default(),
+            run_mode: relation::RunMode::requested(),
         })
     }
 }
@@ -190,6 +192,11 @@ impl Snapshot for IncidenceSnapshot {
         perm: Perm,
         reserve: &mut dyn FnMut(usize) -> bool,
     ) -> Option<Box<dyn Probe + '_>> {
+        if let Some(mode) = self.run_mode
+            && matches!(perm, Perm::Pso | Perm::Pos)
+        {
+            return mode.open(&self.table, perm == Perm::Pos, reserve);
+        }
         reserve(size_of::<Cursor<'_>>()).then(|| self.probe(perm))
     }
 

@@ -1,0 +1,96 @@
+{
+  "scheduled": 40,
+  "executed": 40,
+  "equal": 35,
+  "stop": null,
+  "pairs": [
+    {
+      "block": 1,
+      "case": 185,
+      "complete": true,
+      "jobs": [
+        25,
+        26
+      ],
+      "position": "first",
+      "unset_over_finger": 5.694743217893415
+    },
+    {
+      "block": 1,
+      "case": 185,
+      "complete": true,
+      "jobs": [
+        25,
+        26
+      ],
+      "position": "repeat",
+      "unset_over_finger": 6.452008566568294
+    },
+    {
+      "block": 2,
+      "case": 185,
+      "complete": true,
+      "jobs": [
+        32,
+        31
+      ],
+      "position": "first",
+      "unset_over_finger": 5.694728185722288
+    },
+    {
+      "block": 2,
+      "case": 185,
+      "complete": true,
+      "jobs": [
+        32,
+        31
+      ],
+      "position": "repeat",
+      "unset_over_finger": 6.4779708655175225
+    },
+    {
+      "block": 1,
+      "case": 186,
+      "complete": true,
+      "jobs": [
+        28,
+        27
+      ],
+      "position": "first",
+      "unset_over_finger": 6.474943834621177
+    },
+    {
+      "block": 1,
+      "case": 186,
+      "complete": true,
+      "jobs": [
+        28,
+        27
+      ],
+      "position": "repeat",
+      "unset_over_finger": 7.924751772637679
+    },
+    {
+      "block": 2,
+      "case": 186,
+      "complete": true,
+      "jobs": [
+        29,
+        30
+      ],
+      "position": "first",
+      "unset_over_finger": 5.849013052836398
+    },
+    {
+      "block": 2,
+      "case": 186,
+      "complete": true,
+      "jobs": [
+        29,
+        30
+      ],
+      "position": "repeat",
+      "unset_over_finger": 7.58480963742607
+    }
+  ]
+}

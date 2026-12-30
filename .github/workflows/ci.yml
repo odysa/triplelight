@@ -141,6 +141,9 @@ jobs:
       - name: Replay the direct HDT build and both full stream fingerprints
         working-directory: bench/results/incidence-direct-01
         run: PYTHON=python3 sh verify.sh
+      - name: Verify posting cursor pairs, full answers and refused requests
+        working-directory: bench/results/incidence-runs-01
+        run: PYTHON=python3 sh verify.sh
       - name: Recompute reversible frame choices and test both navigation directions
         working-directory: bench/results/incidence-reversible-01
         run: PYTHON=python3 sh verify.sh "$RUNNER_TEMP/reversible-build"

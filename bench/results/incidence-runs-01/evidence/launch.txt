@@ -1,0 +1,65 @@
+launch 1 185 gap finger screen
+outcome 1 equal
+launch 2 185 share finger screen
+outcome 2 equal
+launch 3 185 alias finger screen
+outcome 3 equal
+launch 4 185 alias reuse screen
+outcome 4 equal
+launch 5 185 direct reuse screen
+outcome 5 equal
+launch 6 185 direct finger screen
+outcome 6 equal
+launch 7 185 share unset screen
+outcome 7 equal
+launch 8 185 share reuse screen
+outcome 8 equal
+launch 9 185 off finger screen
+outcome 9 memory_limit
+launch 10 185 direct unset screen
+outcome 10 equal
+launch 11 185 off reuse screen
+outcome 11 memory_limit
+launch 12 185 gap unset screen
+outcome 12 equal
+launch 13 185 alias unset screen
+outcome 13 equal
+launch 14 185 gap reuse screen
+outcome 14 equal
+launch 15 185 off unset screen
+outcome 15 memory_limit
+launch 16 186 off unset screen
+outcome 16 memory_limit
+launch 17 186 share unset screen
+outcome 17 equal
+launch 18 186 share finger screen
+outcome 18 equal
+launch 19 187 share unset screen
+outcome 19 equal
+launch 20 187 share finger screen
+outcome 20 equal
+launch 21 187 off unset screen
+outcome 21 memory_limit
+launch 22 373 share finger screen
+outcome 22 equal
+launch 23 373 off unset screen
+outcome 23 equal
+launch 24 373 share unset screen
+outcome 24 equal
+launch 25 185 share unset pair
+outcome 25 equal
+launch 26 185 share finger pair
+outcome 26 equal
+launch 27 186 share finger pair
+outcome 27 equal
+launch 28 186 share unset pair
+outcome 28 equal
+launch 29 186 share unset pair
+outcome 29 equal
+launch 30 186 share finger pair
+outcome 30 equal
+launch 31 185 share finger pair
+outcome 31 equal
+launch 32 185 share unset pair
+outcome 32 equal
+summary 40 attempted 35 equal None

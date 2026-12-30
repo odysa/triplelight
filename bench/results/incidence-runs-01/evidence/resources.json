@@ -1,0 +1,896 @@
+[
+  {
+    "elapsed_ns": 6210412375,
+    "peak_joint_bytes": 745897984,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 18,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 258790,
+        "user_us": 359682
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 768147456,
+        "sampled_peak_bytes": 743636992,
+        "system_us": 519881,
+        "user_us": 4697723
+      }
+    },
+    "samples": 31
+  },
+  {
+    "elapsed_ns": 5168792291,
+    "peak_joint_bytes": 746029056,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 7,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 237388,
+        "user_us": 359095
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 768606208,
+        "sampled_peak_bytes": 743768064,
+        "system_us": 440362,
+        "user_us": 3940207
+      }
+    },
+    "samples": 25
+  },
+  {
+    "elapsed_ns": 5262720875,
+    "peak_joint_bytes": 747995136,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 2,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2326528,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 226953,
+        "user_us": 357972
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 17,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 770555904,
+        "sampled_peak_bytes": 745717760,
+        "system_us": 444369,
+        "user_us": 4011670
+      }
+    },
+    "samples": 26
+  },
+  {
+    "elapsed_ns": 10975231584,
+    "peak_joint_bytes": 748027904,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 2,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 275836,
+        "user_us": 361244
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 17,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 770277376,
+        "sampled_peak_bytes": 745750528,
+        "system_us": 568834,
+        "user_us": 9620869
+      }
+    },
+    "samples": 54
+  },
+  {
+    "elapsed_ns": 17604125125,
+    "peak_joint_bytes": 744226816,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 13,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 268464,
+        "user_us": 360982
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 744226816,
+        "sampled_peak_bytes": 744226816,
+        "system_us": 585744,
+        "user_us": 16120566
+      }
+    },
+    "samples": 86
+  },
+  {
+    "elapsed_ns": 6080015750,
+    "peak_joint_bytes": 747585536,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 17,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 249029,
+        "user_us": 358625
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 769867776,
+        "sampled_peak_bytes": 745308160,
+        "system_us": 540442,
+        "user_us": 4694027
+      }
+    },
+    "samples": 30
+  },
+  {
+    "elapsed_ns": 24059758125,
+    "peak_joint_bytes": 744308736,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 19,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2326528,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 283179,
+        "user_us": 362495
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 744308736,
+        "sampled_peak_bytes": 744308736,
+        "system_us": 607027,
+        "user_us": 22482907
+      }
+    },
+    "samples": 117
+  },
+  {
+    "elapsed_ns": 10939592917,
+    "peak_joint_bytes": 747552768,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 2,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2326528,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 262802,
+        "user_us": 358774
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 769769472,
+        "sampled_peak_bytes": 745275392,
+        "system_us": 563553,
+        "user_us": 9473505
+      }
+    },
+    "samples": 53
+  },
+  {
+    "elapsed_ns": 1971315792,
+    "peak_joint_bytes": 1724858368,
+    "processes": {
+      "worker": {
+        "exit": 2,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 1756053504,
+        "sampled_peak_bytes": 1724858368,
+        "system_us": 558669,
+        "user_us": 1114096
+      }
+    },
+    "samples": 10
+  },
+  {
+    "elapsed_ns": 40377017042,
+    "peak_joint_bytes": 612843520,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 21,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 271331,
+        "user_us": 363459
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 17,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 649691136,
+        "sampled_peak_bytes": 612843520,
+        "system_us": 670371,
+        "user_us": 38663631
+      }
+    },
+    "samples": 195
+  },
+  {
+    "elapsed_ns": 1720892125,
+    "peak_joint_bytes": 1718992896,
+    "processes": {
+      "worker": {
+        "exit": 2,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 1755168768,
+        "sampled_peak_bytes": 1718992896,
+        "system_us": 466121,
+        "user_us": 1119681
+      }
+    },
+    "samples": 9
+  },
+  {
+    "elapsed_ns": 40459287542,
+    "peak_joint_bytes": 744275968,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 11,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 285768,
+        "user_us": 363688
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 744275968,
+        "sampled_peak_bytes": 744275968,
+        "system_us": 753832,
+        "user_us": 38614754
+      }
+    },
+    "samples": 196
+  },
+  {
+    "elapsed_ns": 32099810250,
+    "peak_joint_bytes": 743407616,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 15,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 15630336,
+        "system_us": 276240,
+        "user_us": 362103
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 743407616,
+        "sampled_peak_bytes": 743407616,
+        "system_us": 699006,
+        "user_us": 30435990
+      }
+    },
+    "samples": 156
+  },
+  {
+    "elapsed_ns": 17678787750,
+    "peak_joint_bytes": 743505920,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 4,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2326528,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 265837,
+        "user_us": 366164
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 12,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 743636992,
+        "sampled_peak_bytes": 743505920,
+        "system_us": 549473,
+        "user_us": 16144842
+      }
+    },
+    "samples": 86
+  },
+  {
+    "elapsed_ns": 1668463625,
+    "peak_joint_bytes": 1756446720,
+    "processes": {
+      "worker": {
+        "exit": 2,
+        "faults": 20,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 1756774400,
+        "sampled_peak_bytes": 1756446720,
+        "system_us": 469417,
+        "user_us": 1113784
+      }
+    },
+    "samples": 9
+  },
+  {
+    "elapsed_ns": 1700460958,
+    "peak_joint_bytes": 1756381184,
+    "processes": {
+      "worker": {
+        "exit": 2,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 1756692480,
+        "sampled_peak_bytes": 1756381184,
+        "system_us": 441948,
+        "user_us": 1108915
+      }
+    },
+    "samples": 9
+  },
+  {
+    "elapsed_ns": 23996821083,
+    "peak_joint_bytes": 834994176,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 10,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 284413,
+        "user_us": 396748
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 834994176,
+        "sampled_peak_bytes": 834994176,
+        "system_us": 642031,
+        "user_us": 22295839
+      }
+    },
+    "samples": 116
+  },
+  {
+    "elapsed_ns": 4822805166,
+    "peak_joint_bytes": 836976640,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 1,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 283503,
+        "user_us": 397254
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 859258880,
+        "sampled_peak_bytes": 834715648,
+        "system_us": 484716,
+        "user_us": 3452241
+      }
+    },
+    "samples": 24
+  },
+  {
+    "elapsed_ns": 23758498583,
+    "peak_joint_bytes": 570638336,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 12,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 231062,
+        "user_us": 335604
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 6,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 570687488,
+        "sampled_peak_bytes": 570638336,
+        "system_us": 531014,
+        "user_us": 22391902
+      }
+    },
+    "samples": 115
+  },
+  {
+    "elapsed_ns": 5030200208,
+    "peak_joint_bytes": 634716160,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 16,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 209507,
+        "user_us": 335093
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 657047552,
+        "sampled_peak_bytes": 632455168,
+        "system_us": 387691,
+        "user_us": 3924070
+      }
+    },
+    "samples": 25
+  },
+  {
+    "elapsed_ns": 1594275208,
+    "peak_joint_bytes": 1420296192,
+    "processes": {
+      "worker": {
+        "exit": 2,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 1420607488,
+        "sampled_peak_bytes": 1420296192,
+        "system_us": 382014,
+        "user_us": 1073502
+      }
+    },
+    "samples": 8
+  },
+  {
+    "elapsed_ns": 6059504665,
+    "peak_joint_bytes": 869400576,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 22,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 153306,
+        "user_us": 204641
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 891584512,
+        "sampled_peak_bytes": 867123200,
+        "system_us": 430916,
+        "user_us": 5105626
+      }
+    },
+    "samples": 30
+  },
+  {
+    "elapsed_ns": 36578419375,
+    "peak_joint_bytes": 1461436416,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 16,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 133783,
+        "user_us": 199535
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 1477017600,
+        "sampled_peak_bytes": 1461436416,
+        "system_us": 1035953,
+        "user_us": 34707404
+      }
+    },
+    "samples": 177
+  },
+  {
+    "elapsed_ns": 28888437750,
+    "peak_joint_bytes": 800489472,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 21,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 173445,
+        "user_us": 209452
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 800489472,
+        "sampled_peak_bytes": 800489472,
+        "system_us": 606947,
+        "user_us": 27654675
+      }
+    },
+    "samples": 139
+  },
+  {
+    "elapsed_ns": 46953706458,
+    "peak_joint_bytes": 744292352,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 20,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 236126,
+        "user_us": 357451
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 27,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 276723,
+        "user_us": 367717
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 744292352,
+        "sampled_peak_bytes": 744292352,
+        "system_us": 908779,
+        "user_us": 44343482
+      }
+    },
+    "samples": 227
+  },
+  {
+    "elapsed_ns": 9501025041,
+    "peak_joint_bytes": 745996288,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 13,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 233488,
+        "user_us": 358179
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 1,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 257779,
+        "user_us": 365980
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 743735296,
+        "sampled_peak_bytes": 743735296,
+        "system_us": 671796,
+        "user_us": 7374119
+      }
+    },
+    "samples": 46
+  },
+  {
+    "elapsed_ns": 8862749750,
+    "peak_joint_bytes": 844251136,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 2,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 294820,
+        "user_us": 401033
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 18,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 321462,
+        "user_us": 400253
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 858537984,
+        "sampled_peak_bytes": 844251136,
+        "system_us": 807469,
+        "user_us": 6390188
+      }
+    },
+    "samples": 43
+  },
+  {
+    "elapsed_ns": 48065052625,
+    "peak_joint_bytes": 833503232,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 4,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 308978,
+        "user_us": 399410
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 4,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 361768,
+        "user_us": 404111
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 833503232,
+        "sampled_peak_bytes": 833503232,
+        "system_us": 1110336,
+        "user_us": 44170034
+      }
+    },
+    "samples": 232
+  },
+  {
+    "elapsed_ns": 46783901875,
+    "peak_joint_bytes": 706674688,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 19,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 295553,
+        "user_us": 398625
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 4,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2326528,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 313917,
+        "user_us": 399328
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 723124224,
+        "sampled_peak_bytes": 706674688,
+        "system_us": 1038437,
+        "user_us": 43997835
+      }
+    },
+    "samples": 227
+  },
+  {
+    "elapsed_ns": 9403697585,
+    "peak_joint_bytes": 838008832,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 1,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 336516,
+        "user_us": 403381
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 19,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 295218,
+        "user_us": 398705
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 8,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 860225536,
+        "sampled_peak_bytes": 835731456,
+        "system_us": 932175,
+        "user_us": 6376321
+      }
+    },
+    "samples": 46
+  },
+  {
+    "elapsed_ns": 9463664958,
+    "peak_joint_bytes": 745979904,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 1,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 246177,
+        "user_us": 360678
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 9,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2326528,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 215096,
+        "user_us": 359569
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 751714304,
+        "sampled_peak_bytes": 743718912,
+        "system_us": 670717,
+        "user_us": 7371018
+      }
+    },
+    "samples": 46
+  },
+  {
+    "elapsed_ns": 47252246167,
+    "peak_joint_bytes": 618348544,
+    "processes": {
+      "oracle-0": {
+        "exit": 0,
+        "faults": 16,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2310144,
+        "sampled_peak_bytes": 2277376,
+        "system_us": 327554,
+        "user_us": 365423
+      },
+      "oracle-1": {
+        "exit": 0,
+        "faults": 22,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 2293760,
+        "sampled_peak_bytes": 2260992,
+        "system_us": 289616,
+        "user_us": 363772
+      },
+      "worker": {
+        "exit": 0,
+        "faults": 0,
+        "inblocks": 0,
+        "outblocks": 0,
+        "peak_rss_bytes": 639926272,
+        "sampled_peak_bytes": 617218048,
+        "system_us": 1087294,
+        "user_us": 44521727
+      }
+    },
+    "samples": 228
+  }
+]

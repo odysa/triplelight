@@ -115,12 +115,6 @@ struct Page<'a> {
     summary: Option<Profile>,
 }
 
-impl Relation {
-    fn object_run(&self, g: usize) -> Range<usize> {
-        self.object_start(g)..self.ends.at(g) as usize
-    }
-}
-
 impl Page<'_> {
     fn poll(&self, i: usize) {
         if i.is_multiple_of(512) {
