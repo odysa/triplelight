@@ -181,6 +181,25 @@ fn dictionary_errors_are_storage_errors() {
     assert_eq!(internal.message, "internal query evaluation error");
 }
 
+#[test]
+fn storage_errors_bypass_the_panic_hook() {
+    // The fixture exercises a returned I/O error followed by a real panic. Observe
+    // the default hook in one isolated test without replacing the process-wide hook.
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "exec::dictionary_errors_are_storage_errors",
+            "--nocapture",
+        ])
+        .env("RUST_BACKTRACE", "0")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("planted dictionary panic"), "{stderr}");
+    assert_eq!(stderr.matches("panicked at").count(), 1, "{stderr}");
+}
+
 /// Filters pushed into a BGP give the same answers as filtering afterwards (OPTIONAL blocks pushdown).
 #[test]
 fn filter_pushdown_matches_post_filtering() {

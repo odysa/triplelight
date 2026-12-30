@@ -35,7 +35,10 @@ fn serve_read_only(args: &[String]) {
     #[cfg(all(unix, feature = "incidence"))]
     if args.iter().any(|arg| arg == "--disk")
         && let Some(snap) = triplelight::storage::IncidenceSnapshot::open_if_requested(&args[2])
-            .expect("open the requested incidence image")
+            .unwrap_or_else(|error| {
+                eprintln!("open the requested incidence image: {error}");
+                std::process::exit(1);
+            })
     {
         return server::serve_snapshot(&snap, args);
     }
