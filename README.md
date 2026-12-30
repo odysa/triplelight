@@ -192,6 +192,10 @@ four-order V5. All 74 losses hit the client deadline. The embedded SEG1 worker
 aborted at request 137, leaving 2,521 requests unissued. This is a separate
 experiment from the 13 bounded variants above.
 
+A [syntax analysis](bench/results/incidence-discovery-01/README.md) after the experiment
+found all 74 losses in a group of 161 queries. Looking only at predicate
+variables and explicit path endpoints would have missed 44 losses.
+
 A [separate 100M-triple test](bench/results/incidence-linux-01/README.md) compared numeric
 indexes without dictionaries. Adaptive object stars used 7.07 bytes per triple against
 20.76 for four orders and 31.88 for six. They built faster but used more peak memory

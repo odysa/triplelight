@@ -152,6 +152,8 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Recompute HTTP cutoff cohorts including implicit path endpoints
+        run: PYTHON=python3 sh bench/results/incidence-discovery-01/verify.sh
       - name: Check all six index lengths, source restoration and full query outcomes
         run: |
           export PYTHON=python3

@@ -1,0 +1,738 @@
+{
+  "authority_on_losses": {
+    "hdt": 1,
+    "v3": 73
+  },
+  "both_ok": {
+    "seg": {
+      "anon": {
+        "maximum": 5142753280,
+        "minimum": 306769920,
+        "n": 1178,
+        "p50": 951590912,
+        "p95": 1960235008,
+        "total": 1245400158208
+      },
+      "anon_change": {
+        "maximum": 1557737472,
+        "minimum": -2935271424,
+        "n": 1178,
+        "p50": 44077056,
+        "p95": 565989376,
+        "total": 147615240192
+      },
+      "io": {
+        "maximum": 375025664,
+        "minimum": 0,
+        "n": 1178,
+        "p50": 192512,
+        "p95": 31457280,
+        "total": 6535774208
+      },
+      "reads": {
+        "maximum": 730823931,
+        "minimum": 0,
+        "n": 1178,
+        "p50": 49400075,
+        "p95": 446166169,
+        "total": 134585593360
+      },
+      "rss": {
+        "maximum": 5155205120,
+        "minimum": 318439424,
+        "n": 1178,
+        "p50": 963604480,
+        "p95": 1973702656,
+        "total": 1259433582592
+      },
+      "wall_ns": {
+        "maximum": 47546797499,
+        "minimum": 574068,
+        "n": 1178,
+        "p50": 402215695,
+        "p95": 3760511496,
+        "total": 1357970625236
+      }
+    },
+    "v5": {
+      "anon": {
+        "maximum": 4953366528,
+        "minimum": 1219989504,
+        "n": 1178,
+        "p50": 1548959744,
+        "p95": 2840489984,
+        "total": 1987139854336
+      },
+      "anon_change": {
+        "maximum": 1787985920,
+        "minimum": -3041415168,
+        "n": 1178,
+        "p50": 4247552,
+        "p95": 346173440,
+        "total": 46865301504
+      },
+      "io": {
+        "maximum": 1493889024,
+        "minimum": 0,
+        "n": 1178,
+        "p50": 0,
+        "p95": 3325952,
+        "total": 3773837312
+      },
+      "reads": {
+        "maximum": 7432596882,
+        "minimum": 1334,
+        "n": 1178,
+        "p50": 1098844,
+        "p95": 65303597,
+        "total": 35842143798
+      },
+      "rss": {
+        "maximum": 4968648704,
+        "minimum": 1230487552,
+        "n": 1178,
+        "p50": 1563680768,
+        "p95": 2855616512,
+        "total": 2002756325376
+      },
+      "wall_ns": {
+        "maximum": 56922136886,
+        "minimum": 612520,
+        "n": 1178,
+        "p50": 15636634,
+        "p95": 1191923052,
+        "total": 454825595026
+      }
+    }
+  },
+  "by_state": {
+    "after_client_timeout": {
+      "lost": 7,
+      "marked": 14,
+      "marked_v5_ok": 7,
+      "n": 137,
+      "timeouts": 13,
+      "v5_ok": 65
+    },
+    "after_oversized_bytes": {
+      "lost": 8,
+      "marked": 27,
+      "marked_v5_ok": 10,
+      "n": 522,
+      "timeouts": 21,
+      "v5_ok": 250
+    },
+    "opening": {
+      "lost": 0,
+      "marked": 0,
+      "marked_v5_ok": 0,
+      "n": 1,
+      "timeouts": 0,
+      "v5_ok": 1
+    },
+    "retained": {
+      "lost": 59,
+      "marked": 120,
+      "marked_v5_ok": 64,
+      "n": 1998,
+      "timeouts": 103,
+      "v5_ok": 936
+    }
+  },
+  "client": {
+    "seg": {
+      "anon": {
+        "maximum": 9000255488,
+        "minimum": 6932156416,
+        "n": 137,
+        "p50": 7752138752,
+        "p95": 8522805248,
+        "total": 1063629651968
+      },
+      "anon_change": {
+        "maximum": 7625609216,
+        "minimum": 3740909568,
+        "n": 137,
+        "p50": 6927261696,
+        "p95": 7330320384,
+        "total": 931696803840
+      },
+      "fraction_of_total_wall_ns": [
+        8494040020410,
+        13361052092785
+      ],
+      "io": {
+        "maximum": 5995368448,
+        "minimum": 789417984,
+        "n": 137,
+        "p50": 1592266752,
+        "p95": 2572242944,
+        "total": 226902179840
+      },
+      "reads": {
+        "maximum": 7486204691,
+        "minimum": 6222372548,
+        "n": 137,
+        "p50": 6852285848,
+        "p95": 7147278496,
+        "total": 937381850077
+      },
+      "rss": {
+        "maximum": 9014894592,
+        "minimum": 6944477184,
+        "n": 137,
+        "p50": 7765069824,
+        "p95": 8534679552,
+        "total": 1065245089792
+      },
+      "wall_ns": {
+        "maximum": 62000634873,
+        "minimum": 62000201209,
+        "n": 137,
+        "p50": 62000280711,
+        "p95": 62000382078,
+        "total": 8494040020410
+      }
+    },
+    "v5": {
+      "anon": {
+        "maximum": 4099436544,
+        "minimum": 1219997696,
+        "n": 137,
+        "p50": 1803202560,
+        "p95": 3136172032,
+        "total": 263540584448
+      },
+      "anon_change": {
+        "maximum": 1593298944,
+        "minimum": -2709786624,
+        "n": 137,
+        "p50": 8409088,
+        "p95": 1167925248,
+        "total": 20619018240
+      },
+      "io": {
+        "maximum": 2846081024,
+        "minimum": 0,
+        "n": 137,
+        "p50": 28672,
+        "p95": 110874624,
+        "total": 5208997888
+      },
+      "reads": {
+        "maximum": 3566530735,
+        "minimum": 3658,
+        "n": 137,
+        "p50": 19302977,
+        "p95": 2907317879,
+        "total": 99659433645
+      },
+      "rss": {
+        "maximum": 4115595264,
+        "minimum": 1231441920,
+        "n": 137,
+        "p50": 1816608768,
+        "p95": 3150540800,
+        "total": 265409077248
+      },
+      "wall_ns": {
+        "maximum": 21933393971,
+        "minimum": 949452,
+        "n": 137,
+        "p50": 184701778,
+        "p95": 11921557897,
+        "total": 529262972498
+      }
+    }
+  },
+  "families": {
+    "c2rpqs": {
+      "lost": 30,
+      "marked": 61,
+      "marked_v5_ok": 33,
+      "n": 539,
+      "timeouts": 45,
+      "v5_ok": 350
+    },
+    "multiple_bgps": {
+      "lost": 6,
+      "marked": 12,
+      "marked_v5_ok": 6,
+      "n": 681,
+      "timeouts": 12,
+      "v5_ok": 176
+    },
+    "opts": {
+      "lost": 1,
+      "marked": 2,
+      "marked_v5_ok": 1,
+      "n": 498,
+      "timeouts": 2,
+      "v5_ok": 110
+    },
+    "paths": {
+      "lost": 21,
+      "marked": 67,
+      "marked_v5_ok": 25,
+      "n": 660,
+      "timeouts": 59,
+      "v5_ok": 412
+    },
+    "single_bgps": {
+      "lost": 16,
+      "marked": 19,
+      "marked_v5_ok": 16,
+      "n": 280,
+      "timeouts": 19,
+      "v5_ok": 204
+    }
+  },
+  "frame_check": {
+    "dictionary": 3086177252,
+    "directory": 275360,
+    "frames": 8604,
+    "lost": {
+      "cases": 49,
+      "distinct": {
+        "max_named": 5,
+        "maximum": 1198918034,
+        "minimum": -371372955,
+        "over_256_MiB": 38,
+        "positive": 47
+      },
+      "mentions": {
+        "max_named": 7,
+        "maximum": 1198918034,
+        "minimum": -8537116959,
+        "over_256_MiB": 29,
+        "positive": 34
+      }
+    },
+    "original": 8004174352,
+    "timeouts": {
+      "cases": 99,
+      "distinct": {
+        "max_named": 5,
+        "maximum": 2247835796,
+        "minimum": -485197774,
+        "over_256_MiB": 81,
+        "positive": 92
+      },
+      "mentions": {
+        "max_named": 8,
+        "maximum": 2247835796,
+        "minimum": -8537116959,
+        "over_256_MiB": 69,
+        "positive": 76
+      }
+    },
+    "top_five": 3857726768
+  },
+  "ids_prefix": {
+    "covered_by_seg_loss": {
+      "ok": 3,
+      "timeout": 1,
+      "unissued": 70
+    },
+    "covered_by_seg_timeout": {
+      "client_timeout": 3,
+      "ok": 3,
+      "timeout": 4,
+      "unissued": 127
+    },
+    "issued": 137,
+    "outcome": "monitor_error"
+  },
+  "lost": {
+    "seg": {
+      "anon": {
+        "maximum": 9000255488,
+        "minimum": 7139659776,
+        "n": 74,
+        "p50": 7702216704,
+        "p95": 8522805248,
+        "total": 574109908992
+      },
+      "anon_change": {
+        "maximum": 7355248640,
+        "minimum": 3740909568,
+        "n": 74,
+        "p50": 6937460736,
+        "p95": 7245344768,
+        "total": 504231804928
+      },
+      "io": {
+        "maximum": 3257659392,
+        "minimum": 789417984,
+        "n": 74,
+        "p50": 1592266752,
+        "p95": 2829877248,
+        "total": 121224704000
+      },
+      "reads": {
+        "maximum": 7486204691,
+        "minimum": 6344531337,
+        "n": 74,
+        "p50": 6846547989,
+        "p95": 7125573394,
+        "total": 507613509449
+      },
+      "rss": {
+        "maximum": 9014894592,
+        "minimum": 7150235648,
+        "n": 74,
+        "p50": 7713988608,
+        "p95": 8534679552,
+        "total": 574987739136
+      },
+      "wall_ns": {
+        "maximum": 62000634873,
+        "minimum": 62000201209,
+        "n": 74,
+        "p50": 62000271166,
+        "p95": 62000404170,
+        "total": 4588021179307
+      }
+    },
+    "v5": {
+      "anon": {
+        "maximum": 4099436544,
+        "minimum": 1219997696,
+        "n": 74,
+        "p50": 1421369344,
+        "p95": 2963595264,
+        "total": 127215947776
+      },
+      "anon_change": {
+        "maximum": 839045120,
+        "minimum": -2709786624,
+        "n": 74,
+        "p50": 2121728,
+        "p95": 260390912,
+        "total": -2108600320
+      },
+      "io": {
+        "maximum": 440098816,
+        "minimum": 0,
+        "n": 74,
+        "p50": 8192,
+        "p95": 33165312,
+        "total": 955273216
+      },
+      "reads": {
+        "maximum": 3566530735,
+        "minimum": 3658,
+        "n": 74,
+        "p50": 183970,
+        "p95": 137455945,
+        "total": 5671624410
+      },
+      "rss": {
+        "maximum": 4115595264,
+        "minimum": 1231441920,
+        "n": 74,
+        "p50": 1434726400,
+        "p95": 2977370112,
+        "total": 128218341376
+      },
+      "under_ms": {
+        "10": 47,
+        "100": 58,
+        "1000": 67
+      },
+      "wall_ns": {
+        "maximum": 21933393971,
+        "minimum": 949452,
+        "n": 74,
+        "p50": 4501130,
+        "p95": 2130015678,
+        "total": 45454202080
+      }
+    }
+  },
+  "marked_escapes": {
+    "memory_limit": 17,
+    "ok": 7
+  },
+  "marked_transitions": {
+    "memory_limit->client_timeout": 51,
+    "memory_limit->memory_limit": 17,
+    "ok->client_timeout": 74,
+    "ok->ok": 7,
+    "oversized_bytes->client_timeout": 9,
+    "oversized_rows->client_timeout": 3
+  },
+  "nonclient": {
+    "seg": {
+      "anon": {
+        "maximum": 5142753280,
+        "minimum": 306769920,
+        "n": 2521,
+        "p50": 1163583488,
+        "p95": 2340556800,
+        "total": 3034106294272
+      },
+      "anon_change": {
+        "maximum": 4757979136,
+        "minimum": -2935271424,
+        "n": 2521,
+        "p50": 96776192,
+        "p95": 1151410176,
+        "total": 668933652480
+      },
+      "io": {
+        "maximum": 989761536,
+        "minimum": 0,
+        "n": 2521,
+        "p50": 188416,
+        "p95": 69537792,
+        "total": 29169160192
+      },
+      "reads": {
+        "maximum": 3431177990,
+        "minimum": 0,
+        "n": 2521,
+        "p50": 62219215,
+        "p95": 458225342,
+        "total": 346563875398
+      },
+      "rss": {
+        "maximum": 5155205120,
+        "minimum": 318439424,
+        "n": 2521,
+        "p50": 1175244800,
+        "p95": 2352177152,
+        "total": 3064554074112
+      },
+      "wall_ns": {
+        "maximum": 60036680665,
+        "minimum": 574068,
+        "n": 2521,
+        "p50": 668917871,
+        "p95": 6151910274,
+        "total": 4867012072375
+      }
+    },
+    "v5": {
+      "anon": {
+        "maximum": 4953366528,
+        "minimum": 1219989504,
+        "n": 2521,
+        "p50": 1734541312,
+        "p95": 2961338368,
+        "total": 4577421205504
+      },
+      "anon_change": {
+        "maximum": 3157069824,
+        "minimum": -3041415168,
+        "n": 2521,
+        "p50": 12603392,
+        "p95": 1058975744,
+        "total": 421818798080
+      },
+      "io": {
+        "maximum": 1934659584,
+        "minimum": 0,
+        "n": 2521,
+        "p50": 4096,
+        "p95": 14864384,
+        "total": 21611503616
+      },
+      "reads": {
+        "maximum": 7890229958,
+        "minimum": 0,
+        "n": 2521,
+        "p50": 5132302,
+        "p95": 448634493,
+        "total": 194339795271
+      },
+      "rss": {
+        "maximum": 4968648704,
+        "minimum": 1230487552,
+        "n": 2521,
+        "p50": 1748815872,
+        "p95": 2975113216,
+        "total": 4611281739776
+      },
+      "wall_ns": {
+        "maximum": 60044043045,
+        "minimum": 612520,
+        "n": 2521,
+        "p50": 56109517,
+        "p95": 3516449670,
+        "total": 2506531887890
+      }
+    }
+  },
+  "panel": {
+    "lost": 7,
+    "marked": 12,
+    "marked_v5_ok": 9,
+    "n": 26,
+    "timeouts": 10,
+    "v5_ok": 15
+  },
+  "panel_rounds": {
+    "1": {
+      "lost": 5,
+      "marked": 6,
+      "marked_v5_ok": 6,
+      "n": 13,
+      "timeouts": 5,
+      "v5_ok": 9
+    },
+    "2": {
+      "lost": 2,
+      "marked": 6,
+      "marked_v5_ok": 3,
+      "n": 13,
+      "timeouts": 5,
+      "v5_ok": 6
+    }
+  },
+  "prior_marked_in_process": {
+    "0": {
+      "lost": 72,
+      "marked": 159,
+      "marked_v5_ok": 79,
+      "n": 159,
+      "timeouts": 135,
+      "v5_ok": 79
+    },
+    "1": {
+      "lost": 2,
+      "marked": 2,
+      "marked_v5_ok": 2,
+      "n": 2,
+      "timeouts": 2,
+      "v5_ok": 2
+    }
+  },
+  "screens": {
+    "added_by_connectors": {
+      "lost": 44,
+      "marked": 95,
+      "marked_v5_ok": 50,
+      "n": 95,
+      "timeouts": 76,
+      "v5_ok": 50
+    },
+    "any_open": {
+      "lost": 49,
+      "marked": 124,
+      "marked_v5_ok": 55,
+      "n": 124,
+      "timeouts": 101,
+      "v5_ok": 55
+    },
+    "any_star_or_question_or_wildcard": {
+      "lost": 74,
+      "marked": 161,
+      "marked_v5_ok": 81,
+      "n": 1049,
+      "timeouts": 137,
+      "v5_ok": 686
+    },
+    "connectors": {
+      "lost": 44,
+      "marked": 97,
+      "marked_v5_ok": 50,
+      "n": 97,
+      "timeouts": 78,
+      "v5_ok": 50
+    },
+    "overlap_visible_connector": {
+      "lost": 0,
+      "marked": 1,
+      "marked_v5_ok": 0,
+      "n": 1,
+      "timeouts": 1,
+      "v5_ok": 0
+    },
+    "overlap_wildcard_open": {
+      "lost": 0,
+      "marked": 1,
+      "marked_v5_ok": 0,
+      "n": 1,
+      "timeouts": 1,
+      "v5_ok": 0
+    },
+    "visible": {
+      "lost": 5,
+      "marked": 28,
+      "marked_v5_ok": 5,
+      "n": 28,
+      "timeouts": 24,
+      "v5_ok": 5
+    },
+    "wildcard_or_visible": {
+      "lost": 30,
+      "marked": 66,
+      "marked_v5_ok": 31,
+      "n": 66,
+      "timeouts": 61,
+      "v5_ok": 31
+    },
+    "wildcards": {
+      "lost": 25,
+      "marked": 38,
+      "marked_v5_ok": 26,
+      "n": 38,
+      "timeouts": 37,
+      "v5_ok": 26
+    }
+  },
+  "status_v5_on_timeouts": {
+    "memory_limit": 51,
+    "ok": 74,
+    "oversized_bytes": 9,
+    "oversized_rows": 3
+  },
+  "syntax": {
+    "open_nullable": {
+      "lost": 49,
+      "marked": 123,
+      "marked_v5_ok": 55,
+      "n": 123,
+      "timeouts": 100,
+      "v5_ok": 55
+    },
+    "other": {
+      "lost": 0,
+      "marked": 0,
+      "marked_v5_ok": 0,
+      "n": 1609,
+      "timeouts": 0,
+      "v5_ok": 566
+    },
+    "other_nullable": {
+      "lost": 0,
+      "marked": 0,
+      "marked_v5_ok": 0,
+      "n": 888,
+      "timeouts": 0,
+      "v5_ok": 605
+    },
+    "variable_predicate": {
+      "lost": 25,
+      "marked": 38,
+      "marked_v5_ok": 26,
+      "n": 38,
+      "timeouts": 37,
+      "v5_ok": 26
+    }
+  },
+  "totals": {
+    "lost": 74,
+    "marked": 161,
+    "marked_v5_ok": 81,
+    "n": 2658,
+    "timeouts": 137,
+    "v5_ok": 1252
+  },
+  "v5_seg_first_lost": {
+    "0,0": 59,
+    "0,1": 7,
+    "1,1": 8
+  }
+}

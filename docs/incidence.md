@@ -171,6 +171,19 @@ the other 74. The embedded SEG1 run stopped at request 137 with
 joint attempts, V5 returned 70 answers and SEG1 returned 69. Comparing the
 two full-run embedded latency distributions would mix different query sets.
 
+### Which requests reached the client deadline?
+
+A path such as `<a> :p/:q*/:r <b>` has two implicit endpoints around `:q*`.
+Even with fixed outer endpoints, a plan may face a zero-length
+match between two unbound variables.
+
+A [retrospective screen](../bench/results/incidence-discovery-01/README.md)
+found 37 SEG1 HTTP cutoffs with a variable predicate. A further 100 involved
+an open subpath allowing a zero-length match. The 137 exchanges accounted
+for 63.57% of SEG1 HTTP exchange time. The screen also selected 24
+requests that avoided the deadline. Syntax alone cannot establish
+which variables were bound at runtime.
+
 ## Prepare a verified image
 
 Set `IMAGE` to the directory containing both files. Verify their hashes against a trusted record from the same conversion and keep them immutable. Structural checks cannot detect a dictionary that gives valid IDs different meanings.
