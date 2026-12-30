@@ -168,6 +168,12 @@ memory limit and 624 timed calls went unissued. The [study](docs/factor-pages.md
 separates the cost of changing the index from the cost of changing the operator and
 includes [offline checks](docs/factor-pages.md#reproduce-the-evidence).
 
+A [second storage experiment](bench/results/incidence-reversible-01/README.md)
+replaced the forward and inverse navigation columns with one reversible sequence
+where it saved space. The numeric graph shrank from 8.00 to **5.71 GB** on the
+same 1.25 billion triples. Both predicate-first scans matched the reference.
+These sizes exclude the dictionary. The HTTP times above use the 8.00 GB image.
+
 A [separate 100M-triple test](bench/results/incidence-linux-01/README.md) compared numeric
 indexes without dictionaries. Adaptive object stars used 7.07 bytes per triple against
 20.76 for four orders and 31.88 for six. They built faster but used more peak memory
