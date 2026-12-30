@@ -1,0 +1,12 @@
+map start 07:21:09
+map {'elapsed_ns': 308496386458, 'begin_ns': 3001542, 'usage': {'dictionary': {'exit': 0, 'rss_B': 2343993344, 'user_s': 276.355127, 'sys_s': 14.489316, 'done_ns': 308495541083}}, 'samples': 1568, 'sampled_max_B': [2298462208, 6004609056, 6017437696], 'minfree_B': 59563364352, 'complete': True}
+build start 07:26:17
+build {'elapsed_ns': 369612217625, 'begin_ns': 308500968709, 'usage': {'producer': {'exit': 0, 'rss_B': 3880419328, 'user_s': 178.803252, 'sys_s': 26.075846, 'done_ns': 369611715625}, 'writer': {'exit': 0, 'rss_B': 5089968128, 'user_s': 95.930264, 'sys_s': 20.407393, 'done_ns': 369611733958}}, 'samples': 1857, 'sampled_max_B': [5006311424, 14009058768, 14022541312], 'minfree_B': 60082515968, 'complete': True}
+verified artifacts {'dictionary.unified': {'size': 3086177252, 'sha256': '6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b'}, 'codes.u64le': {'size': 2918431112, 'sha256': '1ab438b4dad0f5e61374244d0406600e02cf546354e4002412197c66afdd5c04'}, 'image.seg': {'size': 8004449712, 'sha256': '4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8'}} seconds 678.110814166 triples/s 1848617.9129022553
+inspect start 07:32:35
+inspect {'elapsed_ns': 45361323167, 'begin_ns': 685889429542, 'usage': {'check': {'exit': 0, 'rss_B': 4057858048, 'user_s': 38.262309, 'sys_s': 3.1668, 'done_ns': 45360924417}}, 'samples': 227, 'sampled_max_B': [3974381568, 14009058768, 14022541312], 'minfree_B': 60071424000, 'complete': True}
+PSO start 07:33:20
+PSO {'elapsed_ns': 94243795833, 'begin_ns': 731314880292, 'usage': {'scan-PSO': {'exit': 0, 'rss_B': 4562485248, 'user_s': 71.7824, 'sys_s': 7.133792, 'done_ns': 94243219042}, 'digest-PSO': {'exit': 0, 'rss_B': 24969216, 'user_s': 13.247962, 'sys_s': 3.043147, 'done_ns': 94243244625}}, 'samples': 480, 'sampled_max_B': [4563845120, 14009058768, 14022541312], 'minfree_B': 60066672640, 'complete': True}
+POS start 07:34:54
+POS {'elapsed_ns': 113719286375, 'begin_ns': 825559696459, 'usage': {'scan-POS': {'exit': 0, 'rss_B': 4754915328, 'user_s': 83.862061, 'sys_s': 8.063509, 'done_ns': 113717920250}, 'digest-POS': {'exit': 0, 'rss_B': 24887296, 'user_s': 13.992154, 'sys_s': 3.475482, 'done_ns': 113717957166}}, 'samples': 566, 'sampled_max_B': [4742709248, 14009058768, 14022541312], 'minfree_B': 59620020224, 'complete': True}
+all checks and streams passed

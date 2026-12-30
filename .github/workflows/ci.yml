@@ -138,6 +138,9 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           PYTHON=python3 bash verify.sh
+      - name: Replay the direct HDT build and both full stream fingerprints
+        working-directory: bench/results/incidence-direct-01
+        run: PYTHON=python3 sh verify.sh
       - name: Verify segmented writes without frame copies
         working-directory: bench/results/incidence-stream-01
         run: |
