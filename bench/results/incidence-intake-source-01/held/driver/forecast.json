@@ -1,0 +1,17 @@
+{
+  "absolute_writer_budget": 5623027216,
+  "allocated_inverse_frames": 309,
+  "avoided_inverse_positions": 1236917460,
+  "expected": {
+    "adopted": 8271,
+    "bytes": 5710156120,
+    "frames": 8604,
+    "rows": 1253567798,
+    "slots": 16649783
+  },
+  "ledger_bytes": 462269,
+  "ledger_sha256": "445e33240d23380e5c03268d89a8be338dedb1476fd990995031c70ae0c0866e",
+  "max_inverse_entries": 8083716,
+  "max_logical_writer_budget": 3695881304,
+  "source_sha256": "52cf29fabaceb4ab5ab8af5aa69041796a2d10f90f96cbc09a497e96814e11ef"
+}

@@ -1,0 +1,385 @@
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/main.rs b/bench/vldb/hdt/src/bin/hdt-pso/main.rs
+--- a/bench/vldb/hdt/src/bin/hdt-pso/main.rs
++++ b/bench/vldb/hdt/src/bin/hdt-pso/main.rs
+@@ -9,6 +9,7 @@
+ mod frame;
+ #[path = "../../packed.rs"]
+ mod packed;
++mod pipe;
+
+ use feed::Config;
+ use sha2::{Digest, Sha256};
+@@ -45,9 +46,9 @@
+     hex
+ }
+
+-struct Input(File, Sha256);
+-
+-impl Read for Input {
++struct Input<R>(R, Sha256);
++
++impl<R: Read> Read for Input<R> {
+     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+         let n = self.0.read(buf)?;
+         self.1.update(&buf[..n]);
+@@ -80,9 +81,15 @@
+ fn main() -> io::Result<()> {
+     let start = Instant::now();
+     let argv: Vec<_> = std::env::args().collect();
+-    let [_, filename, codes, offset, codes_sha, mib, bits, scope] = argv.as_slice() else {
++    let (importer, args) = match &argv[1..] {
++        [flag, program, args @ ..] if flag == "--codemap-pipe" && args.len() == 7 => {
++            (Some(program.as_str()), args)
++        }
++        args => (None, args),
++    };
++    let [filename, codes, offset, codes_sha, mib, bits, scope] = args else {
+         return Err(bad(
+-            "hdt-pso INPUT.hdt codes.u64le TRIPLES_OFFSET CODES_SHA256 MIB PREFIX_BITS full|smoke",
++            "hdt-pso [--codemap-pipe IMPORTER] INPUT.hdt CODES_FILE_OR_NEW_DIRECTORY TRIPLES_OFFSET CODES_SHA256 MIB PREFIX_BITS full|smoke",
+         ));
+     };
+     let offset: u64 = offset.parse().map_err(bad)?;
+@@ -112,15 +119,11 @@
+         prefix_bits: bits,
+         selected,
+     };
+-    let codes = File::open(codes)?;
+-    if !codes.metadata()?.is_file()
+-        || codes.metadata()?.len() != 8 * SECTIONS.iter().sum::<usize>() as u64
+-    {
+-        return Err(bad("wrong code file type or length"));
+-    }
++    let source = pipe::Source::prepare(importer, codes, offset, codes_sha)?;
+     let hdt = pinned_hdt(filename, offset)?;
+     let hdt_ns = start.elapsed().as_nanos();
+     let modified = hdt.metadata()?.modified()?;
++    let (codes, child) = source.open(filename)?;
+     let mut out = io::stdout().lock();
+     let mut hash = Sha256::new();
+     let mut bytes = 0;
+@@ -132,6 +135,9 @@
+         |input| {
+             if digest(input.1) != *codes_sha {
+                 return Err(bad("code map SHA-256 mismatch"));
++            }
++            if let Some(child) = child {
++                child.attest()?;
+             }
+             codes_ns = start.elapsed().as_nanos() - hdt_ns;
+             Ok(())
+diff --git a/bench/vldb/hdt/src/bin/hdt-pso/pipe.rs b/bench/vldb/hdt/src/bin/hdt-pso/pipe.rs
+new file mode 100644
+--- /dev/null
++++ b/bench/vldb/hdt/src/bin/hdt-pso/pipe.rs
+@@ -0,0 +1,206 @@
++//! Optional diskless map handoff. The importer must finish successfully
++//! before the first HDT census. Its stdout is data, never a commit token.
++use super::{Input, SECTIONS, bad, digest};
++use sha2::{Digest, Sha256};
++use std::{
++    fs::{self, File},
++    io::{self, BufRead, BufReader, Read},
++    path::Path,
++    process::{Child, Command, Stdio},
++    time::Instant,
++};
++
++const CODES: &str = "1ab438b4dad0f5e61374244d0406600e02cf546354e4002412197c66afdd5c04";
++const RECEIPT: &str = "70f030befe24c035fb6484da4aae32021577a38595cb0b0eac2c35e510cfb180";
++const DICT: &str = "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b";
++const OFFSET: u64 = 6_894_095_612;
++
++type Handoff<'a> = (Box<dyn Read>, Option<Job<'a>>);
++
++pub(super) enum Source<'a> {
++    Stored(File),
++    Stream(&'a str, &'a Path),
++}
++
++impl<'a> Source<'a> {
++    pub(super) fn prepare(
++        importer: Option<&'a str>,
++        codes: &'a str,
++        offset: u64,
++        sha: &str,
++    ) -> io::Result<Self> {
++        if let Some(program) = importer {
++            let directory = Path::new(codes);
++            if !Path::new(program).is_absolute()
++                || offset != OFFSET
++                || sha != CODES
++                || directory.try_exists()?
++            {
++                return Err(bad(
++                    "expected absolute importer path, pinned map and a fresh stream directory",
++                ));
++            }
++            return Ok(Self::Stream(program, directory));
++        }
++        let file = File::open(codes)?;
++        if !file.metadata()?.is_file()
++            || file.metadata()?.len() != 8 * SECTIONS.iter().sum::<usize>() as u64
++        {
++            return Err(bad("wrong code file type or length"));
++        }
++        Ok(Self::Stored(file))
++    }
++
++    pub(super) fn open(self, hdt: &str) -> io::Result<Handoff<'a>> {
++        match self {
++            Self::Stored(file) => Ok((Box::new(file), None)),
++            Self::Stream(program, directory) => {
++                let process = Command::new(program)
++                    .args(["--wdbench-codemap-pipe", hdt])
++                    .arg(directory)
++                    .stdin(Stdio::null())
++                    .stdout(Stdio::piped())
++                    .spawn()?;
++                let mut job = Job {
++                    process,
++                    directory,
++                    waited: false,
++                };
++                let out = job
++                    .process
++                    .stdout
++                    .take()
++                    .ok_or_else(|| bad("missing code pipe"))?;
++                // Wait for the sorted runs to be consumed and the dictionary
++                // to be checked before allocating the feeder's 5 bytes/code.
++                let mut codes = BufReader::with_capacity(1 << 16, out);
++                if codes.fill_buf()?.is_empty() {
++                    return Err(bad("empty code pipe"));
++                }
++                Ok((Box::new(codes), Some(job)))
++            }
++        }
++    }
++}
++
++pub(super) struct Job<'a> {
++    process: Child,
++    directory: &'a Path,
++    waited: bool,
++}
++
++impl Drop for Job<'_> {
++    fn drop(&mut self) {
++        // A bad code, truncated stream or failed downstream admission may
++        // leave the importer blocked on a full pipe.
++        if !self.waited {
++            let _ = self.process.kill();
++            let _ = self.process.wait();
++        }
++    }
++}
++
++fn verify(path: &Path, length: u64, pin: &str) -> io::Result<()> {
++    if !path.symlink_metadata()?.is_file() {
++        return Err(bad("invalid map artifact"));
++    }
++    let file = File::open(path)?;
++    if file.metadata()?.len() != length {
++        return Err(bad("map artifact length"));
++    }
++    let mut input = Input(BufReader::with_capacity(1 << 20, file), Sha256::new());
++    if io::copy(&mut input.by_ref().take(length + 1), &mut io::sink())? != length
++        || digest(input.1) != pin
++    {
++        return Err(bad("map artifact mismatch"));
++    }
++    Ok(())
++}
++
++impl Job<'_> {
++    // feed::run invokes this after the last code, strict EOF and digest
++    // checks. Even a full-length stream from a dying child is rejected.
++    pub(super) fn attest(mut self) -> io::Result<()> {
++        let status = self.process.wait()?;
++        self.waited = true;
++        if !status.success() {
++            return Err(bad(format!("codemap importer failed: {status}")));
++        }
++        let started = Instant::now();
++        if !self.directory.symlink_metadata()?.is_dir() {
++            return Err(bad("unexpected stream directory"));
++        }
++        for entry in fs::read_dir(self.directory)? {
++            let name = entry?.file_name();
++            if name != "stream.json" && name != "dictionary.unified" {
++                return Err(bad("unexpected stream artifact"));
++            }
++        }
++        verify(&self.directory.join("stream.json"), 692, RECEIPT)?;
++        verify(
++            &self.directory.join("dictionary.unified"),
++            3_086_177_252,
++            DICT,
++        )?;
++        eprintln!(
++            "{{\"dictionary_sha256\": \"{DICT}\", \"preflight_ns\": {}, \"receipt_sha256\": \"{RECEIPT}\"}}",
++            started.elapsed().as_nanos()
++        );
++        Ok(())
++    }
++}
++
++#[cfg(all(test, unix))]
++mod tests {
++    use super::*;
++    use crate::{Config, Domains, feed};
++
++    #[test]
++    fn reject_unpinned_or_existing_before_child() {
++        for (name, offset, pin) in [
++            ("unused", OFFSET + 1, CODES),
++            ("unused", OFFSET, DICT),
++            (".", OFFSET, CODES),
++        ] {
++            assert!(Source::prepare(Some("/bin/false"), name, offset, pin).is_err());
++        }
++        assert!(Source::prepare(Some("untrusted"), "unused", OFFSET, CODES).is_err());
++    }
++
++    #[test]
++    fn admission_precedes_census_even_on_full_stream() {
++        let dir = std::env::temp_dir().join(format!("pso-handoff-{}", std::process::id()));
++        fs::create_dir(&dir).unwrap();
++        fs::write(dir.join("stream.json"), [0; 692]).unwrap();
++        let ids = [(1u64 << 60) + 1, (1 << 60) + 2, 3 << 60];
++        let bytes: Vec<_> = ids.into_iter().flat_map(u64::to_le_bytes).collect();
++        for (exit, reason) in [
++            ("exit 19", "importer failed"),
++            ("exit 0", "map artifact mismatch"),
++        ] {
++            let process = Command::new("/bin/sh").args(["-c", exit]).spawn().unwrap();
++            let job = Job {
++                process,
++                directory: &dir,
++                waited: false,
++            };
++            let result = feed::run(
++                Config {
++                    domains: Domains::from_sections([0, 1, 1, 1]).unwrap(),
++                    rows: 1,
++                    groups: 1,
++                    bytes: 128 << 20,
++                    prefix_bits: 0,
++                    selected: None,
++                },
++                &bytes[..],
++                |_| job.attest(),
++                || -> io::Result<std::iter::Empty<io::Result<[u32; 3]>>> { panic!("early census") },
++                |_, _| panic!("early output"),
++            );
++            assert!(result.unwrap_err().to_string().contains(reason));
++        }
++        fs::remove_file(dir.join("stream.json")).unwrap();
++        fs::remove_dir(dir).unwrap();
++    }
++}
+diff --git a/bench/vldb/hdt/src/codemap.rs b/bench/vldb/hdt/src/codemap.rs
+--- a/bench/vldb/hdt/src/codemap.rs
++++ b/bench/vldb/hdt/src/codemap.rs
+@@ -135,24 +135,40 @@
+     })
+ }
+
+-pub(super) fn run(file: &Path, destination: &Path) -> io::Result<()> {
++pub(super) enum Target {
++    File,
++    Pipe,
++}
++
++pub(super) fn run(file: &Path, destination: &Path, target: Target) -> io::Result<()> {
+     let mut reader = BufReader::with_capacity(1 << 20, File::open(file)?);
+     let source = wdbench::Variant::identify(&mut reader)?;
+     let sections = wdbench::COUNTS;
+     let (table, triples_offset) = build(reader, Some(source), sections, destination)?;
+     check_dictionary(&destination.join("dictionary.unified"))?;
+-    let mut out = BufWriter::new(File::create_new(destination.join("codes.u64le"))?);
++    let codes = table.len();
++    let bytes = codes * 8;
++    let (receipt_name, stats) = match target {
++        Target::File => {
++            let mut out = BufWriter::new(File::create_new(destination.join("codes.u64le"))?);
++            let stats = emit(&mut out, sections, &table)?;
++            out.get_ref().sync_all()?;
++            if out.get_ref().metadata()?.len() != bytes as u64 {
++                return Err(bad("incomplete dictionary map file"));
++            }
++            ("codes.json", stats)
++        }
++        // Same encoder, tag checks, digest and metadata, no seekable map.
++        Target::Pipe => (
++            "stream.json",
++            emit(&mut io::stdout().lock(), sections, &table)?,
++        ),
++    };
+     let Stats {
+         by_tag,
+         aliases,
+         sha,
+-    } = emit(&mut out, sections, &table)?;
+-    out.get_ref().sync_all()?;
+-    let codes = table.len();
+-    let bytes = codes * 8;
+-    if out.get_ref().metadata()?.len() != bytes as u64 {
+-        return Err(bad("incomplete dictionary map file"));
+-    }
++    } = stats;
+     let unique = by_tag.iter().sum::<usize>();
+     let duplicate_codes = codes - unique;
+     let domain = Domains::from_sections(sections)?;
+@@ -183,7 +199,7 @@
+ }}"#
+     )?;
+     receipt.sync_all()?;
+-    fs::rename(pending, destination.join("codes.json"))?;
++    fs::rename(pending, destination.join(receipt_name))?;
+     File::open(destination)?.sync_all()
+ }
+
+@@ -202,7 +218,7 @@
+         fs::write(&path, &source).unwrap();
+         let read = || BufReader::with_capacity(11, File::open(&path).unwrap());
+         let dest = dir.join("direct");
+-        assert!(run(&path, &dest).is_err());
++        assert!(run(&path, &dest, Target::File).is_err());
+         assert!(!dest.exists());
+         let sections = [1, 2, 2, 2];
+         let (table, offset) = build(read(), None, sections, &dest).unwrap();
+diff --git a/bench/vldb/hdt/src/main.rs b/bench/vldb/hdt/src/main.rs
+--- a/bench/vldb/hdt/src/main.rs
++++ b/bench/vldb/hdt/src/main.rs
+@@ -126,10 +126,17 @@
+
+ fn main() -> io::Result<()> {
+     let args: Vec<_> = std::env::args_os().collect();
+-    if let [_, flag, hdt, destination] = args.as_slice()
+-        && flag == "--wdbench-codemap"
+-    {
+-        return codemap::run(hdt.as_ref(), destination.as_ref());
++    if let [_, flag, hdt, destination] = args.as_slice() {
++        let mode = if flag == "--wdbench-codemap" {
++            Some(codemap::Target::File)
++        } else if flag == "--wdbench-codemap-pipe" {
++            Some(codemap::Target::Pipe)
++        } else {
++            None
++        };
++        if let Some(mode) = mode {
++            return codemap::run(hdt.as_ref(), destination.as_ref(), mode);
++        }
+     }
+     if let [_, flag, hdt] = args.as_slice()
+         && flag == "--compare-wdbench"
+@@ -141,6 +148,7 @@
+         return Err(bad(concat!(
+             "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]\n",
+             "       triplelight-import-hdt --wdbench-codemap FILE.hdt NEW_DIRECTORY\n",
++            "       triplelight-import-hdt --wdbench-codemap-pipe FILE.hdt NEW_DIRECTORY > RAW_CODES\n",
+             "       triplelight-import-hdt --compare-wdbench FILE.hdt < direct.nt"
+         )));
+     };

@@ -152,6 +152,11 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Check both reversed blocks of the ingestion comparison
+        run: |
+          export PYTHON=python3
+          "$PYTHON" -IBS -Werror bench/results/incidence-intake-source-01/release.py check
+          "$PYTHON" -IBS -Werror bench/results/incidence-intake-01/verify.py check 9ac73a9e6d1bc417a4825b2f05dcd44ebfd1d4b45d9161048f86edcf72c43612 bench/results/incidence-intake-source-01
       - name: Reconcile role projections and proposed storage costs
         run: |
           export PYTHON=python3
