@@ -1,0 +1,4 @@
+route,streams,triples,candidate_bytes
+sorted_reference,6,600000000,14400000000
+byte_comparison,28,2800000000,67200000000
+posthoc,2,200000000,4800000000

@@ -1,0 +1,39 @@
+"""Post-hoc exact checks for original held streams. Keep admission failures."""
+import json,sys,os,re,resource
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from steps import meter,run,base,admission,health,need,store
+from all_orders import RAW, COMPARATOR
+
+out=base/"held01"
+out.mkdir()
+cap=13<<30
+resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
+source=json.loads((base/"order01/report.json").read_text())
+bad=[r for r in source["rows"] if r["status"]!="ok"]
+need(source["verified"]==34 and [(r["arm"],r["order"]) for r in bad]==[("A","SOP"),("A","OPS")],"held subset")
+plan={"source":meter.identity(RAW),"compare":meter.identity(COMPARATOR),"admission":admission(),"orig":bad,"raw":meter.identity(base/"order01/report.json"),"scope":"post hoc verification of original exports only"}
+need(plan["source"]["sha256"]==os.environ["SOURCE_HASH"],"source")
+print("plan_sha="+store(out/"plan.json",plan),flush=True)
+results=[]
+for case in bad:
+    order=case["order"]
+    path=base/"order01"/(order+"-1")
+    rows=path/"rows.bin"
+    read=path/"read"
+    err=(read/"stderr").read_text()
+    scratch=str(read/"scratch")
+    need(case["reason"].endswith("ValueError: scan stderr\n") and re.fullmatch("derived orders: no store scratch directory for "+re.escape(scratch)+r"/tl-abc-\d+-\d+; large regroups spill to "+re.escape(scratch)+r"\n",err),"unexpected messages")
+    good=[x for x in source["rows"] if x["order"]==order and x["status"]=="ok"]
+    need(len(good)==5 and all(x["output"]==case["output"] for x in good),"unmatched sentinel")
+    need(meter.identity(rows)==case["output"] and meter.identity(read/"run.json")["sha256"]==case["captured"],"input")
+    e=run(out/order,[COMPARATOR,RAW,order,rows],[RAW,rows],"warm",480)
+    need(e["status"]=="ok" and e["stderr"]["bytes"]==0,"validation failed")
+    lines=(out/order/"stdout").read_text().splitlines()
+    need(len(lines)==2 and lines[0].startswith("reference\torder="+order+"\trows=100000000\t")
+         and lines[1].startswith("ok\tindex=0\t"),"incomplete")
+    need(meter.identity(rows)==case["output"],"changed output")
+    results.append({"order":order,"original":case,"validated_via":"post hoc 100M sort from raw","captured":e["receipt"],"warning":err,"proof":lines})
+    print(order,lines,flush=True)
+need(plan["source"]==meter.identity(RAW),"raw changed")
+print("report_sha="+store(out/"report.json",dict(rows=results,host=health())),flush=True)

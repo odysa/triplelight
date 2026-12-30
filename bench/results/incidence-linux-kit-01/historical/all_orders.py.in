@@ -1,0 +1,105 @@
+"""Verify every ordered 24-byte tuple of every approved image against raw source."""
+from pathlib import Path
+import os, sys, json, filecmp, resource, traceback
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from steps import run, base, need, health, store, meter, admission, rows
+
+ORDER=("SPO","PSO","POS","OSP","SOP","OPS")
+METHOD=("A","dual-stars:auto","forward:auto","smallest:auto","B","dual-stars:plain")
+SEED=(1,0,4,3,5,2)
+RAW=Path(os.environ["I"])
+COMPARATOR=base/"rbuild01/compare"
+CYCLE=base/"tools10/release/native/cycle"
+RECT=base/"tools10/release/rect"
+
+def images():
+    run=json.loads((base/"layout01/report.json").read_bytes())
+    duplicates=json.loads((base/"redundancy.json").read_bytes())
+    need(len(run["equal"])==len(duplicates)==6 and all(run["equal"]),"build inventory")
+    need(json.loads((base/"align01/report.json").read_bytes())["rows"][1]["same"],"aligned build")
+    paths=[]
+    for i,expected in enumerate(METHOD):
+        first=run["rows"][i]
+        second=run["rows"][11-i]
+        entry=duplicates[i]
+        image=base/f"layout01/1-{i+1}/index.bin"
+        need(first["status"]==second["status"]=="ok","failed pair")
+        need(first["arm"]==second["arm"]==entry["arm"]==expected,"method mismatch")
+        need(image==base/entry["keep"] and not (base/entry["copy"]).exists(),"wrong path")
+        need(meter.identity(image)==first["image"]==second["image"]==entry["identical"],"unreproducible image")
+        paths.append(image)
+    return paths
+
+def operation(out,i,order,source,reference):
+    root=out/f"{order}-{i+1}"
+    root.mkdir()
+    method=METHOD[i]
+    native=method in ("A","B")
+    prefix=[CYCLE,method] if native else [RECT]
+    f=root/"rows.bin"
+    event=run(root/"read",[*prefix,"scan",source,order,f],[source],"warm",480)
+    verdict=dict(arm=method,order=order,captured=event["receipt"],status=event["status"])
+    keep=reference
+    try:
+        if f.exists():
+            verdict["output"]=meter.identity(f)
+        if event["status"]=="ok":
+            need(event["stderr"]["bytes"]==0,"scan stderr")
+            data=rows((root/"read/stdout").read_text().splitlines(),not native)
+            v=data[-1]
+            need(v["stage"]=="scan" and v["order"]==order and v["rows"]==100_000_000,"incomplete scan")
+            verdict["data"]=data
+            need(verdict["output"]["bytes"]==2_400_000_000,"wrong stream size")
+            if reference is None:
+                external=run(root/"reference",[COMPARATOR,RAW,order,f],[RAW,f],"warm",480)
+                verdict["external"]=external["receipt"]
+                need(external["status"]=="ok" and external["stderr"]["bytes"]==0,"reference failed")
+                lines=(root/"reference/stdout").read_text().splitlines()
+                need(len(lines)==2 and lines[0].startswith("reference\torder="+order+"\trows=100000000\t")
+                     and lines[1].startswith("ok\tindex=0\t"),"incomplete independent proof")
+                keep=f
+                verdict["exact"]="sorted reference"
+            else:
+                need(filecmp.cmp(reference,f,shallow=False),"unequal order stream")
+                verdict["exact"]="byte comparison to "+reference.parent.name
+        else:
+            verdict["note"]="incomplete"
+    except Exception:
+        verdict.update(status="unverified",reason=traceback.format_exc())
+    verdict["after"]=health()
+    store(root/"verdict.json",verdict)
+    print(root.name,method,verdict["status"],event.get("wall_ns"),event.get("max_rss_bytes"),
+          verdict.get("exact"),flush=True)
+    if f.exists() and f!=keep and verdict["status"]=="ok":
+        f.unlink()
+    return verdict,keep
+
+def main():
+    work=base/"order01"
+    cap=13<<30
+    resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
+    work.mkdir()
+    paths=images()
+    inventory=[*paths,RAW,COMPARATOR,CYCLE,RECT,Path(meter.__file__),Path(__file__),base/"steps.py"]
+    snapshot={str(f):meter.identity(f) for f in inventory}
+    need(snapshot[str(RAW)]["sha256"]==os.environ["SOURCE_HASH"],"SPO changed")
+    jobs=[(order,SEED[k:]+SEED[:k]) for k,order in enumerate(ORDER)]
+    plan={"health":admission(),"jobs":jobs,"inputs":snapshot,"methods":METHOD,"deadline":480,"cap":cap}
+    print("plan_sha="+store(work/"plan.json",plan),flush=True)
+    results=[]
+    for order,order_ids in jobs:
+        reference=None
+        for i in order_ids:
+            verdict,reference=operation(work,i,order,paths[i],reference)
+            results.append(verdict)
+        if reference is not None:
+            reference.unlink()
+    need(snapshot=={str(f):meter.identity(f) for f in inventory},"source changed")
+    verified=sum(r["status"]=="ok" and "exact" in r for r in results)
+    summary=dict(after=health(),rows=results,verified=verified)
+    print("report_sha="+store(work/"report.json",summary),flush=True)
+    print("exact",verified,"of",len(results))
+    return 0 if verified==len(results)==36 else 1
+
+if __name__=="__main__":
+    raise SystemExit(main())

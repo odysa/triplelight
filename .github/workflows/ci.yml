@@ -47,6 +47,31 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           PYTHON=python3 bash verify.sh
+      - name: Check 100M ID builds and all six export orders
+        working-directory: bench/results/incidence-linux-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Restore historical incidence readers and comparison tools
+        working-directory: bench/results/incidence-history-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Verify numeric sample and HDT projection rules
+        working-directory: bench/results/incidence-raw-kit-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Exercise Linux timing gates and retention
+        working-directory: bench/results/incidence-linux-kit-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
+      - name: Check fourteen matched builds and twenty-four complete export streams
+        working-directory: bench/results/incidence-rank-01
+        run: |
+          sha256sum -c SHA256SUMS
+          PYTHON=python3 bash verify.sh
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --features server,async -- -D warnings
       - name: Test

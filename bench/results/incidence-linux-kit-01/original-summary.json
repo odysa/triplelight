@@ -1,0 +1,40 @@
+{
+  "aborted": false,
+  "build_pair_match": {
+    "A": true,
+    "B": true,
+    "dual-stars:auto": true,
+    "dual-stars:plain": true,
+    "forward:auto": true,
+    "smallest:auto": true
+  },
+  "expected_outputs": 52,
+  "historical_outputs_matched": 52,
+  "independent_attempts": 8,
+  "posthoc_bytes": 4800000000,
+  "posthoc_matched": 2,
+  "primary_bytes": 81600000000,
+  "primary_matched": 34,
+  "primary_passed": false,
+  "processes": {
+    "ok": 60
+  },
+  "producer_gates": {
+    "align01": {
+      "ok": 4
+    },
+    "layout01": {
+      "ok": 12
+    },
+    "order01": {
+      "ok": 34,
+      "unverified": 2
+    }
+  },
+  "stage_exit": {
+    "align01": 0,
+    "held01": 0,
+    "layout01": 0,
+    "order01": 1
+  }
+}

@@ -1,0 +1,1665 @@
+--- a/aligned.rs
++++ b/aligned.rs
+@@ -13,0 +14,4 @@
++
++#[path = "rank.rs"]
++mod rank;
++pub use rank::{RankBuilder, RankMode};
+--- a/incidence.rs
++++ b/incidence.rs
+@@ -55,0 +56,44 @@
++    /// Internal object-star build path. The stable numeric object sort already
++    /// put the subject positions in (label, subject) order. Consume its run
++    /// ends and ordinals once instead of counting and scattering again.
++    pub(crate) fn ranked(
++        keys: Column,
++        ends: Vec<u32>,
++        slots: Vec<u32>,
++        codec: Codec,
++    ) -> Result<Self> {
++        let n = keys.len();
++        debug_assert_eq!(ends.last().copied().map(|x| x as usize), Some(n));
++        debug_assert!(slots.is_empty() || slots.len() == n);
++        let directory = Column::encode(ends.iter().copied().map(u64::from), codec);
++        let labels = if slots.is_empty() {
++            // The source already has increasing object ranks, with possible
++            // repeats. The wire format elides the identity inverse.
++            let runs = ends.iter().enumerate().flat_map(|(g, &end)| {
++                let start = if g == 0 { 0 } else { ends[g - 1] };
++                std::iter::repeat_n(g as u64, (end - start) as usize)
++            });
++            Column::encode(runs, codec)
++        } else {
++            let mut ids = Vec::new();
++            ids.try_reserve_exact(n).map_err(std::io::Error::other)?;
++            ids.resize(n, 0u32);
++            let mut start = 0;
++            for (g, &end) in ends.iter().enumerate() {
++                for &position in &slots[start..end as usize] {
++                    ids[position as usize] = g as u32;
++                }
++                start = end as usize;
++            }
++            drop(ends);
++            Column::encode(ids.iter().copied().map(u64::from), codec)
++        };
++        let order = Column::encode(slots.iter().copied().map(u64::from), codec);
++        Ok(Self {
++            keys,
++            labels,
++            ends: directory,
++            order,
++        })
++    }
++
+--- a/index.rs
++++ b/index.rs
+@@ -71,0 +72,5 @@
++    }
++    /// For canonical object stars the group number is the rank of the
++    /// object key. Valid but permuted anchor labels require general scans.
++    pub fn aligned_object_star(&self) -> bool {
++        self.mode == 3 && self.rows <= u32::MAX as usize && self.endpoints[1].singleton_order()
+--- a/main.rs
++++ b/main.rs
+@@ -44,0 +45,3 @@
++    } else if let Some(mode) = aligned::RankMode::parse(policy) {
++        let batch = aligned::RankBuilder::ingest(Path::new(source), limits)?;
++        (start.elapsed().as_nanos(), batch.finish(codec, mode)?)
+@@ -75 +78,9 @@
+-fn dump(limits: Limits, path: &str, order: &str, target: &str, prefix: &[String]) -> Result<()> {
++fn dump(
++    limits: Limits,
++    method: &str,
++    path: &str,
++    order: &str,
++    target: &str,
++    prefix: &[String],
++) -> Result<()> {
++    let mode = scan::Mode::parse(method)?;
+@@ -82 +93 @@
+-        stream(&image, order, &prefix, None)
++        stream(&image, order, &prefix, mode, None)
+@@ -84 +95,3 @@
+-        publish::commit(target, |out| stream(&image, order, &prefix, Some(out)))
++        publish::commit(target, |out| {
++            stream(&image, order, &prefix, mode, Some(out))
++        })
+@@ -90,0 +104 @@
++    mode: scan::Mode,
+@@ -95 +109 @@
+-    let stats = scan::walk(image, order, prefix, |row| {
++    let stats = scan::walk_mode(image, order, prefix, mode, |row| {
+@@ -110 +124 @@
+-        "scan\torder={order}\trows={}\truns={}\tmax_fibers={}\tns={}",
++        "scan\torder={order}\trows={}\truns={}\tmax_fibers={}\tns={}\taligned={}\tpushes={}\tmoves={}\tbypass={}\tpeak_cursors={}",
+@@ -114 +128,6 @@
+-        start.elapsed().as_nanos()
++        start.elapsed().as_nanos(),
++        stats.aligned as u8,
++        stats.pushes,
++        stats.moves,
++        stats.bypass,
++        stats.peak
+@@ -200 +219,4 @@
+-            dump(limits, img, order, target, prefix)
++            dump(limits, "legacy", img, order, target, prefix)
++        }
++        [cmd, method, img, order, target, prefix @ ..] if cmd == "read" => {
++            dump(limits, method, img, order, target, prefix)
+--- /dev/null
++++ b/rank.rs
+@@ -0,0 +1,805 @@
++//! Optional aligned builders. They change construction only. A numeric stable
++//! object sort is already the inverse required by the object-star layout.
++use super::Pairs;
++use crate::{
++    Limits, Result, ensure,
++    incidence::Side,
++    index::{self, Image, Relation},
++    invalid,
++    packed::{Codec, Column},
++};
++use std::{
++    collections::{BTreeMap, HashMap, hash_map::Entry},
++    hash::Hash,
++    io,
++    path::Path,
++};
++
++const SPLIT_AT: usize = 64;
++const INTERN_LIMIT: usize = 1 << 20;
++const LARGE: usize = 1 << 16;
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum RankMode {
++    Split,
++    Radix8,
++    Radix11,
++    Intern,
++    Adaptive,
++}
++impl RankMode {
++    pub fn parse(name: &str) -> Option<Self> {
++        match name {
++            "dual-split" => Some(Self::Split),
++            "dual-rank8" => Some(Self::Radix8),
++            "dual-rank11" => Some(Self::Radix11),
++            "dual-intern" => Some(Self::Intern),
++            "dual-ranked" => Some(Self::Adaptive),
++            _ => None,
++        }
++    }
++}
++
++// Widen each role independently. Avoid two heap allocations per tiny predicate.
++enum Lane {
++    Small(Vec<u32>),
++    Wide(Vec<u64>),
++}
++impl Lane {
++    fn new(n: usize) -> Self {
++        Self::Small(Vec::with_capacity(n))
++    }
++
++    fn push(&mut self, x: u64) {
++        match self {
++            Self::Small(v) if x <= u32::MAX as u64 => v.push(x as u32),
++            Self::Small(v) => {
++                let mut out = Vec::with_capacity(v.capacity().max(v.len() + 1));
++                out.extend(v.iter().copied().map(u64::from));
++                out.push(x);
++                *self = Self::Wide(out);
++            }
++            Self::Wide(v) => v.push(x),
++        }
++    }
++
++    fn encode(self, codec: Codec) -> Column {
++        match self {
++            Self::Small(v) => Column::encode(v.iter().copied().map(u64::from), codec),
++            Self::Wide(v) => Column::encode(v.iter().copied(), codec),
++        }
++    }
++}
++
++struct Lanes {
++    keys: Lane,
++    values: Lane,
++}
++impl Lanes {
++    fn from_pairs<T: Into<u64>>(pairs: Vec<(T, T)>) -> Self {
++        let mut keys = Lane::new(pairs.len());
++        let mut values = Lane::new(pairs.len());
++        for (s, o) in pairs {
++            keys.push(s.into());
++            values.push(o.into());
++        }
++        Self { keys, values }
++    }
++
++    fn split(input: Pairs) -> Self {
++        match input {
++            Pairs::Small(rows) => Self::from_pairs(rows),
++            Pairs::Wide(rows) => Self::from_pairs(rows),
++        }
++    }
++
++    fn finish(self, codec: Codec, mode: RankMode) -> Result<[Side; 2]> {
++        let keys = self.keys.encode(codec);
++        match self.values {
++            Lane::Small(v) => cluster(keys, v, codec, mode),
++            Lane::Wide(v) => cluster(keys, v, codec, mode),
++        }
++    }
++}
++
++enum Batch {
++    Tiny(Pairs),
++    Split(Box<Lanes>),
++}
++impl Default for Batch {
++    fn default() -> Self {
++        Self::Tiny(Pairs::default())
++    }
++}
++impl Batch {
++    fn push(&mut self, s: u64, o: u64) {
++        match self {
++            Self::Tiny(pairs) => {
++                pairs.push(s, o);
++                let n = match pairs {
++                    Pairs::Small(v) => v.len(),
++                    Pairs::Wide(v) => v.len(),
++                };
++                if n == SPLIT_AT {
++                    *self = Self::Split(Box::new(Lanes::split(std::mem::take(pairs))));
++                }
++            }
++            Self::Split(v) => {
++                v.keys.push(s);
++                v.values.push(o);
++            }
++        }
++    }
++
++    fn finish(self, codec: Codec, mode: RankMode) -> Result<[Side; 2]> {
++        match self {
++            Self::Tiny(v) if mode == RankMode::Adaptive => Ok(v.finish(codec).0),
++            Self::Tiny(v) => Lanes::split(v).finish(codec, mode),
++            Self::Split(v) => v.finish(codec, mode),
++        }
++    }
++}
++
++pub struct RankBuilder {
++    relations: BTreeMap<u64, Batch>,
++    limits: Limits,
++}
++impl RankBuilder {
++    pub fn ingest(src: &Path, limits: Limits) -> Result<Self> {
++        ensure(usize::BITS == 64, "requires 64-bit ordinal arithmetic")?;
++        let mut relations = BTreeMap::<u64, Batch>::new();
++        index::stream(src, limits, |s, p, o| {
++            relations.entry(p).or_default().push(s, o);
++            relations.len()
++        })?;
++        Ok(Self { relations, limits })
++    }
++
++    pub fn finish(self, codec: Codec, mode: RankMode) -> Result<Image> {
++        let mut parts = reserved(self.relations.len())?;
++        for (p, input) in self.relations {
++            let sides = input.finish(codec, mode)?;
++            let rows = sides[0].len();
++            parts.push(Relation::object_stars(p, rows, sides));
++        }
++        Ok(Image::from_sorted(parts.into_iter(), self.limits))
++    }
++}
++
++fn reserved<T>(n: usize) -> Result<Vec<T>> {
++    let mut out = Vec::new();
++    out.try_reserve_exact(n).map_err(io::Error::other)?;
++    Ok(out)
++}
++
++fn zeroes(n: usize) -> Result<Vec<u32>> {
++    let mut v = reserved(n)?;
++    v.resize(n, 0);
++    Ok(v)
++}
++
++trait Term: Into<u64> + Copy + Ord + Hash {}
++impl Term for u32 {}
++impl Term for u64 {}
++
++// Split-only control. Same sort and lookup cutoff as the old pair builder.
++fn dictionary<T: Term>(keys: Column, values: Vec<T>, codec: Codec) -> Result<[Side; 2]> {
++    let mut terms = reserved(values.len())?;
++    terms.extend_from_slice(&values);
++    terms.sort_unstable();
++    terms.dedup();
++    let d = terms.len();
++    let anchors = Side::anchors(terms.iter().copied().map(Into::into), codec);
++    let mut ids = reserved(values.len())?;
++    if d <= values.len() / 16 {
++        let mut map = HashMap::new();
++        map.try_reserve(d).map_err(io::Error::other)?;
++        map.extend(terms.into_iter().zip(0u32..));
++        ids.extend(values.iter().map(|v| map[v]));
++    } else {
++        for v in &values {
++            let rank = terms.binary_search(v).map_err(|_| invalid("lost object"))?;
++            ids.push(rank as u32);
++        }
++        drop(terms);
++    }
++    drop(values);
++    Ok([Side::memberships(keys, &ids, d, codec), anchors])
++}
++
++#[derive(Clone, Copy)]
++struct Domain {
++    low: u64,
++    span: u64,
++    ordered: bool,
++}
++impl Domain {
++    fn inspect<T: Term>(values: &[T]) -> Self {
++        let mut low = u64::MAX;
++        let mut high = 0;
++        let mut last = 0;
++        let mut ordered = true;
++        for &v in values {
++            let x: u64 = v.into();
++            low = low.min(x);
++            high = high.max(x);
++            ordered &= last <= x;
++            last = x;
++        }
++        Self {
++            low,
++            span: high - low,
++            ordered,
++        }
++    }
++}
++
++fn cluster<T: Term>(
++    keys: Column,
++    values: Vec<T>,
++    codec: Codec,
++    mode: RankMode,
++) -> Result<[Side; 2]> {
++    let n = values.len();
++    ensure(
++        n > 0 && n == keys.len() && n <= u32::MAX as usize,
++        "rank dimensions",
++    )?;
++    if mode == RankMode::Split {
++        return dictionary(keys, values, codec);
++    }
++    let domain = Domain::inspect(&values);
++    if domain.ordered {
++        return ordered(keys, values, codec);
++    }
++    if mode == RankMode::Adaptive && domain.span < n as u64 {
++        return direct(keys, values, domain, codec);
++    }
++    let scratch = if matches!(mode, RankMode::Intern | RankMode::Adaptive) {
++        match probe(&values, (n / 16).min(INTERN_LIMIT))? {
++            Probe::Hit(map, ids) => {
++                drop(values);
++                return interned(keys, map, ids, codec);
++            }
++            Probe::Miss(ids) => ids,
++        }
++    } else {
++        Vec::new()
++    };
++    let (order, ends) = if mode == RankMode::Radix11 || (mode == RankMode::Adaptive && n >= LARGE) {
++        radix::<T, 11>(&values, domain, scratch)?
++    } else {
++        radix::<T, 8>(&values, domain, scratch)?
++    };
++    ranked(keys, values, order, ends, codec)
++}
++
++// Group boundaries in an already sorted stream. No ordinal permutation.
++fn ordered<T: Term>(keys: Column, values: Vec<T>, codec: Codec) -> Result<[Side; 2]> {
++    let mut ends = Vec::new();
++    for (i, &v) in values.iter().enumerate() {
++        if i + 1 == values.len() || v != values[i + 1] {
++            ends.try_reserve(1).map_err(io::Error::other)?;
++            ends.push((i + 1) as u32);
++        }
++    }
++    let anchors = Side::anchors(ends.iter().map(|&e| values[e as usize - 1].into()), codec);
++    drop(values);
++    Ok([Side::ranked(keys, ends, Vec::new(), codec)?, anchors])
++}
++
++// A dense interval of arbitrary 64-bit IDs. The subtraction is unsigned
++// and span+1 is evaluated only after the small-span admission test.
++fn direct<T: Term>(
++    keys: Column,
++    values: Vec<T>,
++    domain: Domain,
++    codec: Codec,
++) -> Result<[Side; 2]> {
++    let mut counts = zeroes(domain.span as usize + 1)?;
++    let mut order = zeroes(values.len())?;
++    let offset = |v: T| (v.into() - domain.low) as usize;
++    for &v in &values {
++        counts[offset(v)] += 1;
++    }
++    exclusive_starts(&mut counts);
++    for (i, &v) in values.iter().enumerate() {
++        scatter(&mut order, &mut counts[offset(v)], i as u32);
++    }
++    drop(values);
++    // After scattering, the cursors are cumulative ends. An empty bucket
++    // repeats the previous end, so its gap is absent from the rank domain.
++    let terms = counts
++        .iter()
++        .enumerate()
++        .filter_map(|(i, &end)| (i == 0 || counts[i - 1] != end).then_some(domain.low + i as u64));
++    let anchors = Side::anchors(terms, codec);
++    counts.dedup();
++    Ok([Side::ranked(keys, counts, order, codec)?, anchors])
++}
++
++enum Probe<T> {
++    Hit(HashMap<T, u32>, Vec<u32>),
++    Miss(Vec<u32>),
++}
++
++// Provisional codes are insertion ordinals. Only these D keys are sorted.
++// On exhaustion the still-intact object lane can be ranked exactly by radix.
++fn probe<T: Term>(values: &[T], limit: usize) -> Result<Probe<T>> {
++    if limit == 0 {
++        return Ok(Probe::Miss(Vec::new()));
++    }
++    let mut map = HashMap::new();
++    let mut ids = reserved(values.len())?;
++    for &v in values {
++        let next = map.len();
++        if next == limit {
++            let Some(&id) = map.get(&v) else {
++                return Ok(Probe::Miss(ids));
++            };
++            ids.push(id);
++            continue;
++        }
++        if next == map.capacity() && map.try_reserve(1).is_err() {
++            return Ok(Probe::Miss(ids));
++        }
++        let id = match map.entry(v) {
++            Entry::Occupied(item) => *item.get(),
++            Entry::Vacant(item) => *item.insert(next as u32),
++        };
++        ids.push(id);
++    }
++    Ok(Probe::Hit(map, ids))
++}
++
++fn interned<T: Term>(
++    keys: Column,
++    map: HashMap<T, u32>,
++    mut ids: Vec<u32>,
++    codec: Codec,
++) -> Result<[Side; 2]> {
++    let d = map.len();
++    let mut terms = reserved(d)?;
++    terms.extend(map);
++    terms.sort_unstable_by_key(|e| e.0);
++    let anchors = Side::anchors(terms.iter().map(|t| t.0.into()), codec);
++    let mut remap = zeroes(d)?;
++    for (rank, &(_, provisional)) in terms.iter().enumerate() {
++        remap[provisional as usize] = rank as u32;
++    }
++    drop(terms);
++    for id in &mut ids {
++        *id = remap[*id as usize];
++    }
++    drop(remap);
++    Ok([Side::memberships(keys, &ids, d, codec), anchors])
++}
++
++fn exclusive_starts(counts: &mut [u32]) {
++    let mut start = 0;
++    for count in counts {
++        let n = *count;
++        *count = start;
++        start += n;
++    }
++}
++
++#[inline]
++fn scatter(dest: &mut [u32], at: &mut u32, row: u32) {
++    dest[*at as usize] = row;
++    *at += 1;
++}
++
++// Rank row ordinals, never move a wide pair on a comparison. All histograms
++// are computed during one sequential pass over the original object lane.
++// Skipping a constant digit preserves stability, including the low bits.
++fn radix<T: Term, const WIDTH: usize>(
++    values: &[T],
++    domain: Domain,
++    mut order: Vec<u32>,
++) -> Result<(Vec<u32>, Vec<u32>)> {
++    let n = values.len();
++    let bits = (64 - domain.span.leading_zeros()) as usize;
++    let buckets = 1usize << WIDTH;
++    let mask = (buckets - 1) as u64;
++    let mut hist = zeroes(bits.div_ceil(WIDTH) * buckets)?;
++    for &v in values {
++        let mut x = v.into() - domain.low;
++        for h in hist.chunks_exact_mut(buckets) {
++            h[(x & mask) as usize] += 1;
++            x >>= WIDTH;
++        }
++    }
++    order
++        .try_reserve_exact(n - order.len())
++        .map_err(io::Error::other)?;
++    order.resize(n, 0);
++    let mut spare = zeroes(n)?;
++    let mut first = true;
++    for (pass, h) in hist.chunks_exact_mut(buckets).enumerate() {
++        if h.contains(&(n as u32)) {
++            continue;
++        }
++        exclusive_starts(h);
++        let shift = pass * WIDTH;
++        let digit = |v: T| (((v.into() - domain.low) >> shift) & mask) as usize;
++        if first {
++            for (i, &v) in values.iter().enumerate() {
++                scatter(&mut order, &mut h[digit(v)], i as u32);
++            }
++            first = false;
++        } else {
++            for &row in &order {
++                let v = values[row as usize];
++                scatter(&mut spare, &mut h[digit(v)], row);
++            }
++            std::mem::swap(&mut order, &mut spare);
++        }
++    }
++    debug_assert!(!first);
++    Ok((order, spare))
++}
++
++fn ranked<T: Term>(
++    keys: Column,
++    values: Vec<T>,
++    order: Vec<u32>,
++    mut ends: Vec<u32>,
++    codec: Codec,
++) -> Result<[Side; 2]> {
++    ends.clear();
++    let mut previous = values[order[0] as usize];
++    for (rank, &row) in order.iter().enumerate().skip(1) {
++        let v = values[row as usize];
++        if v != previous {
++            ends.push(rank as u32);
++            previous = v;
++        }
++    }
++    ends.push(order.len() as u32);
++    let terms = ends
++        .iter()
++        .map(|&e| values[order[e as usize - 1] as usize].into());
++    let anchors = Side::anchors(terms, codec);
++    drop(values);
++    Ok([Side::ranked(keys, ends, order, codec)?, anchors])
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::{aligned::Builder, index::Facts, scan};
++    use std::fs;
++
++    const MODES: [RankMode; 5] = [
++        RankMode::Split,
++        RankMode::Radix8,
++        RankMode::Radix11,
++        RankMode::Intern,
++        RankMode::Adaptive,
++    ];
++    const CODECS: [Codec; 8] = [
++        Codec::Plain,
++        Codec::Unit,
++        Codec::Pages(6),
++        Codec::Pages(7),
++        Codec::Pages(8),
++        Codec::Pages(9),
++        Codec::Pages(10),
++        Codec::Auto,
++    ];
++
++    fn build(input: &Facts, mode: RankMode, codec: Codec) -> Image {
++        let mut relations = BTreeMap::new();
++        for (&p, pairs) in input {
++            let mut v = Batch::default();
++            for &(s, o) in pairs {
++                v.push(s, o);
++            }
++            relations.insert(p, v);
++        }
++        RankBuilder {
++            relations,
++            limits: Limits::default(),
++        }
++        .finish(codec, mode)
++        .unwrap()
++    }
++
++    fn same(input: &Facts, codec: Codec) {
++        let expected = Image::write(input, "dual-stars", codec).unwrap().pack();
++        for mode in MODES {
++            let packed = build(input, mode, codec).pack();
++            assert!(packed == expected, "wire mismatch {mode:?} {codec:?}");
++            assert!(Image::read(&packed).unwrap().pack() == expected);
++        }
++    }
++
++    #[test]
++    fn names_and_control() {
++        for (policy, mode) in [
++            "dual-split",
++            "dual-rank8",
++            "dual-rank11",
++            "dual-intern",
++            "dual-ranked",
++        ]
++        .into_iter()
++        .zip(MODES)
++        {
++            assert_eq!(RankMode::parse(policy), Some(mode));
++        }
++        for other in ["dual-stars", "stars", "dual-rank", "dual-rank12", ""] {
++            assert_eq!(RankMode::parse(other), None);
++        }
++    }
++
++    #[test]
++    fn every_three_by_three() {
++        let domain = [0, u32::MAX as u64 + 1, u64::MAX];
++        for mask in 0..512 {
++            let mut facts = Facts::new();
++            for i in 0..9 {
++                if mask & (1 << i) != 0 {
++                    facts
++                        .entry(u64::MAX)
++                        .or_default()
++                        .push((domain[i / 3], domain[i % 3]));
++                }
++            }
++            same(&facts, Codec::Auto);
++        }
++    }
++
++    fn check_radix<T: Term>(v: &[T]) {
++        let span = Domain::inspect(v);
++        assert!(!span.ordered);
++        let mut expected: Vec<_> = (0..v.len() as u32).collect();
++        expected.sort_unstable_by_key(|&i| (v[i as usize], i));
++        let mut stale = vec![u32::MAX; v.len() - 1];
++        for width in [8, 11] {
++            let (sorted, aux) = match width {
++                8 => radix::<T, 8>(v, span, stale),
++                _ => radix::<T, 11>(v, span, stale),
++            }
++            .unwrap();
++            assert!(sorted == expected);
++            assert_eq!(aux.len(), v.len());
++            stale = aux;
++        }
++    }
++
++    #[test]
++    fn stable_order_across_gaps_ties_and_full_width() {
++        for shift in 0..64 {
++            let high = 1u64 << shift;
++            check_radix(&[high, 0, high, 0, 0, high]);
++        }
++        check_radix(&[u32::MAX, 0, 3, 3, 0, 1, u32::MAX]);
++        check_radix(&[u64::MAX, 0, 1, u64::MAX, 0, 1 << 31, 1 << 63]);
++        for n in [
++            63, 64, 65, 255, 256, 257, 2047, 2048, 2049, 65535, 65536, 65537,
++        ] {
++            let ids: Vec<_> = (0..n)
++                .map(|i| ((i as u64) % 997).wrapping_mul(0xab00_0000_0012_03c7))
++                .collect();
++            check_radix(&ids);
++        }
++    }
++
++    #[test]
++    fn full_prefix_and_last_row_dictionary_overflow() {
++        let mut values = (0..1024)
++            .map(|i| u64::MAX - ((i % 64) as u64) * 8191)
++            .collect::<Vec<_>>();
++        assert!(matches!(probe(&values, 64).unwrap(), Probe::Hit(_, _)));
++        *values.last_mut().unwrap() = 1;
++        match probe(&values, 64).unwrap() {
++            Probe::Miss(ids) => assert_eq!(ids.len(), 1023),
++            _ => panic!("retained an over-budget dictionary"),
++        }
++        let mut facts = Facts::new();
++        facts.insert(
++            0,
++            values
++                .iter()
++                .enumerate()
++                .map(|(i, &o)| (i as u64, o))
++                .collect(),
++        );
++        for d in [1, 2, 63, 64, 65] {
++            facts.insert(
++                d,
++                (0..1024)
++                    .map(|i| (i, u64::MAX - ((i * 17) % d) * 8191))
++                    .collect(),
++            );
++        }
++        for c in CODECS {
++            same(&facts, c)
++        }
++    }
++
++    #[test]
++    fn width_promotion_is_independent() {
++        let mut v = Batch::default();
++        for i in 0..SPLIT_AT as u64 {
++            v.push(i, i)
++        }
++        v.push(u32::MAX as u64, u64::MAX);
++        let Batch::Split(data) = &v else {
++            panic!("lanes not split")
++        };
++        assert!(matches!(data.keys, Lane::Small(_)));
++        assert!(matches!(data.values, Lane::Wide(_)));
++        v.push(u64::MAX, 1);
++        let Batch::Split(data) = &v else {
++            unreachable!()
++        };
++        assert!(matches!(data.keys, Lane::Wide(_)));
++        let mut w = Batch::default();
++        for i in 0..SPLIT_AT as u64 {
++            w.push(u64::MAX - i, i)
++        }
++        let Batch::Split(data) = &w else {
++            unreachable!()
++        };
++        assert!(matches!(data.keys, Lane::Wide(_)));
++        assert!(matches!(data.values, Lane::Small(_)));
++    }
++
++    #[test]
++    fn independent_widths_holes_and_identity_inverse() {
++        for n in [1, 2, 63, 64, 65, 129, 1025] {
++            let mut f = Facts::new();
++            f.insert(0, (0..n).map(|i| (i, u64::MAX)).collect());
++            f.insert(1, (0..n).map(|i| (i, u64::MAX - n + i / 3)).collect());
++            f.insert(
++                2,
++                (0..n).map(|i| (u64::MAX - n + i, (i * 29) % 19)).collect(),
++            );
++            f.insert(
++                3,
++                (0..n)
++                    .map(|i| {
++                        (
++                            i,
++                            if i % 2 == 0 {
++                                u64::MAX
++                            } else {
++                                u64::MAX - (n - 1)
++                            },
++                        )
++                    })
++                    .collect(),
++            );
++            f.insert(
++                4,
++                (0..n)
++                    .map(|i| (i, if i % 2 == 0 { u64::MAX } else { u64::MAX - n }))
++                    .collect(),
++            );
++            f.insert(
++                5,
++                (0..n)
++                    .map(|i| (i, if i + 1 == n { u64::MAX } else { 17 - i % 16 }))
++                    .collect(),
++            );
++            f.insert(u64::MAX, (0..n).map(|i| (i, i)).collect());
++            for c in CODECS {
++                same(&f, c)
++            }
++        }
++    }
++
++    #[test]
++    fn adaptive_large_full_range_matches_control() {
++        let mut f = Facts::new();
++        let records = (0..LARGE + 1)
++            .map(|i| {
++                let term = (i as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
++                (i as u64, term)
++            })
++            .collect();
++        f.insert(5, records);
++        let old = Image::write(&f, "dual-stars", Codec::Auto).unwrap().pack();
++        let new = build(&f, RankMode::Adaptive, Codec::Auto).pack();
++        assert!(old == new);
++        assert!(Image::read(&new).unwrap().pack() == old);
++    }
++
++    fn source_bytes(rows: &[[u64; 3]]) -> Vec<u8> {
++        rows.iter()
++            .flatten()
++            .copied()
++            .flat_map(u64::to_le_bytes)
++            .collect()
++    }
++
++    #[test]
++    fn strict_stream_old_control_and_six_physical_orders() {
++        let dir = std::env::temp_dir().join(format!("rect-rank-{}", std::process::id()));
++        fs::create_dir(&dir).unwrap();
++        let path = dir.join("spo.bin");
++        let mut rows = Vec::new();
++        for s in 0..271u64 {
++            for p in [0, 1, 2, u64::MAX] {
++                let count = if p == u64::MAX { 1 } else { p + 1 };
++                for j in 0..count {
++                    let o = match p {
++                        0 => u64::MAX - s % 7,
++                        1 => s % 17 + j * 52,
++                        2 => ((s * 3 + j) % 59).wrapping_mul(0x1b75_e86c_3755_142f),
++                        _ => s ^ (1 << 63),
++                    };
++                    rows.push([s, p, o]);
++                }
++            }
++        }
++        rows.extend([[u64::MAX, 0, 0], [u64::MAX, u64::MAX, u64::MAX]]);
++        rows.sort_unstable();
++        fs::write(&path, source_bytes(&rows)).unwrap();
++        let limits = Limits::default();
++        let old = Builder::ingest(&path, limits)
++            .unwrap()
++            .finish(Codec::Auto)
++            .pack();
++        let generic = index::input(&path, limits).unwrap();
++        assert!(
++            Image::write(&generic, "dual-stars", Codec::Auto)
++                .unwrap()
++                .pack()
++                == old
++        );
++        for mode in MODES {
++            let candidate = RankBuilder::ingest(&path, limits)
++                .unwrap()
++                .finish(Codec::Auto, mode)
++                .unwrap();
++            let raw = candidate.pack();
++            assert!(raw == old);
++            let parsed = Image::read(&raw).unwrap();
++            for name in scan::ORDERS {
++                let mut expected = rows
++                    .iter()
++                    .map(|row| {
++                        let mut values = [0; 3];
++                        for (i, k) in name.chars().enumerate() {
++                            values[i] = row["SPO".find(k).unwrap()];
++                        }
++                        values
++                    })
++                    .collect::<Vec<_>>();
++                expected.sort_unstable();
++                let mut got = Vec::new();
++                scan::walk(&parsed, name, &[], |row| {
++                    got.push(row);
++                    Ok(())
++                })
++                .unwrap();
++                assert!(got == expected, "wrong order {mode:?} {name}");
++            }
++        }
++        let bound = Limits {
++            rows: rows.len() - 1,
++            ..limits
++        };
++        assert!(RankBuilder::ingest(&path, bound).is_err());
++        for bad in [
++            vec![0],
++            source_bytes(&[rows[0], rows[0]]),
++            source_bytes(&[rows[1], rows[0]]),
++        ] {
++            fs::write(&path, bad).unwrap();
++            assert!(RankBuilder::ingest(&path, limits).is_err());
++        }
++        fs::write(&path, []).unwrap();
++        let empty = RankBuilder::ingest(&path, limits)
++            .unwrap()
++            .finish(Codec::Auto, RankMode::Adaptive)
++            .unwrap();
++        assert_eq!(empty.pack().len(), 24);
++        fs::remove_file(&path).unwrap();
++        fs::remove_dir(dir).unwrap();
++    }
++}
+--- a/scan.rs
++++ b/scan.rs
+@@ -8,0 +9,5 @@
++#[cfg(test)]
++mod cases;
++mod direct;
++mod queue;
++
+@@ -15,0 +21,10 @@
++    /// True only when the direct aligned path was selected.
++    pub aligned: bool,
++    /// External inserts into both direct-path queues, excluding rebucketing.
++    pub pushes: u64,
++    /// Existing nodes relocated after extracting a radix minimum.
++    pub moves: u64,
++    /// Reinsertions avoided by continuing with the winning cursor.
++    pub bypass: u64,
++    /// Maximum simultaneously active direct predicate cursors.
++    pub peak: usize,
+@@ -165,0 +181,40 @@
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum Mode {
++    Legacy,
++    Direct,
++    Radix,
++    Winner,
++}
++
++impl Mode {
++    pub fn parse(name: &str) -> Result<Self> {
++        match name {
++            "legacy" => Ok(Self::Legacy),
++            "direct" => Ok(Self::Direct),
++            "radix" => Ok(Self::Radix),
++            "winner" => Ok(Self::Winner),
++            _ => Err(invalid("expected legacy, direct, radix or winner")),
++        }
++    }
++}
++
++/// Optimized variants are opt-in and only serve global scans of canonical
++/// object stars. Keep the original validator and prefix semantics elsewhere.
++pub fn walk_mode(
++    image: &Image,
++    order: &str,
++    prefix: &[u64],
++    mode: Mode,
++    emit: impl FnMut([u64; 3]) -> Result<()>,
++) -> Result<Traffic> {
++    if mode == Mode::Legacy
++        || !prefix.is_empty()
++        || !ORDERS.contains(&order)
++        || image.relations().len() > 1_000_000
++        || !image.relations().iter().all(Relation::aligned_object_star)
++    {
++        return walk(image, order, prefix, emit);
++    }
++    direct::walk(image, order, mode, emit)
++}
+--- /dev/null
++++ b/scan/cases.rs
+@@ -0,0 +1,274 @@
++use super::{
++    Image, Mode, ORDERS, Relation, Traffic,
++    queue::{Heap, Queue, Radix},
++    walk, walk_mode,
++};
++use crate::{Facts, Limits, incidence::Side, packed::Codec};
++use std::io;
++
++const MODES: [Mode; 3] = [Mode::Direct, Mode::Radix, Mode::Winner];
++
++fn ordered(facts: &Facts, order: &str) -> Vec<[u64; 3]> {
++    let mut all = Vec::new();
++    for (&p, edges) in facts {
++        for &(s, o) in edges {
++            let mut row = [0; 3];
++            for (i, letter) in order.bytes().enumerate() {
++                row[i] = match letter {
++                    b'S' => s,
++                    b'O' => o,
++                    _ => p,
++                };
++            }
++            all.push(row);
++        }
++    }
++    all.sort_unstable();
++    all
++}
++
++fn collect(img: &Image, order: &str, pre: &[u64], mode: Mode) -> (Vec<[u64; 3]>, Traffic) {
++    let mut rows = Vec::new();
++    let stats = walk_mode(img, order, pre, mode, |row| {
++        rows.push(row);
++        Ok(())
++    })
++    .unwrap();
++    (rows, stats)
++}
++
++fn verify(img: &Image, facts: &Facts, aligned: bool) {
++    for order in ORDERS {
++        let expected = ordered(facts, order);
++        let (legacy, old) = collect(img, order, &[], Mode::Legacy);
++        assert_eq!(legacy, expected);
++        assert!(!old.aligned);
++        let mut heap_inserts = 0;
++        for mode in MODES {
++            let (actual, s) = collect(img, order, &[], mode);
++            assert_eq!(actual, expected, "{order} {mode:?}");
++            assert_eq!(s.aligned, aligned);
++            assert_eq!(
++                (s.rows, s.runs, s.max_open),
++                (old.rows, old.runs, old.max_open)
++            );
++            let active = if !aligned {
++                0
++            } else if order.starts_with('P') {
++                usize::from(!facts.is_empty())
++            } else {
++                facts.len()
++            };
++            assert_eq!(s.peak, active);
++            if mode == Mode::Direct {
++                assert_eq!(s.moves, 0);
++                heap_inserts = s.pushes;
++            }
++            if mode != Mode::Winner {
++                assert_eq!(s.bypass, 0);
++            }
++            if order.starts_with('P') {
++                assert_eq!(s.pushes, 0);
++            }
++            assert_eq!(s.pushes + s.bypass, heap_inserts);
++            assert!(s.moves <= 13 * s.pushes);
++        }
++    }
++}
++
++fn check(facts: &Facts, codec: Codec) {
++    let bytes = Image::write(facts, "dual-stars", codec).unwrap().pack();
++    let img = Image::read(&bytes).unwrap();
++    verify(&img, facts, true);
++    assert_eq!(img.pack(), bytes);
++}
++
++#[test]
++fn every_subset_of_three_two_by_two_relations() {
++    for mask in 0u32..4096 {
++        let mut facts = Facts::new();
++        let mut bit = 1;
++        for p in [0, 1 << 61, u64::MAX] {
++            for s in [0, u64::MAX] {
++                for o in [0, u64::MAX] {
++                    if mask & bit != 0 {
++                        facts.entry(p).or_default().push((s, o));
++                    }
++                    bit <<= 1;
++                }
++            }
++        }
++        check(&facts, Codec::Auto);
++    }
++}
++
++#[test]
++fn alternating_and_disjoint_domains_cover_all_codecs() {
++    let mut facts = Facts::new();
++    for p in 0u64..257 {
++        let rows = facts.entry(p * (u64::MAX / 256)).or_default();
++        for i in 0..33 {
++            let term = (p + i * 257).rotate_left(45);
++            rows.extend([(term, u64::MAX - i), (i, term), (i, 0)]);
++        }
++        rows.sort_unstable();
++        rows.dedup();
++    }
++    for codec in [
++        Codec::Plain,
++        Codec::Unit,
++        Codec::Pages(6),
++        Codec::Pages(10),
++        Codec::Auto,
++    ] {
++        check(&facts, codec);
++    }
++}
++
++#[test]
++fn hubs_are_single_cursors_and_ties_do_not_bypass_leaf_merge() {
++    let mut facts = Facts::new();
++    facts.insert(
++        0,
++        (0..4097).map(|o| (0, o)).chain([(1, 9), (1, 20)]).collect(),
++    );
++    facts.insert(u64::MAX, vec![(1, 1), (1, 9), (1, 10)]);
++    for order in ["SOP", "OSP"] {
++        let img = Image::build(&facts, "dual-stars").unwrap();
++        verify(&img, &facts, true);
++        let (_, work) = collect(&img, order, &[], Mode::Winner);
++        assert_eq!(work.peak, 2);
++        assert!(work.bypass > 0);
++        for rows in facts.values_mut() {
++            for t in rows.iter_mut() {
++                *t = (t.1, t.0);
++            }
++            rows.sort_unstable();
++        }
++    }
++}
++
++#[test]
++fn limits_and_callback_errors_match_including_the_emitted_prefix() {
++    let facts = Facts::from([
++        (0, vec![(0, 0), (1, 2), (1, 3), (1, 5), (2, 6)]),
++        (7, vec![(1, 1), (1, 2), (1, 4), (1, 6), (3, 6)]),
++    ]);
++    let mut img = Image::build(&facts, "dual-stars").unwrap();
++    for cells in 0..=8 {
++        img.limits.cells = cells;
++        for order in ORDERS {
++            for fail_at in 0..=10 {
++                let capture = |mode| {
++                    let mut rows = Vec::new();
++                    let callback = |row| {
++                        rows.push(row);
++                        if rows.len() == fail_at {
++                            Err(io::Error::new(io::ErrorKind::Interrupted, "stop"))
++                        } else {
++                            Ok(())
++                        }
++                    };
++                    let result = match mode {
++                        None => walk(&img, order, &[], callback),
++                        Some(m) => walk_mode(&img, order, &[], m, callback),
++                    };
++                    (rows, result.err().map(|e| (e.kind(), e.to_string())))
++                };
++                let old = capture(None);
++                for mode in MODES {
++                    assert_eq!(capture(Some(mode)), old, "{order} {mode:?} cells={cells}");
++                }
++            }
++        }
++    }
++}
++
++#[test]
++fn noncanonical_anchor_permutation_and_mixed_images_fall_back() {
++    let codec = Codec::Auto;
++    let subjects = Side::build(vec![(1, 1), (2, 0), (3, 1)], 2, codec);
++    let objects = Side::build(vec![(10, 1), (20, 0)], 2, codec);
++    let relation = Relation::object_stars(7, 3, [subjects, objects]);
++    let image = Image::from_sorted(std::iter::once(relation), Limits::default());
++    let mut facts = Facts::from([(7, vec![(1, 10), (2, 20), (3, 10)])]);
++    verify(&Image::read(&image.pack()).unwrap(), &facts, false);
++    facts.insert(15, vec![(0, 1), (1, 2)]);
++    for layout in ["stars", "forward", "reverse", "pick-30"] {
++        let data = Image::build(&facts, layout).unwrap().pack();
++        verify(&Image::read(&data).unwrap(), &facts, false);
++    }
++}
++
++#[test]
++fn prefixes_and_bad_arguments_use_the_original_path() {
++    assert_eq!(Mode::parse("legacy").unwrap(), Mode::Legacy);
++    assert!(Mode::parse("invalid").is_err());
++    let facts = Facts::from([
++        (0, vec![(0, 1), (1, 0), (1, u64::MAX)]),
++        (u64::MAX, vec![(0, 1), (1, 2)]),
++    ]);
++    let img = Image::build(&facts, "dual-stars").unwrap();
++    for (name, expected) in ["direct", "radix", "winner"].into_iter().zip(MODES) {
++        let mode = Mode::parse(name).unwrap();
++        assert_eq!(mode, expected);
++        for order in ORDERS {
++            let rows = ordered(&facts, order);
++            for row in rows.iter().chain(&[[100, 111, 222]]) {
++                for i in 1..=3 {
++                    let pre = &row[..i];
++                    let (actual, stats) = collect(&img, order, pre, mode);
++                    let expected: Vec<_> = rows
++                        .iter()
++                        .copied()
++                        .filter(|r| r.starts_with(pre))
++                        .collect();
++                    assert_eq!(actual, expected);
++                    assert!(!stats.aligned);
++                }
++            }
++            assert!(walk_mode(&img, order, &[0; 4], mode, |_| unreachable!()).is_err());
++        }
++        for bad in ["", "PPP", "SPOX", "Ω"] {
++            assert!(walk_mode(&img, bad, &[], mode, |_| unreachable!()).is_err());
++        }
++    }
++}
++
++#[test]
++fn full_width_radix_boundaries_reuse_and_monotone_insertions() {
++    let mut radix = Radix::default();
++    let mut heap = Heap::default();
++    let mut a = Traffic::default();
++    let mut b = Traffic::default();
++    for shift in [0, 1, 19, 31, 52, 63] {
++        for bit in 0..64 {
++            for rank in [999_999, 65_536, 4096, 64, 63, 1, 0] {
++                let value = (1u64 << bit).rotate_left(shift);
++                for key in [(value, rank), (u64::MAX - value, rank)] {
++                    radix.put(key, &mut a);
++                    heap.put(key, &mut b);
++                }
++            }
++        }
++        for key in [(u64::MAX, 999_999), (0, 0)] {
++            radix.put(key, &mut a);
++            heap.put(key, &mut b);
++        }
++        let mut ordinal = 1000;
++        while let Some(want) = heap.pop_min(&mut b) {
++            assert_eq!(radix.min_key(), Some(want));
++            assert_eq!(radix.pop_min(&mut a), Some(want));
++            if ordinal < 2000 {
++                let key = (want.0.saturating_add(63), ordinal);
++                ordinal += 1;
++                heap.put(key, &mut b);
++                radix.put(key, &mut a);
++            }
++        }
++        assert!(radix.min_key().is_none());
++        assert!(radix.pop_min(&mut a).is_none());
++        assert_eq!(a.pushes, b.pushes);
++        assert!(a.moves > 0 && a.moves <= 13 * a.pushes);
++    }
++}
+--- /dev/null
++++ b/scan/direct.rs
+@@ -0,0 +1,237 @@
++//! One cursor per active predicate. Canonical object stars are already
++//! sorted in both directions within a predicate. Only predicates compete.
++use super::{
++    Image, Mode, Relation, Result, Traffic,
++    queue::{Heap, Key, Queue, Radix},
++};
++use crate::Limits;
++
++// An admitted image has at most u32::MAX rows. Endpoints and predicates
++// are full-width IDs. Only these exclusive positions use compact integers.
++#[derive(Clone, Copy, Default)]
++struct Span {
++    at: u32,
++    end: u32,
++    next: u32,
++}
++
++impl Span {
++    #[inline]
++    fn anchor<const OBJECT: bool>(&self, rel: &Relation) -> Option<u64> {
++        let side = rel.side(OBJECT);
++        let i = self.next as usize;
++        (i < side.len()).then(|| side.key(i))
++    }
++
++    /// Advance the anchor and expose its sorted leaf interval. Return the
++    /// number of old logical runs for the original cell-limit contract.
++    #[inline]
++    fn open<const OBJECT: bool>(&mut self, rel: &Relation) -> usize {
++        let subjects = rel.side(false);
++        if OBJECT {
++            let group = subjects.group(self.next as usize);
++            self.at = group.start as u32;
++            self.end = group.end as u32;
++            self.next += 1;
++            1
++        } else {
++            self.at = self.next;
++            self.end = subjects.next_key(self.next as usize) as u32;
++            self.next = self.end;
++            (self.end - self.at) as usize
++        }
++    }
++}
++
++#[inline]
++fn leaf<const OBJECT: bool>(rel: &Relation, at: u32) -> u64 {
++    let subjects = rel.side(false);
++    if OBJECT {
++        subjects.member(at as usize)
++    } else {
++        rel.side(true).key(subjects.label(at as usize) as usize)
++    }
++}
++
++struct Walk<'a, F> {
++    relations: &'a [Relation],
++    limits: Limits,
++    winner: bool,
++    stats: Traffic,
++    emit: F,
++}
++
++impl<F: FnMut([u64; 3]) -> Result<()>> Walk<'_, F> {
++    #[inline]
++    fn charge(&mut self, previous: usize, runs: usize) -> Result<usize> {
++        let open = previous + runs;
++        self.limits.check(open)?;
++        self.stats.runs += runs;
++        self.stats.max_open = self.stats.max_open.max(open);
++        Ok(open)
++    }
++
++    #[inline]
++    fn drain<const OBJECT: bool>(
++        &mut self,
++        rel: &Relation,
++        key: u64,
++        p_pos: usize,
++        span: Span,
++    ) -> Result<()> {
++        let p = rel.id();
++        for i in span.at..span.end {
++            let tail = leaf::<OBJECT>(rel, i);
++            (self.emit)(match p_pos {
++                0 => [p, key, tail],
++                1 => [key, p, tail],
++                _ => [key, tail, p],
++            })?;
++        }
++        self.stats.rows += u64::from(span.end - span.at);
++        Ok(())
++    }
++
++    fn predicate_first<const OBJECT: bool>(mut self) -> Result<Traffic> {
++        self.stats.peak = usize::from(!self.relations.is_empty());
++        for rel in self.relations {
++            let mut span = Span::default();
++            while let Some(key) = span.anchor::<OBJECT>(rel) {
++                self.charge(0, span.open::<OBJECT>(rel))?;
++                self.drain::<OBJECT>(rel, key, 0, span)?;
++            }
++        }
++        Ok(self.stats)
++    }
++
++    // SOP/OSP only. Transfer all cursors for this anchor into the leaf
++    // queue before the first callback. The original algorithm also checks
++    // the combined logical run budget before exposing any row of this key.
++    fn shared<const OBJECT: bool, Q: Queue>(
++        &mut self,
++        (key, mut r): Key,
++        spans: &mut [Span],
++        anchors: &mut Q,
++        leaves: &mut Q,
++    ) -> Result<()> {
++        let mut open = 0;
++        loop {
++            let rel = &self.relations[r];
++            let span = &mut spans[r];
++            open = self.charge(open, span.open::<OBJECT>(rel))?;
++            leaves.put((leaf::<OBJECT>(rel, span.at), r), &mut self.stats);
++            if anchors.min_key().is_none_or(|(k, _)| k != key) {
++                break;
++            }
++            r = anchors.pop_min(&mut self.stats).unwrap().1;
++        }
++
++        while let Some((mut tail, r)) = leaves.pop_min(&mut self.stats) {
++            let rel = &self.relations[r];
++            let span = &mut spans[r];
++            let competitor = if self.winner { leaves.min_key() } else { None };
++            loop {
++                (self.emit)([key, tail, rel.id()])?;
++                self.stats.rows += 1;
++                span.at += 1;
++                if span.at == span.end {
++                    if let Some(next) = span.anchor::<OBJECT>(rel) {
++                        anchors.put((next, r), &mut self.stats);
++                    }
++                    break;
++                }
++                tail = leaf::<OBJECT>(rel, span.at);
++                if self.winner && competitor.is_none_or(|other| (tail, r) < other) {
++                    self.stats.bypass += 1;
++                } else {
++                    leaves.put((tail, r), &mut self.stats);
++                    break;
++                }
++            }
++        }
++        Ok(())
++    }
++
++    fn merge<const OBJECT: bool, Q: Queue>(mut self, p_pos: usize) -> Result<Traffic> {
++        let count = self.relations.len();
++        self.limits.check(count)?;
++        self.stats.peak = count;
++        let mut spans = vec![Span::default(); count];
++        let mut anchors = Q::default();
++        let mut leaves = Q::default();
++        for (r, rel) in self.relations.iter().enumerate() {
++            anchors.put((rel.side(OBJECT).key(0), r), &mut self.stats);
++        }
++        while let Some((mut key, r)) = anchors.pop_min(&mut self.stats) {
++            let competitor = anchors.min_key();
++            let rel = &self.relations[r];
++            loop {
++                if p_pos == 2 && competitor.is_some_and(|(k, _)| k == key) {
++                    self.shared::<OBJECT, Q>((key, r), &mut spans, &mut anchors, &mut leaves)?;
++                    break;
++                }
++                // P is the second component or only one predicate has this
++                // anchor. No additional queue is needed for its tail values.
++                let span = &mut spans[r];
++                self.charge(0, span.open::<OBJECT>(rel))?;
++                self.drain::<OBJECT>(rel, key, p_pos, *span)?;
++                let Some(next) = span.anchor::<OBJECT>(rel) else {
++                    break;
++                };
++                // If P is last the next equal anchor must join the leaf
++                // merge, even when our predicate would win the outer tie.
++                if self.winner
++                    && competitor.is_none_or(|other| {
++                        if p_pos == 2 {
++                            next < other.0
++                        } else {
++                            (next, r) < other
++                        }
++                    })
++                {
++                    self.stats.bypass += 1;
++                    key = next;
++                } else {
++                    anchors.put((next, r), &mut self.stats);
++                    break;
++                }
++            }
++        }
++        Ok(self.stats)
++    }
++
++    fn run<const OBJECT: bool>(self, p_pos: usize, mode: Mode) -> Result<Traffic> {
++        if p_pos == 0 {
++            self.predicate_first::<OBJECT>()
++        } else if mode == Mode::Direct {
++            self.merge::<OBJECT, Heap>(p_pos)
++        } else {
++            self.merge::<OBJECT, Radix>(p_pos)
++        }
++    }
++}
++
++pub(super) fn walk(
++    image: &Image,
++    order: &str,
++    mode: Mode,
++    emit: impl FnMut([u64; 3]) -> Result<()>,
++) -> Result<Traffic> {
++    let scan = Walk {
++        relations: image.relations(),
++        limits: image.limits,
++        winner: mode == Mode::Winner,
++        stats: Traffic {
++            aligned: true,
++            ..Traffic::default()
++        },
++        emit,
++    };
++    // The dispatcher validated all six orders before entering this path.
++    let p_pos = order.find('P').unwrap();
++    if order.as_bytes()[usize::from(p_pos == 0)] == b'O' {
++        scan.run::<true>(p_pos, mode)
++    } else {
++        scan.run::<false>(p_pos, mode)
++    }
++}
+--- /dev/null
++++ b/scan/queue.rs
+@@ -0,0 +1,168 @@
++//! Monotone queues of (numeric ID, predicate ordinal), never triples.
++//! The ordinal preserves predicate ID order and makes every live key unique.
++use super::Traffic;
++use std::{cmp::Reverse, collections::BinaryHeap};
++
++pub(super) type Key = (u64, usize);
++
++pub(super) trait Queue: Default {
++    fn put(&mut self, key: Key, stats: &mut Traffic);
++    fn pop_min(&mut self, stats: &mut Traffic) -> Option<Key>;
++    fn min_key(&self) -> Option<Key>;
++}
++
++pub(super) type Heap = BinaryHeap<Reverse<Key>>;
++
++impl Queue for Heap {
++    fn put(&mut self, key: Key, stats: &mut Traffic) {
++        self.push(Reverse(key));
++        stats.pushes += 1;
++    }
++
++    fn pop_min(&mut self, _: &mut Traffic) -> Option<Key> {
++        self.pop().map(|Reverse(key)| key)
++    }
++
++    fn min_key(&self) -> Option<Key> {
++        self.peek().map(|Reverse(key)| *key)
++    }
++}
++
++// Admission caps the predicate count at 1,000,000. The term remains a full
++// u64, including zero and MAX. NIL is a slot link, never an RDF ID.
++const NIL: u32 = u32::MAX;
++const P_BITS: usize = 20;
++const LEVELS: usize = (64 + P_BITS) / 6;
++
++fn packed((term, pred): Key) -> u128 {
++    debug_assert!(pred < (1 << P_BITS));
++    (u128::from(term) << P_BITS) | pred as u128
++}
++
++struct Node {
++    term: u64,
++    pred: u32,
++    link: u32,
++}
++
++impl Node {
++    fn key(&self) -> Key {
++        (self.term, self.pred as usize)
++    }
++}
++
++pub(super) struct Radix {
++    last: u128,
++    levels: u16,
++    digits: [u64; LEVELS],
++    heads: [[u32; 64]; LEVELS],
++    nodes: Vec<Node>,
++    free: u32,
++}
++
++impl Default for Radix {
++    fn default() -> Self {
++        Self {
++            last: 0,
++            levels: 0,
++            digits: [0; LEVELS],
++            heads: [[NIL; 64]; LEVELS],
++            nodes: Vec::new(),
++            free: NIL,
++        }
++    }
++}
++
++impl Radix {
++    // All keys >= last. The first differing digit from the high end
++    // increases, so the smallest occupied level then digit wins. Within
++    // each bucket keep just its minimum at the head of the linked list.
++    #[inline]
++    fn link(&mut self, index: u32) {
++        let key = self.nodes[index as usize].key();
++        let value = packed(key);
++        debug_assert!(value >= self.last);
++        let level = ((value ^ self.last) | 1).ilog2() as usize / 6;
++        let digit = ((value >> (6 * level)) & 63) as usize;
++        let slot = &mut self.heads[level][digit];
++        let head = *slot;
++        if head == NIL {
++            self.digits[level] |= 1 << digit;
++            self.levels |= 1 << level;
++        } else if key > self.nodes[head as usize].key() {
++            let old = self.nodes[head as usize].link;
++            self.nodes[head as usize].link = index;
++            self.nodes[index as usize].link = old;
++            return;
++        }
++        self.nodes[index as usize].link = head;
++        *slot = index;
++    }
++
++    #[inline]
++    fn first(&self) -> Option<(usize, usize, u32)> {
++        if self.levels == 0 {
++            return None;
++        }
++        let level = self.levels.trailing_zeros() as usize;
++        let digit = self.digits[level].trailing_zeros() as usize;
++        Some((level, digit, self.heads[level][digit]))
++    }
++}
++
++impl Queue for Radix {
++    #[inline]
++    fn put(&mut self, (term, pred): Key, stats: &mut Traffic) {
++        let node = Node {
++            term,
++            pred: pred as u32,
++            link: NIL,
++        };
++        let index = if self.free == NIL {
++            let i = self.nodes.len() as u32;
++            self.nodes.push(node);
++            i
++        } else {
++            let i = self.free;
++            self.free = self.nodes[i as usize].link;
++            self.nodes[i as usize] = node;
++            i
++        };
++        self.link(index);
++        stats.pushes += 1;
++    }
++
++    #[inline]
++    fn pop_min(&mut self, stats: &mut Traffic) -> Option<Key> {
++        let (level, digit, head) = self.first()?;
++        self.heads[level][digit] = NIL;
++        self.digits[level] &= !(1 << digit);
++        if self.digits[level] == 0 {
++            self.levels &= !(1 << level);
++        }
++        let node = &mut self.nodes[head as usize];
++        let key = node.key();
++        let mut rest = node.link;
++        node.link = self.free;
++        self.free = head;
++        self.last = packed(key);
++        // Every other node in this bucket has the same high prefix and
++        // digit as the new minimum. Each moves to a strictly lower level.
++        while rest != NIL {
++            let next = self.nodes[rest as usize].link;
++            self.link(rest);
++            stats.moves += 1;
++            rest = next;
++        }
++        if self.levels == 0 {
++            // The next anchor's leaf merge may start again at any term.
++            self.last = 0;
++        }
++        Some(key)
++    }
++
++    #[inline]
++    fn min_key(&self) -> Option<Key> {
++        self.first().map(|(_, _, i)| self.nodes[i as usize].key())
++    }
++}
