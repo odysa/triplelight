@@ -1,0 +1,17 @@
+buckets.rs: OK
+index.rs: OK
+main.rs: OK
+plan.rs: OK
+tests.rs: OK
+walk.rs: OK
+budget.py: OK
+kit.py: OK
+oracle.py: OK
+point.py: OK
+README.md: OK
+THEORY.md: OK
+geometry.tsv: OK
+budget.json: OK
+oracle.json: OK
+verify.sh: OK
+Checked the byte ledger, finite inverse walks, page controls and container geometry.

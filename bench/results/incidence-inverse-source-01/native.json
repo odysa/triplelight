@@ -1,0 +1,25 @@
+{
+  "build": {
+    "SHA256SUMS": "e0296a17cb8cda775541ca7b70dd27bea4de912a24f0b91f62720b39a2415bd2  files\n44d957f2a81ff92ca5df83ba6c2fe9bc8b4975ab1cb6898fcc249dccccecc794  tests\n190e10aa01dacd6cddc8e62736e3e70b10830907700819bcf56af3233f59b25b  worker\n408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809  toolchain\n9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  build.rc\n9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  buildtests.rc\n9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  tests.rc\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  build.log\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  buildtests.log\ndfede0c2e34a37af58f5fb953e2e93536dfdea0982b6c2e4f31d6b17111bca04  tests.log\n",
+    "build.log": "",
+    "build.rc": "0\n",
+    "buildtests.log": "",
+    "buildtests.rc": "0\n",
+    "files": "581b02c69c4ff4eee0bb3eee36e188dfacbbf6d3d30963fea2d73f2d56d3a6a5  buckets.rs\n3ecbfc0d9c9b98a7b5a35a8036344d165aa4dbcb2d410b35ae02fdcb4bc8d565  index.rs\n00fd2af1ec480972428233813771fe1837c086d6119dbb9c9520a941f2b00abc  main.rs\n768fc574165aa957cd317fcb1af4e522d39fd372f1f867de385dca52ff07c582  plan.rs\n40103418424b5c4a3eaf0a1f413e716823684e1f16297183863d361ba7132117  tests.rs\nc0a27ef061ce0f4de7d54a24e93188cd5610e8c29fdf8bbe03d6124549f2f2d0  walk.rs\n",
+    "tests.log": "\nrunning 7 tests\ntest tests::augmenting_walk ... ok\ntest tests::every_small_permutation ... ok\ntest tests::gaps_and_ties ... ok\ntest tests::many_cycles ... ok\ntest tests::reject_bad_sidecar - should panic ... ok\ntest tests::reject_bad_slot - should panic ... ok\ntest tests::successor_across_empty_summary ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s\n\n",
+    "tests.rc": "0\n",
+    "toolchain": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: aarch64-apple-darwin\nrelease: 1.100.0\nLLVM version: 23.1.5\n"
+  },
+  "toy": {
+    "adaptive-audit.err": "",
+    "adaptive-invalid.err": "\nthread 'main' (1104713176) panicked at plan.rs:166:5:\nnoncanonical lane\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+    "adaptive-points.err": "",
+    "adaptive.err": "",
+    "passed.json": "{\n  \"results\": {\n    \"weave\": {\n      \"lanes\": 25,\n      \"points\": 71,\n      \"invalid_exit\": 101\n    },\n    \"adaptive\": {\n      \"lanes\": 25,\n      \"points\": 71,\n      \"invalid_exit\": 101\n    }\n  },\n  \"exe\": \"190e10aa01dacd6cddc8e62736e3e70b10830907700819bcf56af3233f59b25b\"\n}\n",
+    "weave-audit.err": "",
+    "weave-invalid.err": "\nthread 'main' (1104713159) panicked at plan.rs:166:5:\nnoncanonical lane\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+    "weave-points.err": "",
+    "weave.err": ""
+  },
+  "toy_index": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  toy01/adaptive-audit.err\nd7b19f0596e164bbceec45976c3e75e2da245cadc25259eda18980f0a46fed28  toy01/adaptive-invalid.err\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  toy01/adaptive-points.err\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  toy01/adaptive.err\n5b01ecc466a871e2e469eda6d06bd2b7927c5e524db785fb24ecfc7798ac4bd2  toy01/passed.json\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  toy01/weave-audit.err\n079996a091303e369389b21f76c02b06a2938fe600781d8f8e45843c152767ed  toy01/weave-invalid.err\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  toy01/weave-points.err\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  toy01/weave.err\n"
+}

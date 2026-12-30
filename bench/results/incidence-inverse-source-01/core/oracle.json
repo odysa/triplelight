@@ -1,0 +1,8 @@
+{
+  "cases": 23652,
+  "guard_checks": 6670,
+  "partition_bounds": 4800,
+  "prefix_page_counts": 66,
+  "random_cases": 80,
+  "synthetic_lanes": 6
+}

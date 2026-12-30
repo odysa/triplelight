@@ -166,6 +166,38 @@ against 702. The aggregate ratio of logical bytes was 22.93×. Counting
 each 4 KiB page once per request gave a much narrower gap of 1.20×.
 These counts do not measure device traffic or latency.
 
+### What does a smaller relation make the reader do?
+
+Suppose a predicate has edges in subject order and the reader asks for the
+object at slot 7. In some frames the file stores the slots in object order.
+Finding 7 can require reading a whole block. Other frames have a packed
+label at slot 7, where the reader can load just the words around that slot.
+A budget for the two cases should specify both the bytes stored and the
+unit of work bounded.
+
+| Change from the 4,814,939,928-byte base | Extra numeric bytes | What we checked |
+|---|---:|---|
+| [Fewer samples](../bench/results/incidence-strides-01/README.md) | −96,242,120 | 184 of 192 requests read more bytes and eight tied |
+| [Direct reads of packed labels](../bench/results/incidence-labels-01/README.md) | 0 | 763 requests fell from 15,296,964 to 3,928,193 requested bytes |
+| [Sampled grid lookup for those labels](../bench/results/incidence-labels-01/README.md) | +22,395,734 | Requested bytes were 1.50× the SEG control |
+| [Adaptive inverse](../bench/results/incidence-inverse-01/README.md) | +192,675,000 | At most 14 checked residual fields to invert a position |
+| [Weave inverse](../bench/results/incidence-inverse-01/README.md) | +198,513,992 | Same field bound with more cycle joins |
+
+These are separate experiments. Reducing the samples in two predicates
+produced a **4,718,697,808-byte stream**. Its 4,556,130-byte advantage over
+V5 POS alone is small. We wrote the replacement frames, streamed
+the other frames into a digest and verified both orders. The first run
+exceeded a 2.50 GB memory limit. The split run stayed inside it.
+
+Both [inversion procedures](../bench/results/incidence-inverse-source-01/README.md)
+checked all 937,257,820 positions in the inverse frames. After finding a
+position, recovering the object still requires a histogram and a label.
+A field bound does not bound page cost relative to scanning. At a modeled page
+size of 16 KiB, 37.78% of positions fall in blocks where the adaptive
+procedure touches more residual pages than a scan stopping at its first match. The forward and hot-label probes
+reuse earlier requests, so they measure the cost of revised reads on a
+known workload. None of the three studies measures service latency.
+
 ## How much do six physical orders cost?
 
 A fully ordered scan can be reconstructed without storing a file for every

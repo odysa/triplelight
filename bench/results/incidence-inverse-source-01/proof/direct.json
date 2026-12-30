@@ -1,0 +1,39 @@
+{
+  "lanes": 2683,
+  "subset_cases": 13166,
+  "witnesses": {
+    "boundary": {
+      "boundaries": 1,
+      "checked": 28,
+      "displaced": 1,
+      "runs": 1,
+      "segments": 2,
+      "targets": 2,
+      "trusted": 26
+    },
+    "dense": {
+      "boundaries": 64,
+      "checked": 896,
+      "displaced": 64,
+      "runs": 1,
+      "segments": 64,
+      "targets": 64,
+      "trusted": 832
+    },
+    "representatives": [
+      2,
+      15,
+      30
+    ],
+    "shift": {
+      "boundaries": 15,
+      "checked": 210,
+      "displaced": 15,
+      "runs": 1,
+      "segments": 15,
+      "targets": 15,
+      "trusted": 195
+    },
+    "split_runs": 2940
+  }
+}

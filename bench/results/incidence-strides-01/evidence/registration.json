@@ -1,0 +1,162 @@
+{
+  "code": "764ee8698d74e156bb00e0e6f71457c9df53ea360a16a8ae231a6d5ef73a7144",
+  "protocol": {
+    "auditor": "e4ae49a6d382f35bfc4ff8765341234d29cdca1f3cfb48d83ce26808b4682eb2",
+    "disk_rule": "existing fixed inputs excluded; one transient frame with 64-byte footer and directory, deleted only after checks",
+    "gate": "parent high water + max(children high water, every wait4 direct-child peak)",
+    "isolation_sources": {
+      "audit.rs": "5e806fb89f2938254f0a89ad03a751c202472db0fb1bfc9d0f6149a03abfc918",
+      "axes.rs": "0509db974c5ebb06578973c39f3d03844f74e6cc1842f7a7e8e6b89a25c3695f",
+      "base.rs": "a51cdcb37ceef2b373f1e7b297a2d66c8db9fdacba6e37988bfbd4a876c43ab8",
+      "main.rs": "8e4d85497c07ab5142428a527cbf10f04f899f36b02a8eef0b33b4262bae7e4f",
+      "pack.rs": "40a63ac82782673a16f98c9eafc941aa944ea022e49b1ac3b241341f8e76867c",
+      "selector.rs": "ffc8c8fe2ab302e294f3d03591e1714f916f5b114520ffda201c4a0cd3288ca8"
+    },
+    "limit_exclusive": 2500000000,
+    "original_design": "4f3cbf3ffb642400d9878f8c86565691c0d3fe0ebf99f826257ed5cb037365e3",
+    "original_status": "failed",
+    "original_upper": {
+      "child_as_limit": null,
+      "combined_upper": 3178790912,
+      "max_child": 3010740224,
+      "parent": 168050688
+    },
+    "prior": "e58dd7461f11e82a1b34904e2439c77e8675a2d9446f71649d5783bc14887ac2",
+    "process_rule": "one fresh pack and one fresh audit per frame, serial",
+    "stages": [
+      "build/toolchain",
+      "build/compiler",
+      "tiny/2/pack",
+      "tiny/2/audit",
+      "tiny/7/pack",
+      "tiny/7/audit",
+      "full/998/pack",
+      "full/998/audit",
+      "full/1749/pack",
+      "full/1749/audit"
+    ],
+    "studies": {
+      "full": {
+        "baseline_sha256": "61068f8448415f67e2f9585ca8bf236f4c5253257d17c30efbbcc298005fcb50",
+        "execute": [
+          {
+            "POS": "df3e91e8f20c261e02fc42364814decf1c82f1e016916696ea50a673101642e7",
+            "PSO": "8f375da3b2f66deb73080204aafd6340bc317df65d0848dae536ab904b9ff7b3",
+            "body_bytes": 577212976,
+            "body_sha256": "a0884e89bed696d16d04fc41512e1af3e53487c114d70fe011063c54359a7bed",
+            "charge_audit": 1410050336,
+            "charge_pack": 1241729936,
+            "frame": 998,
+            "physical_bytes": 577213040,
+            "plan_sha256": "f60661fb9330fa2ffd935e22205b3781c9e6e6e02f93b03309c6defb5186198f",
+            "rows": 134668904
+          },
+          {
+            "POS": "6048fa3c8437160ebf1fc7fbdbf0e67d38da99bc51cc24bd2cc2e6bb1ae7dade",
+            "PSO": "5e4688e7c8789393e18e1c1e0412a3b9c304620a50009647277992b8ec898a32",
+            "body_bytes": 988506856,
+            "body_sha256": "b345ebcbe329f97efee4623c396f580a899cd8585b1ebbd2d66c59b84136e00b",
+            "charge_audit": 2276306404,
+            "charge_pack": 2077461424,
+            "frame": 1749,
+            "physical_bytes": 988506920,
+            "plan_sha256": "b2758fb62a8ae772111830847707dbf0a92255e9da62d8984c748d1a5022b732",
+            "rows": 252406041
+          }
+        ],
+        "expected_selected_sha256": "3481e752a295456bdf2039b6db065790f0ea797c2e52158d2ce13243396d38d6",
+        "expected_virtual_sha256": "a078346c3d73071507556a97d54fd08f3080e49813508d31e67ba828d86dfbaa",
+        "inherited_rows": 866492853,
+        "input_sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8",
+        "prior_probe_log_sha256": "bd605a94b2d9280707ba6e606cba65b010b872c7a5c1eb96014f0cb87f458de6",
+        "probe_schedule": {
+          "cases_sha256": "8e0e88731a562998b3409f1e1c97b151a0125b861f9f190a6c2cc2216cd1184c",
+          "directory": "known extents",
+          "measures": [
+            "bytes",
+            "calls",
+            "origin_pages",
+            "image_pages"
+          ],
+          "missing": "retain failure, no complete verdict",
+          "operations": [
+            "pso",
+            "pos",
+            "select",
+            "rank"
+          ],
+          "pages": 4096,
+          "pairs": 192,
+          "per_frame_and_operation": 24,
+          "quantile": "nearest rank",
+          "reader": "coarse1079/access",
+          "seed_hex": "544c2d5354524944452d303100"
+        },
+        "projected_full_bytes": 4718697808,
+        "total_rows": 1253567798,
+        "unchanged_frames": 8602
+      },
+      "tiny": {
+        "baseline_sha256": "091f8fa7be8b094e5ab68b4534631a84f9cd058631f0983db2e6c5bef590dfb3",
+        "execute": [
+          {
+            "POS": "1a5f86148f027a8b1489f56f260ea965733e2f5f0dfe895b6f765c31b6e22e2c",
+            "PSO": "5ff2012e72d0f8eeb12d251b3289fb310f90091b031f6532441e10d7095f6890",
+            "body_bytes": 2608,
+            "body_sha256": "04f1f2524aaf15a3a07e7d86174a343499e862ecab366dd33954fd55d32feabf",
+            "charge_audit": 201333816,
+            "charge_pack": 201330496,
+            "frame": 2,
+            "physical_bytes": 2672,
+            "plan_sha256": "1957c62b17072052f0b45011f978ce969fae03cd109fc490e6a0961e29e060e7",
+            "rows": 1023
+          },
+          {
+            "POS": "22f4939b2676ff256e5e3e76c6a860ca81fd8e7fb1387ff8f42efece5d817092",
+            "PSO": "b8b31912ff114770b4f0466bb2e37e69fa459da116fb1e99836d93fcb2aad558",
+            "body_bytes": 44000,
+            "body_sha256": "347941a768d025c7a41b008985d33cb305cf77ee6715bca1aea8cc3b8344bc02",
+            "charge_audit": 201518980,
+            "charge_pack": 201397488,
+            "frame": 7,
+            "physical_bytes": 44064,
+            "plan_sha256": "20d18045648a7a8477203fbc85d8318b22ec146e096ef557947c00856e967387",
+            "rows": 35971
+          }
+        ],
+        "expected_selected_sha256": "83eb9483ee428c435921fa37120f30cec863e17d6d98d1fa108219134888072d",
+        "expected_virtual_sha256": "40c92fb77dfcbef6f4638c57997de1d58f3c02de02a89065f1d5f4d881516047",
+        "inherited_rows": 8974,
+        "input_sha256": "5d3a777b54e388cc54c194ba0a4df8b5a58d361a8c6d0bb015afe1cc08de34d0",
+        "prior_probe_log_sha256": "71ec62cb7873f8f6756fcb437ffc6083b887a6e41c3cb2c0e79a7306d2df9ecd",
+        "probe_schedule": {
+          "cases_sha256": "1aace5248ebd0da04e3a6b6aea9cd4407fdc1c100c6b620033326c2ec34c9630",
+          "directory": "known extents",
+          "measures": [
+            "bytes",
+            "calls",
+            "origin_pages",
+            "image_pages"
+          ],
+          "missing": "retain failure, no complete verdict",
+          "operations": [
+            "pso",
+            "pos",
+            "select",
+            "rank"
+          ],
+          "pages": 4096,
+          "pairs": 192,
+          "per_frame_and_operation": 24,
+          "quantile": "nearest rank",
+          "reader": "coarse1079/access",
+          "seed_hex": "544c2d5354524944452d303100"
+        },
+        "projected_full_bytes": 61584,
+        "total_rows": 45968,
+        "unchanged_frames": 8
+      }
+    },
+    "toolchain": "408acb044ad9f92dcbaeb61386ef4dc1c39dd1c92d20b02c82b694a783c4b809"
+  }
+}

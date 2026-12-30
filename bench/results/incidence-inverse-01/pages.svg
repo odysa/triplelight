@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 600" role="img" aria-labelledby="title desc">
+<title id="title">The metadata cost of local inversion</title>
+<desc id="desc">For adaptive inversion the total upper charge is 51.3% of prefix pages at 4 KiB and 114.3% at 16 KiB. In lanes that lose on residual pages alone, the share of slots grows from 20.1% to 37.8%.</desc>
+<rect width="1140" height="600" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" font-variant-numeric="tabular-nums">
+<text x="34.00" y="47" font-size="32" font-weight="700" fill="#152939" text-anchor="start">The metadata cost of local inversion</text>
+<text x="34.00" y="79" font-size="19" font-weight="400" fill="#485c6b" text-anchor="start">One request for each of 937,257,820 I slots. The first-hit scan sets the 100% baseline at each page size.</text>
+<rect x="35.00" y="106" width="20.00" height="17" fill="#0b635b"/>
+<text x="65.00" y="121" font-size="18" font-weight="400" fill="#152939" text-anchor="start">Checked residual pages</text>
+<rect x="310.00" y="106" width="20.00" height="17" fill="#86b0d8"/>
+<text x="340.00" y="121" font-size="18" font-weight="400" fill="#152939" text-anchor="start">Complete index lane charge</text>
+<rect x="640.00" y="106" width="20.00" height="17" fill="#f1b357"/>
+<text x="670.00" y="121" font-size="18" font-weight="400" fill="#152939" text-anchor="start">Two directory page charges</text>
+<rect x="32.00" y="145" width="1076.00" height="1" fill="#ccd8df"/>
+<text x="34.00" y="193" font-size="17" font-weight="600" fill="#485c6b" text-anchor="start">Page</text>
+<text x="113.00" y="193" font-size="17" font-weight="600" fill="#485c6b" text-anchor="start">Method</text>
+<text x="925.00" y="172" font-size="17" font-weight="600" fill="#485c6b" text-anchor="end">Total upper</text>
+<text x="925.00" y="193" font-size="17" font-weight="600" fill="#485c6b" text-anchor="end">charge</text>
+<text x="1098.00" y="172" font-size="17" font-weight="600" fill="#485c6b" text-anchor="end">Slots in</text>
+<text x="1098.00" y="193" font-size="17" font-weight="600" fill="#485c6b" text-anchor="end">losing lanes</text>
+<text x="223.00" y="193" font-size="16" font-weight="400" fill="#485c6b" text-anchor="middle">0%</text>
+<rect x="223.00" y="204" width="1.00" height="250" fill="#dfe6eb"/>
+<text x="333.00" y="193" font-size="16" font-weight="400" fill="#485c6b" text-anchor="middle">25%</text>
+<rect x="333.00" y="204" width="1.00" height="250" fill="#dfe6eb"/>
+<text x="443.00" y="193" font-size="16" font-weight="400" fill="#485c6b" text-anchor="middle">50%</text>
+<rect x="443.00" y="204" width="1.00" height="250" fill="#dfe6eb"/>
+<text x="553.00" y="193" font-size="16" font-weight="400" fill="#485c6b" text-anchor="middle">75%</text>
+<rect x="553.00" y="204" width="1.00" height="250" fill="#dfe6eb"/>
+<text x="663.00" y="193" font-size="16" font-weight="700" fill="#152939" text-anchor="middle">100%</text>
+<rect x="663.00" y="204" width="1.00" height="250" fill="#dfe6eb"/>
+<text x="773.00" y="193" font-size="16" font-weight="400" fill="#485c6b" text-anchor="middle">125%</text>
+<rect x="773.00" y="204" width="1.00" height="250" fill="#dfe6eb"/>
+<text x="34.00" y="272" font-size="18" font-weight="700" fill="#152939" text-anchor="start">4 KiB</text>
+<text x="113.00" y="243" font-size="18" font-weight="500" fill="#152939" text-anchor="start">Weave</text>
+<rect x="223.00" y="217" width="123.26" height="38" fill="#0b635b"/>
+<text x="284.63" y="243" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">28.0%</text>
+<rect x="346.26" y="217" width="97.27" height="38" fill="#86b0d8"/>
+<rect x="443.53" y="217" width="21.98" height="38" fill="#f1b357"/>
+<text x="925.00" y="244" font-size="23" font-weight="700" fill="#07574f" text-anchor="end">55.1%</text>
+<text x="1098.00" y="243" font-size="21" font-weight="500" fill="#152939" text-anchor="end">25.3%</text>
+<text x="113.00" y="300" font-size="18" font-weight="500" fill="#152939" text-anchor="start">Adaptive</text>
+<rect x="223.00" y="274" width="108.19" height="38" fill="#0b635b"/>
+<text x="277.10" y="300" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">24.6%</text>
+<rect x="331.19" y="274" width="95.41" height="38" fill="#86b0d8"/>
+<rect x="426.60" y="274" width="21.98" height="38" fill="#f1b357"/>
+<text x="925.00" y="301" font-size="23" font-weight="700" fill="#07574f" text-anchor="end">51.3%</text>
+<text x="1098.00" y="300" font-size="21" font-weight="500" fill="#152939" text-anchor="end">20.1%</text>
+<text x="34.00" y="405" font-size="18" font-weight="700" fill="#152939" text-anchor="start">16 KiB</text>
+<text x="113.00" y="376" font-size="18" font-weight="500" fill="#152939" text-anchor="start">Weave</text>
+<rect x="223.00" y="350" width="337.15" height="38" fill="#0b635b"/>
+<text x="391.57" y="376" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">76.6%</text>
+<rect x="560.15" y="350" width="119.90" height="38" fill="#86b0d8"/>
+<rect x="680.04" y="350" width="80.95" height="38" fill="#f1b357"/>
+<text x="925.00" y="377" font-size="23" font-weight="700" fill="#9b4917" text-anchor="end">122.3%</text>
+<text x="1098.00" y="376" font-size="21" font-weight="500" fill="#152939" text-anchor="end">54.2%</text>
+<text x="113.00" y="433" font-size="18" font-weight="500" fill="#152939" text-anchor="start">Adaptive</text>
+<rect x="223.00" y="407" width="303.88" height="38" fill="#0b635b"/>
+<text x="374.94" y="433" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">69.1%</text>
+<rect x="526.88" y="407" width="118.19" height="38" fill="#86b0d8"/>
+<rect x="645.07" y="407" width="80.95" height="38" fill="#f1b357"/>
+<text x="925.00" y="434" font-size="23" font-weight="700" fill="#9b4917" text-anchor="end">114.3%</text>
+<text x="1098.00" y="433" font-size="21" font-weight="500" fill="#152939" text-anchor="end">37.8%</text>
+<path d="M663.00 202 V457" stroke="#374c5c" stroke-width="2" stroke-dasharray="4 4"/>
+<rect x="32.00" y="331" width="1076.00" height="1" fill="#dce5eb"/>
+<rect x="32.00" y="473" width="1076.00" height="98" fill="#f2f6f8"/>
+<text x="48.00" y="502" font-size="17" font-weight="400" fill="#152939" text-anchor="start">A losing lane spends more residual pages in total than its prefix scans. The last column counts its slots.</text>
+<text x="48.00" y="529" font-size="17" font-weight="400" fill="#152939" text-anchor="start">The total also charges all pages of the selected index lane and two directory pages per request.</text>
+<text x="48.00" y="556" font-size="17" font-weight="400" fill="#152939" text-anchor="start">An upper charge above 100% leaves the comparison open. These are logical page counts.</text>
+</g>
+</svg>
