@@ -221,6 +221,41 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### Should a join minimize the number of entries it reads?
+
+Adjacent lists often occupy the same compressed page. Once the engine
+requests that page, a second list on it costs no extra request. A short
+list across a page boundary can cost two reads. We repeated the weighted
+count below on the same 8,604 predicates. All seven trace plans and the
+two timing rounds agreed with the independent counts.
+
+| Plan | Entries visited | Requested adjacency bytes | First wall (s) | Reversed wall (s) |
+|---|---:|---:|---:|---:|
+| Original reader | 445,625,548 | 2,304,839,392 | 41.50 | 38.66 |
+| Aligned reader, same plan | 445,625,548 | 2,315,698,176 | 43.92 | 39.60 |
+| Aligned reader, same plan after pricing | 445,625,548 | 2,437,353,472 | 45.05 | 47.45 |
+| Aligned reader, choose by page union | 587,495,878 | 2,167,832,576 | 39.65 | 40.14 |
+
+The aligned reader requests file-aligned 4 KiB windows. A window counts
+once per predicate, even if both the planner and the count use it. Totals
+include 143,167,488 bytes of adjacency metadata in the last two arms,
+of which 50,745,344 bytes also served execution. Header and degree
+traffic is outside this counter. Physical disk traffic is unknown.
+
+Compared with the second row, pricing changed the plan on 360 predicates
+and saved 6.39% of requested bytes despite 31.84% more entries. It cost
+more bytes for 431 predicates. Pricing alone took about 4.7 seconds per
+sweep. Peak worker RSS rose from 123–125 MB to 153–158 MB. The direction
+of the wall time difference changed with order. Cache state was uncontrolled.
+A background Python source packet self-check reported 0.7 s on this Mac around the transition from trace to timing. Short source editing continued. No other native workload was scheduled in either window.
+
+Every predicate had at most one interval with a positive residual cost.
+This simplifies the choice to a comparison of the registered alternatives.
+Several active intervals can share pages. The [page pricing analysis](../bench/results/incidence-page-pricing-01/README.md)
+examines that coupling. See [reproduction code](../bench/results/incidence-page-source-01/README.md)
+and [paired work and latency records](../bench/results/incidence-page-01/README.md)
+for boundaries, timings and all adverse signs.
+
 ### Can a count avoid reading most of an index?
 
 For each edge from x to y, count the choices of an object at x and a

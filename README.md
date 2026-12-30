@@ -206,6 +206,11 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+[Why a join can read more entries and fewer bytes](bench/results/incidence-page-01/README.md)
+Charging whole compressed pages changed the plan for 360 predicates.
+It saved 6.39% of requested adjacency bytes against the same reader.
+The two timing rounds disagreed about which plan was faster.
+
 [Which adjacency lists does a join need?](bench/results/incidence-margin-01/README.md)
 For one three-pattern count, degree information let the engine skip 64.45%
 of adjacency entries. The [fixed-probe analysis](bench/results/incidence-price-source-01/README.md)

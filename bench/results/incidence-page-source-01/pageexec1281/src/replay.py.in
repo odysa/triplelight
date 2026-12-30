@@ -1,0 +1,132 @@
+"""Validate selected word, block and probe budgets on each aligned pass."""
+from hashlib import sha256
+from collections import Counter
+from sealed import need,validate,load
+import verify as original
+
+ALL=("raw","direct","page","rank","mixed","local","uniform")
+TIMED=("raw","page","mixed","direct")
+PRICE="uniform_bytes local_bytes mixed_bytes rank_bytes page_bytes".split()
+HEAD=("frame n rows cols answer r_single c_single r_sq c_sq uniform local "
+      "r_read c_read implicit duplicates forced_seen forced_base residual defects "
+      "r_desc r_data c_desc c_data pages bytes selected selected_bytes metadata "
+      "metadata_bytes shared cross bank_bytes uniform_bytes local_bytes mixed_bytes "
+      "rank_bytes page_bytes predicted_bytes predicted_entries choice row col active "
+      "start stop classes corners row_bytes col_bytes cursor_bytes "
+      "margin_ns setup_ns row_ns col_ns finish_ns").split()
+MATCH=HEAD[1:23]+["row_bytes","col_bytes","cursor_bytes"]
+PANEL=PRICE+["metadata","metadata_bytes","active","start","stop","classes","corners"]
+CLOCKS=original.CLOCKS
+
+
+def aligned(d,f,c,arm,eof):
+    n=f["n"]
+    a,b=d["r_read"],d["c_read"]
+    entries=a+b
+    need(all(f[k]==d[k] for k in HEAD[:9]) and d["uniform"]==c["uniform"]
+         and d["local"]==c["local"],"independent answers or geometry")
+    need(a<=n and b<=n and d["implicit"] in (0,b) and d["duplicates"]<=min(a,b)
+         and d["forced_seen"]<=entries and d["forced_base"]<=n and d["residual"]<=n
+         and entries+d["forced_base"]+d["residual"]==n+d["duplicates"]+d["forced_seen"]
+         and d["defects"]<=c["variable"],"mass")
+    for side,m in (("r",a),("c",b-d["implicit"])):
+        desc,words=d[side+"_desc"],d[side+"_data"]
+        need(desc%2==0 and desc<=2*m and words<=2*m,"selected words")
+    base=f["cols"]+12*((f["cols"]+63)//64)
+    need(d["row_bytes"]==12*((n+63)//64)+4 and d["cursor_bytes"]<=16384 and
+         base<=d["col_bytes"]<=base+4*max(4,2*(n//256)),"degree lookup")
+    for count,amt in (("pages","bytes"),("selected","selected_bytes"),("metadata","metadata_bytes")):
+        need((d[count]==0)==(d[amt]==0) and d[amt]<=eof and d[amt]%8==0 and
+             4096*d[count]-d[amt] in (0,(-eof)%4096),"EOF or page rounding")
+    words=sum(d[k] for k in HEAD[19:23])
+    need(d["cross"]<=d["shared"]<=d["selected"]<=words and words*8<=d["selected_bytes"]
+         and (not d["cross"] or (a and b)) and d["bank_bytes"]>=d["metadata_bytes"],
+         "selected footprints")
+    for x,y,z in (("bytes","selected_bytes","metadata_bytes"),("pages","selected","metadata")):
+        need(max(d[y],d[z])<=d[x]<=d[y]+d[z],"union")
+    choice=d["choice"]
+    if arm=="direct":
+        need(not any(d[k] for k in PANEL+["predicted_entries","predicted_bytes","choice","row","col"])
+             and entries==c["mixed"],"unplanned")
+        return
+    u,l,m,r,p=(d[k] for k in PRICE)
+    need(p<=min(r,m) and r<=min(u,l) and d["metadata_bytes"]<=p and
+         d["bytes"]==d[arm+"_bytes"]==d["predicted_bytes"] and entries==d["predicted_entries"],
+         "objective")
+    need(d["active"]<=c["variable"] and
+         ((0<d["active"] and d["start"]+2<=d["stop"]<=f["rows"] and d["classes"]>=4)
+          if c["local"] else (not any(d[k] for k in PANEL) and entries==0)),"pivot")
+    if arm in ("uniform","local","mixed"):
+        need(choice==("uniform","local","mixed").index(arm)+1,"reference arm")
+    need(1<=choice<=7 and (arm!="rank" or choice in (1,2,4,5)),"arm eligibility")
+    if choice<=3:
+        name=("uniform","local","mixed")[choice-1]
+        need(d["row"]==d["col"]==0 and entries==c[name] and d["bytes"]==d[name+"_bytes"],
+             "reference budget")
+        if choice==1:
+            need(a==(entries if c["row_only"]<=c["col_only"] else 0),"orientation")
+    elif choice<=5:
+        need(bool(d["row"])==(choice==4) and bool(d["col"])==(choice==5),"rank omission")
+    else:
+        need(d["corners"] and d["row"] and d["start"]<d["col"]<d["stop"] and
+             d["defects"]<=1,"corner")
+    if choice not in (3,6,7):
+        need(not d["duplicates"] and not d["defects"],"single orientation")
+
+
+def sweep(folder,reg,key,arm,refs,costs,forced,rounds):
+    process=load(folder/(key+".rc"))
+    validate(process,reg["budget"])
+    need((folder/(key+".err")).stat().st_size==0,"diagnostic")
+    h=sha256()
+    raw=arm=="raw"
+    fields=original.FIELDS if raw else HEAD
+    summaries=rounds.setdefault(arm,[])
+    totals=dict.fromkeys(fields[1:],0)
+    counts=Counter()
+    peak=0
+    rows=original.table(folder/(key+".tsv"),fields,reg["frames"],h)
+    for d,f,c in zip(rows,refs,costs,strict=True):
+        try:
+            if raw:
+                original.reconcile(d,f,c,"mixed")
+                used=d["r_fetched"]+d["c_fetched"]
+            else:
+                aligned(d,f,c,arm,reg["seg"][0])
+                used=d["bytes"]
+                counts[str(d["choice"])]+=1
+            need(forced.setdefault(d["frame"],d["forced_base"])==d["forced_base"],"forced drift")
+        except ValueError as e:
+            raise ValueError(f"{key} frame {d['frame']} {e}") from e
+        for k in totals:
+            totals[k]+=d[k]
+        peak=max(peak,d.get("bank_bytes",0)+d["row_bytes"]+d["col_bytes"]+d["cursor_bytes"])
+        summaries.append((d["r_read"]+d["c_read"],used,sum(d[k] for k in CLOCKS),
+                          tuple(d[k] for k in MATCH),
+                          tuple(d.get(k) for k in PANEL),
+                          (d.get("selected"),d.get("selected_bytes"),d.get("shared"),d.get("cross"))))
+    phase=sum(totals[k] for k in CLOCKS)
+    wall=process["ended_ns"]-process["started_ns"]
+    need(phase<=wall and (phase>0)==(reg["stage"]=="time"),"phase clocks")
+    return dict(key=key,arm=arm,work=h.hexdigest(),totals=totals,process=process,
+                phase_ns=phase,wall_ns=wall,probes=totals["r_read"]+totals["c_read"],
+                fetched=sum(row[1] for row in summaries),choices=dict(counts),peak_arrays=peak)
+
+
+def compare(rounds,timed):
+    for row in zip(*(rounds[k] for k in rounds),strict=True):
+        obs=dict(zip(rounds,row,strict=True))
+        raw,aligned,mix=obs["raw"],obs["direct"],obs["mixed"]
+        need(raw[3]==aligned[3]==mix[3] and aligned[5]==mix[5],"original mixed replay")
+        for name in obs.keys()-{"raw","direct"}:
+            need(obs[name][4]==mix[4],"forecast drift")
+    metrics=("probes","fetched","phase_ns") if timed else ("probes","fetched")
+    result={}
+    for arm in rounds.keys()-{"page"}:
+        stats={}
+        for i,k in enumerate(metrics):
+            diff=[a[i]-b[i] for a,b in zip(rounds["page"],rounds[arm],strict=True)]
+            stats[k]=dict(lower=sum(v<0 for v in diff),higher=sum(v>0 for v in diff),
+                          equal=diff.count(0),delta=sum(diff))
+        result[arm]=stats
+    return result

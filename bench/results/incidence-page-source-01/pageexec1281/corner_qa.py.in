@@ -1,0 +1,47 @@
+"""Synthetic stress instrument. Force all four corner ordinals on a private source copy."""
+from pathlib import Path
+import csv
+import hashlib
+import shutil
+import subprocess
+import sys
+
+root=Path(__file__).resolve().parent
+pool,out=(Path(s).resolve() for s in sys.argv[1:])
+if (pool/"graph.seg").stat().st_size!=2149992 or hashlib.sha256((pool/"graph.seg").read_bytes()).hexdigest()!="49b8ace095813ae91bb71fde9a53fd864f51cbdf77d34ca16258aa671cafbf5d":
+    raise ValueError("synthetic only")
+out.mkdir(mode=0o700)
+src=out/"instrument"
+shutil.copytree(root/"src",src)
+p=src/"schedule/physical.rs"
+s=p.read_text().replace("        let mut page = rank.best(m);",'''        let mut page = rank.best(m);
+        let ordinal=std::env::var("STRESS").unwrap().parse::<usize>().unwrap();
+        let target=cuts.iter().flat_map(|c|c.rules.iter()).nth(ordinal).copied();
+''').replace("        out.bytes = [u.bytes",'''        if let Some((r,n))=target{
+            let mut q=Candidate::overrides(r,0,fixed+n);
+            for (m,k,paid) in bank.marks(){
+                if paid || q.hits(m).unwrap(){q.bytes+=k;}
+            }
+            page=q;
+        }
+        out.bytes = [u.bytes''')
+p.write_text(s)
+subprocess.run(["rustc","+1.100.0","--edition","2024","-Dwarnings","-Coverflow-checks=yes","main.rs","-o","../stress"],check=True,cwd=src)
+
+def table(path):
+    with path.open() as f:
+        return list(csv.DictReader(f,delimiter="\t"))
+
+truth=table(pool/"control.tsv")
+high=low=0
+for i in range(4):
+    path=out/f"{i}.tsv"
+    with (pool/"policy.tsv").open("rb") as fp,path.open("xb") as fo:
+        subprocess.run([out/"stress",pool/"graph.seg","trace","page"],env={"STRESS":str(i)},stdin=fp,stdout=fo,check=True)
+    for d,f in zip(table(path),truth,strict=True):
+        if d["frame"]!=f["frame"] or d["answer"]!=f["answer"]: raise ValueError("answer")
+        if int(d["corners"])>i:
+            high+=d["choice"]=="6"
+            low+=d["choice"]=="7"
+if high+low!=396: raise ValueError("cut coverage")
+print(high,low)

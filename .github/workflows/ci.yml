@@ -152,6 +152,12 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Price compressed adjacency windows and replay measured probes
+        run: |
+          export PYTHON=python3
+          "$PYTHON" -IBS -Werror bench/results/incidence-page-source-01/release.py check dfdee75d0e135c177cfe078d2fa75523e7e17fa9b4bc4e568ec4f76e3c280e89
+          "$PYTHON" -IBS -Werror bench/results/incidence-page-pricing-01/tests.py
+          "$PYTHON" -IBS -Werror bench/results/incidence-page-source-01/packet.py check dfdee75d0e135c177cfe078d2fa75523e7e17fa9b4bc4e568ec4f76e3c280e89 5c2c7a215a060cf1c3d8e0c2e8ae0205724acf6db4fa0b42f336bfbb44d830fd "$(pwd -P)/bench/results/incidence-page-01" 981adaaf6b8c72bc20e9ec9c0b4887b1048a6b7439c04d42a4171f5660757912
       - name: Check aggregate plans, logical list counts and adaptive controls
         run: |
           export PYTHON=python3
