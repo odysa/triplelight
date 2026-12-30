@@ -206,6 +206,13 @@ The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed
 risk of counting that work as a speedup. Three sweeps halted. The fourth
 finished sooner but spent **more time** on the 1,251 answers common to both builds.
 
+For a three-edge COUNT, a middle edge can contribute the product of two
+degrees. The [compressed join study](bench/results/incidence-packed-01/README.md)
+computes these counts directly over 937 million edges. Streaming and
+skipping reduced modeled word fetches by 80.5%. The four paired passes
+took just 0.9% less time in aggregate. Two large predicates account for
+most of the time lost on individual comparisons.
+
 **The smaller store lost coverage on the [full WDBench workload](bench/results/incidence-wd-01/README.md).**
 With paging off, SEG1 delivered 1,178 of 2,658 HTTP requests against 1,252 for
 four-order V5. All 74 losses hit the client deadline. The embedded SEG1 worker

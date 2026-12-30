@@ -221,6 +221,47 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### When can the reader evaluate a join inside a compressed block?
+
+Consider a fixed predicate `p` and this query, with `p` replaced by its IRI.
+
+~~~sparql
+SELECT (COUNT(*) AS ?c) WHERE {
+  ?x <p> ?a .
+  ?x <p> ?y .
+  ?b <p> ?y .
+}
+~~~
+
+A middle edge (x,y) contributes outdegree(x) × indegree(y) bindings.
+For example, two choices of a and three choices of b contribute six.
+SPARQL permits the same edge to satisfy two or three patterns. The formula
+also counts those bindings. It would give the wrong answer if the query
+required distinct vertices.
+
+In the [numeric worker](../bench/results/incidence-packed-source-01/README.md),
+the subject order gives a weight to every position. A posting for y with
+length d multiplies those weights by d. Start with the sum of all weights.
+Each posting owes only the remaining d−1 copies. A singleton therefore
+needs no inverse position. A block with one weight needs just its count.
+When neither shortcut applies, the reader follows the local permutation.
+
+For the 4,339 inverse frames, [four paired passes](../bench/results/incidence-packed-01/README.md)
+compared the guarded reader with one that keeps decoded words and skips
+runs using stored samples. Both evaluate exactly the same aggregate.
+Modeled source fetches fell from 17.46 to 3.40 GB and the logical span
+from 3.08 to 2.94 GB. The time sums were 111.54 and 110.54 seconds.
+In the 105 predicates with at most one distinct object per four edges,
+the optimized kernels took 5.66% longer. In the 3,814 with at least
+nine per ten, the guarded kernels took 1.56 times as long.
+
+These are generated aggregate requests on an authenticated image.
+The study times numeric kernels with pre-read files. It excludes query
+planning and serialization. Repeated counts for the same predicates
+could also be cached cheaply. A useful test of the method must vary
+the weights, preserve every output multiplicity and charge the cost
+of obtaining the weights.
+
 ## How much do six physical orders cost?
 
 A fully ordered scan can be reconstructed without storing a file for every

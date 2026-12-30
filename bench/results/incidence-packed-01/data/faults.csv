@@ -1,0 +1,13 @@
+fault,exit,stdout_bytes,stderr
+axis,1,395,"Error: ""wrong axis length"""
+ends,1,395,"Error: ""invalid E"""
+extent,1,0,"Error: ""unsupported image size"""
+footer,1,395,"Error: ""bad footer"""
+frame,1,395,"Error: ""wrong predicate frame"""
+hist_extent,1,395,"Error: ""bad histogram length"""
+mode,1,395,"Error: ""wrong predicate frame"""
+order,1,395,"Error: ""wrong predicate frame"""
+packed,1,395,"Error: ""unknown packed axis"""
+short_inverse,1,395,"Error: ""bad inverse slot"""
+stride,1,395,"Error: ""bad stride"""
+width,1,395,"Error: ""bad stride"""
