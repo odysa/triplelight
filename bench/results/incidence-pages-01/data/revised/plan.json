@@ -1,0 +1,593 @@
+{
+  "arms": [
+    "A",
+    "B",
+    "dual-stars-plain",
+    "dual-stars-auto",
+    "forward-auto"
+  ],
+  "binaries": {
+    "native": "7796ec8423e7dbd6815f632adeefbfb32bebbfb528ab58a22c8b09f393dac28b",
+    "rect": "e1ddd08d7f9b7af36437dc69fa3659c26c3542d49764585e369be301c9d0b48c"
+  },
+  "calls": 4,
+  "cases": {
+    "155": {
+      "centers": 16096,
+      "certificate": {
+        "bytes": 137018224,
+        "sha256": "37c918b020e445bae7c4f9b2135e71c522f3434bed19e12805147bd605208d8c"
+      },
+      "count": 3798059560441,
+      "entries": 17062894,
+      "largest": 2872438559929,
+      "offsets": [
+        0,
+        1,
+        1023,
+        1899029780220,
+        3798059560373,
+        3798059560441,
+        18446744073709551615
+      ],
+      "pages": [
+        {
+          "bytes": 3048,
+          "sha256": "1646b9ddbe6c357e4ee79799f1a23c4ceb27909bf0d51ac496310183a48a2f1c"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "abfc8f025794307f1f72f7b91523b5f493ec3177d93445f8df6d8c73b7718e87"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "27694fdd49c85c1cbfec5f776f33578d9789eba6daf5cd8d53cfe29122e0e3a6"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "3e162b7c8afcb7acf97abcb843286aa737db2616a36898489311e19468d881b6"
+        },
+        {
+          "bytes": 1632,
+          "sha256": "b4581aed3cbf6d59b6d8abd4aba1832defa2f3b675712d1836acb5ff144b3e62"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "predicates": [
+        106,
+        106
+      ],
+      "rows": 8531447,
+      "shape": "in_star",
+      "source": {
+        "bytes": 204754728,
+        "sha256": "ebfe11701f0eb85a6b7807dcc24d46abfbcfb130f35877a3414179b70ac05e72"
+      }
+    },
+    "158": {
+      "centers": 4500,
+      "certificate": {
+        "bytes": 65351224,
+        "sha256": "b72a0ba0120ec5c0b85da569dbf57ff0d3e929829dc15caf8ffe54190873bca0"
+      },
+      "count": 368869491,
+      "entries": 8150903,
+      "largest": 105079274,
+      "offsets": [
+        0,
+        1,
+        1023,
+        184434745,
+        368869423,
+        368869491,
+        18446744073709551615
+      ],
+      "pages": [
+        {
+          "bytes": 3048,
+          "sha256": "7f9fa606371880c81155dc19e3c655a50b3840b6acc10fa573f8714818a7a50e"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "6ee31d7d83df812bf4d3fd1ad6df8da1faf6749bbaf8c669dea197bf9eaa06f4"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "b9645cd0f46588f78280afcc1c9293c8bd8b3aeb759b4a86c6595a45e7e7c5b9"
+        },
+        {
+          "bytes": 3048,
+          "sha256": "5de8e7a8e7b83703661f0bb8d83412aada5fa3ed81d9bb6fbbcf17721e5542aa"
+        },
+        {
+          "bytes": 1632,
+          "sha256": "617d83103a0554da8abcb64cee75a540cf35b5cb6613666bb97a4daeb069df20"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "predicates": [
+        106,
+        279
+      ],
+      "rows": 11659405,
+      "shape": "in_star",
+      "source": {
+        "bytes": 279825720,
+        "sha256": "3833ff0d82803dac854f949a305a95b830aab65781a2f760eab09e5f7bf032a3"
+      }
+    }
+  },
+  "design": "latin",
+  "jobs": [
+    {
+      "arm": "A",
+      "block": 1,
+      "case": "155",
+      "position": 1,
+      "round": 1,
+      "seq": 1,
+      "slot": "01-1-155-A"
+    },
+    {
+      "arm": "B",
+      "block": 1,
+      "case": "155",
+      "position": 2,
+      "round": 1,
+      "seq": 2,
+      "slot": "01-2-155-B"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 1,
+      "case": "155",
+      "position": 3,
+      "round": 1,
+      "seq": 3,
+      "slot": "01-3-155-forward-auto"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 1,
+      "case": "155",
+      "position": 4,
+      "round": 1,
+      "seq": 4,
+      "slot": "01-4-155-dual-stars-plain"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 1,
+      "case": "155",
+      "position": 5,
+      "round": 1,
+      "seq": 5,
+      "slot": "01-5-155-dual-stars-auto"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 2,
+      "case": "158",
+      "position": 1,
+      "round": 1,
+      "seq": 6,
+      "slot": "02-1-158-dual-stars-plain"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 2,
+      "case": "158",
+      "position": 2,
+      "round": 1,
+      "seq": 7,
+      "slot": "02-2-158-dual-stars-auto"
+    },
+    {
+      "arm": "B",
+      "block": 2,
+      "case": "158",
+      "position": 3,
+      "round": 1,
+      "seq": 8,
+      "slot": "02-3-158-B"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 2,
+      "case": "158",
+      "position": 4,
+      "round": 1,
+      "seq": 9,
+      "slot": "02-4-158-forward-auto"
+    },
+    {
+      "arm": "A",
+      "block": 2,
+      "case": "158",
+      "position": 5,
+      "round": 1,
+      "seq": 10,
+      "slot": "02-5-158-A"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 3,
+      "case": "158",
+      "position": 1,
+      "round": 2,
+      "seq": 11,
+      "slot": "03-1-158-dual-stars-auto"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 3,
+      "case": "158",
+      "position": 2,
+      "round": 2,
+      "seq": 12,
+      "slot": "03-2-158-forward-auto"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 3,
+      "case": "158",
+      "position": 3,
+      "round": 2,
+      "seq": 13,
+      "slot": "03-3-158-dual-stars-plain"
+    },
+    {
+      "arm": "A",
+      "block": 3,
+      "case": "158",
+      "position": 4,
+      "round": 2,
+      "seq": 14,
+      "slot": "03-4-158-A"
+    },
+    {
+      "arm": "B",
+      "block": 3,
+      "case": "158",
+      "position": 5,
+      "round": 2,
+      "seq": 15,
+      "slot": "03-5-158-B"
+    },
+    {
+      "arm": "B",
+      "block": 4,
+      "case": "155",
+      "position": 1,
+      "round": 2,
+      "seq": 16,
+      "slot": "04-1-155-B"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 4,
+      "case": "155",
+      "position": 2,
+      "round": 2,
+      "seq": 17,
+      "slot": "04-2-155-dual-stars-plain"
+    },
+    {
+      "arm": "A",
+      "block": 4,
+      "case": "155",
+      "position": 3,
+      "round": 2,
+      "seq": 18,
+      "slot": "04-3-155-A"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 4,
+      "case": "155",
+      "position": 4,
+      "round": 2,
+      "seq": 19,
+      "slot": "04-4-155-dual-stars-auto"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 4,
+      "case": "155",
+      "position": 5,
+      "round": 2,
+      "seq": 20,
+      "slot": "04-5-155-forward-auto"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 5,
+      "case": "155",
+      "position": 1,
+      "round": 3,
+      "seq": 21,
+      "slot": "05-1-155-dual-stars-plain"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 5,
+      "case": "155",
+      "position": 2,
+      "round": 3,
+      "seq": 22,
+      "slot": "05-2-155-dual-stars-auto"
+    },
+    {
+      "arm": "B",
+      "block": 5,
+      "case": "155",
+      "position": 3,
+      "round": 3,
+      "seq": 23,
+      "slot": "05-3-155-B"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 5,
+      "case": "155",
+      "position": 4,
+      "round": 3,
+      "seq": 24,
+      "slot": "05-4-155-forward-auto"
+    },
+    {
+      "arm": "A",
+      "block": 5,
+      "case": "155",
+      "position": 5,
+      "round": 3,
+      "seq": 25,
+      "slot": "05-5-155-A"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 6,
+      "case": "158",
+      "position": 1,
+      "round": 3,
+      "seq": 26,
+      "slot": "06-1-158-forward-auto"
+    },
+    {
+      "arm": "A",
+      "block": 6,
+      "case": "158",
+      "position": 2,
+      "round": 3,
+      "seq": 27,
+      "slot": "06-2-158-A"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 6,
+      "case": "158",
+      "position": 3,
+      "round": 3,
+      "seq": 28,
+      "slot": "06-3-158-dual-stars-auto"
+    },
+    {
+      "arm": "B",
+      "block": 6,
+      "case": "158",
+      "position": 4,
+      "round": 3,
+      "seq": 29,
+      "slot": "06-4-158-B"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 6,
+      "case": "158",
+      "position": 5,
+      "round": 3,
+      "seq": 30,
+      "slot": "06-5-158-dual-stars-plain"
+    },
+    {
+      "arm": "A",
+      "block": 7,
+      "case": "158",
+      "position": 1,
+      "round": 4,
+      "seq": 31,
+      "slot": "07-1-158-A"
+    },
+    {
+      "arm": "B",
+      "block": 7,
+      "case": "158",
+      "position": 2,
+      "round": 4,
+      "seq": 32,
+      "slot": "07-2-158-B"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 7,
+      "case": "158",
+      "position": 3,
+      "round": 4,
+      "seq": 33,
+      "slot": "07-3-158-forward-auto"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 7,
+      "case": "158",
+      "position": 4,
+      "round": 4,
+      "seq": 34,
+      "slot": "07-4-158-dual-stars-plain"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 7,
+      "case": "158",
+      "position": 5,
+      "round": 4,
+      "seq": 35,
+      "slot": "07-5-158-dual-stars-auto"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 8,
+      "case": "155",
+      "position": 1,
+      "round": 4,
+      "seq": 36,
+      "slot": "08-1-155-dual-stars-auto"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 8,
+      "case": "155",
+      "position": 2,
+      "round": 4,
+      "seq": 37,
+      "slot": "08-2-155-forward-auto"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 8,
+      "case": "155",
+      "position": 3,
+      "round": 4,
+      "seq": 38,
+      "slot": "08-3-155-dual-stars-plain"
+    },
+    {
+      "arm": "A",
+      "block": 8,
+      "case": "155",
+      "position": 4,
+      "round": 4,
+      "seq": 39,
+      "slot": "08-4-155-A"
+    },
+    {
+      "arm": "B",
+      "block": 8,
+      "case": "155",
+      "position": 5,
+      "round": 4,
+      "seq": 40,
+      "slot": "08-5-155-B"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 9,
+      "case": "155",
+      "position": 1,
+      "round": 5,
+      "seq": 41,
+      "slot": "09-1-155-forward-auto"
+    },
+    {
+      "arm": "A",
+      "block": 9,
+      "case": "155",
+      "position": 2,
+      "round": 5,
+      "seq": 42,
+      "slot": "09-2-155-A"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 9,
+      "case": "155",
+      "position": 3,
+      "round": 5,
+      "seq": 43,
+      "slot": "09-3-155-dual-stars-auto"
+    },
+    {
+      "arm": "B",
+      "block": 9,
+      "case": "155",
+      "position": 4,
+      "round": 5,
+      "seq": 44,
+      "slot": "09-4-155-B"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 9,
+      "case": "155",
+      "position": 5,
+      "round": 5,
+      "seq": 45,
+      "slot": "09-5-155-dual-stars-plain"
+    },
+    {
+      "arm": "B",
+      "block": 10,
+      "case": "158",
+      "position": 1,
+      "round": 5,
+      "seq": 46,
+      "slot": "10-1-158-B"
+    },
+    {
+      "arm": "dual-stars-plain",
+      "block": 10,
+      "case": "158",
+      "position": 2,
+      "round": 5,
+      "seq": 47,
+      "slot": "10-2-158-dual-stars-plain"
+    },
+    {
+      "arm": "A",
+      "block": 10,
+      "case": "158",
+      "position": 3,
+      "round": 5,
+      "seq": 48,
+      "slot": "10-3-158-A"
+    },
+    {
+      "arm": "dual-stars-auto",
+      "block": 10,
+      "case": "158",
+      "position": 4,
+      "round": 5,
+      "seq": 49,
+      "slot": "10-4-158-dual-stars-auto"
+    },
+    {
+      "arm": "forward-auto",
+      "block": 10,
+      "case": "158",
+      "position": 5,
+      "round": 5,
+      "seq": 50,
+      "slot": "10-5-158-forward-auto"
+    }
+  ],
+  "order_checks": false,
+  "rect_version": "10",
+  "reserve_mib": 768,
+  "version": 1,
+  "watchdog": 180,
+  "width": 127
+}

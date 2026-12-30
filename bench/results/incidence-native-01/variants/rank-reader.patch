@@ -1,0 +1,146 @@
+--- a/bench/vldb/unified/production/src/lib.rs
++++ b/bench/vldb/unified/production/src/lib.rs
+@@ -15,7 +15,7 @@
+ /// Both physical implementations must agree on every canonical frame.
+ pub use disk_index::audit_pos as audit_raw_pos;
+ pub use native::{Receipt, digest_hex, dump};
+-pub use queries::{Independent, Production, Shared};
++pub use queries::{Independent, Production, RankIndex, Shared};
+
+ // Private dependencies of the current raw index modules. Keep this bridge
+ // in the benchmark crate. No second copy of the packing algorithm lives here.
+--- a/bench/vldb/unified/production/src/orders.rs
++++ b/bench/vldb/unified/production/src/orders.rs
+@@ -122,7 +122,47 @@
+         self.indexes[p as usize].as_ref().unwrap()
+     }
+
+-    fn positions(index: &DiskIndex, span: io::Result<Range<u64>>) -> Batches<'_> {
++    /// Relative ranks refer to the visible order of this exact prefix.
++    /// Validate every interval before the first callback.
++    pub(crate) fn visit_ranks(
++        &self,
++        p: Perm,
++        prefix: [TermId; 2],
++        degree: u64,
++        ranges: &[Range<u64>],
++        emit: &mut dyn FnMut(u64, TermId),
++    ) -> io::Result<bool> {
++        let Some(index) = self.indexes[p as usize].as_ref() else {
++            return Ok(false);
++        };
++        let mut end = 0;
++        for r in ranges {
++            if r.start < end || r.is_empty() || r.end > degree {
++                return Err(invalid("invalid rank range"));
++            }
++            end = r.end;
++        }
++        let span = index.range(&prefix)?;
++        if span.end.checked_sub(span.start) != Some(degree) {
++            return Err(invalid("rank degree differs from index"));
++        }
++        for r in ranges {
++            let positions = span.start + r.start..span.start + r.end;
++            let mut at = r.start;
++            for batch in Self::positions(index, Ok(positions)) {
++                for &id in &batch?.cols[2] {
++                    emit(at, id);
++                    at += 1;
++                }
++            }
++            if at != r.end {
++                return Err(invalid("rank scan truncated"));
++            }
++        }
++        Ok(true)
++    }
++
++    fn positions(index: &DiskIndex, span: io::Result<Range<u64>>) -> Batches<'_> {
+         let mut span = match span {
+             Ok(span) => span,
+             Err(err) => return Box::new(std::iter::once(Err(err))),
+--- a/bench/vldb/unified/production/src/queries.rs
++++ b/bench/vldb/unified/production/src/queries.rs
+@@ -17,8 +17,38 @@
+ pub type Independent = Adapter<b'B'>;
+ pub type Shared = Adapter<b'C'>;
+
+-pub struct Adapter<const MODE: u8> {
+-    view: Box<dyn Snapshot>,
++trait Backend: Snapshot {
++    fn raw_orders(&self) -> Option<&Orders> {
++        None
++    }
++}
++
++impl Backend for DiskSnapshot {}
++impl Backend for Orders {
++    fn raw_orders(&self) -> Option<&Orders> {
++        Some(self)
++    }
++}
++
++/// Optional benchmark access to disjoint, ascending half-open tail ranks.
++/// A decline emits nothing. Discard partial output after an I/O error.
++pub trait RankIndex: Index {
++    fn visit_ranks(
++        &self,
++        order: Order,
++        prefix: [u64; 2],
++        degree: u64,
++        ranges: &[std::ops::Range<u64>],
++        work: &mut Work,
++        emit: &mut dyn FnMut(u64, u64),
++    ) -> io::Result<bool>;
++
++    /// Existing opt-in cache counters, grouped by permutation.
++    fn rank_trace(&self) -> Option<[[u64; 5]; 6]>;
++}
++
++pub struct Adapter<const MODE: u8> {
++    view: Box<dyn Backend>,
+     root: PathBuf,
+     inventory: Inventory,
+     hole: u64,
+@@ -131,7 +161,39 @@
+     }
+ }
+
+-impl<const MODE: u8> Index for Adapter<MODE> {
++impl<const MODE: u8> RankIndex for Adapter<MODE> {
++    fn visit_ranks(
++        &self,
++        order: Order,
++        prefix: [u64; 2],
++        degree: u64,
++        ranges: &[std::ops::Range<u64>],
++        work: &mut Work,
++        emit: &mut dyn FnMut(u64, u64),
++    ) -> io::Result<bool> {
++        let Some(view) = self.view.raw_orders() else {
++            return Ok(false);
++        };
++        let Some([p, k, _]) = self.prefix(&prefix) else {
++            return if degree == 0 && ranges.is_empty() {
++                Ok(true)
++            } else {
++                Err(image::invalid("rank request on an absent prefix"))
++            };
++        };
++        view.visit_ranks(perm(order), [p, k], degree, ranges, &mut |i, id| {
++            work.decoded += 1;
++            work.buffered += 1;
++            emit(i, self.original(id));
++        })
++    }
++
++    fn rank_trace(&self) -> Option<[[u64; 5]; 6]> {
++        self.cache_trace()
++    }
++}
++
++impl<const MODE: u8> Index for Adapter<MODE> {
+     const NAME: &'static str = match MODE {
+         b'A' => "A-production",
+         b'B' => "B-independent",

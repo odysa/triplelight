@@ -1,0 +1,35 @@
+{
+  "initial": {
+    "calls": 740,
+    "contrast_ratios": 1080,
+    "fresh": 10,
+    "pages": 350,
+    "public_plan": {
+      "bytes": 12168,
+      "sha256": "216f88da22fa2afbc15f330de7f2a6da9497dd6a1c8863966c855e4f8287d6f7"
+    },
+    "slots": 50,
+    "summary_medians": 570,
+    "version": "04"
+  },
+  "rank": {
+    "cases": 2,
+    "methods": 4,
+    "pages": 448,
+    "rounds": 4,
+    "slots": 64
+  },
+  "revised": {
+    "calls": 740,
+    "contrast_ratios": 1080,
+    "fresh": 10,
+    "pages": 350,
+    "public_plan": {
+      "bytes": 12168,
+      "sha256": "aee0272335ec86f472ca7a6d1b1b0a8006c59eca871e90e2ff5f8b946c048092"
+    },
+    "slots": 50,
+    "summary_medians": 570,
+    "version": "10"
+  }
+}

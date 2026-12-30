@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "plan": {
+    "bytes": 12168,
+    "sha256": "aee0272335ec86f472ca7a6d1b1b0a8006c59eca871e90e2ff5f8b946c048092"
+  },
+  "rows": {
+    "calls": 740,
+    "contrasts": 60,
+    "pages": 350,
+    "processes": 320,
+    "runs": 50,
+    "summary": 10
+  },
+  "statuses": {
+    "ok": 50
+  }
+}

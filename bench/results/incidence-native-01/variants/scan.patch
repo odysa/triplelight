@@ -1,0 +1,75 @@
+--- a/cycle.rs
++++ b/cycle.rs
+@@ -212,6 +212,64 @@
+     s.parse().map_err(|_| invalid("expected u64"))
+ }
+
++/// Write physical-order LE tuples like the standalone incidence scanner.
++/// Keep validation identical when suppressing I/O.
++fn dump<T: Index>(index: &T, name: &str, file: &str, bound: &[String]) -> io::Result<()> {
++    let names = ["SPO", "SOP", "PSO", "POS", "OSP", "OPS"];
++    let rank = names
++        .iter()
++        .position(|&s| s == name)
++        .ok_or_else(|| invalid("bad order"))?;
++    let order = ORDERS[rank];
++    let prefix = bound
++        .iter()
++        .map(|s| parse(s))
++        .collect::<io::Result<Vec<u64>>>()?;
++    if prefix.len() > 3 {
++        return Err(invalid("prefix too long"));
++    }
++    let mut sink = if file == "-" {
++        None
++    } else {
++        Some(BufWriter::with_capacity(1 << 20, File::create_new(file)?))
++    };
++    let mut prior = None;
++    let mut count = 0u64;
++    let mut error = None;
++    let mut work = Work::default();
++    let start = Instant::now();
++    index.visit(order, &prefix, 0, None, &mut work, &mut |row| {
++        let fields = order.map(|i| row[i]);
++        if prior.is_some_and(|prev| prev >= fields) || !fields.starts_with(&prefix) {
++            error = Some(invalid("bad ordered stream"));
++            return false;
++        }
++        if let Some(dst) = sink.as_mut() {
++            for x in fields {
++                if let Err(e) = dst.write_all(&x.to_le_bytes()) {
++                    error = Some(e);
++                    return false;
++                }
++            }
++        }
++        prior = Some(fields);
++        count += 1;
++        true
++    });
++    if let Some(e) = error {
++        return Err(e);
++    }
++    if let Some(dst) = sink.as_mut() {
++        dst.flush()?
++    }
++    let ns = start.elapsed().as_nanos();
++    println!(
++        "{}",
++        json!({"stage":"scan","order":name,"rows":count,"ns":ns})
++    );
++    Ok(())
++}
++
+ fn run<T: Index>(args: &[String], counters: fn(&T) -> (u64, u64)) -> io::Result<()> {
+     if let [mode, input, image] = args
+         && mode == "build"
+@@ -230,6 +288,7 @@
+         [mode, _, shape, p, q, rest @ ..] if mode == "pair" => {
+             pair::run(&index, shape, [parse(p)?, parse(q)?], rest)
+         }
++        [mode, _, order, file, bound @ ..] if mode == "scan" => dump(&index, order, file, bound),
+         [mode, _, input] if mode == "verify" => verify(&index, Path::new(input)),
+         [mode, _, p, q, r, passes] if mode == "direct" || mode == "bulk" => {
+             let predicates = [parse(p)?, parse(q)?, parse(r)?];
