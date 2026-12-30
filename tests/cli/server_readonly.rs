@@ -55,6 +55,52 @@ fn listing(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
     out
 }
 
+#[cfg(all(feature = "incidence", target_pointer_width = "64"))]
+#[test]
+fn serve_rejects_an_invalid_incidence_footer_without_panicking() {
+    use std::fs;
+    use triplelight::storage::{MemorySnapshot, write_disk_snapshot};
+
+    let root = std::env::temp_dir().join(format!("tl-bad-footer-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    // Supply a real dictionary, but no disk manifest to serve on accidental fallback.
+    let seed = root.join("seed");
+    let data = MemorySnapshot::from_ntriples(&b"<urn:s> <urn:p> <urn:o> .\n"[..]).unwrap();
+    write_disk_snapshot(&seed, &data).unwrap();
+    fs::rename(
+        seed.join("dictionary.unified"),
+        root.join("dictionary.unified"),
+    )
+    .unwrap();
+    fs::remove_dir_all(seed).unwrap();
+    fs::write(root.join("graph.seg"), [0xff; 32]).unwrap();
+    let before = listing(&root);
+
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_triplelight"));
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("TL_SEGMENT_") {
+            cmd.env_remove(key);
+        }
+    }
+    let out = cmd
+        .arg("serve")
+        .arg(&root)
+        .args(["0", "--disk"])
+        .env("TL_SEGMENT_STORE", "1")
+        .output()
+        .unwrap();
+    let after = listing(&root);
+    fs::remove_dir_all(root).unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert_eq!(
+        stderr.trim(),
+        "open the requested incidence image: invalid segment footer"
+    );
+    assert!(out.stdout.is_empty());
+    assert_eq!(after, before);
+}
+
 #[test]
 fn serve_store_rejects_explicit_incidence_selection_before_open() {
     let root = std::env::temp_dir().join(format!("tl-incidence-gate-{}", std::process::id()));

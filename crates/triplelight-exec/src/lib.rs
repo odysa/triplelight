@@ -1332,7 +1332,11 @@ const MEMO_CAP: usize = 1 << 20;
 
 /// Marker payload for storage failures raised inside evaluation.
 struct StorageFailure(String);
-fn storage_failure(e: crate::storage::StorageError) -> ! { std::panic::panic_any(StorageFailure(e.to_string())) }
+fn storage_failure(e: crate::storage::StorageError) -> ! {
+    // Like an interrupted query, a failed read has an error channel at the
+    // query boundary. Unwind the iterators without invoking the panic hook.
+    std::panic::resume_unwind(Box::new(StorageFailure(e.to_string())))
+}
 
 
 
