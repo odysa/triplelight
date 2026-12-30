@@ -1,0 +1,4 @@
+arm	position	case	status	poll	guard	exit	failed_allocation_bytes	worker	stage	errno	error_tick	ticks	gone	kill_actions	previous_position	previous_as_bytes	previous_as_gap_bytes	previous_rss_bytes
+caps.ids-seg	596	paths/557	transport_error	-6	monitor_error	-6	1038444064	28	open	13	1730	1731	1	1	595	10828197888	2056704000	9128263680
+caps.http-seg	107	c2rpqs/471	transport_error	-6	monitor_error	-6	536870912	2	open	13	1979	1980	1	1	106	12279197696	605704192	9153613824
+caps.http-v5	628	c2rpqs/432	transport_error	-6	monitor_error	-6	1610612736	1	open	13	5622	5623	1	1	627	11741409280	1143492608	2605854720

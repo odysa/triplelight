@@ -1,0 +1,9 @@
+left	right	joint_attempts	both_ok	both_v3	both_hdt	left_only_ok_joint	right_only_ok_joint	neither_ok_joint	left_ok_right_unissued	right_ok_left_unissued	both_ok_same_worker_start
+wd.ids-v5	caps.ids-v5	2658	1251	1235	16	1	0	1406	0	0	1251
+wd.ids-seg	caps.ids-seg	137	66	66	0	3	0	68	0	215	25
+wd.http-seg	caps.http-seg	107	52	52	0	1	2	52	1125	0	5
+wd.http-v5	caps.http-v5	628	314	311	3	0	0	314	938	0	1
+caps.ids-v5	caps.ids-seg	596	281	278	3	17	0	298	953	0	1
+caps.http-v5	caps.http-seg	107	54	54	0	1	0	52	259	0	1
+caps.ids-v5	caps.http-v5	628	314	311	3	0	0	314	937	0	314
+caps.ids-seg	caps.http-seg	107	52	52	0	1	2	52	228	0	5

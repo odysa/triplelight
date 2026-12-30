@@ -1,0 +1,335 @@
+"""No actual worker, procfs inspection, signal or socket. All exit evidence here is artificial."""
+from contextlib import ExitStack
+import copy
+import errno
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+from unittest import TestCase, main
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as c
+import engine
+import full
+import ledger
+import monitor
+import public
+import stats
+from tests import BODY, TYPED, FakeProcess, mock_plan
+
+
+class Stub(FakeProcess):
+    delayed = None
+
+    def wait(self, timeout=None):
+        if self.returncode is None:
+            if self.delayed is None:
+                raise subprocess.TimeoutExpired("fixture", timeout)
+            self.returncode = self.delayed
+        return self.returncode
+
+    def kill(self):
+        self.returncode = -9
+
+
+def blocked(stage="readlink", code=errno.EACCES):
+    return monitor.ProbeError(stage, OSError(code, "PRIVATE", "/private/worker/input"))
+
+
+def denied_if_dying(proc, root, files, info):
+    if proc.delayed is not None:
+        raise blocked()
+    return True
+
+
+class Meter(TestCase):
+    def setUp(self):
+        self.stack = ExitStack()
+        self.addCleanup(self.stack.close)
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        self.worker = Stub([])
+        self.record = {}
+        self.args = dict(scratch_mb=1, free_mb=1)
+        self.watch = monitor.Watch(self.worker, self.root, SimpleNamespace(**self.args), self.record)
+        self.free = self.stack.enter_context(patch.object(
+            monitor.shutil,"disk_usage",return_value=SimpleNamespace(free=1 << 20)))
+        self.fd = self.stack.enter_context(patch.object(monitor, "descriptors", return_value=True))
+        self.watch.tick()
+
+    def finish(self):
+        self.watch.close()
+        rec = dict(self.record, ready=True, exit=self.worker.returncode)
+        monitor.validate(rec, self.args)
+        return rec
+
+    def test_actual_fd_stages(self):
+        # Run the real probe helpers against strictly artificial directory handles.
+        for name, stage in (("open","open"),("listdir","list"),("readlink","readlink"),
+                            ("stat","stat"),("close","close")):
+            with self.subTest(stage=stage), ExitStack() as mocks:
+                for op, result in [("open",11),("close",None),("listdir",["3"]),
+                                   ("readlink",str(self.root)+"/file"),("stat",None)]:
+                    mocked=mocks.enter_context(patch.object(monitor.os,op,return_value=result))
+                    if op==name:
+                        mocked.side_effect=PermissionError(errno.EACCES,"permission")
+                with self.assertRaises(monitor.ProbeError) as exc:
+                    DESCRIPTORS(self.worker,self.root,{},self.watch.data)
+                self.assertEqual(exc.exception.stage,stage)
+
+    def test_partial_and_unlinked(self):
+        linked = SimpleNamespace(st_dev=1,st_ino=10,st_mode=stat.S_IFREG,st_blocks=5)
+        unlinked = SimpleNamespace(st_dev=1,st_ino=11,st_mode=stat.S_IFREG,st_blocks=3)
+        files = {}
+        monitor.add(files,linked)
+        with patch.object(monitor.os,"open",return_value=11), patch.object(monitor.os,"close"), \
+             patch.object(monitor.os,"listdir",return_value=["4","5","6","7"]), \
+             patch.object(monitor.os,"readlink",side_effect=[str(self.root)+"/linked",
+                         str(self.root)+"/tmp (deleted)","/other/f",FileNotFoundError()]), \
+             patch.object(monitor.os,"stat",side_effect=[linked,unlinked]):
+            self.assertTrue(DESCRIPTORS(self.worker,self.root,files,self.watch.data))
+        self.assertEqual((sum(files.values()),self.watch.data["vanished"]),(4096,1))
+
+    def test_abort_proof(self):
+        self.worker.delayed=-6
+        self.fd.side_effect=blocked()
+        rec=self.finish()
+        self.assertNotIn("guard",rec)
+        cut,=rec["monitor"]["cuts"]
+        self.assertEqual((cut["stage"],cut["method"],cut["exit"]),("readlink","abort",-6))
+        for field,value in (("exit",-15),("stage","free"),("elapsed_ns",monitor.PROOF_NS+1),("path","PRIVATE")):
+            hacked=copy.deepcopy(rec)
+            hacked["monitor"]["cuts"][0][field]=value
+            with self.assertRaises(ValueError):
+                monitor.validate(hacked,self.args)
+
+    def test_late_fatal_proof(self):
+        self.fd.side_effect=blocked()
+        self.watch.log=self.root/"stderr"
+        self.watch.log.write_bytes(b"PRIVATE\nmemory allocation of 1095761920 bytes failed\n")
+        size=1095761920
+        self.record["allocation_failures"]=[size]
+        def wait(timeout):
+            self.assertFalse(self.watch.decided.is_set())
+            if self.watch.data["drain"]<2:
+                raise subprocess.TimeoutExpired("fixture",timeout)
+            self.worker.returncode=-6
+            return -6
+        self.worker.wait=wait
+        rec=self.finish()
+        self.assertEqual(rec["monitor"]["drain"],2)
+        self.assertTrue(self.watch.decided.is_set())
+        event=rec["monitor"]["cuts"][0]
+        self.assertEqual((event["method"],event["allocation_bytes"]),("allocation",size))
+        rec["allocation_failures"]=[]
+        with self.assertRaises(ValueError):
+            monitor.validate(rec,self.args)
+
+    def test_fatal_message_never_enough(self):
+        self.fd.side_effect=blocked()
+        self.watch.log=self.root/"stderr"
+        self.watch.log.write_bytes(b"memory allocation 1095761920 failed\n")
+        self.free.return_value=SimpleNamespace(free=1)
+        rec=self.finish()
+        self.assertEqual(rec["monitor"]["drain"],1)
+        self.assertTrue(rec["monitor"]["space_low"])
+        self.assertEqual((rec["guard"],rec["exit"]),("monitor_error",-9))
+
+    def test_observed_dead(self):
+        def die(*_):
+            self.worker.returncode=-9
+            raise blocked("open",errno.ENOENT)
+        self.fd.side_effect=die
+        rec=self.finish()
+        self.assertEqual(rec["monitor"]["cuts"][0]["method"],"poll")
+        self.assertNotIn("guard",rec)
+
+    def test_live_denial(self):
+        self.fd.side_effect=blocked()
+        rec=self.finish()
+        self.assertEqual((rec["guard"],self.worker.returncode),("monitor_error",-9))
+        self.assertEqual(rec["monitor"]["errors"][0]["stage"],"readlink")
+        self.assertNotIn(b"PRIVATE",c.packed(rec["monitor"]))
+
+    def test_late_clean_exit(self):
+        self.worker.delayed=0
+        self.fd.side_effect=blocked()
+        self.assertEqual(self.finish()["guard"],"monitor_error")
+
+    def test_overlong_abort(self):
+        self.worker.delayed=-6
+        self.fd.side_effect=blocked()
+        with patch.object(monitor.time,"monotonic_ns",side_effect=[1,monitor.PROOF_NS+2]):
+            self.assertEqual(self.finish()["guard"],"monitor_error")
+
+    def test_other_error_even_on_exit(self):
+        self.worker.delayed=-6
+        self.fd.side_effect=blocked("list",errno.EIO)
+        self.assertEqual(self.finish()["guard"],"monitor_error")
+
+    def test_visible_error_on_exit(self):
+        self.worker.returncode=-6
+        with patch.object(monitor,"visible",side_effect=PermissionError(errno.EACCES,"PRIVATE")):
+            self.assertEqual(self.finish()["guard"],"monitor_error")
+
+    def test_space_error_on_exit(self):
+        self.worker.returncode=-6
+        self.free.side_effect=PermissionError(errno.EACCES,"PRIVATE")
+        self.assertEqual(self.finish()["guard"],"monitor_error")
+
+    def test_disk_floor_on_abort(self):
+        self.worker.delayed=-6
+        self.fd.side_effect=blocked()
+        self.free.return_value=SimpleNamespace(free=(1<<20)-1)
+        rec=self.finish()
+        self.assertEqual((rec["guard"],len(rec["monitor"]["cuts"])),("disk_floor",1))
+
+    def test_unlinked_pressure_on_abort(self):
+        def partial(proc,root,files,sample):
+            files[(2,3)]=(1<<20)+512
+            raise blocked()
+        self.worker.delayed=-6
+        self.fd.side_effect=partial
+        rec=self.finish()
+        self.assertEqual((rec["guard"],rec["scratch_peak"]),("scratch_limit",(1<<20)+512))
+
+
+DESCRIPTORS = monitor.descriptors
+
+
+class Crash(TestCase):
+    def test_no_legacy_seed(self):
+        self.assertFalse(hasattr(full, "seed"))
+        self.assertFalse(hasattr(full, "inherit"))
+        design = mock_plan(c.HERE, c.kit())["design"]
+        c.validate_design(design)
+        with self.assertRaises(ValueError):
+            c.validate_design(dict(design, seed="3"*64))
+
+    def test_reject_prior_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp).resolve()
+            old = mock_plan(p, c.kit())
+            old["format"] = "wd-full-814-v1"
+            h = c.save(p/"plan.json", old)
+            with self.assertRaises(ValueError):
+                ledger.load_plan(p, h)
+
+    def test_complete(self):
+        self.scenario(0,False,2658)
+
+    def test_periodic(self):
+        self.scenario(100,False,210)
+
+    def test_live_guard(self):
+        self.scenario(0,True,2658)
+
+    def scenario(self,period,live,n):
+        digest=c.kit()
+        roster=c.roster()[:n]
+        self.assertEqual(roster[136]["case"],"multiple_bgps/224")
+        selected=[SimpleNamespace(key=r["case"],query=r["position"].encode(),variables={"x"}) for r in roster]
+        refs=({r["case"]:TYPED for r in roster if r["authority"]=="v3"},
+              {r["case"]:[*TYPED,0] for r in roster if r["authority"]=="hdt"})
+        def ask(w,query):
+            sample=dict(start=w.starts,wall_ns=100)
+            if query==b"137" and w.job["index"]==1:
+                with w.log.open("ab") as fp:
+                    fp.write(b"PRIVATE /private/fail\nmemory allocation of 1095761920 bytes failed\n")
+                if not live:
+                    w.proc.delayed=-6
+                with patch.object(monitor,"descriptors",side_effect=blocked()):
+                    w.watch.tick()
+                # Preserve an early return-code poll of None. The segment exit is authoritative.
+                sample.update(status="transport_error",aborted=True,worker_exit=None)
+                w.stop(sample["status"])
+                return sample,None
+            sample.update(status="ok")
+            sample[w.mode+"_ns"]=70
+            if w.mode=="ids":
+                sample["id_rows"]=1
+            return sample,BODY
+
+        with ExitStack() as stack:
+            root=Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+            out=root/"out"
+            out.mkdir()
+            plan=mock_plan(out,digest)
+            plan["design"]["recycle_every"]=period
+            pin=c.save(out/"plan.json",plan)
+            def stub(owner,key,value):
+                stack.enter_context(patch.object(owner,key,value,create=True))
+            def fixed(owner,key,value):
+                stack.enter_context(patch.object(owner,key,return_value=value,create=True))
+            fixed(c,"roster",roster)
+            fixed(c,"references",refs)
+            stub(c,"COUNT",n)
+            fixed(full,"say",None)
+            sock=stack.enter_context(patch.object(engine.socket,"socket"))
+            sock.return_value.__enter__.return_value.getsockname.return_value=("127.0.0.1",8192)
+            stub(engine.subprocess,"Popen",Stub)
+            stub(engine.Engine,"ask",ask)
+            fixed(engine.Engine,"await_ready",None)
+            fixed(engine.resource,"prlimit",(c.AS,c.AS))
+            fixed(engine.os.path,"samefile",True)
+            fixed(engine,"observe",{})
+            fixed(monitor.threading.Thread,"start",None)
+            fixed(monitor.shutil,"disk_usage",SimpleNamespace(free=1<<40))
+            stub(monitor,"descriptors",denied_if_dying)
+            done=[]
+            jobs=plan["design"]["jobs"]
+            for job in jobs:
+                folder=out/job["key"]
+                folder.mkdir()
+                c.save(folder/"start.json",dict(plan=pin,job=job,host=plan["host"],cache=None))
+                record=full.timed(plan,job,folder,selected,refs,0)
+                self.assertEqual(list((folder/"scratch").iterdir()),[])
+                seal,_=ledger.close(out,job,refs,pin,done,**record)
+                done.append(seal)
+            final=c.save(out/"final.json",dict(plan=pin,sweeps=done,post_hash=True))
+            meta,runs=public.sanitize(out,pin,final,None)
+            release=root/"release"
+            index=public.publish(release,meta,runs)
+            self.assertEqual(public.replay(release,index),n*4)
+            for term in (b"PRIVATE",b"/private",b'"pid"',b'"argv"',b'"monitor_error": "Permission'):
+                self.assertNotIn(term,c.packed(meta))
+            seg=meta["sweeps"][1]
+            rows=runs[1]
+            active=rows[136]["start"]
+            ended=seg["segments"][active-1]
+            self.assertEqual((rows[136]["status"],rows[136]["aborted"]),("transport_error",True))
+            self.assertEqual(ended["allocation_failures"],[1095761920])
+            self.assertEqual(ended["exit"],-9 if live else -6)
+            summary=stats.aggregate(meta,runs)
+            life=summary["sweeps"][1]["lifecycle"]
+            self.assertEqual(life["terminal"][0]["last_position"],137)
+            if live:
+                self.assertEqual(seg["outcome"],"monitor_error")
+                self.assertEqual(sum(x["status"]=="unissued" for x in rows),2521)
+                self.assertEqual(life["live_or_ambiguous_faults"],1)
+                self.assertNotIn("paired_primary_latency",summary["comparisons"][0])
+            else:
+                self.assertEqual(seg["outcome"],"complete")
+                self.assertEqual(sum(x["issued"] for x in rows),n)
+                self.assertEqual(sum(x["status"]=="ok" for x in rows),n-1)
+                self.assertEqual(rows[137]["start"],active+1)
+                self.assertEqual(life["confirmed_fd_exceptions"],1)
+                self.assertEqual(life["live_or_ambiguous_faults"],0)
+                ended["monitor"]["cuts"][0]["exit"]=-1
+                with self.assertRaises(ValueError):
+                    public.validate(meta,runs)
+                ended["monitor"]["cuts"][0]["exit"]=-6
+            if period:
+                for sweep in meta["sweeps"]:
+                    self.assertEqual([w["boundary"] for w in sweep["segments"] if w["reason"]=="periodic"],
+                                     [100,200])
+                meta["sweeps"][0]["segments"][0]["boundary"]=99
+                with self.assertRaises(ValueError):
+                    public.validate(meta,runs)
+
+
+if __name__=="__main__":
+    main(verbosity=2)

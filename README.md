@@ -201,6 +201,11 @@ local position in at most 14 checked fields. On a separate subset,
 [bounded reads](bench/results/incidence-labels-01/README.md) cut requested bytes
 74% with no extra storage. Each experiment starts from the same base.
 
+Output limits can save work on queries whose results are too large to deliver.
+The [bounded WDBench run](bench/results/incidence-caps-01/README.md) also showed the
+risk of counting that work as a speedup. Three sweeps halted. The fourth
+finished sooner but spent **more time** on the 1,251 answers common to both builds.
+
 **The smaller store lost coverage on the [full WDBench workload](bench/results/incidence-wd-01/README.md).**
 With paging off, SEG1 delivered 1,178 of 2,658 HTTP requests against 1,252 for
 four-order V5. All 74 losses hit the client deadline. The embedded SEG1 worker

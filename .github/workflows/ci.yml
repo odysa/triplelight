@@ -152,6 +152,11 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Verify bounded WDBench coverage including unissued positions
+        run: |
+          export PYTHON=python3
+          sh bench/results/incidence-caps-source-01/verify.sh --result bench/results/incidence-caps-01/evidence
+          sh bench/results/incidence-caps-01/verify.sh
       - name: Replay inversion, label access and sampling experiments
         run: |
           export PYTHON=python3

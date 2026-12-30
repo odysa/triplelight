@@ -1,0 +1,127 @@
+"""No real subprocess, socket, dataset or storage operations."""
+import sys
+from io import BytesIO
+from email.message import Message
+from types import SimpleNamespace
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as c
+import engine
+import worker
+
+
+CAP = c.PARAMS["max_rows"], c.PARAMS["max_bytes"]
+SIGNATURE = "v1 100000 33554432"
+
+
+def native(frame, mode="ids"):
+    proc = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(frame))
+    value = worker.embedded(proc,b"SELECT * {}",CAP[1],mode,CAP)
+    if proc.stdout.read() or proc.stdin.getvalue() != b"SELECT * {}\n":
+        raise AssertionError("wrong boundary")
+    return value
+
+
+def http(body, code=503, caps=(SIGNATURE,)):
+    h = Message()
+    h["Content-Length"] = str(len(body))
+    h["Content-Type"] = "application/sparql-results+json"
+    for cap in caps:
+        h["TripleLight-Select-Cap"] = cap
+    with patch.object(worker.http.client, "HTTPConnection") as connection:
+        reply = connection.return_value.getresponse.return_value.__enter__.return_value
+        reply.status = code
+        reply.fp = BytesIO(body)
+        reply.headers = h
+        return worker.post(8123, b"SELECT * {}", CAP[1], 20, delivery=CAP)
+
+
+class Wire(unittest.TestCase):
+    def test_negotiation(self):
+        args = SimpleNamespace(expected_triples=123, startup_timeout=20)
+        w = SimpleNamespace(args=args, mode="ids", delivery=CAP)
+        for value in [b"ready 123", b"ready-bounded-v1 123 100 200", b"ready-bounded-v1 123 100000 33554432"]:
+            w.proc = SimpleNamespace(stdout=BytesIO(value+b"\n"), poll=lambda: None)
+            if value.endswith(b"33554432"):
+                worker.Worker.await_ready(w)
+            else:
+                with self.assertRaises(RuntimeError):
+                    worker.Worker.await_ready(w)
+        for signatures in [(), (SIGNATURE,SIGNATURE), ("v1 100000 32",)]:
+            with self.assertRaises(ValueError):
+                http(b"oversized_rows",caps=signatures)
+
+    def test_http(self):
+        for body, status, witness in [
+            (b"query timed out", "timeout", {}),
+            (b"query needs more memory than its budget: 1", "memory_limit", {}),
+            (b"oversized_rows", "oversized_rows", {"minimum_rows":100001}),
+            (b"oversized_bytes", "oversized_bytes", {"minimum_bytes":33554433}),
+            (b"oversized_rows\n", "error", {}),
+        ]:
+            sample, data = http(body)
+            self.assertIsNone(data)
+            self.assertIsInstance(sample.pop("http_ns"),int)
+            self.assertEqual(sample, dict(status=status, http_status=503, **witness))
+            c.delivery_check(dict(issued=True,wire_status=status,**sample),"http")
+        self.assertEqual(http(b"oversized_rows",code=500)[0]["status"],"storage_error")
+        self.assertEqual(http(b"{}",code=200)[1],b"{}")
+
+    def test_native(self):
+        for mode, key in [("ids","id_rows"), ("owned","owned_rows")]:
+            for frame, status, witness, body in [
+                (b"oversized_rows 5 - 0\n", "oversized_rows", {"minimum_rows":100001}, None),
+                (b"oversized_rows 5 18712619 0\n", "oversized_rows", {key:18712619}, None),
+                (b"oversized_bytes 5 50000 0\n", "oversized_bytes", {key:50000,"minimum_bytes":33554433}, None),
+                (b"timeout 5 0 0\n", "timeout", {}, None),
+                (b"memory_limit 5 0 0\n", "memory_limit", {}, None),
+                (b"ok 5 0 2\n{}", "ok", {key:0}, b"{}"),
+            ]:
+                sample,data = native(frame, mode)
+                self.assertEqual(data,body)
+                self.assertEqual(sample.pop(mode+"_ns"),5)
+                self.assertEqual(sample, dict(status=status, **witness))
+                c.delivery_check(dict(issued=True, wire_status=status, **sample), mode)
+
+    def test_invalid_frames_never_become_thresholds(self):
+        for frame in [
+            b"oversized_rows 01 - 0\n",b"oversized_rows 1 0 0\n",b"oversized_rows 1 100000 0\n",
+            b"oversized_rows 1 - 2\n{}",b"oversized_rows 1 - 0",b"oversized_rows 1 - 0\r\n",
+            b"oversized_rows 1 100001 1\n!",b"oversized_bytes 1 100001 0\n",b"ok 1 100001 2\n{}",
+            b"ok 1 - 2\n{}", b"ok 1 100 8\n{}",b"memory_limit 1 - 0\n",b"oversized_rows -2 - 0\n",
+        ]:
+            with self.assertRaises((ValueError,EOFError),msg=str(frame)):
+                native(frame)
+        item = dict(issued=True,status="oversized_rows",wire_status="oversized_rows")
+        for fields in [dict(),dict(minimum_rows=1),dict(minimum_rows=100001,reported_rows=100001),
+                       dict(minimum_rows=100001,aborted=True),dict(minimum_bytes=33554433)]:
+            with self.assertRaises(ValueError):
+                c.delivery_check({**item,**fields},"ids")
+
+    def test_launcher_and_replay_pin(self):
+        from tests import mock_plan
+        plan = mock_plan(c.HERE,c.kit())
+        c.validate_design(plan["design"])
+        with patch.object(engine.socket,"socket") as sock:
+            sock.return_value.__enter__.return_value.getsockname.return_value = ("127.0.0.1",8192)
+            for job in c.schedule("both",True):
+                folder = c.HERE / job["key"]
+                session = engine.Engine(plan,job,folder,0,None)
+                env = engine.environment(job,str(folder/"scratch"/"tmpmock"))
+                cmd = session.command()
+                flag = "--select-cap=100000,33554432" if job["mode"]=="http" else "--bounded-v1"
+                self.assertEqual(cmd[-1],flag)
+                engine.check_launch(plan,job,dict(argv=cmd,env=env))
+                with self.assertRaises(ValueError):
+                    engine.check_launch(plan,job,dict(argv=cmd[:-1],env=env))
+        plan["design"]["delivery"] = "unverified"
+        with self.assertRaises(ValueError):
+            c.validate_design(plan["design"])
+
+
+if __name__ == "__main__":
+    unittest.main()

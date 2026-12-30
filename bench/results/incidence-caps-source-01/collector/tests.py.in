@@ -1,0 +1,195 @@
+"""Offline checks only. No server, socket, subprocess or graph is used."""
+from contextlib import ExitStack
+import argparse
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as c
+import engine
+import full
+import ledger
+import public
+import monitor
+import stats
+
+INPUTS = None
+BODY = c.packed(dict(head=dict(vars=["x"]), results=dict(bindings=[{"x": {"type":"uri","value":"u"}}])))
+TYPED = c.base.check_body(BODY, {"x"}, 2, 1, c.base.ISOLATED_BNODES)["typed"]
+
+
+def mock_plan(out, digest):
+    stock = c.load(c.HERE / "stock.json", c.STOCK)
+    images = c.stores.manifest(stock, "4" * 64, c.stores.SEG_BYTES, stock["sha256"][c.stores.DICT])
+    design = dict(workload=c.MANIFEST, eligibility=c.ELIGIBILITY, primary=c.PRIMARY, secondary=c.hdt.PIN,
+                  graph=c.base.graph(False), kit=digest, images=images, jobs=c.schedule("off", False),
+                  binaries=dict(ids="a" * 64, http="b" * 64), prlimit="e" * 64, pages="off",
+                  owned=False, cool=True, limits=c.limits(), delivery=c.DELIVERY, monitor=c.MONITOR, seed=None, recycle_every=0)
+    return dict(format="wd-full-856-bounded-v1", output=str(out), design=design, source="/private/queries",
+                reference="/private/reference", host={"boot": "private"},
+                programs={m: "/private/" + n for m, n in c.BIN.items()},
+                prlimit="/private/prlimit", stores=dict(v5="/private/v5", seg="/private/seg"))
+
+
+class FakeProcess:
+    pid = 99999999
+    returncode = stdin = stdout = None
+
+    def __init__(self, cmd, **kw):
+        if "serve" in cmd:
+            kw["stderr"].write(b"serving SPARQL at http://127.0.0.1:8192/sparql\n")
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.returncode = -15
+
+    def wait(self, timeout=None):
+        return self.returncode
+
+
+def fake_ask(w, query):
+    idx = int(query)
+    sample = dict(start=w.starts, wall_ns=100)
+    if idx == 1:
+        sample.update(status="client_timeout", aborted=True, worker_exit=None)
+        w.stop(sample["status"])
+        return sample, None
+    sample[w.mode + "_ns"] = 70 if w.job["layout"] == "v5" else 35
+    if idx == 2:
+        sample.update(status="oversized_rows", id_rows=100001)
+        return sample, None
+    sample.update(status="ok", id_rows=1)
+    return sample, BODY if idx != 3 or w.job["layout"] == "v5" else BODY.replace(b'"u"', b'"v"')
+
+
+class Test(unittest.TestCase):
+    def test_protocol(self):
+        self.assertEqual(len(c.roster()), 2658)
+        self.assertEqual(c.schedule("both", True)[-2]["layout"], "seg")
+        self.assertEqual(len(c.schedule("both", True)), 12)
+        for p in c.PAGES:
+            jobs = c.schedule(p, False)
+            self.assertEqual([j["layout"] for j in jobs], ["v5", "seg", "seg", "v5"])
+            self.assertEqual({j["page"] for j in jobs}, {p})
+        with self.assertRaises(ValueError):
+            c.limits(address_bytes=13 << 30)
+        self.assertEqual(stats.distribution(range(1,101)), dict(n=100,sum=5050,p50=50,p95=95,p99=99))
+        self.assertEqual(c.grades(dict(case="k", status="ok", typed=TYPED, blank_nodes=1),
+                                  ({}, {"k":[*TYPED,2]}))["secondary"], "mismatch")
+        self.assertEqual(c.base.check_body(BODY, {"y"}, 1, 1)["status"], "invalid_answer")
+        self.assertEqual(c.base.check_body(BODY, {"x"}, 1, 0)["status"], "invalid_answer")
+
+    def test_private_inputs(self):
+        if INPUTS is None:
+            self.skipTest("supply private --source and --reference to verify the production inputs")
+        selected = c.workload(INPUTS.source)
+        primary, secondary = c.references(INPUTS.reference)
+        self.assertEqual((len(selected), len(primary), len(secondary)), (2658,1249,16))
+
+    def test_launcher(self):
+        plan = mock_plan(c.HERE, "8"*64)
+        with patch.object(engine.socket, "socket") as sock:
+            sock.return_value.__enter__.return_value.getsockname.return_value = ("127.0.0.1",8192)
+            for job in c.schedule("both", True):
+                folder = c.HERE / job["key"]
+                session = engine.Engine(plan, job, folder, 0, None)
+                env = engine.environment(job, str(folder / "scratch" / "tmpfake"))
+                cmd = session.command()
+                engine.check_launch(plan, job, {"argv":cmd,"env":env})
+                self.assertEqual(cmd[1], "--as=12884901888:12884901888")
+                self.assertEqual("TL_SEGMENT_STORE" in env, job["layout"]=="seg")
+                self.assertEqual(env.get("TL_FACTOR_PAGE", "off"), job["page"])
+                with self.assertRaises(ValueError):
+                    engine.check_launch(plan, job, {"argv":cmd,"env":dict(env, TL_CRJ="1")})
+                with self.assertRaises(ValueError):
+                    engine.check_launch(plan, job, {"argv":cmd[1:],"env":env})
+
+    def test_pipeline(self):
+        digest = c.kit()
+        roster = c.roster()
+        rows = [next(r for r in roster if r["authority"]==k) for k in ("v3","hdt","hdt_refusal","none")]
+        rows += [next(r for r in roster if r["authority"]=="v3" and r!=rows[0])]
+        selected = [SimpleNamespace(key=r["case"], query=str(i).encode(),variables={"x"})
+                    for i, r in enumerate(rows)]
+        refs = ({r["case"]:TYPED for r in rows if r["authority"]=="v3"},
+                {r["case"]:[*TYPED,0] for r in rows if r["authority"]=="hdt"})
+        with ExitStack() as stack:
+            root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+            out, release = root / "private", root / "release"
+            out.mkdir()
+            plan = mock_plan(out, digest)
+            pin = c.save(out / "plan.json", plan)
+            for name, data in (("kit", digest), ("roster", rows), ("references", refs)):
+                stack.enter_context(patch.object(c, name, return_value=data))
+            stack.enter_context(patch.object(c, "COUNT", len(rows)))
+            sock = stack.enter_context(patch.object(engine.socket, "socket"))
+            sock.return_value.__enter__.return_value.getsockname.return_value = ("127.0.0.1",8192)
+            stack.enter_context(patch.object(engine.subprocess, "Popen", FakeProcess))
+            stack.enter_context(patch.object(engine.Engine, "ask", fake_ask))
+            stack.enter_context(patch.object(engine.Engine, "await_ready", return_value=None))
+            stack.enter_context(patch.object(engine.resource,"prlimit",create=True,return_value=(c.AS,c.AS)))
+            stack.enter_context(patch.object(engine.os.path, "samefile", return_value=True))
+            stack.enter_context(patch.object(monitor, "descriptors", return_value=True))
+            stack.enter_context(patch.object(monitor.shutil, "disk_usage", return_value=SimpleNamespace(free=1<<40)))
+            stack.enter_context(patch.object(engine, "observe", return_value={}))
+            stack.enter_context(patch.object(full, "say", return_value=None))
+            done = []
+            for job in plan["design"]["jobs"]:
+                folder = out / job["key"]
+                folder.mkdir()
+                c.save(folder / "start.json", dict(plan=pin,job=job,host=plan["host"],cache=None))
+                if job["index"] == 3:
+                    (folder / "samples.jsonl").write_bytes(b"{torn")
+                    with self.assertRaises(ValueError):
+                        ledger.records(folder,job,refs)
+                    record = {"outcome":"recovered"}
+                else:
+                    if job["index"] == 2:
+                        stack.enter_context(patch.object(engine.subprocess,"Popen",side_effect=OSError("private")))
+                    record = full.timed(plan, job, folder, selected, refs, 0)
+                seal, fields = ledger.close(out, job, refs, pin, done, **record)
+                done.append(seal)
+            final = c.save(out/"final.json",dict(plan=pin,sweeps=done,post_hash=True))
+            meta, runs = public.sanitize(out, pin, final, None)
+            for private in (b"/private/", b"boot", TYPED[1].encode(), str(root).encode()):
+                self.assertNotIn(private, c.packed([meta,runs]))
+            self.assertEqual(runs[0][1]["status"], "client_timeout")
+            self.assertEqual(runs[0][2]["status"], "oversized_rows")
+            self.assertEqual([r["status"] for r in runs[2]], ["startup_failure"]*2+["unissued"]*3)
+            self.assertEqual([r["status"] for r in runs[3]], ["interrupted"]+["unissued"]*4)
+            aggregate = stats.aggregate(meta, runs)
+            contrast = aggregate["comparisons"][0]
+            self.assertEqual(contrast["typed_bag_mismatches"], 1)
+            self.assertEqual(contrast["paired_primary_latency"]["native_ns"]["left_over_right"]["p50"], 2)
+            self.assertEqual(aggregate["sweeps"][0]["restart_count"], 1)
+            self.assertFalse("paired_primary_latency" in aggregate["comparisons"][-1])
+            index = public.publish(release, meta, runs)
+            self.assertEqual(public.replay(release,index), 20)
+            (release / "summary.json").write_bytes(b"{}")
+            with self.assertRaises(ValueError):
+                public.replay(release,index)
+            runs[0][1]["case"] = "incorrect"
+            with self.assertRaises(ValueError):
+                public.validate(meta,runs)
+            (folder / "samples.jsonl").write_bytes(b"{}")
+            with self.assertRaises(ValueError):
+                ledger.finish_check(out, plan, pin, refs, final)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--source", type=Path)
+    ap.add_argument("--reference", type=Path)
+    parsed = ap.parse_args()
+    if parsed.source or parsed.reference:
+        if not parsed.source or not parsed.reference:
+            ap.error("supply both --source and --reference")
+        INPUTS = parsed
+    unittest.main(argv=[sys.argv[0]], verbosity=2)
