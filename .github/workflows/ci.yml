@@ -152,6 +152,11 @@ jobs:
           cd figures
           sha256sum -c SHA256SUMS
           python3 -IBS -Werror render.py | cmp - clocks.svg
+      - name: Check domain routing, common answers and unissued WDBench positions
+        run: |
+          export PYTHON=python3
+          sh bench/results/incidence-routes-source-01/verify.sh --result bench/results/incidence-routes-01/evidence
+          sh bench/results/incidence-routes-01/verify.sh --baseline bench/results/incidence-caps-01
       - name: Replay weighted join accounting and all recorded losses
         run: |
           export PYTHON=python3

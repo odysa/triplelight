@@ -1,0 +1,210 @@
+"""A controlled Linux launcher for the pinned WDBench worker protocol."""
+import os
+from pathlib import Path
+import resource
+import socket
+import subprocess
+import tempfile
+import time
+from types import SimpleNamespace
+
+import common as c
+from common import require
+import residency
+from monitor import GUARDS, Watch
+import worker
+import controls
+
+CLOCK = time.monotonic_ns
+METRICS = ("user_us", "system_us", "major_faults", "minor_faults", "input_blocks", "output_blocks")
+
+
+def clocks():
+    u = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return dict(user_us=round(u.ru_utime * 1e6), system_us=round(u.ru_stime * 1e6),
+                major_faults=u.ru_majflt, minor_faults=u.ru_minflt,
+                input_blocks=u.ru_inblock, output_blocks=u.ru_oublock, rss_peak=u.ru_maxrss * 1024)
+
+
+def environment(job, scratch):
+    env = dict(PATH="/bin:/usr/bin", LANG="C", LC_ALL="C", TZ="UTC", RAYON_NUM_THREADS="1",
+               TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_SCRATCH_DIR=scratch, TMPDIR=scratch)
+    if job["layout"] == "seg":
+        env["TL_SEGMENT_STORE"] = "1"
+    if job["page"] != "off":
+        env["TL_FACTOR_PAGE"] = job["page"]
+    return env
+
+
+def check_launch(plan, job, event):
+    # Audit against the frozen CLI contract on both collection and replay.
+    env, cmd = event["env"], event["argv"]
+    scratch = Path(env["TMPDIR"])
+    require(scratch.parent == Path(plan["output"]) / job["key"] / "scratch" and
+            scratch.name.startswith("tmp") and env == (environment(job, str(scratch)) | controls.expected(plan,job)), "environment drift")
+    mode, limits = job["mode"], plan["design"]["limits"]
+    store = plan["stores"][job["layout"]]
+    expected = [plan["prlimit"], f"--as={c.AS}:{c.AS}", "--core=0:0", "--", plan["programs"][mode]]
+    if mode == "http":
+        port = int(cmd[7])
+        require(1 <= port <= 65535, "bad loopback port")
+        expected.extend(["serve", store, str(port), "--disk", "--no-stats",
+                         "--cache-mb=" + str(limits["cache_mb"]),
+                         "--query-memory-mb=" + str(limits["memory_mb"]),
+                         "--query-timeout=" + str(limits["timeout"])])
+    else:
+        if mode == "owned":
+            expected.append("owned-v1")
+        expected.extend([store, *(str(limits[k]) for k in
+                                   ("cache_mb", "timeout", "memory_mb", "max_rows", "max_bytes"))])
+    require(plan["design"]["delivery"] == c.DELIVERY, "missing cap policy")
+    expected.append(f"--select-cap={limits['max_rows']},{limits['max_bytes']}" if mode == "http" else "--bounded-v1")
+    require(cmd == expected, "unregistered launch")
+
+
+def observe(proc):
+    if not proc or proc.returncode is not None:
+        return {}
+    rec = {"pid": proc.pid}
+    residency.observe(rec, "sample")
+    rec.pop("pid")
+    try:
+        path = Path("/proc") / str(proc.pid) / "status"
+        values = residency.extract(path.read_bytes(), {"VmPeak":"as_peak", "VmSize":"as"}, [b"kB"])
+        rec.update({f"sample_{k}_bytes": v for k, v in values.items()})
+    except OSError:
+        pass
+    return {k.removeprefix("sample_"): v for k, v in rec.items()}
+
+
+class Engine(worker.Worker):
+    """Reuse native argument order, deadlines, freshness checks and transport."""
+
+    def __init__(self, plan, job, folder, lock_fd, events):
+        self.plan, self.job, self.folder = plan, job, folder
+        self.lock_fd, self.events = lock_fd, events
+        args = SimpleNamespace(store=plan["stores"][job["layout"]], **plan["design"]["limits"])
+        super().__init__(job["mode"], plan["programs"][job["mode"]], args, None)
+        self.delivery = (args.max_rows, args.max_bytes)
+        self.record = self.watch = self.tmp = None
+        self.last_guard = None
+        self.failures = 0
+        self.halt_reason = None
+
+    def command(self):
+        args = self.args
+        if self.mode == "http":
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                self.port = sock.getsockname()[1]
+            cmd = [self.binary, "serve", args.store, str(self.port), "--disk", "--no-stats",
+                   f"--cache-mb={args.cache_mb}", f"--query-memory-mb={args.memory_mb}",
+                   f"--query-timeout={args.timeout}", f"--select-cap={args.max_rows},{args.max_bytes}"]
+        else:
+            cmd = [*self.pipe_command(), "--bounded-v1"]
+        return [self.plan["prlimit"], f"--as={c.AS}:{c.AS}", "--core=0:0", "--", *cmd]
+
+    def emit(self, obj):
+        self.events.write(c.packed(obj))
+        self.events.flush()
+
+    def start(self):
+        self.starts += 1
+        self.last_guard = None
+        self.before = clocks()
+        self.record = rec = dict(start=self.starts, begin=CLOCK())
+        self.tmp = tempfile.TemporaryDirectory(dir=self.folder / "scratch")
+        self.scratch = self.tmp.name
+        self.log = self.folder / "stderr" / f"{self.starts:05d}.log"
+        stream = subprocess.DEVNULL if self.mode == "http" else subprocess.PIPE
+        cmd, env = self.command(), environment(self.job, self.scratch) | controls.extra(self.plan,self.job)
+        launch = dict(event="launch", **rec, argv=cmd, env=env)
+        check_launch(self.plan, self.job, launch)
+        self.emit(launch)
+        with self.log.open("xb") as log:
+            # An orphaned process keeps the sweep lock until reaped or terminated.
+            self.proc = subprocess.Popen(cmd, stdin=stream, stdout=stream, stderr=log,
+                                         env=env, cwd=self.scratch, pass_fds=(self.lock_fd,))
+        rec["pid"] = self.proc.pid
+        self.watch = Watch(self.proc, Path(self.scratch), self.args, rec, self.log)
+        self.watch.tick()
+        self.watch.thread.start()
+        self.await_ready()
+        if self.mode == "http":
+            marker = f"serving SPARQL at http://127.0.0.1:{self.port}/sparql\n".encode()
+            with self.log.open("rb") as log:
+                require(marker in log.read(1 << 20), "unconfirmed HTTP worker")
+        require(resource.prlimit(self.proc.pid, resource.RLIMIT_AS) == (c.AS, c.AS), "AS ceiling drift")
+        require(os.path.samefile(f"/proc/{self.proc.pid}/exe", self.binary), "wrong executable")
+        activation = controls.attest(self.plan["design"],self.job,self.log)
+        rec.update(ready=CLOCK(), as_limit=c.AS, ready_memory=observe(self.proc), activation=activation)
+        self.emit(dict(event="ready", **rec))
+
+    def stop(self, reason="complete"):
+        rec, self.record = self.record, None
+        if rec is None:
+            return reason
+        if self.watch is not None:
+            self.watch.close()
+            self.watch = None
+        rec["last_memory"] = observe(self.proc)
+        proc = self.proc
+        super().stop(reason)
+        if self.tmp:
+            self.tmp.cleanup()
+            self.tmp = None
+        after = clocks()
+        rec["child"] = {k: after[k] - self.before[k] for k in METRICS}
+        rec["sweep_rss_peak"] = after["rss_peak"]
+        rec.update(end=CLOCK(), exit=proc.returncode if proc else None, reason=reason)
+        self.last_guard = rec.get("guard")
+        if self.last_guard:
+            self.halt_reason = self.last_guard
+        self.emit(dict(event="stop", **rec))
+        return reason
+
+    def recycle(self, boundary):
+        # Called only between two positions and independently of the answer.
+        if self.proc is not None:
+            if self.proc.poll() is not None:
+                self.stop("exited_between_requests")
+            else:
+                self.record["boundary"] = boundary
+                self.stop("periodic")
+
+    def request(self, case):
+        if self.watch is not None and not self.watch.decided.is_set():
+            self.watch.decided.wait()
+        if self.record and self.record.get("guard"):
+            self.stop("guard")
+        if self.halt_reason:
+            return dict(status="unissued", issued=False, reason=self.halt_reason)
+        if self.proc is not None and self.proc.poll() is not None:
+            self.stop("exited_between_requests")
+            if self.halt_reason:
+                return dict(status="unissued", issued=False, reason=self.halt_reason)
+        if self.proc is None:
+            try:
+                self.start()
+            except Exception as exc:
+                self.record["exception"] = repr(exc)
+                status = ("startup_timeout" if isinstance(exc, (worker.DeadlineExceeded, TimeoutError))
+                          else "startup_failure")
+                self.stop(status)
+                self.failures += 1
+                return dict(status=status, start=self.starts, issued=False, guard=self.last_guard)
+        self.failures = 0
+        sample, body = self.ask(case.query)
+        sample.update(issued=True, wire_status=sample["status"])
+        if body is not None:
+            sample.update(c.base.check_body(body, case.variables, self.args.max_rows,
+                                            sample.get("id_rows", sample.get("owned_rows")),
+                                            c.base.ISOLATED_BNODES))
+            sample.update(bytes=len(body), wire_sha256=c.sha(body))
+        if self.record and self.record.get("guard"):
+            self.stop("guard")
+        if self.proc:
+            sample["memory"] = observe(self.proc)
+        if self.last_guard:
+            sample["guard"] = self.last_guard
+        return sample

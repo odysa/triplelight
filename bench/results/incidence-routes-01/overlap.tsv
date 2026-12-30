@@ -1,0 +1,5 @@
+left	right	assigned	joint	joint_referenced	both_verified	both_v3	both_hdt	joint_lost	joint_gained	joint_neither	joint_verified_left	joint_verified_right	joint_rate_left	joint_rate_right	left_alone_issued	right_alone_issued	left_alone_verified	right_alone_verified	both_unissued
+ids.A	ids.B	2658	596	300	281	278	3	3	13	299	284	294	0.476510	0.493289	0	2062	0	951	0
+http.A	http.B	2658	107	56	51	51	0	2	2	52	53	53	0.495327	0.495327	0	1599	0	740	952
+ids.A	http.A	2658	107	56	52	52	0	1	1	53	53	53	0.495327	0.495327	489	0	231	0	2062
+ids.B	http.B	2658	1706	804	793	783	10	0	0	913	793	793	0.464830	0.464830	952	0	452	0	0

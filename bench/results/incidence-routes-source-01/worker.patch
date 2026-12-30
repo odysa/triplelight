@@ -1,0 +1,4106 @@
+diff --git a/crates/triplelight-core/src/storage.rs b/crates/triplelight-core/src/storage.rs
+index 34de595ce3a537cfaebd24b0c62fce47f643aa89..6da542b103d6c86d84db445b4960ed93f294abb7 100644
+--- a/crates/triplelight-core/src/storage.rs
++++ b/crates/triplelight-core/src/storage.rs
+@@ -289,0 +290,8 @@ pub trait Snapshot: Dictionary + Send + Sync {
++    /// As scan, with optional polling inside otherwise uninterruptible
++    /// batch initialization. The callback may unwind on cancellation.
++    #[doc(hidden)]
++    fn scan_checked<'a>(
++        &'a self, perm: Perm, prefix: &[TermId], _check: &'a dyn Fn(),
++    ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
++        self.scan(perm, prefix)
++    }
+@@ -302,0 +311,4 @@ pub trait Snapshot: Dictionary + Send + Sync {
++    /// Exact evidence of membership in subjects union objects of this
++    /// active graph. None means the ordinary snapshot probes are needed.
++    /// Dictionary membership alone cannot establish either direction.
++    fn known_graph_node(&self, _id: TermId) -> Result<Option<bool>, StorageError> { Ok(None) }
+@@ -332,0 +345,5 @@ pub trait Snapshot: Dictionary + Send + Sync {
++    /// As count, with optional polling during long prefix probes.
++    #[doc(hidden)]
++    fn count_checked(&self, perm: Perm, prefix: &[TermId], _check: &dyn Fn()) -> Result<u64, StorageError> {
++        self.count(perm, prefix)
++    }
+@@ -362,0 +380,10 @@ pub trait Snapshot: Dictionary + Send + Sync {
++    /// Visit the complete third column of a two-key scan in order, including
++    /// every occurrence. Poll during cold loads, waits and long traversals.
++    /// Return false only before emitting anything if the active view cannot
++    /// provide the checked walk. Errors discard partial output and are final.
++    #[doc(hidden)]
++    fn visit_tail_checked(
++        &self, _perm: Perm, _prefix: &[TermId; 2],
++        _check: &dyn Fn(), _emit: &mut dyn FnMut(TermId),
++    ) -> Result<bool, StorageError> { Ok(false) }
++
+diff --git a/crates/triplelight-exec/src/bgp/mod.rs b/crates/triplelight-exec/src/bgp/mod.rs
+index 96b5c1d2ae1cfcfe356a25e0eb493304c38d3d84..76f4e300a2976498427d17604cc04fbd6c691f43 100644
+--- a/crates/triplelight-exec/src/bgp/mod.rs
++++ b/crates/triplelight-exec/src/bgp/mod.rs
+@@ -240 +240 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-    fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { self.snap.count(perm, prefix).unwrap_or_else(|e| storage_failure(e)) }
++    fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { self.snap.count_checked(perm, prefix, &|| self.check()).unwrap_or_else(|e| storage_failure(e)) }
+@@ -578 +578 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-        for b in self.snap.scan(perm, &prefix[..2]) {
++        for b in self.snap.scan_checked(perm, &prefix[..2], &|| self.check()) {
+@@ -651 +651 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-        for b in self.snap.scan(perm, &[c]) {
++        for b in self.snap.scan_checked(perm, &[c], &|| self.check()) {
+@@ -877 +877 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-            for batch in self.snap.scan(perm, &prefix[..2]) {
++            for batch in self.snap.scan_checked(perm, &prefix[..2], &|| self.check()) {
+@@ -901 +901 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-        for batch in self.snap.scan(perm, &prefix[..n]) {
++        for batch in self.snap.scan_checked(perm, &prefix[..n], &|| self.check()) {
+@@ -1213 +1213 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-            for batch in self.snap.scan(perm, &prefix[..k]) {
++            for batch in self.snap.scan_checked(perm, &prefix[..k], &|| self.check()) {
+@@ -1407 +1407 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-        for batch in self.snap.scan(perm, &first[..2]) {
++        for batch in self.snap.scan_checked(perm, &first[..2], &|| self.check()) {
+@@ -1454 +1454 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+-        for batch in self.snap.scan(it.perm, &it.prefix[..it.k]) {
++        for batch in self.snap.scan_checked(it.perm, &it.prefix[..it.k], &|| self.check()) {
+diff --git a/crates/triplelight-exec/src/bgp/product/mod.rs b/crates/triplelight-exec/src/bgp/product/mod.rs
+index 1a073631b2e3d8f1733eea475709787582e305c7..0244133716e347decd1b30fb22c4f10b3ff57a8a 100644
+--- a/crates/triplelight-exec/src/bgp/product/mod.rs
++++ b/crates/triplelight-exec/src/bgp/product/mod.rs
+@@ -201 +201 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
+-            for batch in self.snap.scan(perm, &prefix[..n]) {
++            for batch in self.snap.scan_checked(perm, &prefix[..n], &|| self.check()) {
+diff --git a/crates/triplelight-exec/src/join/optional.rs b/crates/triplelight-exec/src/join/optional.rs
+index 9533d128c5b72f58f7d3e2ade642c5d8bbad437a..33fa209961bf27a344e037d00656ba37ddd3bf32 100644
+--- a/crates/triplelight-exec/src/join/optional.rs
++++ b/crates/triplelight-exec/src/join/optional.rs
+@@ -204 +204,2 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-        let mut hits = on_data!(self, |g| g.scan(perm, &prefix[..n])).flat_map(|batch| {
++        let check = || self.check();
++        let mut hits = on_data!(self, |g| g.scan_checked(perm, &prefix[..n], &check)).flat_map(|batch| {
+diff --git a/crates/triplelight-exec/src/lib.rs b/crates/triplelight-exec/src/lib.rs
+index 751fdcec1d878dabefb3324e2c5520fbe3962121..18ee34c7b0e4d5d869f2d452054221244fbac4b1 100644
+--- a/crates/triplelight-exec/src/lib.rs
++++ b/crates/triplelight-exec/src/lib.rs
+@@ -458,0 +459,2 @@ fn select_ids<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
++            } else if let Some(rows) = ctx.try_connected_sequence(pattern, opts) {
++                rows
+@@ -753 +755 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+-    fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { on_data!(self, |g| g.count(perm, prefix)).unwrap_or_else(|e| storage_failure(e)) }
++    fn count(&self, perm: Perm, prefix: &[TermId]) -> u64 { on_data!(self, |g| g.count_checked(perm, prefix, &|| self.check())).unwrap_or_else(|e| storage_failure(e)) }
+diff --git a/crates/triplelight-exec/src/path/endpoint/domain.rs b/crates/triplelight-exec/src/path/endpoint/domain.rs
+index 0e7aa1697e156b7b255faba269950aa6e1b39255..77f699ac9b74331e9108e8c897f5765cebbeb6ae 100644
+--- a/crates/triplelight-exec/src/path/endpoint/domain.rs
++++ b/crates/triplelight-exec/src/path/endpoint/domain.rs
+@@ -26,0 +27,5 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
++        if let Some(answer) =
++            on_data!(self, |g| g.known_graph_node(x)).unwrap_or_else(|e| storage_failure(e))
++        {
++            return answer;
++        }
+diff --git a/crates/triplelight-exec/src/path/mod.rs b/crates/triplelight-exec/src/path/mod.rs
+index 258ce4d3e58ef855a7f6df4db2c5dbd36ab5b461..e4389c40167f8491a56494c69b04061454efa952 100644
+--- a/crates/triplelight-exec/src/path/mod.rs
++++ b/crates/triplelight-exec/src/path/mod.rs
+@@ -107 +107 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
+-        on_data!(self, |g| for batch in g.scan(perm, prefix) {
++        on_data!(self, |g| for batch in g.scan_checked(perm, prefix, &|| self.check()) {
+@@ -324,2 +324,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+-                if rev { self.scan_each(Perm::Pos, &[*id, x], |_, _, s| out.push(s)) }
+-                else { self.scan_each(Perm::Spo, &[x, *id], |_, _, o| out.push(o)) }
++                let (order, prefix) = if rev { (Perm::Pos, [*id, x]) } else { (Perm::Spo, [x, *id]) };
++                // A prepared predicate may still need a cold load for this particular endpoint.
++                if self.interrupt.is_some()
++                    && on_data!(self, |g| g.visit_tail_checked(
++                        order, &prefix, &|| self.check(), &mut |end| out.push(end),
++                    )).unwrap_or_else(|e| storage_failure(e))
++                {
++                    return;
++                }
++                self.scan_each(order, &prefix, |_, _, end| out.push(end))
+diff --git a/crates/triplelight-exec/src/path/product/mod.rs b/crates/triplelight-exec/src/path/product/mod.rs
+index fee98a8e54631159b92a82e7e36dc20fdb921f68..ac8c41cf7a39ced5bf49c404a9610a531c173330 100644
+--- a/crates/triplelight-exec/src/path/product/mod.rs
++++ b/crates/triplelight-exec/src/path/product/mod.rs
+@@ -37 +37 @@ impl Axis {
+-        for batch in graph.scan(perm, &prefix[..n]) {
++        for batch in graph.scan_checked(perm, &prefix[..n], &check) {
+diff --git a/crates/triplelight-exec/src/path/sequence/connected/mod.rs b/crates/triplelight-exec/src/path/sequence/connected/mod.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..682fed2dc08e203e3df412d4434f78d9aa6dfaf0
+--- /dev/null
++++ b/crates/triplelight-exec/src/path/sequence/connected/mod.rs
+@@ -0,0 +1,364 @@
++//! Connected path joins complement the terminal products in anchors.
++//! After a first constant, every extension binds a connector already
++//! present in the partial solution. A whole flat SELECT can grow from either end.
++//! Each extension has a bound port, so ordinary path steps suffice. Keep
++//! the parser's private connector slots until the final projection.
++use super::{Ctx, Endpoint, GraphPattern, Ppe, Row, Snapshot, UNBOUND};
++use crate::path::{P, Perm, TermId, TermPattern, storage_failure};
++use crate::{Options, sparql::NamedNodePattern};
++use std::sync::OnceLock;
++use triplelight_rdf::NamedNode;
++
++#[cfg(test)]
++mod tests;
++
++const ATOMS: usize = 12;
++
++// The parser has already lowered top-level sequences to joins on fresh
++// blank nodes. Leave nested sequences and negated property sets untouched.
++fn nullable(path: &Ppe, left: &mut usize, nested: bool) -> Option<bool> {
++    *left = left.checked_sub(1)?;
++    match path {
++        Ppe::NamedNode(n) if n.as_str().len() <= 4096 => Some(false),
++        Ppe::Reverse(q) => nullable(q, left, nested),
++        Ppe::Alternative(a, b) => Some(nullable(a, left, nested)? | nullable(b, left, nested)?),
++        Ppe::ZeroOrMore(q) | Ppe::ZeroOrOne(q) | Ppe::OneOrMore(q) if !nested => {
++            nullable(q, left, true)?;
++            Some(!matches!(path, Ppe::OneOrMore(_)))
++        }
++        _ => None,
++    }
++}
++
++#[derive(Clone, Copy)]
++enum Body<'a> {
++    Edge(&'a NamedNode),
++    Path(&'a Ppe),
++}
++
++#[derive(Clone, Copy)]
++struct Step<'a> {
++    from: &'a TermPattern,
++    to: &'a TermPattern,
++    body: Body<'a>,
++    reverse: bool,
++    zero: bool,
++}
++
++fn column(term: &TermPattern) -> bool {
++    matches!(term, TermPattern::Variable(_) | TermPattern::BlankNode(_))
++}
++
++// Reject unrelated algebra without allocating, reserving memory or
++// charging a refusal. Only the prefix below len holds distinct slots.
++struct Plan<'a> {
++    slots: [Step<'a>; ATOMS],
++    len: usize,
++}
++
++impl<'a> Plan<'a> {
++    fn steps(&self) -> &[Step<'a>] {
++        &self.slots[..self.len]
++    }
++
++    fn collect(
++        node: &'a GraphPattern,
++        depth: usize,
++        push: &mut impl FnMut(Step<'a>) -> Option<()>,
++    ) -> Option<()> {
++        if depth > ATOMS {
++            return None;
++        }
++        match node {
++            GraphPattern::Join { left, right } => {
++                Self::collect(left, depth + 1, push)?;
++                Self::collect(right, depth + 1, push)?;
++            }
++            GraphPattern::Bgp { patterns } => {
++                if patterns.is_empty() || patterns.len() > ATOMS {
++                    return None;
++                }
++                for t in patterns {
++                    let NamedNodePattern::NamedNode(p) = &t.predicate else {
++                        return None;
++                    };
++                    if p.as_str().len() > 4096 {
++                        return None;
++                    }
++                    push(Step {
++                        from: &t.subject,
++                        to: &t.object,
++                        body: Body::Edge(p),
++                        reverse: false,
++                        zero: false,
++                    })?;
++                }
++            }
++            GraphPattern::Path {
++                subject,
++                path,
++                object,
++            } => push(Step {
++                from: subject,
++                to: object,
++                body: Body::Path(path),
++                reverse: false,
++                zero: nullable(path, &mut 24, false)?,
++            })?,
++            _ => return None,
++        }
++        Some(())
++    }
++
++    fn compile(pattern: &'a GraphPattern) -> Option<Self> {
++        let GraphPattern::Project { inner, .. } = pattern else {
++            return None;
++        };
++        let mut found = None;
++        Self::collect(inner, 0, &mut |step| {
++            let plan = found.get_or_insert(Self {
++                slots: [step; ATOMS],
++                len: 0,
++            });
++            *plan.slots.get_mut(plan.len)? = step;
++            plan.len += 1;
++            Some(())
++        })?;
++        let mut plan = found?;
++        let mut open = false;
++        for step in plan.steps() {
++            for term in [step.from, step.to] {
++                if !column(term)
++                    && !matches!(term, TermPattern::NamedNode(n) if n.as_str().len() <= 4096)
++                {
++                    return None;
++                }
++            }
++            if !column(step.from) && !column(step.to) {
++                return None;
++            }
++            open |= step.zero && column(step.from) && column(step.to);
++        }
++        if !open {
++            return None;
++        }
++        // Require a syntactic anchor. Every later atom shares a variable
++        // with an earlier one. A repeated constant alone cannot join them.
++        for i in 0..plan.len {
++            let (done, pending) = plan.slots[..plan.len].split_at_mut(i);
++            let ready = |x: &TermPattern| {
++                if done.is_empty() {
++                    !column(x)
++                } else {
++                    column(x) && done.iter().any(|s| s.from == x || s.to == x)
++                }
++            };
++            let (j, _) = pending
++                .iter()
++                .enumerate()
++                .filter(|(_, s)| ready(s.from) || ready(s.to))
++                .min_by_key(|(_, s)| s.zero)?;
++            pending.swap(0, j);
++            let next = &mut pending[0];
++            if !ready(next.from) {
++                std::mem::swap(&mut next.from, &mut next.to);
++                next.reverse = true;
++            }
++        }
++        Some(plan)
++    }
++}
++
++#[derive(Default)]
++struct Work {
++    checks: usize,
++    prepared: usize,
++    walks: usize,
++    repeats: usize,
++    extensions: usize,
++}
++
++impl Work {
++    fn report(&self, enabled: bool, plan: &Plan<'_>, result: Option<&[Row]>) {
++        eprintln!(
++            concat!(
++                "segment_discovery\tanchor={}\taccepted={}\tatoms={}\treverse={}",
++                "\tchecks={}\tprepared={}\twalks={}\trepeats={}\textensions={}\trows={}"
++            ),
++            u8::from(enabled),
++            u8::from(result.is_some()),
++            plan.len,
++            plan.steps().iter().filter(|s| s.reverse).count(),
++            self.checks,
++            self.prepared,
++            self.walks,
++            self.repeats,
++            self.extensions,
++            result.map_or(0, <[Row]>::len),
++        );
++    }
++}
++
++// Walk the bounded resolved expression. No adjacency is accessed without
++// offering its backend a cancellation-aware predicate preparation first.
++fn any_link(path: &P, visit: &mut impl FnMut(TermId) -> bool) -> bool {
++    match path {
++        P::Link(Some(p)) => visit(*p),
++        P::Link(None) => false,
++        P::Alt(a, b) => any_link(a, visit) || any_link(b, visit),
++        P::Rev(q) | P::Star(q) | P::Opt(q) | P::Plus(q) => any_link(q, visit),
++        _ => unreachable!("checked property path"),
++    }
++}
++
++impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
++    pub(crate) fn try_connected_sequence(
++        &self,
++        pattern: &GraphPattern,
++        opts: &Options<'_>,
++    ) -> Option<Vec<Row>> {
++        static CONFIG: OnceLock<(bool, bool)> = OnceLock::new();
++        let (enabled, trace) = *CONFIG.get_or_init(|| {
++            let switch = |k| std::env::var(k).as_deref() == Ok("1");
++            (
++                switch("TL_SEGMENT_ANCHOR"),
++                switch("TL_SEGMENT_DISCOVERY_TRACE"),
++            )
++        });
++        self.segment_schedule(pattern, opts, enabled, trace)
++    }
++
++    fn segment_schedule(
++        &self,
++        pattern: &GraphPattern,
++        opts: &Options<'_>,
++        enabled: bool,
++        trace: bool,
++    ) -> Option<Vec<Row>> {
++        if !enabled && !trace {
++            return None;
++        }
++        // The admitted grammar cannot reference a named graph, call a
++        // function, carry a slice, or see any outer mapping or parameter.
++        if !self.plain_default(opts) || opts.auto_wide_tables {
++            return None;
++        }
++        self.check();
++        let plan = Plan::compile(pattern)?;
++        let mut work = Work::default();
++        let result = if enabled {
++            // A trace-only observation must not change query accounting.
++            let _held = self.budget?.try_charge(8192).ok()?;
++            self.anchored_rows(&plan, &mut work)
++        } else {
++            None
++        };
++        self.check();
++        if trace {
++            work.report(enabled, &plan, result.as_deref());
++        }
++        result
++    }
++
++    fn anchor_port(&self, term: &TermPattern) -> Option<Endpoint> {
++        match term {
++            TermPattern::NamedNode(n) => self.lookup(&n.clone().into()).map(Endpoint::Term),
++            _ => match self.endpoint(term)? {
++                slot @ Endpoint::Column(_) => Some(slot),
++                Endpoint::Term(_) => None,
++            },
++        }
++    }
++
++    fn anchor_path(&self, body: Body<'_>) -> P {
++        match body {
++            Body::Edge(p) => P::Link(self.lookup(&p.clone().into())),
++            Body::Path(path) => self.resolve_path(path),
++        }
++    }
++
++    fn anchored_rows(&self, plan: &Plan<'_>, work: &mut Work) -> Option<Vec<Row>> {
++        let prepare = |p, work: &mut Work| {
++            self.check();
++            self.snap
++                .prepare_predicate(p, &|| self.check())
++                .unwrap_or_else(|e| storage_failure(e));
++            work.prepared += 1;
++            self.check();
++        };
++        // An inactive endpoint can participate only in an identity.
++        // Connectedness propagates that SAME inactive ID to every atom.
++        // One obligatory edge therefore rules it out in every full result.
++        // Otherwise certify a real incident edge for the initial constant.
++        // A dictionary hit (including a predicate-only ID) is insufficient.
++        if plan.steps().iter().all(|s| s.zero) {
++            let Endpoint::Term(x) = self.anchor_port(plan.steps()[0].from)? else {
++                return None;
++            };
++            let active = plan.steps().iter().any(|step| {
++                any_link(&self.anchor_path(step.body), &mut |p| {
++                    prepare(p, work);
++                    [Perm::Pso, Perm::Pos].into_iter().any(|order| {
++                        self.check();
++                        work.checks += 1;
++                        self.count(order, &[p, x]) != 0
++                    })
++                })
++            });
++            if !active {
++                return None;
++            }
++        }
++        let mut rows = self.list(self.row_bytes());
++        rows.stage(|| self.empty_row())?;
++        for step in plan.steps() {
++            if rows.is_empty() {
++                break;
++            }
++            let from = self.anchor_port(step.from)?;
++            let to = self.anchor_port(step.to)?;
++            let path = self.anchor_path(step.body);
++            any_link(&path, &mut |p| {
++                prepare(p, work);
++                false
++            });
++            let mut out = self.list(self.row_bytes());
++            let mut last = UNBOUND;
++            let mut ends = self.terms();
++            for row in rows.iter() {
++                self.check();
++                let start = from.value(row)?;
++                if start != last {
++                    ends.values.clear();
++                    self.step(&path, step.reverse, start, &mut ends);
++                    work.walks += 1;
++                    last = start;
++                } else {
++                    work.repeats += 1;
++                }
++                // Replay once per incoming occurrence. Only the ordinary
++                // closure walker deduplicates endpoints. Never quotient a
++                // hidden connector or an alternative at this join boundary.
++                let fixed = to.value(row);
++                for (i, &end) in ends.iter().enumerate() {
++                    if i.is_multiple_of(4096) {
++                        self.check();
++                    }
++                    if fixed.is_none_or(|x| x == end) {
++                        out.stage(|| {
++                            let mut next = row.clone();
++                            if let Endpoint::Column(k) = to {
++                                next[k] = end;
++                            }
++                            next
++                        })?;
++                        work.extensions += 1;
++                    }
++                }
++            }
++            rows = out;
++        }
++        self.check();
++        Some(rows.values)
++    }
++}
+diff --git a/crates/triplelight-exec/src/path/sequence/connected/tests.rs b/crates/triplelight-exec/src/path/sequence/connected/tests.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..bcfce064bca77b3155c85ab725757456b34eebd6
+--- /dev/null
++++ b/crates/triplelight-exec/src/path/sequence/connected/tests.rs
+@@ -0,0 +1,371 @@
++use super::*;
++use crate::model::TripleBatch;
++use crate::sparql::{Query, parse_query};
++use crate::storage::{Dictionary, StorageError};
++use crate::views::{
++    Views,
++    fixture::{MemSnap, iri},
++};
++use crate::{Interrupt, MemoryBudget, QueryErrorKind, QueryResult, query_with};
++use std::sync::Mutex;
++use triplelight_rdf::{Term, TermRef};
++
++fn term(k: &str) -> Term {
++    iri(&format!("urn:{k}"))
++}
++
++fn select(body: &str) -> String {
++    format!("PREFIX : <urn:> SELECT ?x WHERE {{ {body} }}")
++}
++
++#[derive(Clone, Copy, PartialEq)]
++enum Walk {
++    Scan,
++    Checked,
++    CancelPrepare,
++    CancelRead,
++    Failure,
++}
++
++// Any graph-domain scan, unscoped endpoint count or unprepared predicate
++// read causes an immediate failure, independently of the resulting bag.
++struct Local {
++    data: MemSnap,
++    prepared: Mutex<Vec<TermId>>,
++    stop: Interrupt,
++    walk: Walk,
++}
++
++impl Local {
++    fn new(edges: &[(&str, &str, &str)]) -> Self {
++        let triples = edges
++            .iter()
++            .map(|&(s, p, o)| (term(s), term(p), term(o)))
++            .collect::<Vec<_>>();
++        Self {
++            data: MemSnap::new(&triples),
++            prepared: Mutex::default(),
++            stop: Interrupt::new(),
++            walk: Walk::Scan,
++        }
++    }
++
++    fn id(&self, name: &str) -> TermId {
++        self.lookup(&term(name)).unwrap().unwrap()
++    }
++
++    fn prefix(&self, order: Perm, prefix: &[TermId]) {
++        let predicate = match (order, prefix) {
++            (Perm::Spo, [_, p]) | (Perm::Pso | Perm::Pos, [p, _]) => p,
++            _ => panic!("broad discovery"),
++        };
++        assert!(self.prepared.lock().unwrap().contains(predicate));
++    }
++
++    fn trial(&self, body: &str, bytes: u64) -> Option<Vec<TermId>> {
++        let q = parse_query(&select(body), None).unwrap();
++        let Query::Select { pattern, .. } = &q else {
++            unreachable!()
++        };
++        let GraphPattern::Project { variables, .. } = pattern else {
++            unreachable!()
++        };
++        let budget = MemoryBudget::new(bytes);
++        let opts = Options {
++            memory_budget: Some(&budget),
++            interrupt: Some(&self.stop),
++            ..Options::default()
++        };
++        let empty = crate::views::dataset::EmptyGraph { dict: self };
++        let views = Views::new(None, self, None, None, &[]).unwrap();
++        let mut ctx = Ctx::for_query(
++            self,
++            None,
++            &views,
++            Vec::new(),
++            &q,
++            &opts,
++            crate::udf::QueryExtensions::default(),
++            crate::path::CsrLimits::default(),
++        );
++        ctx.register_all(pattern);
++        let x = ctx.var(&variables[0]);
++        assert!(
++            ctx.with_graph(&empty, || ctx.segment_schedule(pattern, &opts, true, false))
++                .is_none()
++        );
++        assert!(ctx.segment_schedule(pattern, &opts, false, false).is_none());
++        let rows = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            ctx.segment_schedule(pattern, &opts, true, false)
++        }));
++        // The planning, row and traversal reservations must unwind even
++        // when the operator hits a hard limit after admission.
++        assert_eq!(budget.used(), 0);
++        let rows = rows.unwrap_or_else(|e| std::panic::resume_unwind(e));
++        let mut answer: Vec<_> = rows?.into_iter().map(|r| r[x]).collect();
++        answer.sort_unstable();
++        Some(answer)
++    }
++
++    fn compare(&self, body: &str, expected: &[&str]) {
++        let mut ids: Vec<_> = expected.iter().map(|s| self.id(s)).collect();
++        ids.sort_unstable();
++        let QueryResult::Ids(mut normal) = query_with(
++            &self.data,
++            &select(body),
++            &Options {
++                raw_ids: true,
++                ..Options::default()
++            },
++        )
++        .unwrap() else {
++            panic!()
++        };
++        normal.ids.sort_unstable();
++        assert_eq!(normal.ids, ids, "baseline {body}");
++        assert_eq!(self.trial(body, 1 << 20), Some(ids), "{body}");
++    }
++}
++
++impl Dictionary for Local {
++    fn lookup(&self, t: &Term) -> Result<Option<TermId>, StorageError> {
++        self.data.lookup(t)
++    }
++    fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
++        self.data.resolve(id)
++    }
++    fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
++        self.data.with_term(id, f)
++    }
++}
++
++impl Snapshot for Local {
++    fn scan<'a>(
++        &'a self,
++        order: Perm,
++        prefix: &[TermId],
++    ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
++        assert!(
++            self.walk == Walk::Scan,
++            "checked walk replayed through scan"
++        );
++        self.prefix(order, prefix);
++        self.data.scan(order, prefix)
++    }
++
++    fn visit_tail_checked(
++        &self,
++        order: Perm,
++        prefix: &[TermId; 2],
++        check: &dyn Fn(),
++        emit: &mut dyn FnMut(TermId),
++    ) -> Result<bool, StorageError> {
++        if self.walk == Walk::Scan {
++            return Ok(false);
++        }
++        self.prefix(order, prefix);
++        for batch in self.data.scan(order, prefix) {
++            check();
++            for &value in &batch?.cols[2] {
++                emit(value);
++                match self.walk {
++                    Walk::CancelRead => {
++                        self.stop.cancel();
++                        check();
++                        panic!("cancellation ignored after emission");
++                    }
++                    Walk::Failure => return Err(StorageError::other("checked walk failed")),
++                    _ => {}
++                }
++            }
++        }
++        Ok(true)
++    }
++    fn seek(&self, _: Perm, _: &[TermId], _: TermId) -> Result<Option<TermId>, StorageError> {
++        panic!("unexpected probe")
++    }
++    fn count(&self, order: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
++        self.prefix(order, prefix);
++        self.data.count(order, prefix)
++    }
++    fn graph_node_lower_bound(&self, _: u64, _: &dyn Fn()) -> Result<u64, StorageError> {
++        panic!("domain enumeration")
++    }
++    fn prepare_predicate(&self, p: TermId, check: &dyn Fn()) -> Result<(), StorageError> {
++        self.prepared.lock().unwrap().push(p);
++        if self.walk == Walk::CancelPrepare {
++            self.stop.cancel();
++            check();
++            panic!("cancellation ignored");
++        }
++        Ok(())
++    }
++}
++
++#[test]
++fn two_vertex_relations_preserve_each_connector_in_both_directions() {
++    let nodes = ["a", "b"];
++    for mask in 0..256usize {
++        let has = |i: usize, j: usize, k: usize| mask & (1usize << (4 * i + 2 * j + k)) != 0;
++        let mut data = vec![("a", "other", "b")];
++        let mut forward = Vec::new();
++        let mut reverse = Vec::new();
++        for (j, &mid) in nodes.iter().enumerate() {
++            for (k, &end) in nodes.iter().enumerate() {
++                for (i, p) in ["p", "q"].into_iter().enumerate() {
++                    if has(i, j, k) {
++                        data.push((mid, p, end));
++                    }
++                }
++                // On two vertices a different reachable endpoint is one hop.
++                if has(1, 0, j) && (j == k || has(0, j, k)) {
++                    forward.push(end);
++                }
++                if has(1, j, 0) && (j == k || has(0, k, j)) {
++                    reverse.push(end);
++                }
++            }
++        }
++        let g = Local::new(&data);
++        let check = |body, expected: Vec<&str>| {
++            let mut ids: Vec<_> = expected.into_iter().map(|t| g.id(t)).collect();
++            ids.sort_unstable();
++            assert_eq!(g.trial(body, 1 << 20), Some(ids), "{body} mask={mask}");
++        };
++        check(":a :q/:p* ?x", forward);
++        check("?x :p*/:q :a", reverse);
++    }
++}
++
++#[test]
++fn grouped_witnesses_and_explicit_role_identity() {
++    let g = Local::new(&[
++        ("a", "p", "b"),
++        ("a", "p", "c"),
++        ("b", "q", "d"),
++        ("c", "q", "d"),
++        ("d", "r", "e"),
++        ("a", "r", "a"),
++    ]);
++    g.compare(":a :p/:q* ?x", &["b", "c", "d", "d"]);
++    g.compare(":a :p/:q?/:q? ?x", &["b", "c", "d", "d", "d", "d"]);
++    g.compare(
++        ":a (:p|:p)/:q* ?x",
++        &["b", "b", "c", "c", "d", "d", "d", "d"],
++    );
++    g.compare(
++        ":a :p/(:q*|:q*) ?x",
++        &["b", "b", "c", "c", "d", "d", "d", "d"],
++    );
++    g.compare(":a :p ?m . ?m :q*/:r ?x", &["e", "e"]);
++    g.compare("?x :q*/:r :e", &["b", "c", "d"]);
++    g.compare(":e ^:r/(:missing)* ?x", &["d"]);
++    g.compare(":a :p ?x . ?x :q* ?x", &["b", "c"]);
++    g.compare(":a :p ?x . ?x :q* ?m . ?m :r :e", &["b", "c"]);
++    assert!(g.trial(":a :p/:q* ?x", 32).is_none());
++}
++
++#[test]
++fn object_only_anchor_requires_real_incidence() {
++    let g = Local::new(&[
++        ("a", "p", "b"),
++        ("b", "q", "e"),
++        ("other", "predicate", "z"),
++    ]);
++    g.compare("?x :p*/:q* :e", &["a", "b", "e"]);
++    g.compare("?x :missing*/:q? :e", &["b", "e"]);
++    for (name, rows) in [("predicate", 0), ("absent", 0), ("z", 1)] {
++        let body = format!("?x :p*/:q* :{name}");
++        assert!(g.trial(&body, 1 << 20).is_none());
++        let QueryResult::Solutions { rows: answer, .. } =
++            query_with(&g.data, &select(&body), &Options::default()).unwrap()
++        else {
++            panic!()
++        };
++        assert_eq!(answer.len(), rows);
++    }
++    // With one explicit endpoint an isolated identity is still valid.
++    for name in ["predicate", "absent"] {
++        let body = format!(":{name} :p* ?x");
++        assert!(g.trial(&body, 1 << 20).is_none());
++        let QueryResult::Solutions { rows, .. } =
++            query_with(&g.data, &select(&body), &Options::default()).unwrap()
++        else {
++            panic!()
++        };
++        assert_eq!(rows, vec![vec![Some(term(name))]]);
++    }
++    // Two explicit terms and a single hidden connector leave no entirely
++    // variable operand. The generic identity must not be pruned here.
++    let body = ":absent :p*/:q* :absent";
++    assert!(g.trial(body, 1 << 20).is_none());
++    let QueryResult::Solutions { rows, .. } =
++        query_with(&g.data, &select(body), &Options::default()).unwrap()
++    else {
++        panic!()
++    };
++    assert_eq!(rows, vec![vec![None]]);
++}
++
++#[test]
++fn unsupported_algebra_never_enters_the_schedule() {
++    for raw in [
++        "SELECT * { ?x :p* ?y }",
++        "SELECT * { :a :p ?x . ?x :q* ?m . ?m ?p ?y }",
++        "SELECT * { :a :p ?x . ?x :q* ?m . ?y :u ?v }",
++        "SELECT * { :a :p ?x . ?x (!:q)* ?m }",
++        "SELECT * { :a :p ?x . ?x (:q/:r)* ?m }",
++        "SELECT * { :a :p ?x . ?x :q* ?m FILTER(?m=:c) }",
++        "SELECT * { :a :p ?x OPTIONAL { ?x :q* ?m } }",
++        "SELECT * { GRAPH ?g { :a :p/:q* ?x } }",
++        "SELECT * { VALUES ?v { :a } ?v :q* ?x }",
++        "SELECT DISTINCT ?x { :a :p/:q* ?x }",
++        "SELECT ?x { :a :p/:q* ?x } LIMIT 3",
++        "SELECT ?x { :a :p/:q* ?x } OFFSET 2",
++    ] {
++        let Query::Select { pattern, .. } =
++            parse_query(&format!("PREFIX : <urn:> {raw}"), None).unwrap()
++        else {
++            panic!()
++        };
++        assert!(Plan::compile(&pattern).is_none(), "{raw}");
++    }
++}
++
++#[test]
++fn preparation_cancellation_is_not_a_decline() {
++    let mut g = Local::new(&[("a", "p", "b")]);
++    g.walk = Walk::CancelPrepare;
++    let r = crate::catching_query_failure(|| Ok(g.trial(":a :p/:q* ?x", 1 << 20)));
++    assert_eq!(r.unwrap_err().kind, QueryErrorKind::Cancelled);
++}
++
++#[test]
++fn checked_links_replay_every_alternative_and_propagate_partial_failure() {
++    let mut g = Local::new(&[("a", "p", "b"), ("b", "q", "c")]);
++    g.walk = Walk::Checked;
++    g.compare(":a (:p|:p)/:q* ?x", &["b", "b", "c", "c"]);
++    g.compare("?x :q*/(:q|:q) :c", &["b", "b"]);
++    for (walk, expected) in [
++        (Walk::Failure, QueryErrorKind::Storage),
++        (Walk::CancelRead, QueryErrorKind::Cancelled),
++    ] {
++        g.walk = walk;
++        let err =
++            crate::catching_query_failure(|| Ok(g.trial(":a :p/:q* ?x", 1 << 20))).unwrap_err();
++        assert_eq!(err.kind, expected);
++        if expected == QueryErrorKind::Storage {
++            assert!(err.message.contains("checked walk failed"));
++        }
++    }
++}
++
++#[test]
++fn bounded_plan_separates_decline_and_walker_failure() {
++    let g = Local::new(&[("a", "p", "b")]);
++    let body = ":a :p ?x . ?x :missing* ?x";
++    assert!(g.trial(body, 8319).is_none());
++    let failure = crate::catching_query_failure(|| Ok(g.trial(body, 8320)));
++    assert_eq!(failure.unwrap_err().kind, QueryErrorKind::ResourceLimit);
++    g.compare(body, &["b"]);
++}
+diff --git a/crates/triplelight-exec/src/path/sequence/mod.rs b/crates/triplelight-exec/src/path/sequence/mod.rs
+index a61658f98c2b52af2ec347c54db3fcbe2af9bf81..67b474092dda71d812a18f731bafadf09d0da16f 100644
+--- a/crates/triplelight-exec/src/path/sequence/mod.rs
++++ b/crates/triplelight-exec/src/path/sequence/mod.rs
+@@ -10,0 +11 @@ mod unary;
++// Independent products and connected bags own different witness schedules.
+@@ -11,0 +13 @@ mod anchors;
++mod connected;
+diff --git a/crates/triplelight-exec/src/sequence/mod.rs b/crates/triplelight-exec/src/sequence/mod.rs
+index cc1caff18c2cf57e1bdd2d760570975da235e77f..0602698afdebfa1975df16fd5da0d731b7e57635 100644
+--- a/crates/triplelight-exec/src/sequence/mod.rs
++++ b/crates/triplelight-exec/src/sequence/mod.rs
+@@ -150 +150 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+-        on_data!(self, |g| for batch in g.scan(perm, &prefix[..n]) {
++        on_data!(self, |g| for batch in g.scan_checked(perm, &prefix[..n], &|| self.check()) {
+diff --git a/crates/triplelight-storage/examples/incidence_pages.rs b/crates/triplelight-storage/examples/incidence_pages.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..100e518d2146e43356b9ed6ff549f36ae17d8e3c
+--- /dev/null
++++ b/crates/triplelight-storage/examples/incidence_pages.rs
+@@ -0,0 +1,44 @@
++//! Create a new read-only deployment artifact. Its externally retained
++//! SHA-256 root pin is the only authorization for future semantic proof reuse.
++#[cfg(all(unix, feature = "incidence"))]
++fn main() -> std::io::Result<()> {
++    use std::{io, path::Path};
++    use triplelight_storage::IncidenceSnapshot;
++
++    let args: Vec<_> = std::env::args_os().skip(1).collect();
++    let [dir, graph, dictionary, target] = args.as_slice() else {
++        return Err(io::Error::other(
++            "incidence_pages DIR GRAPH_SHA256 DICTIONARY_SHA256 FRESH_SEAL",
++        ));
++    };
++    fn hash(s: &std::ffi::OsStr) -> io::Result<[u8; 32]> {
++        let bad = || io::Error::other("need a 64-character digest");
++        let text = s.to_str().ok_or_else(bad)?;
++        if text.len() != 64 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
++            return Err(bad());
++        }
++        let mut result = [0; 32];
++        for (i, d) in result.iter_mut().enumerate() {
++            *d = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).map_err(|_| bad())?;
++        }
++        Ok(result)
++    }
++    let digest = IncidenceSnapshot::certify_pages(
++        Path::new(dir),
++        hash(graph)?,
++        hash(dictionary)?,
++        Path::new(target),
++    )?;
++    for byte in digest {
++        print!("{byte:02x}");
++    }
++    println!();
++    Ok(())
++}
++
++#[cfg(not(all(unix, feature = "incidence")))]
++fn main() -> std::io::Result<()> {
++    Err(std::io::Error::other(
++        "requires a Unix build with --features incidence",
++    ))
++}
+diff --git a/crates/triplelight-storage/src/incidence/access.rs b/crates/triplelight-storage/src/incidence/access.rs
+index 846668e86b7f033db886ff410470ab06b5c32d32..11a759f3c9cb7c2f54a4a5b35e16acea62eb20bc 100644
+--- a/crates/triplelight-storage/src/incidence/access.rs
++++ b/crates/triplelight-storage/src/incidence/access.rs
+@@ -4 +4 @@
+-use super::relation::{Relation, Table};
++use super::relation::{Relation, Table, pages::View};
+@@ -7,0 +8,3 @@ use std::{cmp::Reverse, collections::BinaryHeap, io, ops::Range};
++mod route;
++pub(super) use route::Routing;
++
+@@ -121,0 +125,3 @@ impl Cut {
++        if let Some(view) = table.view(i, self.layout.object_first, &|| {})? {
++            return Ok(view.span(&self.pair[..self.bound], None)?.len() as u64);
++        }
+@@ -124,0 +131,33 @@ impl Cut {
++    // A bound anchor gives one run per predicate. This is used only
++    // when the selected predicates concatenate in directory order.
++    // A large run may fall back before returning a batch for that run.
++    fn small(self, table: &Table, i: usize) -> io::Result<Option<TripleBatch>> {
++        if self.bound == 0 {
++            return Ok(None);
++        }
++        let Some(view) = table.view(i, self.layout.object_first, &|| {})? else {
++            return Ok(None);
++        };
++        // A lower bound on P has already been applied to the directory.
++        let lower = if self.predicate_next() {
++            None
++        } else {
++            self.lower
++        };
++        let ranks = view.span(&self.pair[..self.bound], lower)?;
++        if ranks.len() > BATCH {
++            return Ok(None);
++        }
++        let mut batch = TripleBatch {
++            cols: std::array::from_fn(|_| Vec::with_capacity(ranks.len())),
++        };
++        let p = TermId(table.predicate(i));
++        for rank in ranks {
++            let key = self.layout.row(p, [self.pair[0], view.second(rank)?]);
++            for (col, value) in batch.cols.iter_mut().zip(key) {
++                col.push(value);
++            }
++        }
++        Ok(Some(batch))
++    }
++
+@@ -135 +174,8 @@ impl Cut {
+-pub(super) fn count(table: &Table, perm: Perm, prefix: &[TermId]) -> io::Result<u64> {
++pub(super) fn count(
++    table: &Table,
++    routing: Option<&Routing>,
++    perm: Perm,
++    prefix: &[TermId],
++    check: &dyn Fn(),
++) -> io::Result<u64> {
++    table.healthy()?;
+@@ -139,0 +186,3 @@ pub(super) fn count(table: &Table, perm: Perm, prefix: &[TermId]) -> io::Result<
++    if let Some(route) = routing.filter(|_| cut.predicate.is_none() && cut.bound != 0) {
++        return route.count(table, cut, check);
++    }
+@@ -154,0 +204 @@ pub(super) fn seek(
++    table.healthy()?;
+@@ -166,3 +216,10 @@ pub(super) fn seek(
+-            let relation = table.get(i)?;
+-            if let Some(rank) = cut.span(relation).next() {
+-                let candidate = TermId(relation.pair(cut.layout.object_first, rank)[cut.bound]);
++            let next = if let Some(view) = table.view(i, cut.layout.object_first, &|| {})? {
++                view.seek(&cut.pair[..cut.bound], target.0)?
++            } else {
++                let relation = table.get(i)?;
++                cut.span(relation)
++                    .next()
++                    .map(|rank| relation.pair(cut.layout.object_first, rank)[cut.bound])
++            };
++            if let Some(value) = next {
++                let candidate = TermId(value);
+@@ -235,0 +293,9 @@ fn prepare(table: &Table, cut: Cut) -> Batches<'_> {
++                match cut.small(table, i) {
++                    Ok(Some(next)) if next.is_empty() => continue,
++                    Ok(Some(next)) => return Some(Ok(next)),
++                    Ok(None) => {}
++                    Err(error) => {
++                        indices = 0..0;
++                        return Some(Err(error));
++                    }
++                }
+@@ -265,0 +332 @@ pub(super) fn scan<'a>(
++    routing: Option<&'a Routing>,
+@@ -268,0 +336 @@ pub(super) fn scan<'a>(
++    check: &'a dyn Fn(),
+@@ -270,2 +338,5 @@ pub(super) fn scan<'a>(
+-    match Cut::new(perm, prefix, from) {
+-        Ok(cut) => prepare(table, cut),
++    match table.healthy().and_then(|()| Cut::new(perm, prefix, from)) {
++        Ok(cut) => match routing.filter(|_| cut.predicate.is_none() && cut.bound != 0) {
++            Some(route) => route.scan(table, cut, check),
++            None => prepare(table, cut),
++        },
+@@ -276,0 +348 @@ pub(super) fn first_keys(table: &Table, perm: Perm) -> io::Result<Vec<TermId>> {
++    table.healthy()?;
+@@ -313,0 +386,4 @@ enum Tail<'a> {
++    Checked {
++        view: View<'a>,
++        range: Range<usize>,
++    },
+@@ -322 +398,2 @@ impl<'a> Tail<'a> {
+-        check: &dyn Fn(),
++        check: &'a dyn Fn(),
++        requested: Option<u64>,
+@@ -325,0 +403 @@ impl<'a> Tail<'a> {
++        table.healthy()?;
+@@ -329,0 +408,6 @@ impl<'a> Tail<'a> {
++            if let Some(view) = table.view(i, cut.layout.object_first, check)? {
++                let range = view.span(&cut.pair[..cut.bound], None)?;
++                if requested.unwrap_or(range.len() as u64) <= BATCH as u64 {
++                    return Ok(Self::Checked { view, range });
++                }
++            }
+@@ -340,3 +424,6 @@ impl<'a> Tail<'a> {
+-            // Both fields precede this unbound predicate. Determining
+-            // membership always needs the frame, even for a single row.
+-            if !cut.span(table.get_checked(i, check)?).is_empty() {
++            let span = if let Some(view) = table.view(i, cut.layout.object_first, check)? {
++                view.span(&cut.pair, None)?
++            } else {
++                cut.span(table.get_checked(i, check)?)
++            };
++            if !span.is_empty() {
+@@ -351 +438 @@ impl<'a> Tail<'a> {
+-            Self::Adjacency { range, .. } => range.len(),
++            Self::Adjacency { range, .. } | Self::Checked { range, .. } => range.len(),
+@@ -356,2 +443,2 @@ impl<'a> Tail<'a> {
+-    fn at(&self, rank: usize) -> TermId {
+-        match self {
++    fn at(&self, rank: usize) -> io::Result<TermId> {
++        Ok(match self {
+@@ -362,0 +450 @@ impl<'a> Tail<'a> {
++            Self::Checked { view, range } => TermId(view.second(range.start + rank)?),
+@@ -364 +452 @@ impl<'a> Tail<'a> {
+-        }
++        })
+@@ -371,0 +460 @@ pub(super) fn visit_all(
++    check: &dyn Fn(),
+@@ -374 +463 @@ pub(super) fn visit_all(
+-    let tail = Tail::open(table, perm, prefix, &|| {})?;
++    let tail = Tail::open(table, perm, prefix, check, None)?;
+@@ -376 +465,4 @@ pub(super) fn visit_all(
+-        emit(tail.at(rank));
++        if rank.is_multiple_of(BATCH) {
++            check();
++        }
++        emit(tail.at(rank)?);
+@@ -377,0 +470 @@ pub(super) fn visit_all(
++    check();
+@@ -390,0 +484 @@ pub(super) fn visit(
++    let mut requested = 0;
+@@ -400,0 +495,2 @@ pub(super) fn visit(
++        // Sorted disjoint intervals guarantee the sum cannot exceed degree.
++        requested += span.end - span.start;
+@@ -403 +499 @@ pub(super) fn visit(
+-    let tail = Tail::open(table, perm, prefix, check)?;
++    let tail = Tail::open(table, perm, prefix, check, Some(requested))?;
+@@ -417 +513 @@ pub(super) fn visit(
+-            emit(rank, tail.at(rank as usize));
++            emit(rank, tail.at(rank as usize)?);
+diff --git a/crates/triplelight-storage/src/incidence/access/route.rs b/crates/triplelight-storage/src/incidence/access/route.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5666f0588d3eb428e8235871dc1c601cb41e7d22
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/access/route.rs
+@@ -0,0 +1,341 @@
++//! Exact wildcard-predicate discovery over authenticated SEG columns.
++//! Each hit is an ordinal interval, never a materialized posting list.
++use super::{BATCH, Batches, Cut, Table, TermId, TripleBatch};
++use std::{
++    cmp::Reverse,
++    collections::{BinaryHeap, binary_heap::PeekMut},
++    ffi::OsStr,
++    io::{self, Write},
++    ops::Range,
++    sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed},
++};
++
++// A single shared cap on live head arrays, separate from returned batches
++// and from the fixed authenticated page cache. Never wait behind a nested scan.
++const HEAP_LIMIT: usize = 16 << 20;
++// Second endpoint, predicate directory index (sorted by ID), current rank, end.
++type Head = Reverse<(u64, usize, usize, usize)>;
++
++pub(in crate::incidence) struct Routing {
++    absent: Option<Vec<[AtomicU64; 2]>>,
++    live_bytes: AtomicUsize,
++    trace: bool,
++}
++
++impl Routing {
++    pub(in crate::incidence) fn configure(
++        table: &Table,
++        mode: Option<&OsStr>,
++        trace: Option<&OsStr>,
++    ) -> io::Result<Option<Self>> {
++        if mode.is_none() && trace.is_none() {
++            return Ok(None);
++        }
++        let invalid = || {
++            io::Error::new(
++                io::ErrorKind::InvalidInput,
++                "expected authenticated page probes, TL_SEGMENT_ROUTE=merge or memo and optional route trace=1",
++            )
++        };
++        if !table.page_probes() || trace.is_some_and(|s| s != "1") {
++            return Err(invalid());
++        }
++        let absent = match mode.and_then(OsStr::to_str) {
++            Some("merge") => None,
++            Some("memo") => {
++                let mut slots = Vec::new();
++                slots
++                    .try_reserve_exact(table.len())
++                    .map_err(io::Error::other)?;
++                if slots.capacity() != table.len() {
++                    return Err(io::Error::other("excess route memo capacity"));
++                }
++                slots.resize_with(table.len(), Default::default);
++                Some(slots)
++            }
++            _ => return Err(invalid()),
++        };
++        let route = Self {
++            absent,
++            live_bytes: AtomicUsize::new(0),
++            trace: trace.is_some(),
++        };
++        if route.trace {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_route_open\tmemo_bytes={}\thead_bytes={}\theap_limit={}",
++                route.absent.as_deref().map_or(0, std::mem::size_of_val),
++                size_of::<Head>(),
++                HEAP_LIMIT
++            );
++        }
++        Ok(Some(route))
++    }
++
++    pub(super) fn count(&self, table: &Table, cut: Cut, check: &dyn Fn()) -> io::Result<u64> {
++        let mut probe = Walk::new(self, table, cut, check, "count");
++        for i in cut.indices(table) {
++            // Per-frame runs are disjoint, bounded in sum by the directory row count.
++            let n = probe.span(i)?.len();
++            probe.rows += n as u64;
++        }
++        probe.finish()?;
++        Ok(probe.rows)
++    }
++
++    pub(super) fn scan<'a>(
++        &'a self,
++        table: &'a Table,
++        cut: Cut,
++        check: &'a dyn Fn(),
++    ) -> Batches<'a> {
++        let mut cursor = Some(Cursor {
++            walk: Walk::new(self, table, cut, check, "scan"),
++            remaining: cut.indices(table),
++            heads: BinaryHeap::new(),
++            pending: false,
++            available: 0,
++        });
++        Box::new(std::iter::from_fn(move || {
++            let mut current = cursor.take()?;
++            let result = current.batch().transpose();
++            if matches!(result, Some(Ok(_))) {
++                cursor = Some(current);
++            }
++            result
++        }))
++    }
++}
++
++// A memo word certifies one exact absence for this immutable frame and role.
++// Zero is never used as evidence. Concurrent replacement only loses a hit.
++struct Walk<'a> {
++    route: &'a Routing,
++    table: &'a Table,
++    cut: Cut,
++    check: &'a dyn Fn(),
++    op: &'static str,
++    frames: usize,
++    reused: usize,
++    active: usize,
++    rows: u64,
++    booked: usize,
++    complete: bool,
++}
++
++impl<'a> Walk<'a> {
++    fn new(
++        route: &'a Routing,
++        table: &'a Table,
++        cut: Cut,
++        check: &'a dyn Fn(),
++        op: &'static str,
++    ) -> Self {
++        Self {
++            route,
++            table,
++            cut,
++            check,
++            op,
++            frames: 0,
++            reused: 0,
++            active: 0,
++            rows: 0,
++            booked: 0,
++            complete: false,
++        }
++    }
++
++    fn span(&mut self, i: usize) -> io::Result<Range<usize>> {
++        (self.check)();
++        self.frames += 1;
++        let cut = self.cut;
++        let reverse = cut.layout.object_first;
++        // Always ask the table first. Full-frame promotion (including sticky
++        // failure) and generation quarantine take priority over cached misses.
++        let range = if let Some(view) = self.table.view(i, reverse, self.check)? {
++            let key = cut.pair[0];
++            let slot = self
++                .route
++                .absent
++                .as_ref()
++                .map(|v| &v[i][usize::from(reverse)]);
++            if key != 0 && slot.is_some_and(|s| s.load(Relaxed) == key) {
++                self.reused += 1;
++                return Ok(0..0);
++            }
++            let from = if cut.predicate_next() {
++                None
++            } else {
++                cut.lower
++            };
++            let span = view.span(&cut.pair[..cut.bound], from)?;
++            // A missing pair or the end of a positioned run says nothing
++            // about absence of the leading endpoint in the whole frame.
++            if span.is_empty()
++                && cut.bound == 1
++                && from.is_none()
++                && key != 0
++                && let Some(slot) = slot
++            {
++                slot.store(key, Relaxed);
++            }
++            span
++        } else {
++            cut.span(self.table.get_checked(i, self.check)?)
++        };
++        self.active += usize::from(!range.is_empty());
++        Ok(range)
++    }
++
++    fn second(&self, i: usize, rank: usize) -> io::Result<u64> {
++        let reverse = self.cut.layout.object_first;
++        if let Some(view) = self.table.view(i, reverse, self.check)? {
++            view.second(rank)
++        } else {
++            // A concurrent promotion uses exactly the same certified order.
++            Ok(self.table.get_checked(i, self.check)?.pair(reverse, rank)[1])
++        }
++    }
++
++    fn finish(&mut self) -> io::Result<()> {
++        (self.check)();
++        self.table.healthy()?;
++        self.complete = true;
++        Ok(())
++    }
++}
++
++impl Drop for Walk<'_> {
++    fn drop(&mut self) {
++        if self.booked != 0 {
++            self.route.live_bytes.fetch_sub(self.booked, Relaxed);
++        }
++        if self.route.trace {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_route\top={}\treverse={}\tp_at={}\tbound={}\tpositioned={}\tframes={}\treused={}\tactive={}\trows={}\tbooked={}\tcomplete={}",
++                self.op,
++                self.cut.layout.object_first,
++                self.cut.layout.predicate,
++                self.cut.bound,
++                self.cut.lower.is_some(),
++                self.frames,
++                self.reused,
++                self.active,
++                self.rows,
++                self.booked,
++                self.complete
++            );
++        }
++    }
++}
++
++struct Cursor<'a> {
++    // Fields drop in declaration order. Release the heap before its charge.
++    heads: BinaryHeap<Head>,
++    walk: Walk<'a>,
++    remaining: Range<usize>,
++    pending: bool,
++    available: usize,
++}
++
++impl Cursor<'_> {
++    fn reserve(&mut self, n: usize) -> io::Result<()> {
++        let bytes = n * size_of::<Head>(); // n <= 100,000 by the reader contract
++        self.walk
++            .route
++            .live_bytes
++            .try_update(Relaxed, Relaxed, |used| {
++                (used + bytes <= HEAP_LIMIT).then_some(used + bytes)
++            })
++            .map_err(|_| io::Error::new(io::ErrorKind::OutOfMemory, "live route heads"))?;
++        self.walk.booked = bytes;
++        self.heads.try_reserve_exact(n).map_err(io::Error::other)?;
++        if self.heads.capacity() != n {
++            return Err(io::Error::other("excess route heap capacity"));
++        }
++        Ok(())
++    }
++
++    fn seed(&mut self) -> io::Result<()> {
++        let serial = self.walk.cut.predicate_next();
++        // SPO[s], OPS[o] and fully anchored pairs concatenate. For OSP[o]
++        // and SOP[s] every nonempty predicate must compete from the start.
++        while let Some(i) = self.remaining.next() {
++            let span = self.walk.span(i)?;
++            if !span.is_empty() {
++                if self.walk.booked == 0 {
++                    self.reserve(if serial { 1 } else { 1 + self.remaining.len() })?;
++                }
++                let value = self.walk.second(i, span.start)?;
++                self.available += span.len();
++                self.heads.push(Reverse((value, i, span.start, span.end)));
++                if serial {
++                    break;
++                }
++            }
++        }
++        Ok(())
++    }
++
++    fn advance(&mut self) -> io::Result<()> {
++        let mut top = self.heads.peek_mut().expect("emitted head");
++        let Reverse((_, i, rank, end)) = *top;
++        if rank + 1 == end {
++            PeekMut::pop(top);
++        } else {
++            let value = self.walk.second(i, rank + 1)?;
++            *top = Reverse((value, i, rank + 1, end));
++        }
++        Ok(())
++    }
++
++    fn batch(&mut self) -> io::Result<Option<TripleBatch>> {
++        (self.walk.check)();
++        self.walk.table.healthy()?;
++        // Do not prefetch the next batch's first page on a short consumer.
++        if self.pending {
++            self.advance()?;
++        }
++        if self.heads.is_empty() {
++            self.seed()?;
++        }
++        if self.heads.is_empty() {
++            self.walk.finish()?;
++            return Ok(None);
++        }
++        let cut = self.walk.cut;
++        let limit = BATCH.min(self.available);
++        let mut out = TripleBatch::default();
++        for col in &mut out.cols {
++            col.try_reserve_exact(limit).map_err(io::Error::other)?;
++        }
++        while let Some(&Reverse((value, i, _, _))) = self.heads.peek() {
++            let p = TermId(self.walk.table.predicate(i));
++            let key = cut.layout.row(p, [cut.pair[0], value]);
++            for (col, id) in out.cols.iter_mut().zip(key) {
++                col.push(id);
++            }
++            if out.len() == limit {
++                break;
++            }
++            if out.len().is_multiple_of(256) {
++                (self.walk.check)();
++            }
++            self.advance()?;
++        }
++        if out.len() != limit {
++            return Err(io::Error::new(
++                io::ErrorKind::InvalidData,
++                "short routed batch",
++            ));
++        }
++        self.available -= limit;
++        self.pending = true;
++        (self.walk.check)();
++        self.walk.table.healthy()?;
++        self.walk.rows += out.len() as u64;
++        Ok(Some(out))
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/mod.rs b/crates/triplelight-storage/src/incidence/mod.rs
+index 12a0e2bc4c71d7993dc94ea92ad7099f61c61ea6..6cb3649c6bb8685a19b3e78aec764860ab648050 100644
+--- a/crates/triplelight-storage/src/incidence/mod.rs
++++ b/crates/triplelight-storage/src/incidence/mod.rs
+@@ -27,0 +28 @@ pub struct IncidenceSnapshot {
++    routing: Option<access::Routing>,
+@@ -33,0 +35,20 @@ impl IncidenceSnapshot {
++            None if [
++                "TL_SEGMENT_PAGE_MODE",
++                "TL_SEGMENT_PAGE_SEAL",
++                "TL_SEGMENT_PAGE_PIN",
++                "TL_SEGMENT_PAGE_TRACE",
++                "TL_SEGMENT_ROUTE",
++                "TL_SEGMENT_ROUTE_TRACE",
++                "TL_SEGMENT_DISCOVERY",
++                "TL_SEGMENT_DISCOVERY_TRACE",
++                "TL_SEGMENT_NODE_PIN",
++                "TL_SEGMENT_NODE_SEAL",
++            ]
++            .iter()
++            .any(|k| std::env::var_os(k).is_some()) =>
++            {
++                Err(io::Error::new(
++                    io::ErrorKind::InvalidInput,
++                    "segment page controls require TL_SEGMENT_STORE=1",
++                ))
++            }
+@@ -47,0 +69,4 @@ impl IncidenceSnapshot {
++    /// Optional segment page controls require an externally issued seal,
++    /// trusted pin, explicit proof or probe mode and TL_SEGMENT_STORE=1.
++    /// Only probe mode admits TL_SEGMENT_ROUTE=merge or memo for
++    /// anchored wildcard predicates. It is disabled by default.
+@@ -49,2 +74,99 @@ impl IncidenceSnapshot {
+-        let mode = std::env::var_os("TL_SEGMENT_NODE_BOUND");
+-        Self::open_with_bound(dir.as_ref(), mode.as_deref())
++        let mut snapshot = Self::backing(dir.as_ref())?;
++        snapshot.routing = access::Routing::configure(
++            &snapshot.table,
++            std::env::var_os("TL_SEGMENT_ROUTE").as_deref(),
++            std::env::var_os("TL_SEGMENT_ROUTE_TRACE").as_deref(),
++        )?;
++        snapshot.table.configure_nodes(&snapshot.dictionary)?;
++        Ok(snapshot)
++    }
++
++    fn backing(dir: &Path) -> io::Result<Self> {
++        let bound = std::env::var_os("TL_SEGMENT_NODE_BOUND");
++        let setting = |name| std::env::var_os(name);
++        let file = setting("TL_SEGMENT_PAGE_SEAL");
++        let pin = setting("TL_SEGMENT_PAGE_PIN");
++        let mode = setting("TL_SEGMENT_PAGE_MODE");
++        let trace = setting("TL_SEGMENT_PAGE_TRACE");
++        if file.is_none() && pin.is_none() && mode.is_none() && trace.is_none() {
++            return Self::open_with_bound(dir, bound.as_deref());
++        }
++        let bad = || {
++            io::Error::new(
++                io::ErrorKind::InvalidInput,
++                "expected segment page seal, trusted pin, proof or probe mode and optional trace=1",
++            )
++        };
++        // Refuse silent combinations with other SEG reader experiments.
++        if setting("TL_SEGMENT_STORE").is_none_or(|s| s != "1")
++            || std::env::vars_os().any(|(key, _)| {
++                key.as_encoded_bytes().starts_with(b"TL_SEGMENT_")
++                    && !matches!(
++                        key.to_str(),
++                        Some(
++                            "TL_SEGMENT_STORE"
++                                | "TL_SEGMENT_NODE_BOUND"
++                                | "TL_SEGMENT_PAGE_SEAL"
++                                | "TL_SEGMENT_PAGE_PIN"
++                                | "TL_SEGMENT_PAGE_MODE"
++                                | "TL_SEGMENT_PAGE_TRACE"
++                                | "TL_SEGMENT_ROUTE"
++                                | "TL_SEGMENT_ROUTE_TRACE"
++                                | "TL_SEGMENT_DISCOVERY"
++                                | "TL_SEGMENT_DISCOVERY_TRACE"
++                                | "TL_SEGMENT_NODE_PIN"
++                                | "TL_SEGMENT_NODE_SEAL"
++                                | "TL_SEGMENT_ANCHOR"
++                        )
++                    )
++            })
++        {
++            return Err(bad());
++        }
++        let path = Path::new(file.as_deref().ok_or_else(bad)?);
++        let pin = relation::pages::pin(pin.as_ref().and_then(|s| s.to_str()).ok_or_else(bad)?)?;
++        let sparse = match mode.as_ref().and_then(|s| s.to_str()) {
++            Some("proof") => false,
++            Some("probe") => true,
++            _ => return Err(bad()),
++        };
++        if !path.is_absolute() || trace.as_ref().is_some_and(|s| s != "1") {
++            return Err(bad());
++        }
++        Self::sealed(dir, path, pin, sparse, trace.is_some(), bound.as_deref())
++    }
++
++    fn sealed(
++        dir: &Path,
++        path: &Path,
++        pin: [u8; 32],
++        sparse: bool,
++        trace: bool,
++        bound: Option<&std::ffi::OsStr>,
++    ) -> io::Result<Self> {
++        let mut snapshot = Self::open_with_bound(dir, bound)?;
++        snapshot
++            .table
++            .attach_pages(path, pin, snapshot.dictionary.identity(), sparse, trace)?;
++        Ok(snapshot)
++    }
++
++    /// Fully validate an externally approved immutable graph/dictionary pair.
++    /// Both supplied hashes are of the whole files. Store the returned page
++    /// root digest independently and keep all three files immutable at runtime.
++    /// This digest covers the header and spine, whose entries bind the leaves.
++    /// Never promote a seal whose digest was learned from untrusted files.
++    pub fn certify_pages(
++        dir: &Path,
++        graph: [u8; 32],
++        dictionary: [u8; 32],
++        target: &Path,
++    ) -> io::Result<[u8; 32]> {
++        let snapshot = Self::open_with_bound(dir, None)?;
++        snapshot.table.certify_pages(
++            &dir.join(UNIFIED_FILE),
++            dictionary,
++            snapshot.dictionary.identity(),
++            graph,
++            target,
++        )
+@@ -63,0 +186 @@ impl IncidenceSnapshot {
++            routing: None,
+@@ -108 +231,17 @@ impl Snapshot for IncidenceSnapshot {
+-        access::scan(&self.table, perm, prefix, None)
++        self.scan_checked(perm, prefix, &|| {})
++    }
++
++    fn scan_checked<'a>(
++        &'a self,
++        perm: Perm,
++        prefix: &[TermId],
++        check: &'a dyn Fn(),
++    ) -> Box<dyn Iterator<Item = io::Result<TripleBatch>> + 'a> {
++        access::scan(
++            &self.table,
++            self.routing.as_ref(),
++            perm,
++            prefix,
++            None,
++            check,
++        )
+@@ -117 +256,8 @@ impl Snapshot for IncidenceSnapshot {
+-        access::scan(&self.table, perm, prefix, Some(from))
++        access::scan(
++            &self.table,
++            self.routing.as_ref(),
++            perm,
++            prefix,
++            Some(from),
++            &|| {},
++        )
+@@ -119,0 +266,3 @@ impl Snapshot for IncidenceSnapshot {
++    fn known_graph_node(&self, id: TermId) -> io::Result<Option<bool>> {
++        self.table.known_node(id.0)
++    }
+@@ -140 +289,5 @@ impl Snapshot for IncidenceSnapshot {
+-        access::count(&self.table, perm, prefix)
++        self.count_checked(perm, prefix, &|| {})
++    }
++
++    fn count_checked(&self, perm: Perm, prefix: &[TermId], check: &dyn Fn()) -> io::Result<u64> {
++        access::count(&self.table, self.routing.as_ref(), perm, prefix, check)
+@@ -147,0 +301 @@ impl Snapshot for IncidenceSnapshot {
++        self.table.healthy()?;
+@@ -149 +303,5 @@ impl Snapshot for IncidenceSnapshot {
+-            self.table.get_checked(i, check)?;
++            if self.table.view(i, false, check)?.is_none() {
++                self.table.get_checked(i, check)?;
++            } else {
++                check();
++            }
+@@ -153,0 +312,11 @@ impl Snapshot for IncidenceSnapshot {
++    fn visit_tail_checked(
++        &self,
++        perm: Perm,
++        prefix: &[TermId; 2],
++        check: &dyn Fn(),
++        emit: &mut dyn FnMut(TermId),
++    ) -> io::Result<bool> {
++        access::visit_all(&self.table, perm, prefix, check, emit)?;
++        Ok(true)
++    }
++
+@@ -175,0 +345 @@ impl Snapshot for IncidenceSnapshot {
++        self.table.healthy()?;
+@@ -189,0 +360 @@ impl Snapshot for IncidenceSnapshot {
++        self.table.healthy()?;
+@@ -226 +397 @@ impl Probe for Cursor<'_> {
+-        access::visit_all(&self.0.table, self.1, prefix, emit)
++        access::visit_all(&self.0.table, self.1, prefix, &|| {}, emit)
+diff --git a/crates/triplelight-storage/src/incidence/relation.rs b/crates/triplelight-storage/src/incidence/relation.rs
+index 42d0e61c4127a1c85e84b7e279f88cf7fa7a684b..0a768ef4be681f697cb7294dcf51309371ffaa6b 100644
+--- a/crates/triplelight-storage/src/incidence/relation.rs
++++ b/crates/triplelight-storage/src/incidence/relation.rs
+@@ -3,0 +4 @@
++pub(super) mod pages;
+@@ -145,0 +147 @@ pub(super) struct Table {
++    discovery: Option<Box<pages::DiscoveryTrace>>,
+@@ -149,0 +152 @@ pub(super) struct Table {
++    pages: Option<Box<pages::Pages>>,
+@@ -245,0 +249 @@ impl Table {
++            discovery: None,
+@@ -249,0 +254 @@ impl Table {
++            pages: None,
+@@ -297,0 +303,5 @@ impl Table {
++        self.healthy()?;
++        if let Some(nodes) = self.certified_nodes()? {
++            poll();
++            return Ok(nodes);
++        }
+@@ -339,0 +350 @@ impl Table {
++        self.healthy()?;
+@@ -348 +359 @@ impl Table {
+-                entry.initialize(poll, || self.load(entry, poll).map(Box::new))
++                entry.initialize(poll, || self.load(i, poll, &mut |_| {}).map(Box::new))
+@@ -365 +376,7 @@ impl Table {
+-    fn load(&self, entry: &Entry, poll: &dyn Fn()) -> io::Result<Relation> {
++    fn load(
++        &self,
++        i: usize,
++        poll: &dyn Fn(),
++        observe: &mut dyn FnMut(&[u8]),
++    ) -> io::Result<Relation> {
++        let entry = &self.entries[i];
+@@ -367,0 +385,3 @@ impl Table {
++        if let Some(trace) = &self.discovery {
++            trace.opening(entry.bytes);
++        }
+@@ -369 +389,3 @@ impl Table {
+-            file: &self.file,
++            table: self,
++            i,
++            observe,
+@@ -378 +400,9 @@ impl Table {
+-        let (relation, nodes) = Relation::read(&mut input, entry, poll, self.node_bound.is_some())?;
++        let relation = Relation::read(&mut input, entry, poll)?;
++        // A verified replay may reuse the semantic proof. Only complete,
++        // paid frame loads contribute evidence to the optional node bound.
++        let nodes = match (&self.pages, &self.node_bound) {
++            (None, Some(_)) => relation.validate::<true>(poll)?,
++            (None, None) => relation.validate::<false>(poll)?,
++            (Some(_), Some(_)) => relation.sealed_nodes(poll),
++            (Some(_), None) => 0,
++        };
+@@ -380,0 +411 @@ impl Table {
++        self.healthy()?;
+@@ -392 +423,3 @@ struct Window<'a> {
+-    file: &'a File,
++    table: &'a Table,
++    i: usize,
++    observe: &'a mut dyn FnMut(&[u8]),
+@@ -405 +438,7 @@ impl Read for Window<'_> {
+-        let read = self.file.read_at(&mut buf[..n], self.at)?;
++        let read = if let Some(pages) = &self.table.pages {
++            pages.read(self.table, self.i, self.at, &mut buf[..n], self.poll)?;
++            n
++        } else {
++            self.table.file.read_at(&mut buf[..n], self.at)?
++        };
++        (self.observe)(&buf[..read]);
+@@ -587 +626,7 @@ fn field(words: &[u64], i: usize, width: usize) -> u64 {
+-    let mut value = words[w] >> k;
++    let high = if k + width > 64 { words[w + 1] } else { 0 };
++    field_at([words[w], high], k, width)
++}
++
++#[inline]
++fn field_at([low, high]: [u64; 2], k: usize, width: usize) -> u64 {
++    let mut value = low >> k;
+@@ -589 +634 @@ fn field(words: &[u64], i: usize, width: usize) -> u64 {
+-        value |= words[w + 1] << (64 - k);
++        value |= high << (64 - k);
+@@ -659,6 +704 @@ impl Relation {
+-    fn read(
+-        input: &mut Take<impl BufRead>,
+-        entry: &Entry,
+-        poll: &dyn Fn(),
+-        track_nodes: bool,
+-    ) -> io::Result<(Self, usize)> {
++    fn read(input: &mut Take<impl BufRead>, entry: &Entry, poll: &dyn Fn()) -> io::Result<Self> {
+@@ -693,6 +733 @@ impl Relation {
+-        let nodes = if track_nodes {
+-            relation.validate::<true>(poll)?
+-        } else {
+-            relation.validate::<false>(poll)?
+-        };
+-        Ok((relation, nodes))
++        Ok(relation)
+@@ -779,0 +815,21 @@ impl Relation {
++    // The seal certifies sorted subjects, distinct object groups and
++    // nonempty runs. No partially read column may supply this bound.
++    fn sealed_nodes(&self, poll: &dyn Fn()) -> usize {
++        let subjects = match self.subjects.code {
++            0 => 1,
++            65 => self.len(),
++            _ => {
++                let mut count = 1;
++                let mut last = self.subjects.at(0);
++                for i in 1..self.len() {
++                    checkpoint(i, poll);
++                    let next = self.subjects.at(i);
++                    count += usize::from(next != last);
++                    last = next;
++                }
++                count
++            }
++        };
++        subjects.max(self.objects.n)
++    }
++
+diff --git a/crates/triplelight-storage/src/incidence/relation/pages.rs b/crates/triplelight-storage/src/incidence/relation/pages.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0011003ca96ce7a20a1ada610cfe7e2cedbc11a1
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/relation/pages.rs
+@@ -0,0 +1,458 @@
++//! One externally approved validation per immutable SEG generation.
++//! The first use of a page verifies exactly the bytes handed to the decoder.
++mod domain;
++mod seal;
++mod view;
++use super::{ColdRead, Table, check, invalid};
++pub(in crate::incidence) use seal::pin;
++use sha2::{Digest, Sha256};
++use std::{
++    io::{self, Write},
++    os::unix::fs::FileExt,
++    path::Path,
++    sync::{
++        Mutex, OnceLock,
++        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
++    },
++};
++use view::Columns;
++pub(in crate::incidence) use view::View;
++
++const BLOCK: usize = 16 << 10;
++const SLOTS: usize = 4096;
++const MAX_BYTES: usize = 128 << 20;
++
++struct Resident {
++    index: usize,
++    data: Vec<u8>,
++}
++
++// The first digest for a predicate is fixed by the previous extents.
++// Descriptors are derived from verified graph pages, never from a second index.
++struct Start {
++    first: usize,
++    columns: OnceLock<Columns>,
++}
++
++pub(super) struct Pages {
++    seal: seal::Seal,
++    domain: Option<Box<domain::Domain>>,
++    index_bytes: AtomicU64,
++    starts: Vec<Start>,
++    cache: Vec<Mutex<Option<Resident>>>,
++    sparse: bool,
++    failed: AtomicBool,
++    trace: bool,
++    reads: AtomicU64,
++    bytes: AtomicU64,
++    probes: AtomicU64,
++    full: AtomicU64,
++    capacity: usize,
++}
++
++impl Drop for Pages {
++    fn drop(&mut self) {
++        if self.trace {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_pages\tsparse={}\tprobes={}\tfull={}\treads={}\tbytes={}\tspine={}\tindex_bytes={}\tcapacity={}\tfailed={}",
++                self.sparse,
++                self.probes.load(Relaxed),
++                self.full.load(Relaxed),
++                self.reads.load(Relaxed),
++                self.bytes.load(Relaxed),
++                self.seal.root_bytes(),
++                self.index_bytes.load(Relaxed),
++                self.capacity,
++                self.failed.load(Relaxed)
++            );
++        }
++    }
++}
++
++fn reserved<T>(n: usize) -> io::Result<Vec<T>> {
++    let mut v = Vec::new();
++    v.try_reserve_exact(n).map_err(io::Error::other)?;
++    check(v.capacity() == n, "excess segment cache capacity")?;
++    Ok(v)
++}
++
++impl Pages {
++    fn healthy(&self) -> io::Result<()> {
++        check(!self.failed.load(Relaxed), "quarantined segment generation")
++    }
++
++    fn fill(
++        &self,
++        source: &Source<'_>,
++        block: usize,
++        index: usize,
++        buf: &mut [u8],
++    ) -> io::Result<()> {
++        let table = source.table;
++        let offset = table.entries[source.i].offset + (block * BLOCK) as u64;
++        let result: io::Result<()> = (|| {
++            let digest =
++                self.seal
++                    .get(index, self.trace.then_some(&self.index_bytes), source.poll)?;
++            // Whole-frame access has its own bracketing metadata checks.
++            if !source.full {
++                table.check_file()?;
++            }
++            if self.trace {
++                self.reads.fetch_add(1, Relaxed);
++            }
++            table.file.read_exact_at(buf, offset)?;
++            if self.trace {
++                self.bytes.fetch_add(buf.len() as u64, Relaxed);
++            }
++            let got: [u8; 32] = Sha256::digest(&*buf).into();
++            check(digest == got, "segment page checksum mismatch")?;
++            if !source.full {
++                table.check_file()?;
++            }
++            if self.trace && self.reads.load(Relaxed) == 1 {
++                let _ = writeln!(
++                    io::stderr().lock(),
++                    "segment_page_checked\tfull={}\tbytes={}",
++                    source.full,
++                    buf.len()
++                );
++            }
++            Ok(())
++        })();
++        if let Err(ref e) = result
++            && e.kind() != io::ErrorKind::OutOfMemory
++        {
++            self.failed.store(true, Relaxed);
++        }
++        result
++    }
++
++    // No callback, file I/O, or validation runs under a slot lock. Races may
++    // duplicate a verified fill, but cannot install unchecked or mixed bytes.
++    fn copy(&self, source: &Source<'_>, mut at: usize, mut dst: &mut [u8]) -> io::Result<()> {
++        self.healthy()?;
++        let extent = source.table.entries[source.i].bytes as usize;
++        check(
++            at <= extent && dst.len() <= extent - at,
++            "read outside segment",
++        )?;
++        while !dst.is_empty() {
++            let block = at / BLOCK;
++            let index = self.starts[source.i].first + block;
++            let off = at % BLOCK;
++            let n = BLOCK.min(extent - block * BLOCK);
++            let size = dst.len().min(n - off);
++            let (part, next) = dst.split_at_mut(size);
++            if source.full && size == n {
++                (source.poll)();
++                self.fill(source, block, index, part)?;
++            } else {
++                let slot = &self.cache[index % self.cache.len()];
++                let lock = || slot.lock().map_err(|_| invalid("poisoned segment cache"));
++                let guard = lock()?;
++                if let Some(hit) = guard.as_ref().filter(|r| r.index == index) {
++                    part.copy_from_slice(&hit.data[off..off + size]);
++                } else {
++                    drop(guard);
++                    let _scope = (!source.full).then(ColdRead::enter).transpose()?;
++                    (source.poll)();
++                    let mut data = reserved(n)?;
++                    data.resize(n, 0);
++                    self.fill(source, block, index, &mut data)?;
++                    part.copy_from_slice(&data[off..off + size]);
++                    *lock()? = Some(Resident { index, data });
++                }
++            }
++            at += size;
++            dst = next;
++        }
++        self.healthy()
++    }
++
++    pub(super) fn read(
++        &self,
++        table: &Table,
++        i: usize,
++        at: u64,
++        buf: &mut [u8],
++        poll: &dyn Fn(),
++    ) -> io::Result<()> {
++        let relative = (at - table.entries[i].offset) as usize;
++        if self.trace && relative == 0 {
++            self.full.fetch_add(1, Relaxed);
++        }
++        self.copy(
++            &Source {
++                table,
++                pages: self,
++                i,
++                poll,
++                full: true,
++            },
++            relative,
++            buf,
++        )
++    }
++}
++
++struct Source<'a> {
++    table: &'a Table,
++    pages: &'a Pages,
++    i: usize,
++    poll: &'a dyn Fn(),
++    full: bool,
++}
++
++impl Table {
++    pub(in crate::incidence) fn attach_pages(
++        &mut self,
++        path: &Path,
++        pin: [u8; 32],
++        identity: [u8; 32],
++        sparse: bool,
++        trace: bool,
++    ) -> io::Result<()> {
++        let count = self.leaf_count();
++        let seal = seal::Seal::open(self, path, pin, identity, count)?;
++        let mut starts = reserved(self.entries.len())?;
++        let mut first = 0;
++        for entry in &self.entries {
++            starts.push(Start {
++                first,
++                columns: OnceLock::new(),
++            });
++            first += (entry.bytes as usize).div_ceil(BLOCK);
++        }
++        let slots = count.min(SLOTS);
++        let mut cache = reserved(slots)?;
++        cache.resize_with(slots, || Mutex::new(None));
++        let capacity = size_of::<Pages>()
++            + seal.capacity()
++            + std::mem::size_of_val(&starts[..])
++            + std::mem::size_of_val(&cache[..])
++            + slots * BLOCK;
++        check(capacity <= MAX_BYTES, "segment page memory envelope")?;
++        self.check_file()?;
++        if trace {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_pages_open\tsparse={}\tspine={}\tcapacity={}",
++                sparse,
++                seal.root_bytes(),
++                capacity
++            );
++        }
++        self.pages = Some(Box::new(Pages {
++            seal,
++            domain: None,
++            index_bytes: 0.into(),
++            starts,
++            cache,
++            sparse,
++            trace,
++            capacity,
++            failed: false.into(),
++            reads: 0.into(),
++            bytes: 0.into(),
++            probes: 0.into(),
++            full: 0.into(),
++        }));
++        Ok(())
++    }
++
++    pub(in crate::incidence) fn page_probes(&self) -> bool {
++        self.pages.as_ref().is_some_and(|p| p.sparse)
++    }
++
++    pub(in crate::incidence) fn healthy(&self) -> io::Result<()> {
++        self.pages.as_ref().map_or(Ok(()), |p| p.healthy())
++    }
++
++    #[cfg(test)]
++    pub(in crate::incidence) fn page_reads(&self) -> u64 {
++        self.pages.as_ref().unwrap().reads.load(Relaxed)
++    }
++
++    pub(in crate::incidence) fn view<'a>(
++        &'a self,
++        i: usize,
++        reverse: bool,
++        poll: &'a dyn Fn(),
++    ) -> io::Result<Option<View<'a>>> {
++        let Some(pages) = &self.pages else {
++            return Ok(None);
++        };
++        pages.healthy()?;
++        if !pages.sparse || self.entries[i].value.get().is_some() {
++            return Ok(None);
++        }
++        let source = Source {
++            table: self,
++            pages,
++            i,
++            poll,
++            full: false,
++        };
++        let cell = &pages.starts[i].columns;
++        if cell.get().is_none() {
++            let parsed = Columns::open(&source)?;
++            // Every successful contender has the same authenticated headers.
++            let _ = cell.set(parsed);
++        }
++        if pages.trace {
++            pages.probes.fetch_add(1, Relaxed);
++        }
++        Ok(Some(View::new(source, cell.get().unwrap(), reverse)))
++    }
++}
++
++// Trace cumulative prefixes because a watchdog can terminate a worker
++// before any end-of-query summary. No term IDs enter a receipt.
++#[derive(Default)]
++pub(super) struct DiscoveryTrace {
++    loads: AtomicU64,
++    requested: AtomicU64,
++    lookups: AtomicU64,
++    classified: AtomicU64,
++    hits: AtomicU64,
++    bounds: AtomicU64,
++}
++
++impl DiscoveryTrace {
++    fn observation(&self, result: Option<bool>) {
++        let classified = self
++            .classified
++            .fetch_add(u64::from(result.is_some()), Relaxed)
++            + u64::from(result.is_some());
++        let hits = self
++            .hits
++            .fetch_add(u64::from(result == Some(true)), Relaxed)
++            + u64::from(result == Some(true));
++        let calls = self.lookups.fetch_add(1, Relaxed) + 1;
++        if calls.is_power_of_two() || calls.is_multiple_of(4096) {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_discovery\tpoint={calls}\tdecided={classified}\thits={hits}"
++            );
++        }
++    }
++
++    pub(super) fn opening(&self, len: u64) {
++        let bytes = self.requested.fetch_add(len, Relaxed) + len;
++        let frames = self.loads.fetch_add(1, Relaxed) + 1;
++        if frames.is_power_of_two() || frames.is_multiple_of(128) || len >= 1 << 25 {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_discovery\tstarted={frames}\trequested={bytes}"
++            );
++        }
++    }
++}
++
++impl Table {
++    pub(in crate::incidence) fn configure_nodes(
++        &mut self,
++        dictionary: &crate::lazy_dictionary::LazyIndex,
++    ) -> io::Result<()> {
++        let set = |name| std::env::var_os(name);
++        let enabled = set("TL_SEGMENT_DISCOVERY");
++        let file = set("TL_SEGMENT_NODE_SEAL");
++        let pin = set("TL_SEGMENT_NODE_PIN");
++        let trace = set("TL_SEGMENT_DISCOVERY_TRACE");
++        check(
++            trace.as_ref().is_none_or(|t| t == "1"),
++            "invalid discovery trace switch",
++        )?;
++        if trace.is_some() {
++            self.discovery = Some(Box::default());
++        }
++        if enabled.is_none() && file.is_none() && pin.is_none() {
++            return Ok(());
++        }
++        let bad = || {
++            invalid(
++                "endpoint membership requires discovery=1, absolute certificate path and trusted pin",
++            )
++        };
++        let file = Path::new(file.as_deref().ok_or_else(bad)?);
++        let approved = seal::pin(pin.as_ref().and_then(|p| p.to_str()).ok_or_else(bad)?)?;
++        if !file.is_absolute() || enabled.as_ref().is_none_or(|v| v != "1") {
++            return Err(bad());
++        }
++        self.attach_nodes(file, approved, dictionary)
++    }
++
++    pub(in crate::incidence) fn attach_nodes(
++        &mut self,
++        path: &Path,
++        pin: [u8; 32],
++        dictionary: &crate::lazy_dictionary::LazyIndex,
++    ) -> io::Result<()> {
++        let pages = self
++            .pages
++            .as_mut()
++            .ok_or_else(|| invalid("endpoint certificate needs authenticated graph pages"))?;
++        check(pages.domain.is_none(), "duplicate endpoint certificate")?;
++        let domain = domain::Domain::open(
++            path,
++            pin,
++            pages.seal.pair(),
++            self.rows,
++            self.entries.iter().map(|e| e.id),
++            dictionary,
++        )?;
++        let added = size_of::<domain::Domain>() + domain.memory();
++        check(
++            pages.capacity + added <= MAX_BYTES,
++            "endpoint certificate exceeds cache capacity",
++        )?;
++        if self.discovery.is_some() {
++            let _ = writeln!(
++                io::stderr().lock(),
++                "segment_discovery\tloaded=1\tnodes={}\tbytes={}",
++                domain.count(),
++                domain.memory()
++            );
++        }
++        pages.capacity += added;
++        pages.domain = Some(Box::new(domain));
++        Ok(())
++    }
++
++    fn endpoint_index(&self) -> io::Result<Option<&domain::Domain>> {
++        let index = self.pages.as_ref().and_then(|p| p.domain.as_deref());
++        if index.is_some() {
++            self.healthy()?;
++            self.check_file()?;
++        }
++        Ok(index)
++    }
++
++    pub(in crate::incidence) fn known_node(&self, id: u64) -> io::Result<Option<bool>> {
++        let answer = self
++            .endpoint_index()?
++            .map(|index| index.contains(id, |x| self.find(x)));
++        if let Some(trace) = &self.discovery {
++            trace.observation(answer);
++        }
++        Ok(answer)
++    }
++
++    pub(super) fn certified_nodes(&self) -> io::Result<Option<u64>> {
++        let answer = self.endpoint_index()?.map(domain::Domain::count);
++        if let Some(trace) = &self.discovery {
++            let calls = trace.bounds.fetch_add(1, Relaxed) + 1;
++            if calls.is_power_of_two() {
++                let _ = writeln!(
++                    io::stderr().lock(),
++                    "segment_discovery\tbound={calls}\texact={}\tnodes={}",
++                    u8::from(answer.is_some()),
++                    answer.unwrap_or_default()
++                );
++            }
++        }
++        Ok(answer)
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/relation/pages/domain.rs b/crates/triplelight-storage/src/incidence/relation/pages/domain.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b3247a6fe75a9814713cad279857beb930effbf
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/relation/pages/domain.rs
+@@ -0,0 +1,146 @@
++//! Endpoint membership for a sealed immutable RDF 1.1 graph.
++//!
++//! The independent issuer certifies both completeness (every dictionary
++//! ID occurs) and exact agreement with the delivered graph. A dictionary
++//! ID outside the active domain must therefore be a predicate. Keep one
++//! exception bit per existing predicate and no additional term IDs.
++use super::{Digest, Sha256, check, invalid, reserved};
++use std::{
++    fs::File,
++    io::{self, Read},
++    ops::Range,
++    path::Path,
++};
++
++const HEADER: usize = 184;
++const MAX_PREDICATES: usize = 100_000;
++
++pub(super) struct Domain {
++    spans: [Range<u64>; 3],
++    count: u64,
++    bytes: Vec<u8>,
++}
++
++fn includes(spans: &[Range<u64>; 3], id: u64) -> bool {
++    let tag = id >> 60;
++    (1..=3).contains(&tag) && spans[tag as usize - 1].contains(&id)
++}
++
++impl Domain {
++    pub(super) fn open(
++        path: &Path,
++        approved: [u8; 32],
++        pair: &[u8],
++        triples: u64,
++        predicates: impl ExactSizeIterator<Item = u64>,
++        index: &crate::lazy_dictionary::LazyIndex,
++    ) -> io::Result<Self> {
++        let n = predicates.len();
++        check(
++            !cfg!(feature = "rdf-12") && n <= MAX_PREDICATES && triples <= 1_300_000_000,
++            "unsupported endpoint certificate scope",
++        )?;
++        let len = HEADER + n.div_ceil(8);
++        check(
++            path.symlink_metadata()?.is_file(),
++            "expected endpoint certificate file",
++        )?;
++        let mut file = File::open(path)?;
++        let metadata = file.metadata()?;
++        check(
++            metadata.is_file() && metadata.len() == len as u64,
++            "bad endpoint certificate size",
++        )?;
++        let mut bytes = reserved(len)?;
++        bytes.resize(len, 0);
++        file.read_exact(&mut bytes)?;
++        check(
++            <[u8; 32]>::from(Sha256::digest(&bytes)) == approved,
++            "untrusted endpoint certificate",
++        )?;
++        let word = |i: usize| u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
++        let dictionary = word(24);
++        let count = word(32);
++        check(
++            &bytes[..8] == b"TLNODE01"
++                && bytes[8..12] == 1u32.to_le_bytes()
++                && bytes[12..16] == (n as u32).to_le_bytes()
++                && word(16) == triples
++                && pair == &bytes[88..152],
++            "wrong endpoint certificate generation",
++        )?;
++
++        let mut total = 0;
++        let mut spans = std::array::from_fn(|_| 0..0);
++        for (i, span) in spans.iter_mut().enumerate() {
++            let start = word(40 + 16 * i);
++            let len = word(48 + 16 * i);
++            if len == 0 {
++                check(start == 0, "noncanonical empty dictionary kind")?;
++                continue;
++            }
++            let tag = 1 + i as u64;
++            let end = start
++                .checked_add(len)
++                .ok_or_else(|| invalid("dictionary range overflow"))?;
++            check(
++                start >> 60 == tag && (end - 1) >> 60 == tag,
++                "invalid dictionary kind",
++            )?;
++            *span = start..end;
++            total += len; // at most three 60-bit lengths
++        }
++        for (i, span) in spans.iter().enumerate() {
++            check(
++                index.matches_id_span(1 + i as u64, span)?,
++                "endpoint certificate disagrees with dictionary bounds",
++            )?;
++        }
++        let mask = &bytes[HEADER..];
++        let absent = mask.iter().map(|v| u64::from(v.count_ones())).sum::<u64>();
++        check(
++            total == dictionary
++                && dictionary <= 3 * triples
++                && n as u64 <= triples
++                && n as u64 <= dictionary
++                && count <= 2 * triples
++                && count.checked_add(absent) == Some(total)
++                && (n.is_multiple_of(8) || mask[n / 8] >> (n % 8) == 0),
++            "inconsistent endpoint certificate counts",
++        )?;
++        let mut hash = Sha256::new();
++        let mut previous = 0;
++        for id in predicates {
++            check(
++                id > previous && spans[0].contains(&id),
++                "invalid endpoint predicate roster",
++            )?;
++            previous = id;
++            hash.update(id.to_le_bytes());
++        }
++        check(
++            hash.finalize()[..] == bytes[152..HEADER],
++            "wrong endpoint predicate order",
++        )?;
++        Ok(Self {
++            spans,
++            count,
++            bytes,
++        })
++    }
++
++    pub(super) fn contains(&self, id: u64, rank: impl FnOnce(u64) -> Option<usize>) -> bool {
++        if !includes(&self.spans, id) {
++            return false;
++        }
++        id >> 60 != 1 || rank(id).is_none_or(|i| self.bytes[HEADER + i / 8] & (1 << (i % 8)) == 0)
++    }
++
++    pub(super) fn count(&self) -> u64 {
++        self.count
++    }
++
++    pub(super) fn memory(&self) -> usize {
++        self.bytes.capacity()
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/relation/pages/seal.rs b/crates/triplelight-storage/src/incidence/relation/pages/seal.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a7122aba6b65577bcac13bd7be583602d1e1ccc
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/relation/pages/seal.rs
+@@ -0,0 +1,238 @@
++//! SHA-256 leaves cover exact packed predicate bytes, including short final
++//! pages. Bump this format whenever admission invariants change.
++use super::super::{FOOTER, RECORD, Table, check, invalid};
++use super::{BLOCK, reserved};
++use sha2::{Digest, Sha256};
++use std::{
++    fs::File,
++    io::{self, Read, Write},
++    os::unix::fs::FileExt,
++    path::Path,
++    sync::OnceLock,
++};
++
++const MODE: u64 = cfg!(feature = "rdf-12") as u64;
++const VERSION: &[u8; 8] = b"TLSEGP02";
++const HEADER: usize = 16 + 4 * 32;
++const FANOUT: usize = 256;
++
++// Only the root vector is read at open. The digest of each later
++// 8 KiB leaf table must match its root entry before use.
++pub(super) struct Seal {
++    file: File,
++    spine: Vec<u8>,
++    leaves: Vec<OnceLock<Vec<u8>>>,
++    count: usize,
++}
++
++impl Seal {
++    pub(super) fn open(
++        table: &Table,
++        path: &Path,
++        pin: [u8; 32],
++        identity: [u8; 32],
++        count: usize,
++    ) -> io::Result<Self> {
++        let groups = count.div_ceil(FANOUT);
++        let len = HEADER + 32 * groups;
++        let mut file = File::open(path)?;
++        let info = file.metadata()?;
++        check(
++            info.is_file() && info.len() == (len + 32 * count) as u64,
++            "invalid segment page seal length",
++        )?;
++        let mut manifest = reserved(len)?;
++        manifest.resize(len, 0);
++        file.read_exact(&mut manifest)?;
++        check(
++            <[u8; 32]>::from(Sha256::digest(&manifest)) == pin,
++            "untrusted segment page seal",
++        )?;
++        check(
++            &manifest[..8] == VERSION && manifest[8..16] == MODE.to_le_bytes(),
++            "wrong segment page schema",
++        )?;
++        check(
++            manifest[16..48] == identity && manifest[48..80] == table.layout_hash(),
++            "wrong sealed dictionary or graph directory",
++        )?;
++        let mut leaves = reserved(groups)?;
++        leaves.resize_with(groups, OnceLock::new);
++        Ok(Self {
++            file,
++            spine: manifest,
++            leaves,
++            count,
++        })
++    }
++    // Immutable graph and dictionary digests in the authenticated header.
++    pub(super) fn pair(&self) -> &[u8] {
++        &self.spine[80..144]
++    }
++
++    pub(super) fn capacity(&self) -> usize {
++        self.spine.capacity() + std::mem::size_of_val(&self.leaves[..]) + 32 * self.count
++    }
++
++    pub(super) fn root_bytes(&self) -> usize {
++        self.spine.len()
++    }
++
++    pub(super) fn get(
++        &self,
++        index: usize,
++        trace: Option<&std::sync::atomic::AtomicU64>,
++        poll: &dyn Fn(),
++    ) -> io::Result<[u8; 32]> {
++        check(index < self.count, "missing page digest")?;
++        let group = index / FANOUT;
++        let cell = &self.leaves[group];
++        if cell.get().is_none() {
++            let size = 32 * FANOUT.min(self.count - group * FANOUT);
++            let mut data = reserved(size)?;
++            data.resize(size, 0);
++            let offset = self.spine.len() + 32 * FANOUT * group;
++            self.file.read_exact_at(&mut data, offset as u64)?;
++            if let Some(counter) = trace {
++                counter.fetch_add(size as u64, std::sync::atomic::Ordering::Relaxed);
++            }
++            let start = HEADER + 32 * group;
++            let got: [u8; 32] = Sha256::digest(&data).into();
++            check(
++                self.spine[start..start + 32] == got,
++                "segment digest page mismatch",
++            )?;
++            let _ = cell.set(data);
++            poll();
++        }
++        let at = 32 * (index % FANOUT);
++        Ok(cell.get().unwrap()[at..at + 32].try_into().unwrap())
++    }
++}
++
++fn dictionary(path: &Path, file_pin: [u8; 32], identity: [u8; 32]) -> io::Result<()> {
++    let mut file = File::open(path)?;
++    let meta = file.metadata()?;
++    check(
++        meta.is_file() && meta.len() >= 32,
++        "invalid dictionary extent",
++    )?;
++    let mut hash = Sha256::new();
++    let mut left = meta.len() - 32;
++    let mut buf = [0u8; 64 << 10];
++    while left != 0 {
++        let n = buf.len().min(left as usize);
++        file.read_exact(&mut buf[..n])?;
++        hash.update(&buf[..n]);
++        left -= n as u64;
++    }
++    let mut last = [0u8; 32];
++    file.read_exact(&mut last)?;
++    hash.update(last);
++    check(
++        last == identity
++            && file.read(&mut [0])? == 0
++            && <[u8; 32]>::from(hash.finalize()) == file_pin,
++        "wrong dictionary for page seal",
++    )
++}
++
++impl Table {
++    fn record_directory(&self, hash: &mut Sha256) {
++        let count = self.entries.len() as u64;
++        let footer = [FOOTER, count, self.rows, self.bytes - RECORD * (count + 1)];
++        for row in self
++            .entries
++            .iter()
++            .map(|e| [e.id, e.rows, e.offset, e.bytes])
++            .chain([footer])
++        {
++            for word in row {
++                hash.update(word.to_le_bytes());
++            }
++        }
++    }
++
++    fn layout_hash(&self) -> [u8; 32] {
++        let mut hash = Sha256::new();
++        self.record_directory(&mut hash);
++        hash.finalize().into()
++    }
++
++    pub(super) fn leaf_count(&self) -> usize {
++        self.entries
++            .iter()
++            .map(|e| (e.bytes as usize).div_ceil(BLOCK))
++            .sum()
++    }
++
++    pub(in crate::incidence) fn certify_pages(
++        &self,
++        path: &Path,
++        file_pin: [u8; 32],
++        identity: [u8; 32],
++        graph: [u8; 32],
++        output: &Path,
++    ) -> io::Result<[u8; 32]> {
++        check(self.pages.is_none(), "cannot certify an accelerated reader")?;
++        dictionary(path, file_pin, identity)?;
++        let count = self.leaf_count();
++        let size = 32 * count;
++        let mut seal = reserved(size)?;
++        let mut spine = reserved(HEADER + 32 * count.div_ceil(FANOUT))?;
++        spine.extend_from_slice(VERSION);
++        spine.extend_from_slice(&MODE.to_le_bytes());
++        for pin in [identity, self.layout_hash(), graph, file_pin] {
++            spine.extend_from_slice(&pin);
++        }
++        let mut all = Sha256::new();
++        for i in 0..self.entries.len() {
++            let mut leaf = Sha256::new();
++            let mut used = 0;
++            // Hash the exact reads passed to the ordinary semantic validator.
++            // Relation and its vectors are dropped before the next predicate.
++            self.load(i, &|| {}, &mut |mut bytes| {
++                all.update(bytes);
++                while !bytes.is_empty() {
++                    let n = bytes.len().min(BLOCK - used);
++                    leaf.update(&bytes[..n]);
++                    used += n;
++                    bytes = &bytes[n..];
++                    if used == BLOCK {
++                        seal.extend_from_slice(&std::mem::take(&mut leaf).finalize());
++                        used = 0;
++                    }
++                }
++            })?;
++            if used != 0 {
++                seal.extend_from_slice(&leaf.finalize());
++            }
++        }
++        self.record_directory(&mut all);
++        self.check_file()?;
++        check(
++            <[u8; 32]>::from(all.finalize()) == graph && seal.len() == size,
++            "wrong graph for page seal",
++        )?;
++        for group in seal.chunks(32 * FANOUT) {
++            spine.extend_from_slice(&Sha256::digest(group));
++        }
++        let mut out = File::create_new(output)?;
++        out.write_all(&spine)?;
++        out.write_all(&seal)?;
++        out.sync_all()?;
++        Ok(Sha256::digest(&spine).into())
++    }
++}
++
++pub(in crate::incidence) fn pin(text: &str) -> io::Result<[u8; 32]> {
++    if text.len() != 64 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
++        return Err(invalid("expected 64 hex digits for segment page pin"));
++    }
++    let mut value = [0; 32];
++    for (i, b) in value.iter_mut().enumerate() {
++        *b = u8::from_str_radix(&text[2 * i..2 * i + 2], 16)
++            .map_err(|_| invalid("invalid segment page pin"))?;
++    }
++    Ok(value)
++}
+diff --git a/crates/triplelight-storage/src/incidence/relation/pages/view.rs b/crates/triplelight-storage/src/incidence/relation/pages/view.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..68a9a52df013f3a1f0b19955e6122364946eface
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/relation/pages/view.rs
+@@ -0,0 +1,260 @@
++//! Fallible random access into the already certified Column encoding.
++//! No eagerly mapped directory of words and no duplicate keys or postings.
++use super::super::{IMAGE, check, field_at, invalid};
++use super::Source;
++use std::{io, ops::Range};
++
++impl Source<'_> {
++    fn words<const N: usize>(&self, at: usize) -> io::Result<[u64; N]> {
++        let mut dst = [[0u8; 8]; N];
++        self.pages.copy(self, at, dst.as_flattened_mut())?;
++        Ok(dst.map(u64::from_le_bytes))
++    }
++
++    fn delta(&self, start: usize, i: usize, width: usize) -> io::Result<u64> {
++        if width == 0 {
++            return Ok(0);
++        }
++        let bit = i * width;
++        let at = start + 8 * (bit / 64);
++        // Match field's bit numbering even for a width crossing a page.
++        let [lo] = self.words(at)?;
++        let hi = if bit % 64 + width > 64 {
++            self.words::<1>(at + 8)?[0]
++        } else {
++            0
++        };
++        Ok(field_at([lo, hi], bit % 64, width))
++    }
++}
++
++fn lower(
++    range: Range<usize>,
++    mut skip: impl FnMut(usize) -> io::Result<bool>,
++) -> io::Result<usize> {
++    let (mut l, mut r) = (range.start, range.end);
++    while l < r {
++        let m = l + (r - l) / 2;
++        if skip(m)? {
++            l = m + 1;
++        } else {
++            r = m;
++        }
++    }
++    Ok(l)
++}
++
++struct Packed {
++    n: usize,
++    base: u64,
++    code: usize,
++    data: usize,
++    payload: usize,
++}
++
++impl Packed {
++    fn read(src: &Source<'_>, at: &mut usize, n: usize, optional: bool) -> io::Result<Self> {
++        let [count, base, code] = src.words(*at)?;
++        let code = code as usize;
++        let count = count as usize;
++        check(
++            count == n || (optional && count == 0),
++            "bad sealed column length",
++        )?;
++        let data = *at + 24;
++        let (dirs, words) = match code {
++            0..=64 => (0, (count * code).div_ceil(64)),
++            65 => (0, 0),
++            134..=138 => (count.div_ceil(1 << (code - 128)), base as usize),
++            _ => return Err(invalid("unknown sealed codec")),
++        };
++        let payload = data + 16 * dirs;
++        let extent = src.table.entries[src.i].bytes as usize;
++        check(
++            payload <= extent && words <= (extent - payload) / 8,
++            "invalid sealed extent",
++        )?;
++        *at = payload + 8 * words;
++        Ok(Self {
++            n: count,
++            base,
++            code,
++            data,
++            payload,
++        })
++    }
++
++    fn at(&self, src: &Source<'_>, i: usize) -> io::Result<u64> {
++        check(i < self.n, "sealed ordinal outside range")?;
++        let (base, step, residual) = match self.code {
++            0..=64 => (self.base, 0, src.delta(self.payload, i, self.code)?),
++            65 => (self.base, i, 0),
++            _ => {
++                let shift = self.code - 128;
++                let [start, meta] = src.words(self.data + 16 * (i >> shift))?;
++                let offset = (meta >> 8) as usize;
++                let width = (meta & 127) as usize;
++                check(
++                    width <= 64 && offset <= self.base as usize,
++                    "sealed page descriptor",
++                )?;
++                let j = i & ((1 << shift) - 1);
++                let d = src.delta(self.payload + 8 * offset, j, width)?;
++                (start, ((meta >> 7) as usize & 1) * j, d)
++            }
++        };
++        base.checked_add(step as u64)
++            .and_then(|x| x.checked_add(residual))
++            .ok_or_else(|| invalid("sealed packed overflow"))
++    }
++
++    fn lower(&self, src: &Source<'_>, target: u64) -> io::Result<usize> {
++        if self.code == 65 {
++            return Ok(target.saturating_sub(self.base).min(self.n as u64) as usize);
++        }
++        if target <= self.at(src, 0)? {
++            return Ok(0);
++        }
++        if target > self.at(src, self.n - 1)? {
++            return Ok(self.n);
++        }
++        lower(0..self.n, |i| Ok(self.at(src, i)? < target))
++    }
++}
++
++pub(super) struct Columns {
++    subjects: Packed,
++    ordinals: Packed,
++    ends: Packed,
++    inverse: Packed,
++    objects: Packed,
++}
++
++impl Columns {
++    pub(super) fn open(src: &Source<'_>) -> io::Result<Self> {
++        let e = &src.table.entries[src.i];
++        let [magic, parts, count, id, rows, g, mode] = src.words(0)?;
++        check(
++            magic == IMAGE
++                && parts == 1
++                && count == e.rows
++                && rows == count
++                && id == e.id
++                && (1..=rows).contains(&g)
++                && mode == 3,
++            "invalid sealed predicate",
++        )?;
++        let (n, g) = (rows as usize, g as usize);
++        let mut at = 56;
++        Ok(Self {
++            subjects: Packed::read(src, &mut at, n, false)?,
++            ordinals: Packed::read(src, &mut at, n, false)?,
++            ends: Packed::read(src, &mut at, g, false)?,
++            inverse: Packed::read(src, &mut at, n, true)?,
++            objects: Packed::read(src, &mut at, g, false)?,
++        })
++    }
++}
++
++pub(in crate::incidence) struct View<'a> {
++    src: Source<'a>,
++    c: &'a Columns,
++    reverse: bool,
++}
++
++impl<'a> View<'a> {
++    pub(super) fn new(src: Source<'a>, c: &'a Columns, reverse: bool) -> Self {
++        Self { src, c, reverse }
++    }
++
++    fn first(&self) -> &Packed {
++        if self.reverse {
++            &self.c.objects
++        } else {
++            &self.c.subjects
++        }
++    }
++
++    fn run(&self, key: u64) -> io::Result<Range<usize>> {
++        let first = self.first();
++        let k = first.lower(&self.src, key)?;
++        if k == first.n || first.at(&self.src, k)? != key {
++            return Ok(0..0);
++        }
++        if self.reverse {
++            let start = if k == 0 {
++                0
++            } else {
++                self.c.ends.at(&self.src, k - 1)? as usize
++            };
++            let end = self.c.ends.at(&self.src, k)? as usize;
++            check(
++                start < end && end <= self.c.subjects.n,
++                "invalid sealed run",
++            )?;
++            return Ok(start..end);
++        }
++        // Gallop to the last duplicate without computing key+1.
++        let mut start = k + 1;
++        let mut step = 1;
++        while start < first.n && first.at(&self.src, start)? == key {
++            let end = (start + step).min(first.n);
++            if end == first.n || first.at(&self.src, end)? != key {
++                return Ok(k..lower(start + 1..end, |i| Ok(first.at(&self.src, i)? == key))?);
++            }
++            start = end + 1;
++            step *= 2;
++        }
++        Ok(k..start)
++    }
++
++    pub(in crate::incidence) fn second(&self, rank: usize) -> io::Result<u64> {
++        if self.reverse {
++            let i = if self.c.inverse.n == 0 {
++                rank
++            } else {
++                self.c.inverse.at(&self.src, rank)? as usize
++            };
++            self.c.subjects.at(&self.src, i)
++        } else {
++            let g = self.c.ordinals.at(&self.src, rank)? as usize;
++            self.c.objects.at(&self.src, g)
++        }
++    }
++
++    // Only for a fixed first endpoint. An absent key has no readable ranks.
++    pub(in crate::incidence) fn span(
++        &self,
++        prefix: &[u64],
++        from: Option<u64>,
++    ) -> io::Result<Range<usize>> {
++        let run = self.run(prefix[0])?;
++        let end = run.end;
++        let Some(target) = prefix.get(1).copied().or(from) else {
++            return Ok(run);
++        };
++        let at = lower(run, |rank| Ok(self.second(rank)? < target))?;
++        if prefix.len() == 2 {
++            let hit = at < end && self.second(at)? == target;
++            Ok(at..at + usize::from(hit))
++        } else {
++            Ok(at..end)
++        }
++    }
++
++    pub(in crate::incidence) fn seek(
++        &self,
++        prefix: &[u64],
++        target: u64,
++    ) -> io::Result<Option<u64>> {
++        if prefix.is_empty() {
++            let first = self.first();
++            let i = first.lower(&self.src, target)?;
++            return (i < first.n).then(|| first.at(&self.src, i)).transpose();
++        }
++        let range = self.span(prefix, Some(target))?;
++        (!range.is_empty())
++            .then(|| self.second(range.start))
++            .transpose()
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/tests.rs b/crates/triplelight-storage/src/incidence/tests.rs
+index 8fc87a44cda7a45cb7ff0e109b97257c33f8cd62..4eb35f833f2fe6b7387e3da6c4e72799e1396b5e 100644
+--- a/crates/triplelight-storage/src/incidence/tests.rs
++++ b/crates/triplelight-storage/src/incidence/tests.rs
+@@ -8,0 +9 @@ mod node_bound;
++mod pages;
+diff --git a/crates/triplelight-storage/src/incidence/tests/pages.rs b/crates/triplelight-storage/src/incidence/tests/pages.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b63e7f69c9c8c9d7cf6edd038c894e146c076b89
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/tests/pages.rs
+@@ -0,0 +1,509 @@
++//! Authenticate the actual test writer bytes. All reference rows come from
++//! a plain tuple vector independent of either decoder.
++use super::*;
++mod checked;
++mod composed;
++mod route;
++use sha2::{Digest, Sha256};
++
++fn digest(path: &Path) -> [u8; 32] {
++    Sha256::digest(fs::read(path).unwrap()).into()
++}
++
++fn seal(tmp: &Fixture) -> [u8; 32] {
++    IncidenceSnapshot::certify_pages(
++        &tmp.0,
++        digest(&tmp.0.join("graph.seg")),
++        digest(&tmp.0.join(UNIFIED_FILE)),
++        &tmp.0.join("pages"),
++    )
++    .unwrap()
++}
++
++fn open(tmp: &Fixture, pin: [u8; 32], probe: bool) -> io::Result<IncidenceSnapshot> {
++    IncidenceSnapshot::sealed(&tmp.0, &tmp.0.join("pages"), pin, probe, true, None)
++}
++
++#[test]
++fn selective_and_proof_agree_with_tuples_in_both_orders() {
++    let (tmp, rows) = small("pages-orders");
++    let pin = seal(&tmp);
++    for probe in [true, false] {
++        let graph = open(&tmp, pin, probe).unwrap();
++        assert_eq!(graph.table.page_reads(), 0);
++        for perm in Perm::ALL {
++            let expected = ordered(&rows, perm);
++            let p = perm.order().iter().position(|&i| i == 1).unwrap();
++            for row in &expected {
++                for bound in p + 1..=3 {
++                    let prefix = &row[..bound];
++                    let all: Vec<_> = expected
++                        .iter()
++                        .copied()
++                        .filter(|r| r.starts_with(prefix))
++                        .collect();
++                    assert_eq!(graph.count(perm, prefix).unwrap() as usize, all.len());
++                    // Predicate-only scans are deliberately broad.
++                    if bound >= 2 {
++                        assert_eq!(collect(graph.scan(perm, prefix)), all);
++                    }
++                    for target in [id(0), id(2), id(3), id(8), id(9), TermId(u64::MAX)] {
++                        let after: Vec<_> = all
++                            .iter()
++                            .copied()
++                            .filter(|t| bound == 3 || t[bound] >= target)
++                            .collect();
++                        let next = if bound == 3 {
++                            None
++                        } else {
++                            after.first().map(|t| t[bound])
++                        };
++                        assert_eq!(graph.seek(perm, prefix, target).unwrap(), next);
++                        if bound >= 2 {
++                            assert_eq!(collect(graph.scan_from(perm, prefix, target)), after);
++                        }
++                    }
++                }
++            }
++        }
++        for perm in [Perm::Pso, Perm::Pos] {
++            for unknown in [[id(3), id(99)], [id(99), id(1)]] {
++                assert_eq!(graph.count(perm, &unknown).unwrap(), 0);
++                assert!(collect(graph.scan(perm, &unknown)).is_empty());
++            }
++        }
++        for perm in [Perm::Spo, Perm::Ops, Perm::Sop, Perm::Osp] {
++            let all = ordered(&rows, perm);
++            let n = if matches!(perm, Perm::Spo | Perm::Ops) {
++                1
++            } else {
++                2
++            };
++            for row in &all {
++                let prefix = &row[..n];
++                let len = all.iter().filter(|r| r.starts_with(prefix)).count();
++                assert_eq!(graph.count(perm, prefix).unwrap() as usize, len);
++                for target in [id(0), id(4), id(99)] {
++                    let expected: Vec<_> = all
++                        .iter()
++                        .copied()
++                        .filter(|r| r.starts_with(prefix) && r[n] >= target)
++                        .collect();
++                    assert_eq!(collect(graph.scan_from(perm, prefix, target)), expected);
++                    assert_eq!(
++                        graph.seek(perm, prefix, target).unwrap(),
++                        expected.first().map(|r| r[n])
++                    );
++                    assert_eq!(
++                        graph.seek(perm, &[], target).unwrap(),
++                        all.iter().find(|r| r[0] >= target).map(|r| r[0])
++                    );
++                }
++                let mut got = Vec::new();
++                graph
++                    .probe(perm)
++                    .visit(&[row[0], row[1]], &mut |x| got.push(x))
++                    .unwrap();
++                assert!(
++                    got.into_iter()
++                        .eq(all.iter().filter(|r| r[..2] == row[..2]).map(|r| r[2]))
++                );
++            }
++        }
++        assert_eq!(graph.table.initialized_frames(), if probe { 0 } else { 4 });
++        assert!(graph.table.page_reads() > 0);
++    }
++}
++
++#[test]
++fn selected_rank_slices_avoid_full_frames_and_preserve_admission() {
++    let pairs = (0..701)
++        .flat_map(|s| (0..103).map(move |o| (s, o)))
++        .collect();
++    let (tmp, _) = fixture("pages-sparse", &[(3, pairs)]);
++    let pin = seal(&tmp);
++    let graph = open(&tmp, pin, true).unwrap();
++    let key = [id(3), id(51)];
++    let degree = graph.count(Perm::Pos, &key).unwrap();
++    assert_eq!(degree, 701);
++    let n = graph.table.page_reads();
++    assert!(n > 0 && n * 16384 < fs::metadata(tmp.0.join("graph.seg")).unwrap().len() - 64);
++    assert_eq!(graph.count(Perm::Pos, &key).unwrap(), degree);
++    assert_eq!(n, graph.table.page_reads());
++    assert_eq!(graph.seek(Perm::Pos, &key, id(602)).unwrap(), Some(id(602)));
++    let mut got = Vec::new();
++    graph
++        .visit_tail_ranks(
++            Perm::Pos,
++            &key,
++            degree,
++            &[0..2, 700..701],
++            &|| {},
++            &mut |k, v| got.push((k, v)),
++        )
++        .unwrap();
++    assert_eq!(got, [(0, id(0)), (1, id(1)), (700, id(700))]);
++    for (n, bad) in [
++        (701, [0..3, 2..4]),
++        (701, [3..4, 700..702]),
++        (700, [0..2, 699..700]),
++    ] {
++        assert!(
++            graph
++                .visit_tail_ranks(Perm::Pos, &key, n, &bad, &|| {}, &mut |_, _| panic!())
++                .is_err()
++        );
++    }
++    assert_eq!(graph.table.initialized_frames(), 0);
++    let mut v = Vec::new();
++    graph
++        .probe(Perm::Pso)
++        .visit(&[id(3), id(333)], &mut |t| v.push(t))
++        .unwrap();
++    assert!(v.into_iter().eq((0..103).map(id)));
++    assert_eq!(graph.table.initialized_frames(), 0);
++    assert_eq!(collect(graph.scan(Perm::Pos, &[id(3)])).len(), 701 * 103);
++    assert_eq!(graph.table.initialized_frames(), 1);
++}
++
++#[test]
++fn packed_metadata_slope_and_last_partial_page() {
++    let n = 130;
++    let (tmp, _) = fixture("pages-packed", &[(132, (0..n).map(|v| (v, v)).collect())]);
++    let graph = tmp.0.join("graph.seg");
++    let bytes = fs::read(&graph).unwrap();
++    let (chunks, tail) = bytes.as_chunks::<8>();
++    assert!(tail.is_empty());
++    let mut words: Vec<_> = chunks.iter().copied().map(u64::from_le_bytes).collect();
++    assert_eq!(words.len(), 39);
++    // A slope-one first page with a one-bit residual and two unit pages.
++    words.splice(
++        7..10,
++        [
++            n,
++            1,
++            134,
++            id(0).0,
++            129,
++            id(65).0,
++            384,
++            id(129).0,
++            384,
++            u64::MAX << 13,
++        ],
++    );
++    let m = words.len();
++    let extent = ((m - 8) * 8) as u64;
++    words[m - 5] = extent;
++    words[m - 1] = extent;
++    fs::write(
++        graph,
++        words
++            .into_iter()
++            .flat_map(u64::to_le_bytes)
++            .collect::<Vec<_>>(),
++    )
++    .unwrap();
++    let loaded = open(&tmp, seal(&tmp), true).unwrap();
++    for i in 0..n {
++        let s = id(i + u64::from(i >= 13));
++        assert_eq!(
++            loaded.seek(Perm::Pos, &[id(132), id(i)], id(0)).unwrap(),
++            Some(s)
++        );
++        assert_eq!(
++            loaded.seek(Perm::Pso, &[id(132), s], id(0)).unwrap(),
++            Some(id(i))
++        );
++    }
++    assert_eq!(loaded.count(Perm::Pso, &[id(132), id(13)]).unwrap(), 0);
++    assert_eq!(loaded.table.initialized_frames(), 0);
++}
++
++#[test]
++fn cancellation_and_recursive_cold_read_do_not_publish_a_partial_frame() {
++    use std::panic::{AssertUnwindSafe, catch_unwind};
++    let (tmp, _) = small("pages-cancel");
++    let graph = open(&tmp, seal(&tmp), true).unwrap();
++    let result = catch_unwind(AssertUnwindSafe(|| {
++        graph
++            .prepare_predicate(id(3), &|| std::panic::panic_any(71u8))
++            .unwrap();
++    }));
++    assert!(matches!(result,Err(e) if e.downcast_ref::<u8>()==Some(&71)));
++    assert_eq!(graph.table.page_reads(), 0);
++    let entered = std::cell::Cell::new(false);
++    graph
++        .prepare_predicate(id(3), &|| {
++            if !entered.replace(true) {
++                let err = graph.count(Perm::Pso, &[id(3), id(0)]).unwrap_err();
++                assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
++            }
++        })
++        .unwrap();
++    assert!(entered.get());
++    assert_eq!(graph.count(Perm::Pso, &[id(3), id(0)]).unwrap(), 2);
++    assert_eq!(graph.table.initialized_frames(), 0);
++}
++
++#[test]
++fn trusted_pin_checked_before_open_and_digest_pages_before_use() {
++    let (tmp, _) = small("pages-integrity");
++    let proof = tmp.0.join("pages");
++    let pin = seal(&tmp);
++    assert!(open(&tmp, [0; 32], true).is_err());
++    let mut data = fs::read(&proof).unwrap();
++    let original = data.clone();
++    // Even re-signing a different RDF feature bit cannot change reader mode.
++    data[8] ^= 1;
++    fs::write(&proof, &data).unwrap();
++    assert!(open(&tmp, Sha256::digest(&data[..176]).into(), true).is_err());
++    data = original.clone();
++    *data.last_mut().unwrap() ^= 1;
++    fs::write(&proof, data).unwrap();
++    for sparse in [true, false] {
++        let graph = open(&tmp, pin, sparse).unwrap();
++        assert!(graph.count(Perm::Pso, &[id(3), id(0)]).is_err());
++        assert!(graph.count(Perm::Pso, &[id(9)]).is_err());
++    }
++    fs::write(&proof, original).unwrap();
++    // One valid generation with an identical extent directory but different
++    // constant values must never yield a mixture of cached and new rows.
++    let graph = tmp.0.join("graph.seg");
++    let mut data = fs::read(&graph).unwrap();
++    let start = data.len() - 32 * 5;
++    let e = start + 3 * 32 + 16;
++    let off = u64::from_le_bytes(data[e..e + 8].try_into().unwrap()) as usize;
++    data[off + 64..off + 72].copy_from_slice(&id(2).0.to_le_bytes());
++    fs::write(&graph, data).unwrap();
++    assert_eq!(
++        IncidenceSnapshot::open(&tmp.0)
++            .unwrap()
++            .count(Perm::Pso, &[id(9), id(2)])
++            .unwrap(),
++        1
++    );
++    for sparse in [true, false] {
++        let graph = open(&tmp, pin, sparse).unwrap();
++        // Untouched damage cannot be ruled out until the page is requested.
++        assert_eq!(graph.count(Perm::Pso, &[id(3), id(0)]).unwrap(), 2);
++        let mut rows = graph.scan(Perm::Pso, &[id(9), id(2)]);
++        assert!(matches!(rows.next(), Some(Err(_))));
++        assert!(rows.next().is_none());
++        assert!(graph.count(Perm::Pso, &[id(3), id(0)]).is_err());
++    }
++}
++
++#[test]
++fn seal_requires_both_file_hashes_and_semantic_validation() {
++    let (tmp, _) = fixture("pages-barrier", &[(3, vec![(0, 0), (1, 1)])]);
++    let graph = tmp.0.join("graph.seg");
++    let dictionary = digest(&tmp.0.join(UNIFIED_FILE));
++    let target = tmp.0.join("pages");
++    let attempt = |g, d| IncidenceSnapshot::certify_pages(&tmp.0, g, d, &target);
++    assert!(attempt([0; 32], dictionary).is_err());
++    assert!(attempt(digest(&graph), [0; 32]).is_err());
++    let mut data = fs::read(&graph).unwrap();
++    data[64..72].copy_from_slice(&(id_tag::LITERAL << 60).to_le_bytes());
++    fs::write(&graph, data).unwrap();
++    assert!(attempt(digest(&graph), dictionary).is_err());
++    assert!(!target.exists());
++}
++
++#[test]
++fn independent_digest_tables_are_read_on_demand() {
++    let parts: Vec<Part> = (0..257).map(|i| (i, vec![(0, 1)])).collect();
++    let (tmp, _) = fixture("pages-groups", &parts);
++    let pin = seal(&tmp);
++    let proof = tmp.0.join("pages");
++    let mut data = fs::read(&proof).unwrap();
++    assert_eq!(data.len(), 144 + 32 * (2 + 257));
++    *data.last_mut().unwrap() ^= 1;
++    fs::write(proof, data).unwrap();
++    let graph = open(&tmp, pin, true).unwrap();
++    assert_eq!(graph.count(Perm::Pso, &[id(255), id(0)]).unwrap(), 1);
++    assert!(graph.count(Perm::Pso, &[id(256), id(0)]).is_err());
++    assert_eq!(graph.table.page_reads(), 1);
++}
++
++#[test]
++fn long_tail_slice_stays_sparse_but_complete_visit_uses_checked_frame() {
++    let (tmp, _) = fixture("pages-long", &[(7, (0..4097).map(|s| (s, 2)).collect())]);
++    let graph = open(&tmp, seal(&tmp), true).unwrap();
++    let key = [id(7), id(2)];
++    let mut got = Vec::new();
++    graph
++        .visit_tail_ranks(
++            Perm::Pos,
++            &key,
++            4097,
++            &[0..1, 4096..4097],
++            &|| {},
++            &mut |i, v| got.push((i, v)),
++        )
++        .unwrap();
++    assert_eq!(got, [(0, id(0)), (4096, id(4096))]);
++    assert_eq!(graph.table.initialized_frames(), 0);
++    let mut out = Vec::new();
++    graph
++        .probe(Perm::Pos)
++        .visit(&key, &mut |v| out.push(v))
++        .unwrap();
++    assert!(out.into_iter().eq((0..4097).map(id)));
++    assert_eq!(graph.table.initialized_frames(), 1);
++}
++
++#[cfg(not(feature = "rdf-12"))]
++mod endpoint_certificates {
++    use super::*;
++
++    // All six dictionary IDs occur. Predicates 1 and 3 are in the
++    // directory. Only 3 is absent from the endpoints. IRI 4 and the
++    // literal occur solely in object position.
++    fn certified(name: &str) -> (Fixture, [u8; 32], Vec<u8>) {
++        let (tmp, _) = fixture(name, &[(1, vec![(0, 1), (1, 2)]), (3, vec![(2, 4)])]);
++        let literal = id_tag::LITERAL << 60;
++        let triples = image(&[
++            (1, vec![(0, 1), (1, 2)]),
++            (3, vec![(2, 4), (2, literal - id(0).0)]),
++        ]);
++        fs::write(tmp.0.join("graph.seg"), triples).unwrap();
++        let root = seal(&tmp);
++        let mut certificate = b"TLNODE01".to_vec();
++        certificate.extend(1u32.to_le_bytes());
++        certificate.extend(2u32.to_le_bytes());
++        for value in [4u64, 6, 5, id(0).0, 5, 0, 0, literal, 1] {
++            certificate.extend(value.to_le_bytes());
++        }
++        certificate.extend(digest(&tmp.0.join("graph.seg")));
++        certificate.extend(digest(&tmp.0.join(UNIFIED_FILE)));
++        let mut roster = Sha256::new();
++        for i in [1, 3] {
++            roster.update(id(i).0.to_le_bytes());
++        }
++        certificate.extend(roster.finalize());
++        certificate.push(2);
++        assert_eq!(certificate.len(), 185);
++        (tmp, root, certificate)
++    }
++
++    #[test]
++    fn exact_union_and_membership_need_no_graph_pages() {
++        let (tmp, pin, bytes) = certified("sealed-domain");
++        let path = tmp.0.join("nodes");
++        fs::write(&path, bytes).unwrap();
++        for sparse in [false, true] {
++            let mut graph = open(&tmp, pin, sparse).unwrap();
++            assert_eq!(graph.known_graph_node(id(0)).unwrap(), None);
++            graph
++                .table
++                .attach_nodes(&path, digest(&path), &graph.dictionary)
++                .unwrap();
++            for key in [id(0), id(1), id(2), id(4), TermId(id_tag::LITERAL << 60)] {
++                assert_eq!(graph.known_graph_node(key).unwrap(), Some(true));
++            }
++
++            for key in [
++                TermId(0),
++                id(3),
++                id(5),
++                TermId(id_tag::BLANK_NODE << 60),
++                TermId((id_tag::LITERAL << 60) + 1),
++                TermId(u64::MAX),
++            ] {
++                assert_eq!(graph.known_graph_node(key).unwrap(), Some(false));
++            }
++            let polled = std::cell::Cell::new(false);
++            assert_eq!(
++                graph
++                    .graph_node_lower_bound(20, &|| polled.set(true))
++                    .unwrap(),
++                5
++            );
++            assert!(polled.get());
++            assert_eq!(graph.table.page_reads(), 0);
++            assert!(
++                graph
++                    .table
++                    .attach_nodes(&path, digest(&path), &graph.dictionary)
++                    .is_err()
++            );
++        }
++    }
++
++    #[test]
++    fn domain_requires_an_issued_pair_and_canonical_mask() {
++        let (tmp, pin, bytes) = certified("sealed-corruption");
++        let path = tmp.0.join("nodes");
++        fs::write(&path, &bytes).unwrap();
++        let trusted = digest(&path);
++        let mut graph = IncidenceSnapshot::open_with_bound(&tmp.0, None).unwrap();
++        assert!(
++            graph
++                .table
++                .attach_nodes(&path, trusted, &graph.dictionary)
++                .is_err()
++        );
++        let mut graph = open(&tmp, pin, true).unwrap();
++        for i in [
++            0usize, 8, 12, 16, 24, 32, 47, 48, 56, 64, 71, 72, 80, 88, 120, 152, 184,
++        ] {
++            let mut bad = bytes.clone();
++            bad[i] ^= 128;
++            fs::write(&path, bad).unwrap();
++            assert!(
++                graph
++                    .table
++                    .attach_nodes(&path, trusted, &graph.dictionary)
++                    .is_err()
++            );
++            assert!(
++                graph
++                    .table
++                    .attach_nodes(&path, digest(&path), &graph.dictionary)
++                    .is_err(),
++                "{i}"
++            );
++            assert_eq!(graph.known_graph_node(id(0)).unwrap(), None);
++        }
++        // Preserve the total population and predicates. Shift the
++        // first IRI up one, keeping the upper ID fixed, and transfer
++        // its count to an absent blank-node range.
++        let mut shifted = bytes.clone();
++        for (offset, word) in [
++            (40, id(1).0),
++            (48, 4),
++            (56, id_tag::BLANK_NODE << 60),
++            (64, 1),
++        ] {
++            shifted[offset..offset + 8].copy_from_slice(&word.to_le_bytes());
++        }
++        fs::write(&path, shifted).unwrap();
++        assert!(
++            graph
++                .table
++                .attach_nodes(&path, digest(&path), &graph.dictionary)
++                .is_err()
++        );
++        assert!(
++            graph
++                .dictionary
++                .matches_id_span(id_tag::IRI, &(id(0).0..id(5).0))
++                .unwrap()
++        );
++        assert!(
++            !graph
++                .dictionary
++                .matches_id_span(id_tag::IRI, &(id(1).0..id(5).0))
++                .unwrap()
++        );
++        fs::write(&path, &bytes[..184]).unwrap();
++        assert!(
++            graph
++                .table
++                .attach_nodes(&path, digest(&path), &graph.dictionary)
++                .is_err()
++        );
++        assert_eq!(graph.table.page_reads(), 0);
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/tests/pages/checked.rs b/crates/triplelight-storage/src/incidence/tests/pages/checked.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ac8969154fa6e8600baa35dc583d39107b499e4c
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/tests/pages/checked.rs
+@@ -0,0 +1,101 @@
++//! A prepared sparse predicate can still become a cold whole-frame read.
++use super::*;
++use std::cell::Cell;
++use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
++
++fn cancel_when(ready: bool) {
++    if ready {
++        resume_unwind(Box::new(4097u16));
++    }
++}
++
++fn cancelled(f: impl FnOnce()) {
++    let result = catch_unwind(AssertUnwindSafe(f));
++    assert!(matches!(result, Err(e) if e.downcast_ref::<u16>() == Some(&4097)));
++}
++
++#[test]
++fn cancellation_during_sparse_promotion_leaves_a_retryable_frame() {
++    for n in [4096u64, 4097] {
++        // Unit runs keep every frame within one physical page. After the
++        // count, only a whole-frame refill can increase page_reads().
++        let (tmp, _) = fixture(
++            "checked-boundary",
++            &[
++                (3, (1..=n).map(|x| (0, x)).collect()),
++                (5, (1..=n).map(|x| (x, 0)).collect()),
++            ],
++        );
++        let pin = seal(&tmp);
++        for (order, p, prefix) in [
++            (Perm::Spo, id(3), [id(0), id(3)]),
++            (Perm::Pos, id(5), [id(5), id(0)]),
++        ] {
++            let graph = open(&tmp, pin, true).unwrap();
++            graph.prepare_predicate(p, &|| {}).unwrap();
++            assert_eq!(graph.count(order, &prefix).unwrap(), n);
++            assert_eq!(graph.table.initialized_frames(), 0);
++            let before = graph.table.page_reads();
++            if n > 4096 {
++                cancelled(|| {
++                    let check = || cancel_when(graph.table.page_reads() > before);
++                    graph
++                        .visit_tail_checked(order, &prefix, &check, &mut |_| {
++                            panic!("early emission")
++                        })
++                        .unwrap();
++                });
++                assert!(graph.table.page_reads() > before);
++                assert_eq!(graph.table.initialized_frames(), 0);
++            }
++            let mut values = Vec::new();
++            assert!(
++                graph
++                    .visit_tail_checked(order, &prefix, &|| {}, &mut |v| values.push(v))
++                    .unwrap()
++            );
++            assert!(values.into_iter().eq((1..=n).map(id)));
++            assert_eq!(graph.table.initialized_frames(), usize::from(n > 4096));
++            if n == 4096 {
++                assert_eq!(graph.table.page_reads(), before);
++            } else {
++                let delivered = Cell::new(0);
++                cancelled(|| {
++                    graph
++                        .visit_tail_checked(
++                            order,
++                            &prefix,
++                            &|| cancel_when(delivered.get() == 4096),
++                            &mut |_| delivered.set(delivered.get() + 1),
++                        )
++                        .unwrap();
++                });
++                assert_eq!(delivered.get(), 4096);
++            }
++        }
++    }
++}
++
++#[test]
++fn checked_tails_preserve_order_and_empty_prefix_results() {
++    let (tmp, rows) = small("checked-orders");
++    let pin = seal(&tmp);
++    for sparse in [true, false] {
++        let graph = open(&tmp, pin, sparse).unwrap();
++        for order in Perm::ALL {
++            let all = ordered(&rows, order);
++            for key in all.iter().map(|r| [r[0], r[1]]).chain([[id(99), id(99)]]) {
++                let mut got = Vec::new();
++                assert!(
++                    graph
++                        .visit_tail_checked(order, &key, &|| {}, &mut |x| got.push(x))
++                        .unwrap()
++                );
++                assert!(
++                    got.into_iter()
++                        .eq(all.iter().filter(|r| r.starts_with(&key)).map(|r| r[2]))
++                );
++            }
++        }
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/tests/pages/composed.rs b/crates/triplelight-storage/src/incidence/tests/pages/composed.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e856ab052588830fdb6653ef97ecf4d84c94e3bf
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/tests/pages/composed.rs
+@@ -0,0 +1,300 @@
++//! Node-budget evidence, probe admission and bounded delivery must compose
++//! with either checked reader, including cancellation and mixed sparse/full use.
++use super::*;
++use std::ffi::OsStr;
++use triplelight_exec::{
++    MemoryBudget, Options, QueryResult,
++    results::bounded::{self, Delivery},
++};
++
++fn reader(tmp: &Fixture, pin: [u8; 32], sparse: bool, mode: &str) -> IncidenceSnapshot {
++    IncidenceSnapshot::sealed(
++        &tmp.0,
++        &tmp.0.join("pages"),
++        pin,
++        sparse,
++        true,
++        Some(OsStr::new(mode)),
++    )
++    .unwrap()
++}
++
++fn cached(graph: &IncidenceSnapshot) -> u64 {
++    graph.graph_node_lower_bound(u64::MAX, &|| {}).unwrap()
++}
++
++#[test]
++fn only_complete_paid_frames_register_node_evidence() {
++    let (tmp, _) = fixture(
++        "pages-paid",
++        &[
++            (3, vec![(0, 1), (0, 2), (2, 1), (4, 1)]),
++            (5, vec![(0, 2), (0, 3), (0, 4), (0, 5), (0, 6)]),
++            (7, (0..6).map(|s| (s, 1)).collect()),
++        ],
++    );
++    let pin = seal(&tmp);
++    for sparse in [false, true] {
++        let graph = reader(&tmp, pin, sparse, "warm");
++        graph.prepare_predicate(id(3), &|| {}).unwrap();
++        assert_eq!(graph.count(Perm::Pos, &[id(3), id(1)]).unwrap(), 3);
++        assert_eq!(graph.table.initialized_frames(), usize::from(!sparse));
++        assert_eq!(cached(&graph), if sparse { 0 } else { 3 });
++        // Full loads exercise packed, constant and unit subject runs.
++        for (p, rows, expected) in [(3, 4, 3), (5, 5, 5), (7, 6, 6)] {
++            assert_eq!(collect(graph.scan(Perm::Pso, &[id(p)])).len(), rows);
++            assert_eq!(cached(&graph), expected);
++        }
++        assert_eq!(graph.table.initialized_frames(), 3);
++        let disabled = reader(&tmp, pin, sparse, "off");
++        assert_eq!(collect(disabled.scan(Perm::Pos, &[id(7)])).len(), 6);
++        assert_eq!(disabled.graph_node_lower_bound(0, &|| panic!()).unwrap(), 0);
++    }
++}
++
++#[test]
++fn bound_probe_cancellation_keeps_evidence_empty_and_load_retriable() {
++    use std::{
++        cell::Cell,
++        panic::{AssertUnwindSafe, catch_unwind},
++    };
++    let (tmp, _) = fixture(
++        "pages-bound-cancel",
++        &[(3, vec![(0, 1)]), (5, (0..8192).map(|i| (i, 4)).collect())],
++    );
++    let pin = seal(&tmp);
++    for sparse in [true, false] {
++        let graph = reader(&tmp, pin, sparse, "probe");
++        let calls = Cell::new(0);
++        let aborted = catch_unwind(AssertUnwindSafe(|| {
++            graph.graph_node_lower_bound(8191, &|| {
++                calls.set(calls.get() + 1);
++                if calls.get() == 4 {
++                    std::panic::panic_any(31u8);
++                }
++            })
++        }));
++        assert!(matches!(aborted,Err(e) if e.downcast_ref::<u8>()==Some(&31)));
++        assert_eq!(cached(&graph), 0);
++        assert_eq!(graph.table.initialized_frames(), 0);
++        assert_eq!(graph.graph_node_lower_bound(8191, &|| {}).unwrap(), 8192);
++        assert_eq!(graph.table.initialized_frames(), 1);
++        assert_eq!(graph.count(Perm::Pos, &[id(5), id(4)]).unwrap(), 8192);
++    }
++}
++
++#[test]
++fn wildcard_and_pair_probes_respect_reservation_and_prefix_order() {
++    let (tmp, rows) = small("pages-reserve");
++    let pin = seal(&tmp);
++    for sparse in [true, false] {
++        let graph = open(&tmp, pin, sparse).unwrap();
++        for perm in Perm::ALL {
++            let cost = size_of::<Cursor<'_>>();
++            let mut denied = 0;
++            assert!(
++                graph
++                    .try_probe(perm, &mut |n| {
++                        denied += n;
++                        false
++                    })
++                    .is_none()
++            );
++            assert_eq!(denied, cost);
++            let mut spent = 0;
++            let mut paid = graph
++                .try_probe(perm, &mut |n| {
++                    spent += n;
++                    spent <= cost
++                })
++                .unwrap();
++            assert_eq!(spent, cost);
++            let mut ordinary = graph.probe(perm);
++            let all = ordered(&rows, perm);
++            for [first, second, _] in &all {
++                let key = [*first, *second];
++                for probe in [&mut paid, &mut ordinary] {
++                    // Includes S?P, O?P, (S,O)?P and (O,S)?P.
++                    for n in 1..=2 {
++                        let prefix = &key[..n];
++                        let mut want = all.iter().filter(|r| r.starts_with(prefix));
++                        assert_eq!(probe.count(prefix).unwrap(), want.clone().count() as u64);
++                        let lower = id(4);
++                        assert_eq!(
++                            probe.seek(prefix, lower).unwrap(),
++                            want.find(|r| r[n] >= lower).map(|r| r[n])
++                        );
++                    }
++                    let mut got = Vec::new();
++                    probe.visit(&key, &mut |x| got.push(x)).unwrap();
++                    assert!(
++                        got.into_iter()
++                            .eq(all.iter().filter(|r| r.starts_with(&key)).map(|r| r[2]))
++                    );
++                }
++            }
++        }
++        assert_eq!(graph.table.initialized_frames(), if sparse { 0 } else { 4 });
++    }
++}
++
++#[test]
++fn wide_dictionary_ids_straddle_words_in_both_axes() {
++    // Build a matching sparse dictionary. No dense allocation up to the
++    // largest ID is necessary or possible here.
++    let high = (1u64 << 60) - 1;
++    let path = std::env::temp_dir().join(format!("incidence-pages-wide-{}", std::process::id()));
++    fs::create_dir(&path).unwrap();
++    let tmp = Fixture(path);
++    let parts = [(
++        3,
++        vec![(0, high), (1, 0), (high - 1, 1), (high, 0), (high, high)],
++    )];
++    let terms = [0, 1, 3, high - 1, high].into_iter().map(|i| {
++        let name = NamedNode::new(format!("urn:example:{i:020}")).unwrap();
++        Ok((id(i), Term::NamedNode(name)))
++    });
++    crate::lazy_dictionary::write_index(&tmp.0.join(UNIFIED_FILE), Order::Unified, terms).unwrap();
++    fs::write(tmp.0.join("graph.seg"), image(&parts)).unwrap();
++    let pin = seal(&tmp);
++    let rows: Vec<_> = parts[0]
++        .1
++        .iter()
++        .map(|&(s, o)| [id(s), id(3), id(o)])
++        .collect();
++    let routed = super::route::routed(&tmp, pin, "memo");
++    for perm in [Perm::Sop, Perm::Osp, Perm::Spo, Perm::Ops] {
++        let sorted = ordered(&rows, perm);
++        for key in [id(0), id(high - 2), id(high)] {
++            let expected: Vec<_> = sorted.iter().copied().filter(|row| row[0] == key).collect();
++            assert_eq!(routed.count(perm, &[key]).unwrap(), expected.len() as u64);
++            assert_eq!(collect(routed.scan(perm, &[key])), expected);
++        }
++    }
++    assert_eq!(routed.table.initialized_frames(), 0);
++    for sparse in [true, false] {
++        let graph = open(&tmp, pin, sparse).unwrap();
++        assert_eq!(
++            graph.lookup(&graph.resolve(id(high)).unwrap()).unwrap(),
++            Some(id(high))
++        );
++        for perm in Perm::ALL {
++            let ordered = ordered(&rows, perm);
++            for row in &ordered {
++                let prefix = &row[..2];
++                for target in [id(0), id(high - 2), id(high), TermId(u64::MAX)] {
++                    let expected: Vec<_> = ordered
++                        .iter()
++                        .copied()
++                        .filter(|r| r.starts_with(prefix) && r[2] >= target)
++                        .collect();
++                    assert_eq!(
++                        graph.seek(perm, prefix, target).unwrap(),
++                        expected.first().map(|r| r[2])
++                    );
++                    assert_eq!(collect(graph.scan_from(perm, prefix, target)), expected);
++                }
++            }
++        }
++        assert_eq!(graph.table.initialized_frames(), usize::from(!sparse));
++    }
++}
++
++#[test]
++fn graph_truncated_after_open_cannot_issue_new_frame_evidence() {
++    let (tmp, _) = small("pages-changed-live");
++    let pin = seal(&tmp);
++    let graphs = [
++        reader(&tmp, pin, true, "warm"),
++        reader(&tmp, pin, false, "warm"),
++    ];
++    for graph in &graphs {
++        assert_eq!(graph.count(Perm::Pso, &[id(3), id(0)]).unwrap(), 2);
++    }
++    let file = fs::OpenOptions::new()
++        .write(true)
++        .open(tmp.0.join("graph.seg"))
++        .unwrap();
++    file.set_len(file.metadata().unwrap().len() - 1).unwrap();
++    for graph in &graphs {
++        assert!(graph.count(Perm::Pso, &[id(9), id(1)]).is_err());
++        assert!(graph.prepare_predicate(id(9), &|| {}).is_err());
++        // A quarantined reader may reject even a cached bound. Otherwise
++        // only an already authenticated complete frame can be represented.
++        if let Ok(bound) = graph.graph_node_lower_bound(u64::MAX, &|| {}) {
++            assert!(bound <= 3);
++        }
++    }
++}
++
++fn deliver(graph: &IncidenceSnapshot, text: &str, raw_ids: bool, cap: usize) -> Option<String> {
++    let budget = MemoryBudget::new(1 << 20);
++    let opts = Options {
++        raw_ids,
++        memory_budget: Some(&budget),
++        ..Default::default()
++    };
++    let result = match bounded::query(graph, text, &opts, cap).unwrap() {
++        Delivery::OversizedRows(_) => None,
++        Delivery::Complete(answer) => {
++            let n = match &answer {
++                QueryResult::Ids(ids) if raw_ids => ids.len(),
++                QueryResult::Solutions { rows, .. } if !raw_ids => rows.len(),
++                _ => panic!("wrong result kind"),
++            };
++            assert_eq!(n, cap);
++            let (_, body) = bounded::json(graph, &answer, 1 << 15, None)
++                .unwrap()
++                .unwrap();
++            assert!(
++                bounded::json(graph, &answer, body.len() - 1, None)
++                    .unwrap()
++                    .is_none()
++            );
++            Some(body)
++        }
++    };
++    assert_eq!(budget.used(), 0);
++    result
++}
++
++#[test]
++fn bounded_ids_and_owned_preserve_complete_or_refused_delivery() {
++    let (tmp, _) = small("pages-bounded");
++    let pin = seal(&tmp);
++    let baseline = IncidenceSnapshot::open_with_bound(&tmp.0, None).unwrap();
++    for (text, n) in [
++        (
++            "SELECT ?o { <urn:example:00000> <urn:example:00003> ?o }",
++            2,
++        ),
++        (
++            "SELECT ?s { ?s <urn:example:00003> <urn:example:00004> }",
++            2,
++        ),
++        ("SELECT ?p ?o { <urn:example:00000> ?p ?o }", 5),
++        ("SELECT ?s ?p { ?s ?p <urn:example:00004> }", 4),
++        (
++            "SELECT ?p { <urn:example:00000> ?p <urn:example:00004> }",
++            3,
++        ),
++    ] {
++        for raw_ids in [true, false] {
++            let body = deliver(&baseline, text, raw_ids, n).expect("stock bag fits");
++            assert!(deliver(&baseline, text, raw_ids, n - 1).is_none());
++            if text.contains("?p") {
++                for mode in ["merge", "memo"] {
++                    let graph = super::route::routed(&tmp, pin, mode);
++                    assert!(deliver(&graph, text, raw_ids, n - 1).is_none());
++                    assert_eq!(deliver(&graph, text, raw_ids, n).as_ref(), Some(&body));
++                    assert_eq!(graph.table.initialized_frames(), 0);
++                }
++            }
++            for sparse in [true, false] {
++                let graph = reader(&tmp, pin, sparse, "warm");
++                assert!(deliver(&graph, text, raw_ids, n - 1).is_none());
++                assert_eq!(deliver(&graph, text, raw_ids, n).as_ref(), Some(&body));
++            }
++        }
++    }
++}
+diff --git a/crates/triplelight-storage/src/incidence/tests/pages/route.rs b/crates/triplelight-storage/src/incidence/tests/pages/route.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..43568a2524179505f6608593220f725b9411b2dd
+--- /dev/null
++++ b/crates/triplelight-storage/src/incidence/tests/pages/route.rs
+@@ -0,0 +1,176 @@
++use super::*;
++use std::{
++    cell::Cell,
++    ffi::OsStr,
++    panic::{AssertUnwindSafe, catch_unwind},
++};
++
++pub(super) fn routed(tmp: &Fixture, pin: [u8; 32], mode: &str) -> IncidenceSnapshot {
++    let mut graph = open(tmp, pin, true).unwrap();
++    graph.routing = access::Routing::configure(&graph.table, Some(OsStr::new(mode)), None).unwrap();
++    graph
++}
++
++#[test]
++fn route_requires_a_sealed_probe_and_exact_controls() {
++    let (tmp, _) = small("route-controls");
++    let pin = seal(&tmp);
++    let mode = Some(OsStr::new("merge"));
++    for graph in [
++        IncidenceSnapshot::open_with_bound(&tmp.0, None).unwrap(),
++        open(&tmp, pin, false).unwrap(),
++    ] {
++        assert!(access::Routing::configure(&graph.table, mode, None).is_err());
++    }
++    let graph = open(&tmp, pin, true).unwrap();
++    let on = Some(OsStr::new("1"));
++    assert!(
++        access::Routing::configure(&graph.table, None, None)
++            .unwrap()
++            .is_none()
++    );
++    assert!(access::Routing::configure(&graph.table, None, on).is_err());
++    assert!(access::Routing::configure(&graph.table, mode, Some(OsStr::new("0"))).is_err());
++    assert!(access::Routing::configure(&graph.table, Some(OsStr::new("other")), None).is_err());
++    // Probe without routing remains the historical full merge.
++    assert_eq!(collect(graph.scan(Perm::Osp, &[id(4)])).len(), 4);
++    assert_eq!(graph.table.initialized_frames(), 4);
++}
++
++#[test]
++fn pairs_and_positioned_misses_cannot_exclude_a_real_first_endpoint() {
++    let (tmp, rows) = small("route-pair");
++    let pin = seal(&tmp);
++    for mode in ["merge", "memo"] {
++        let graph = routed(&tmp, pin, mode);
++        for warm in [false, true] {
++            if warm {
++                let _ = collect(graph.scan(Perm::Pso, &[id(5)]));
++            }
++            for perm in [Perm::Osp, Perm::Sop, Perm::Ops, Perm::Spo] {
++                let all = ordered(&rows, perm);
++                for key in [
++                    id(4),
++                    id(0),
++                    id(1),
++                    id(2),
++                    id(8),
++                    id(9),
++                    TermId(0),
++                    TermId(u64::MAX),
++                ] {
++                    let mut prefixes = vec![vec![key]];
++                    if matches!(perm, Perm::Osp | Perm::Sop) {
++                        prefixes.push(vec![key, id(99)]);
++                        prefixes.push(vec![key, id(0)]);
++                        prefixes.push(vec![key, id(4)]);
++                    }
++                    for prefix in prefixes.iter().rev() {
++                        let expected: Vec<_> = all
++                            .iter()
++                            .copied()
++                            .filter(|r| r.starts_with(prefix))
++                            .collect();
++                        for target in [TermId(u64::MAX), id(5), id(3), id(0), TermId(0)] {
++                            let after: Vec<_> = expected
++                                .iter()
++                                .copied()
++                                .filter(|r| r[prefix.len()] >= target)
++                                .collect();
++                            assert_eq!(collect(graph.scan_from(perm, prefix, target)), after);
++                            assert_eq!(
++                                graph.seek(perm, prefix, target).unwrap(),
++                                after.first().map(|r| r[prefix.len()])
++                            );
++                        }
++                        assert_eq!(graph.count(perm, prefix).unwrap(), expected.len() as u64);
++                        assert_eq!(collect(graph.scan(perm, prefix)), expected);
++                    }
++                }
++            }
++            assert_eq!(graph.table.initialized_frames(), usize::from(warm));
++        }
++    }
++}
++
++#[test]
++fn long_tied_runs_keep_order_and_resume_after_concurrent_promotion() {
++    let pairs: Vec<_> = (0..4100)
++        .map(|i| (0, i))
++        .chain((1..4100).map(|i| (i, 0)))
++        .collect();
++    let (tmp, rows) = fixture("route-long", &[(3, pairs.clone()), (5, pairs)]);
++    let pin = seal(&tmp);
++    for perm in [Perm::Sop, Perm::Osp, Perm::Spo, Perm::Ops] {
++        let graph = routed(&tmp, pin, "memo");
++        let expected: Vec<_> = ordered(&rows, perm)
++            .into_iter()
++            .filter(|r| r[0] == id(0))
++            .collect();
++        assert_eq!(graph.count(perm, &[id(0)]).unwrap(), 8200);
++        let mut scan = graph.scan(perm, &[id(0)]);
++        let first = scan.next().unwrap().unwrap();
++        assert_eq!(first.len(), 4096);
++        assert_eq!(graph.table.initialized_frames(), 0);
++        // A separate consumer pays for a complete frame between batches.
++        assert_eq!(collect(graph.scan(Perm::Pso, &[id(3)])).len(), 8199);
++        assert_eq!(collect(std::iter::once(Ok(first)).chain(scan)), expected);
++        assert_eq!(graph.table.initialized_frames(), 1);
++    }
++}
++
++#[test]
++fn cancellation_is_lazy_before_the_first_read_and_polled_on_memo_hits() {
++    let (tmp, _) = small("route-stop");
++    let graph = routed(&tmp, seal(&tmp), "memo");
++    let stop: &dyn Fn() = &|| std::panic::panic_any(42u8);
++    let mut scan = graph.scan_checked(Perm::Osp, &[id(4)], stop);
++    let aborted = catch_unwind(AssertUnwindSafe(|| scan.next()));
++    assert!(matches!(aborted, Err(e) if e.downcast_ref::<u8>()==Some(&42)));
++    assert!(scan.next().is_none());
++    assert_eq!(graph.table.page_reads(), 0);
++    assert_eq!(graph.count(Perm::Osp, &[id(9)]).unwrap(), 0);
++    let calls = Cell::new(0);
++    let abort = || {
++        calls.set(calls.get() + 1);
++        if calls.get() == 3 {
++            std::panic::panic_any(37u8)
++        }
++    };
++    let aborted = catch_unwind(AssertUnwindSafe(|| {
++        graph.count_checked(Perm::Osp, &[id(9)], &abort)
++    }));
++    assert!(matches!(aborted, Err(e) if e.downcast_ref::<u8>()==Some(&37)));
++    assert_eq!(graph.count(Perm::Osp, &[id(4)]).unwrap(), 4);
++    assert_eq!(graph.table.initialized_frames(), 0);
++}
++
++#[test]
++fn a_bad_loser_is_terminal_even_when_the_requested_endpoint_is_absent() {
++    let (tmp, _) = small("route-bad");
++    let pin = seal(&tmp);
++    let source = tmp.0.join("graph.seg");
++    let mut bytes = fs::read(&source).unwrap();
++    let last = bytes.len() - 5 * 32 - 1;
++    bytes[last] ^= 1;
++    fs::write(source, bytes).unwrap();
++    for mode in ["merge", "memo"] {
++        // A serial scan can finish its first predicate before the bad one.
++        let graph = routed(&tmp, pin, mode);
++        let mut serial = graph.scan(Perm::Spo, &[id(0)]);
++        assert_eq!(graph.table.page_reads(), 0);
++        assert!(serial.next().unwrap().is_ok());
++        assert_eq!(graph.table.page_reads(), 1);
++        assert!(serial.next().unwrap().is_ok());
++        assert!(serial.next().unwrap().is_ok());
++        assert!(serial.next().unwrap().is_err());
++        assert!(serial.next().is_none());
++        assert!(graph.count(Perm::Spo, &[id(0)]).is_err());
++        // The interleaved scan cannot expose any unproved head.
++        let graph = routed(&tmp, pin, mode);
++        let mut merged = graph.scan(Perm::Osp, &[id(4)]);
++        assert!(merged.next().unwrap().is_err());
++        assert!(merged.next().is_none());
++        assert_eq!(graph.table.initialized_frames(), 0);
++    }
++}
+diff --git a/crates/triplelight-storage/src/lazy_dictionary/mod.rs b/crates/triplelight-storage/src/lazy_dictionary/mod.rs
+index e22ade8a50eea6bd0e8292dcb3f089ebaaa93828..d827c9a2fe3e0134dede79f6d063661be0bf6a4c 100644
+--- a/crates/triplelight-storage/src/lazy_dictionary/mod.rs
++++ b/crates/triplelight-storage/src/lazy_dictionary/mod.rs
+@@ -684,0 +685,19 @@ impl LazyIndex {
++    /// Validate the extrema of a certified dense range. The issuer proves
++    /// interior continuity. Read at most the first block, without evicting
++    /// cached query data. The directory already has the last ID.
++    #[cfg(all(unix, feature = "incidence"))]
++    pub(super) fn matches_id_span(&self, kind: u64, span: &std::ops::Range<u64>) -> io::Result<bool> {
++        if !matches!(self.order, Order::Unified) {
++            return Err(bad("ID range requires a unified dictionary"));
++        }
++        let (lo, hi) = self.kind_range(kind);
++        if lo == hi {
++            return Ok(span.is_empty());
++        }
++        if span.is_empty() || self.last_ids[hi - 1] != span.end - 1 {
++            return Ok(false);
++        }
++        let first = self.read_block(lo, None)?;
++        Ok(first.ids().first().is_some_and(|id| id.0 == span.start))
++    }
++
+diff --git a/crates/triplelight-storage/src/store.rs b/crates/triplelight-storage/src/store.rs
+index d5caf9d6ad8fab727fbd4fe125f44ec4e1a886d9..f0bd6a0f5f40042b920016ee079aa8911e81494a 100644
+--- a/crates/triplelight-storage/src/store.rs
++++ b/crates/triplelight-storage/src/store.rs
+@@ -220,0 +221,3 @@ impl Snapshot for Overlay {
++    fn known_graph_node(&self, id: TermId) -> Result<Option<bool>, StorageError> {
++        if self.delta.is_empty() { self.base.known_graph_node(id) } else { Ok(None) }
++    }
+diff --git a/crates/triplelight-storage/src/store/named.rs b/crates/triplelight-storage/src/store/named.rs
+index 28e8d06090d8b1790e758782b311712f5ba10991..3c8e3e2a2896d12f301307cef56e146cb5917fb5 100644
+--- a/crates/triplelight-storage/src/store/named.rs
++++ b/crates/triplelight-storage/src/store/named.rs
+@@ -87,0 +88,6 @@ impl Snapshot for NamedGraph {
++    fn known_graph_node(&self, id: TermId) -> Result<Option<bool>, StorageError> {
++        match &self.stored {
++            Some(graph) if self.rows.is_empty() => graph.known_graph_node(id),
++            _ => Ok(None),
++        }
++    }
+@@ -93,0 +100,9 @@ impl Snapshot for NamedGraph {
++    fn visit_tail_checked(
++        &self, perm: Perm, prefix: &[TermId; 2],
++        check: &dyn Fn(), emit: &mut dyn FnMut(TermId),
++    ) -> Result<bool, StorageError> {
++        match &self.stored {
++            Some(graph) if self.rows.is_empty() => graph.visit_tail_checked(perm, prefix, check, emit),
++            _ => Ok(false),
++        }
++    }
+@@ -118,0 +134,12 @@ impl Snapshot for NamedGraph {
++    fn scan_checked<'a>(&'a self, perm: Perm, prefix: &[TermId], check: &'a dyn Fn()) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
++        match &self.stored {
++            Some(s) if self.rows.is_empty() => s.scan_checked(perm, prefix, check),
++            _ => self.scan(perm, prefix),
++        }
++    }
++    fn count_checked(&self, perm: Perm, prefix: &[TermId], check: &dyn Fn()) -> Result<u64, StorageError> {
++        match &self.stored {
++            Some(s) if self.rows.is_empty() => s.count_checked(perm, prefix, check),
++            _ => self.count(perm, prefix),
++        }
++    }
+diff --git a/crates/triplelight-storage/src/store/wide_tables.rs b/crates/triplelight-storage/src/store/wide_tables.rs
+index 1b694e30fd582e4c0e86a8b2e635eea7c9dcc7ca..8b0e00305db02d9715cc87590a0e014da69ba828 100644
+--- a/crates/triplelight-storage/src/store/wide_tables.rs
++++ b/crates/triplelight-storage/src/store/wide_tables.rs
+@@ -685,0 +686,3 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
++    fn known_graph_node(&self, id: TermId) -> Result<Option<bool>, StorageError> {
++        self.inner.known_graph_node(id)
++    }
+@@ -692,0 +696,6 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
++    fn scan_checked<'a>(&'a self, perm: Perm, prefix: &[TermId], check: &'a dyn Fn()) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> {
++        self.inner.scan_checked(perm, prefix, check)
++    }
++    fn count_checked(&self, perm: Perm, prefix: &[TermId], check: &dyn Fn()) -> Result<u64, StorageError> {
++        self.inner.count_checked(perm, prefix, check)
++    }
+@@ -705,0 +715,6 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
++    fn visit_tail_checked(
++        &self, perm: Perm, prefix: &[TermId; 2],
++        check: &dyn Fn(), emit: &mut dyn FnMut(TermId),
++    ) -> Result<bool, StorageError> {
++        self.inner.visit_tail_checked(perm, prefix, check, emit)
++    }

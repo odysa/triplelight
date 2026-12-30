@@ -1,0 +1,150 @@
+"""Reference issuer for a verified, immutable, simple default-graph snapshot.
+
+This logical model consumes streams supplied by a trusted verifier. It does
+not itself verify SEG, the dictionary codec, or source graph completeness.
+"""
+from bisect import bisect_left
+from hashlib import sha256
+from struct import Struct, pack
+
+MAGIC=b"TLNODE01"
+SCOPE="immutable-simple-default-rdf11"
+HEADER=Struct("<8sII3Q6Q32s32s32s")
+MAX_P=100_000
+MAX_N=1_300_000_000
+MAX_PAYLOAD=1<<60
+
+
+def require(v,why):
+    if not v:
+        raise ValueError(why)
+
+
+def check_pin(b):
+    require(isinstance(b,bytes) and len(b)==32,"missing SHA256 commitment")
+
+
+def digest(data):
+    return sha256(data).digest()
+
+
+def bit(data,i):
+    return bool(data[i//8] & (1 << (i%8)))
+
+
+def mark(data,i):
+    data[i//8] |= 1 << (i%8)
+
+
+def layout(ids):
+    """Tag intervals are inclusive start + count. Empty kinds use (0,0)."""
+    starts=[0,0,0]
+    counts=[0,0,0]
+    last=-1
+    for x in ids:
+        require(1 <= x>>60 <= 3 and x>last,"unsupported tag or bad ID order")
+        i=(x>>60)-1
+        if counts[i]:
+            require(x==last+1,"gap inside a dictionary kind")
+        else:
+            starts[i]=x
+        counts[i]+=1
+        last=x
+    return tuple(v for pair in zip(starts,counts) for v in pair)
+
+
+def index(d,x):
+    tag=x>>60
+    if not 1<=tag<=3:
+        return None
+    i=2*(tag-1)
+    delta=x-d[i]
+    if 0<=delta<d[i+1]:
+        return sum(d[1:i:2])+delta
+    return None
+
+
+def roster(predicates):
+    require(len(predicates)<=MAX_P,"predicate count")
+    h=sha256()
+    prev=-1
+    for p in predicates:
+        require(p>>60==1 and p>prev,"catalog not strictly increasing IRIs")
+        h.update(pack("<Q",p))
+        prev=p
+    return h.digest()
+
+
+def issue(ids,predicates,triples,rows,graph_sha,dict_sha,scope):
+    """Generic verifier. Use only with a complete, audited immutable pair."""
+    require(scope==SCOPE and 0<=rows<=MAX_N,"unsupported graph")
+    check_pin(graph_sha)
+    check_pin(dict_sha)
+    d=layout(ids)
+    n=sum(d[1::2])
+    p=len(predicates)
+    require(p<=rows and p<=n<=3*rows,"role-count bounds")
+    table=roster(predicates)
+    endpoints=bytearray((n+7)//8)
+    observed=bytearray((p+7)//8)
+    m=0
+    for s,q,o in triples:
+        require(m<rows and s>>60 in (1,2),"row count or illegal subject")
+        j=bisect_left(predicates,q)
+        require(j<p and predicates[j]==q,"missing predicate")
+        mark(observed,j)
+        for x in (s,o):
+            at=index(d,x)
+            require(at is not None,"endpoint outside dictionary")
+            mark(endpoints,at)
+        m+=1
+    require(m==rows,"short graph")
+    exceptions=bytearray(len(observed))
+    for j,q in enumerate(predicates):
+        at=index(d,q)
+        require(at is not None and bit(observed,j),"unbound predicate")
+        if not bit(endpoints,at):
+            mark(exceptions,j)
+    # Both terms of the sum count disjoint subsets of D.
+    nodes=sum(v.bit_count() for v in endpoints)
+    require(nodes+sum(v.bit_count() for v in exceptions)==n,"unused dictionary ID")
+    return HEADER.pack(MAGIC,1,p,rows,n,nodes,*d,graph_sha,dict_sha,table)+exceptions
+
+
+class Certificate:
+    """Pair external identity and scope before exposing any negative result."""
+    def __init__(self,blob,approved,graph_sha,dict_sha,predicates,rows,scope):
+        check_pin(approved)
+        check_pin(graph_sha)
+        check_pin(dict_sha)
+        require(isinstance(blob,bytes) and scope==SCOPE,"untrusted scope")
+        require(len(blob)==HEADER.size+(len(predicates)+7)//8,"certificate length")
+        require(digest(blob)==approved,"certificate digest")
+        magic,flags,p,m,n,nodes,*fields=HEADER.unpack_from(blob)
+        d=tuple(fields[:6])
+        graph,dictionary,table=fields[6:]
+        require(magic==MAGIC and flags==1 and rows==m<=MAX_N,"bad header")
+        require((graph,dictionary)==(graph_sha,dict_sha),"snapshot changed")
+        require(p==len(predicates) and table==roster(predicates),"changed predicate table")
+        require(p<=m and p<=n<=3*m and sum(d[1::2])==n,"invalid terms")
+        for i,(start,count) in enumerate(zip(d[::2],d[1::2]),1):
+            if not count:
+                require(start==0,"noncanonical empty domain")
+            else:
+                require(start>>60==i and (start+count-1)>>60==i,"kind interval overflow")
+        mask=blob[HEADER.size:]
+        require(not (p%8 and mask[-1]>>(p%8)),"nonzero padding")
+        require(nodes+sum(x.bit_count() for x in mask)==n,"inconsistent cardinality")
+        require(all(index(d,x) is not None for x in predicates),"predicate outside dictionary")
+        self._roster=tuple(predicates)
+        self._mask=mask
+        self._layout=d
+        self.nodes=nodes
+
+    def contains(self,x):
+        if index(self._layout,x) is None:
+            return False
+        if x>>60!=1:
+            return True
+        i=bisect_left(self._roster,x)
+        return i==len(self._roster) or self._roster[i]!=x or not bit(self._mask,i)

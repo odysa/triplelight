@@ -1,0 +1,138 @@
+"""Standalone accounting for a closed public bundle and optional separately frozen baseline."""
+import argparse
+from collections import Counter
+import csv
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+ELIGIBILITY = "580d19c5811d0d9c6d37185b9ecf5e596e614e2c010b7bed1bfd367fba20964b"
+SOURCE = "6852e753811dfe0a5407c6eb74647ffe7bccda6824f1c4a2f689277a22667c24"
+
+
+def check(ok,why):
+    if not ok:
+        raise ValueError(why)
+
+
+def read(path,sha):
+    data = path.read_bytes()
+    check(hashlib.sha256(data).hexdigest()==sha,"public digest")
+    return data
+
+
+def distribution(values):
+    values = sorted(values)
+    out = dict(n=len(values),sum=sum(values))
+    if values:
+        for p in (50,95,99):
+            out[f"p{p}"] = values[(p*len(values)-1)//100]
+    return out
+
+
+def unpack(root,pin,old):
+    index = json.loads(read(root/"index.json",pin))
+    names = {"eligibility.csv","campaign.json.gz","observations.json.gz","summary.json"}
+    check(index.keys()==names and index["eligibility.csv"]==ELIGIBILITY,"public file set")
+    raw = {k:read(root/k,v) for k,v in index.items()}
+    roster = list(csv.DictReader(raw["eligibility.csv"].decode().splitlines()))
+    meta,runs = [json.loads(gzip.decompress(raw[key+".json.gz"])) for key in ("campaign","observations")]
+    summary = json.loads(raw["summary.json"])
+    design = meta["design"]
+    check(design["delivery"]=="bounded-v1" and design["cool"] and design["recycle_every"]==0
+          and len(roster)==len({r["case"] for r in roster})==2658,"cohort")
+    if old:
+        check(meta["format"]=="wd-full-public-856-bounded-v1" and design["kit"]==SOURCE,"wrong comparator")
+        order = [("ids","v5"),("ids","seg"),("http","seg"),("http","v5")]
+        check(order==[(j["mode"],j["layout"]) for j in design["jobs"]],"baseline order")
+    else:
+        check(meta["format"]=="wd-seg-public-1" and design["source_collector"]==SOURCE,"trial format")
+        order = [("ids","A"),("http","B"),("ids","B"),("http","A")]
+        if design["group"]=="optimized":
+            order = order[1:3]
+        check(order==[(j["mode"],j["arm"]) for j in design["jobs"]]
+              and all(j["layout"]=="seg" for j in design["jobs"]),"trial order")
+    outputs = {}
+    for step,(job,obs,sweep,stats) in enumerate(zip(design["jobs"],runs,meta["sweeps"],summary["sweeps"],strict=True)):
+        check(job["index"]==step and len(obs)==stats["assigned"]==2658,"denominator")
+        for i,(ident,row) in enumerate(zip(roster,obs,strict=True),1):
+            check(int(ident["position"])==i==row["position"] and ident["case"]==row["case"]
+                  and row["sweep"]==step and ident["eligible"]=="0","ordered original")
+            check(row["issued"]==("wall_ns" in row) and row["delivery_unknown"]==
+                  (row["status"] in ("exception","interrupted")),"clock assignment")
+            if row["status"]=="ok":
+                check(row["issued"] and row["answer"] is not None and row["rows"]<=100000 and
+                      0<row["bytes"]<=33554432 and row["wire_status"]=="ok","bounded completion")
+                for field,source in (("primary","v3"),("secondary","hdt")):
+                    expected = {"match","mismatch"} if source==ident["authority"] else {"unverified"}
+                    check(row[field] in expected,"reference grade")
+            else:
+                check(row["answer"] is None and row["primary"]==row["secondary"]=="incomplete","partial grade")
+        for field in ("primary","secondary","status"):
+            check(Counter(r[field] for r in obs)==stats[field],"status totals")
+        ok = [r for r in obs if r["status"]=="ok"]
+        for field,subset in (("completed",ok),("primary",[r for r in ok if r["primary"]=="match"]),
+                             ("secondary",[r for r in ok if r["secondary"]=="match"])):
+            for key in ("native_ns","wall_ns"):
+                check(stats[field+"_latency"][key]==distribution([r[key] for r in subset]),"latency aggregate")
+        issued = sum(r["issued"] for r in obs)
+        check(issued==stats["issued"] and len(ok)==stats["completed"] and
+              sum(r["aborted"] for r in obs)==stats["aborted"] and
+              sum(r["delivery_unknown"] for r in obs)==stats["unknown_delivery"],"coverage totals")
+        counts = Counter(r["status"] for r in obs)
+        check(counts["timeout"]+counts["client_timeout"]==stats["timed_out"],"censoring")
+        check(stats["elapsed_ns"]==sweep["elapsed_ns"] and
+              stats["request_wall_ns"]==distribution([r["wall_ns"] for r in obs if r["issued"]]),"time base")
+        for metric,k in (("attempted",issued),("complete",len(ok)),("primary_match",stats["primary"].get("match",0))):
+            rate = round(1e9*k/sweep["elapsed_ns"],6) if sweep["elapsed_ns"] else None
+            check(stats[metric+"_per_s"]==rate,"throughput")
+        if job["layout"]=="seg":
+            outputs[job["mode"],job.get("arm","A")] = obs
+    return meta,outputs
+
+
+def differences(a,b,external):
+    transitions = Counter()
+    result = Counter()
+    for l,r in zip(a,b,strict=True):
+        check(l["case"]==r["case"],"different cases")
+        transitions[l["status"]+"->"+r["status"]] += 1
+        if l["status"]==r["status"]=="ok":
+            result["both_ok"] += 1
+            same_authority = any(l[k]==r[k]=="match" for k in ("primary","secondary"))
+            result["both_verified"] += int(same_authority)
+            if same_authority:
+                check(l["rows"]==r["rows"],"different verified row counts")
+            if not external:
+                result["same_typed_label"] += int(l["answer"]==r["answer"])
+    return dict(assigned=len(a),transitions=transitions,**result)
+
+
+def audit(root,pin,baseline=None,base_pin=None):
+    trial,rows = unpack(root,pin,False)
+    design = trial["design"]
+    out = dict(assigned=len(rows)*2658)
+    if design["group"]=="paired":
+        out["within_trial"] = {api:differences(rows[api,"A"],rows[api,"B"],False) for api in ("ids","http")}
+    if baseline:
+        prior,old = unpack(baseline,base_pin,True)
+        check(design["prior"]==dict(kind="bounded",sha256=prior["plan"]),"other baseline")
+        earlier = prior["design"]
+        for key in ("workload","eligibility","primary","secondary","monitor","limits","graph","delivery","prlimit"):
+            check(design[key]==earlier[key],"cross-campaign incompatibility")
+        check(design["images"]["seg"]==earlier["images"]["seg"],"different SEG image")
+        # Answer labels are per-campaign equality classes. They have no cross-bundle meaning.
+        out["descriptive_only"] = {api:differences(old[api,"A"],rows[api,"B"],True) for api in ("ids","http")}
+    return out
+
+
+if __name__=="__main__":
+    ap = argparse.ArgumentParser(allow_abbrev=False)
+    ap.add_argument("public",type=Path)
+    ap.add_argument("--index",required=True)
+    ap.add_argument("--baseline",type=Path)
+    ap.add_argument("--baseline-index")
+    args = ap.parse_args()
+    check(bool(args.baseline)==bool(args.baseline_index),"baseline path and pin")
+    print(json.dumps(audit(args.public,args.index,args.baseline,args.baseline_index),sort_keys=True))

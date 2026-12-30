@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""Declassify only a closed campaign, then replay without private inputs."""
+import argparse
+import gzip
+import os
+from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common as c
+from common import require
+import engine
+import monitor
+import ledger
+import stats
+import controls
+
+NUMERIC = ("start", "wall_ns", "call_ns", "bytes", "http_status", "observed_rows", "blank_nodes", "minimum_rows", "minimum_bytes")
+SEG_NUMERIC = ("start", "as_limit", "observations", "scratch_peak", "sweep_rss_peak")
+MEMORY = ("rss_bytes", "anon_bytes", "file_bytes", "hwm_bytes", "io_read_bytes", "rchar_bytes",
+          "as_peak_bytes", "as_bytes")
+REASONS = ledger.HALTS | engine.GUARDS | ledger.STATUSES | {"guard", "exited_between_requests", "periodic"}
+
+
+def number(value, negative=False):
+    if value is not None:
+        require(c.unsigned(value) or (negative and type(value) is int and -256 <= value < 0),
+                "invalid numeric observation")
+    return value
+
+
+def numbers(record, names):
+    return {k: number(record[k]) for k in names if k in record}
+
+
+def token(value, allowed):
+    require(value is None or value in allowed, "unrecognized label")
+    return value
+
+
+def flag(value):
+    require(type(value) is bool, "boolean required")
+    return value
+
+
+def released(row, job, answers):
+    answer = count = None
+    if row["status"] == "ok":
+        count, signature = row["typed"]
+        answer = answers.setdefault((count, signature), len(answers))
+    return dict(
+        sweep=job["index"], position=number(row["position"]), case=row["case"],
+        status=token(row["status"], ledger.STATUSES), issued=flag(row["issued"]),
+        delivery_unknown=flag(row.get("delivery_unknown", False)), aborted=flag(row.get("aborted", False)),
+        reason=token(row.get("reason"), ledger.HALTS), wire_status=token(row.get("wire_status"), ledger.STATUSES),
+        worker_exit=number(row.get("worker_exit"), True), guard=token(row.get("guard"), engine.GUARDS),
+        primary=row["primary"], secondary=row["secondary"], answer=answer, rows=number(count),
+        reported_rows=number(row.get("id_rows", row.get("owned_rows"))),
+        native_ns=number(row.get(job["mode"] + "_ns")), memory=numbers(row.get("memory", {}), MEMORY),
+        **numbers(row, NUMERIC))
+
+
+def allocation_bytes(folder, idx):
+    """Keep only exact Rust allocation abort byte counts, never arbitrary stderr."""
+    log = folder / "stderr" / f"{idx:05d}.log"
+    if not log.exists():
+        return []
+    sizes = []
+    with log.open("rb") as src:
+        while line:=src.readline(256):
+            if len(line)==256 and not line.endswith(b"\n"):
+                while line and not line.endswith(b"\n"):
+                    line=src.readline(256)
+                continue
+            size=monitor.allocation_size(line.rstrip(b"\n"))
+            if size is not None:
+                sizes.append(size)
+    return sizes
+
+
+def segments(folder, plan, job, recovered):
+    path = folder / "segments.jsonl"
+    output = {}
+    if not path.is_file():
+        require(recovered, "missing process ledger")
+        return []
+    events = c.pinned(path).splitlines(keepends=True)
+    for line in events:
+        if not line.endswith(b"\n"):
+            require(recovered, "torn process record")
+            break
+        event = c.parse(line)
+        idx = number(event["start"])
+        kind = event["event"]
+        if kind == "launch":
+            engine.check_launch(plan, job, event)
+            require(idx == len(output) + 1, "launch order changed")
+            output[idx] = dict(start=idx, ready=False, closed=False)
+        elif kind == "ready":
+            require(not output[idx]["ready"] and event["as_limit"] == c.AS,
+                    "missing process ceiling")
+            observed = controls.attest(plan["design"],job,folder/"stderr"/f"{idx:05d}.log")
+            require(event["activation"]==observed,"launch activation drift")
+            output[idx].update(ready=True, activation=observed, as_limit=c.AS, startup_ns=number(event["ready"] - event["begin"]),
+                               ready_memory=numbers(event["ready_memory"], MEMORY))
+        elif kind == "stop":
+            # An early failure in command construction can precede launch logging.
+            if idx not in output:
+                require(idx == len(output) + 1 and "ready" not in event, "unpaired stop")
+                output[idx] = dict(start=idx, ready=False, closed=False)
+            seg = output[idx]
+            require(not seg["closed"] and seg["ready"] == ("ready" in event), "bad process close")
+            if "monitor" in event:
+                seg["monitor"] = event["monitor"]
+            if "boundary" in event:
+                seg["boundary"] = number(event["boundary"])
+            seg.update(closed=True, reason=token(event["reason"], REASONS),
+                       guard=token(event.get("guard"), engine.GUARDS), exit=number(event["exit"], True),
+                       child=numbers(event["child"], engine.METRICS),
+                       lifetime_ns=number(event["end"] - event["begin"]),
+                       last_memory=numbers(event["last_memory"], MEMORY), **numbers(event, SEG_NUMERIC))
+        else:
+            raise ValueError("unknown process event")
+    for index, seg in output.items():
+        seg["allocation_failures"] = allocation_bytes(folder,index)
+    return list(output.values())
+
+
+def clean_cache(design, obs):
+    if obs is None:
+        return None
+    require(set(obs)=={"seg","page_bytes"} and c.unsigned(obs["page_bytes"])
+            and obs["page_bytes"] in (4096,16384,65536),"file cache observation")
+    page = obs["page_bytes"]
+    files = dict(design["images"]["seg"]["bytes"])
+    for tag,key in (("TLSEGP02","page"),("TLNODE01","node")):
+        seal = design["treatment"][key]
+        if seal:
+            files[tag] = seal["bytes"]
+    require(set(obs["seg"])==set(files),"missing cache advice observation")
+    for tag,size in files.items():
+        item = obs["seg"][tag]
+        require(set(item)=={"pages","resident"} and item["pages"]==(size+page-1)//page and
+                c.unsigned(item["resident"]) and item["resident"]<=item["pages"],"resident count")
+    return obs
+
+
+def coverage(design,job,rec,rows):
+    require(len(rows)==c.COUNT and c.unsigned(rec["written"]) and rec["written"]<=c.COUNT and
+            c.unsigned(rec["torn"]),"complete scheduled denominator")
+    for seg in rec["segments"]:
+        if seg["ready"]:
+            require(seg.get("activation")==controls.attestation(design,job),"activation receipt")
+    if rec["outcome"]=="not_started":
+        require(not rec["segments"] and rec["starts"]==0 and rec["elapsed_ns"] is None and
+                rec["written"]==c.COUNT and not rec["torn"] and not rec["child"] and
+                rec["before"] is rec["after"] is None and
+                all(r["status"]=="unissued" and not r["issued"] and not r["delivery_unknown"]
+                    and r["reason"]=="not_started" for r in rows),"fabricated untouched suffix")
+        return
+    if rec["outcome"]=="recovered":
+        for offset,r in enumerate(rows[rec["written"]:]):
+            require(r["status"]==("interrupted" if not offset else "unissued") and
+                    not r["issued"] and r["reason"]=="recovered" and
+                    r["delivery_unknown"]==(offset==0),"recovery denominator")
+    else:
+        require(rec["before"] and rec["after"] and rec["before"]["page_bytes"]==rec["after"]["page_bytes"],
+                "missing paired file observations")
+        clean_cache(design,rec["before"])
+        clean_cache(design,rec["after"])
+        ended = False
+        for row in rows:
+            if row["status"]=="unissued":
+                require(row["reason"]==rec["outcome"] and not row["delivery_unknown"],"wrong tail reason")
+                ended = True
+            else:
+                require(not ended,"issued after a stopped tail")
+    verify_process(rec,rows,design)
+
+
+def sanitize(out, pin, final, reference):
+    plan = ledger.load_plan(out, pin)
+    refs = c.references(reference or Path(plan["reference"]))
+    done = ledger.finish_check(out, plan, pin, refs, final)
+    design = plan["design"]
+    runs, sweeps = [], []
+    answers = [{} for _ in range(c.COUNT)]
+    for job, digest in zip(design["jobs"], done, strict=True):
+        folder = out / job["key"]
+        seal = c.load(folder / "seal.json", digest)
+        recovered = seal["outcome"] == "recovered"
+        rows, _, _ = ledger.records(folder, job, refs, recovered)
+        skipped = seal["outcome"]=="not_started"
+        if skipped:
+            require(seal["files"].keys()=={"samples.jsonl"},"unexpected skipped artifacts")
+        workers = [] if skipped else segments(folder, plan, job, recovered)
+        before = None
+        if not recovered and not skipped:
+            start = c.load(folder / "start.json")
+            require(start["plan"] == pin and start["host"] == plan["host"] and start["job"] == job,
+                    "drift in startup metadata")
+            before = start["cache"]
+        rec = dict(seal=digest, outcome=seal["outcome"], written=number(seal["written"]),
+                   torn=number(seal["torn"]), starts=number(seal.get("starts", len(workers))),
+                   elapsed_ns=number(seal.get("elapsed_ns")), segments=workers,
+                   before=clean_cache(design, before), after=clean_cache(design, seal.get("after")),
+                   child=numbers(seal.get("child", {}), (*engine.METRICS, "rss_peak")),
+                   scratch_peak=max((w["scratch_peak"] for w in workers if "scratch_peak" in w), default=None))
+        sweeps.append(rec)
+        runs.append([released(row, job, group) for row, group in zip(rows, answers, strict=True)])
+    meta = dict(format=controls.RELEASE, plan=pin, final=final, design=design, sweeps=sweeps)
+    validate(meta, runs)
+    return meta, runs
+
+
+def verify_process(rec, rows, design):
+    workers = rec["segments"]
+    require(rec["starts"] == len(workers) and rec["outcome"] in ledger.HALTS, "sweep start count")
+    interval = design["recycle_every"]
+    spans = {}
+    for row in rows:
+        if "start" in row:
+            spans.setdefault(row["start"], []).append(row["position"])
+    for i, seg in enumerate(workers, 1):
+        require(seg["start"] == i and (seg["closed"] or rec["outcome"] == "recovered"),
+                "unaccounted process stop")
+        if seg["ready"]:
+            require(seg["as_limit"] == c.AS, "changed AS limit")
+        require(type(seg["allocation_failures"]) is list and
+                all(c.unsigned(n) and n > 0 for n in seg["allocation_failures"]), "invalid allocation census")
+        slots = spans.get(i, [])
+        if slots and interval:
+            require((slots[0]-1)//interval == (slots[-1]-1)//interval, "worker crossed recycle boundary")
+        if seg["closed"]:
+            token(seg["guard"], engine.GUARDS)
+            token(seg["reason"], REASONS)
+            number(seg["exit"], True)
+            monitor.validate(seg, design["limits"])
+            if seg["reason"] == "periodic":
+                require(interval and slots and seg["boundary"] == slots[-1] < c.COUNT
+                        and slots[-1] % interval == 0, "unregistered worker rotation")
+            else:
+                require("boundary" not in seg, "unexpected boundary")
+    if rec["outcome"] != "recovered":
+        stopped = [i for i, seg in enumerate(workers) if seg.get("guard")]
+        if stopped:
+            require(stopped == [len(workers)-1] and rec["outcome"] == workers[-1]["guard"],
+                    "continued after live guard")
+        else:
+            require(rec["outcome"] not in engine.GUARDS, "invented guard")
+        require(rec["written"] == c.COUNT and not rec["torn"] and rec["elapsed_ns"] > 0,
+                "missing completion record")
+        for key in engine.METRICS:
+            require(sum(w["child"][key] for w in workers) == rec["child"][key],
+                    "aggregate worker clock drift")
+        require(max((w["sweep_rss_peak"] for w in workers), default=0) == rec["child"]["rss_peak"],
+                "aggregate child peak drift")
+    previous = 0
+    for row in rows:
+        if "start" in row:
+            index = row["start"]
+            require(1 <= index <= len(workers) and previous <= index, "wrong worker identity")
+            if row["worker_exit"] is not None and workers[index-1]["closed"]:
+                require(row["worker_exit"] == workers[index-1]["exit"], "worker exit disagreement")
+            previous = index
+            require(not row["issued"] or workers[index - 1]["ready"], "unready request")
+        else:
+            require(not row["issued"], "missing worker identity")
+    if rec["outcome"] == "complete":
+        require(all(row["issued"] or row["status"] in ("startup_timeout", "startup_failure") for row in rows),
+                "unfinished sweep")
+
+
+def validate(meta, runs):
+    require(meta["format"] == controls.RELEASE, "unrecognized public record")
+    c.pin(meta["plan"])
+    c.pin(meta["final"])
+    require(set(meta)=={"format","plan","final","design","sweeps"},"public field list")
+    controls.validate(meta["design"])
+    roster = c.roster()
+    seen = [{} for _ in roster]
+    skipped = False
+    for job, rec, rows in zip(meta["design"]["jobs"], meta["sweeps"], runs, strict=True):
+        c.pin(rec["seal"])
+        require(not skipped or rec["outcome"]=="not_started","started after skipped sweep")
+        skipped = rec["outcome"]=="not_started"
+        coverage(meta["design"],job,rec,rows)
+        for i, (identity, row, labels) in enumerate(zip(roster, rows, seen, strict=True), 1):
+            require(row["position"] == i and row["case"] == identity["case"]
+                    and row["sweep"] == job["index"] and row["status"] in ledger.STATUSES,
+                    "wrong public roster")
+            for key in ("issued","aborted","delivery_unknown"):
+                flag(row[key])
+            require(row["issued"]==(row["status"] not in {"unissued","startup_failure","startup_timeout","exception","interrupted"})
+                    and row["delivery_unknown"]==(row["status"] in {"exception","interrupted"}),"issued/unknown drift")
+            if row["aborted"]:
+                require(row["issued"] and row["wire_status"] in ("client_timeout","transport_error","oversized_bytes"),
+                        "invalid aborted read")
+            if row["status"] in ("client_timeout","transport_error"):
+                require(row["aborted"],"lost abort")
+            c.delivery_check(row, job["mode"])
+            status, role = row["status"], identity["authority"]
+            if row["issued"]:
+                require(c.unsigned(row["wall_ns"]) and c.unsigned(row["call_ns"])
+                        and row["wall_ns"] <= row["call_ns"], "invalid clock")
+            else:
+                require("wall_ns" not in row and row["native_ns"] is None, "fabricated clock")
+            if status == "ok":
+                require(row["issued"] and row["wire_status"] == "ok" and c.unsigned(row["native_ns"])
+                        and c.unsigned(row["answer"]) and c.unsigned(row["rows"])
+                        and row["rows"] <= c.PARAMS["max_rows"] and 0 < row["bytes"] <= c.PARAMS["max_bytes"]
+                        and (job["mode"] == "http" or row["reported_rows"] == row["rows"]), "invalid delivery")
+                for name, authority in (("primary", "v3"), ("secondary", "hdt")):
+                    allowed = {"match", "mismatch"} if role == authority else {"unverified"}
+                    require(row[name] in allowed, "wrong reference cohort")
+                signature = row["rows"], row["primary"], row["secondary"], row.get("blank_nodes", 0)
+                group = row["answer"]
+                if group not in labels:
+                    require(group == len(labels), "noncanonical agreement label")
+                    labels[group] = signature
+                require(labels[group] == signature, "inconsistent agreement label")
+                require(not (group and "match" in signature and any("match" in labels[k] for k in range(group))),
+                        "conflicting verified answers")
+            else:
+                require(row["primary"] == row["secondary"] == "incomplete" and
+                        row["answer"] is None and row["rows"] is None, "partial delivery promoted")
+
+
+def publish(target, meta, runs):
+    validate(meta, runs)
+    target = c.stores.direct(target, fresh=True)
+    require(not target.is_relative_to(c.HERE), "output inside kit")
+    target.mkdir(mode=0o700)
+    c.save(target / "summary.json", stats.aggregate(meta, runs))
+    (target / "eligibility.csv").write_bytes(c.pinned(c.HERE / "eligibility.csv", c.ELIGIBILITY))
+    for name, doc in (("campaign", meta), ("observations", runs)):
+        (target / (name + ".json.gz")).write_bytes(gzip.compress(c.packed(doc), compresslevel=6, mtime=0))
+    files = {p.name: c.file_sha(p) for p in target.iterdir()}
+    return c.save(target / "index.json", files)
+
+
+def replay(target, index):
+    files = c.load(target / "index.json", index)
+    expected = {"summary.json", "campaign.json.gz", "observations.json.gz", "eligibility.csv"}
+    require(set(files) == expected and {p.name for p in target.iterdir()} == expected | {"index.json"},
+            "unexpected release files")
+    payload = {name: c.pinned(target / name, digest) for name, digest in files.items()}
+    require(files["eligibility.csv"] == c.ELIGIBILITY, "wrong eligibility receipt")
+    meta, runs = (c.parse(gzip.decompress(payload[n + ".json.gz"])) for n in ("campaign", "observations"))
+    validate(meta, runs)
+    require(c.packed(stats.aggregate(meta, runs)) == payload["summary.json"], "changed derived scores")
+    return len(runs) * c.COUNT
+
+
+def main():
+    os.umask(0o077)
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="verb", required=True)
+    extract = sub.add_parser("extract")
+    extract.add_argument("out", type=Path)
+    extract.add_argument("target", type=Path)
+    extract.add_argument("--pin", required=True)
+    extract.add_argument("--final", required=True)
+    extract.add_argument("--reference", type=Path)
+    check = sub.add_parser("replay")
+    check.add_argument("target", type=Path)
+    check.add_argument("--index", required=True)
+    args = ap.parse_args()
+    if args.verb == "extract":
+        index = publish(args.target, *sanitize(c.stores.direct(args.out), args.pin, args.final, args.reference))
+    else:
+        index = args.index
+    n = replay(c.stores.direct(args.target), index)
+    print(f"index={index} verified_records={n}")
+
+
+if __name__ == "__main__":
+    main()

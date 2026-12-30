@@ -1,0 +1,13 @@
+position	case	arm	status	rows	wall_ns	native_ns	call_ns	primary	secondary
+45	multiple_bgps/17	ids.A	ok	65	14047542894	14036859409	14049614984	match	unverified
+45	multiple_bgps/17	http.B	timeout	NA	60053502975	60053358693	60053873329	incomplete	incomplete
+45	multiple_bgps/17	ids.B	timeout	NA	60005524062	60005256859	60006139516	incomplete	incomplete
+45	multiple_bgps/17	http.A	ok	65	14431231332	14431098092	14432971780	match	unverified
+92	c2rpqs/130	ids.A	ok	7	14888441724	14887267819	14889365168	match	unverified
+92	c2rpqs/130	http.B	timeout	NA	60047009939	60046878873	60047308390	incomplete	incomplete
+92	c2rpqs/130	ids.B	timeout	NA	60010970742	60010714710	60011418512	incomplete	incomplete
+92	c2rpqs/130	http.A	ok	7	14197313387	14197087111	14197975670	match	unverified
+516	paths/181	ids.A	ok	13954	14199563904	13955754285	14289386136	match	unverified
+516	paths/181	http.B	timeout	NA	60148515961	60148356252	60148984902	incomplete	incomplete
+516	paths/181	ids.B	timeout	NA	60206680234	60206502671	60207340863	incomplete	incomplete
+516	paths/181	http.A	unissued	NA	NA	NA	NA	incomplete	incomplete

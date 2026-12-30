@@ -1,0 +1,166 @@
+"""Enroll a trusted role mask against the exact locked SEG inventory."""
+from contextlib import contextmanager
+import fcntl
+import os
+from pathlib import Path
+import struct
+
+import certificate as cert
+import common as c
+from common import require
+import stores
+
+ROUTES = {"domain-merge","domain-memo","domain-anchor-merge","domain-anchor-memo"}
+DOMAINS = ("domain","domain-proof","domain-anchor",*sorted(ROUTES))
+PAGE_PAIRS = ("off-proof","off-probe")
+
+
+def require_policy(variant,config,role,bound):
+    require(bound is None or (bound=="probe" and variant=="node-proof"),"unpaired node-bound option")
+    require(bool(role)==(variant in DOMAINS),"node file and SHA required only on a domain arm")
+    if role:
+        require(config is not None and config["policy"] in PAGE_PAIRS and not config["rdf12"],
+                "TLNODE01 needs a checked RDF 1.1 page route")
+    if variant in ROUTES:
+        require(config["policy"]=="off-probe","route requires a sealed probe")
+    if variant=="node-proof" and config:
+        require(config["policy"] in PAGE_PAIRS,"A must be ordinary SEG")
+
+
+def roster(file,length,rows):
+    file.seek(length-32)
+    magic,n,total,start = struct.unpack("<8s3Q",file.read(32))
+    require(magic==b"TLSEG001" and 0<n<=cert.MAX_P and total==rows and
+            length-start==32*(n+1),"node graph footer")
+    file.seek(start)
+    raw = file.read(n*32)
+    require(len(raw)==n*32,"short node catalog")
+    ids = [v[0] for v in struct.iter_unpack("<4Q",raw)]
+    cert.roster(ids)
+    return ids
+
+
+def runs(ids):
+    out = []
+    for x in ids:
+        if out and x==sum(out[-1]):
+            out[-1][1] += 1
+        else:
+            out.append([x,1])
+    return out
+
+
+def expanded(intervals):
+    out = []
+    for lo,n in intervals:
+        require(c.unsigned(lo) and c.unsigned(n) and 0<n<=cert.MAX_P-len(out),"role roster bounds")
+        out.extend(range(lo,lo+n))
+    require(runs(out)==intervals,"noncanonical catalog runs")
+    return out
+
+
+def check_blob(setup,blob,ids,pin):
+    image = setup["design"]["images"]["seg"]
+    rows = setup["design"]["limits"]["expected_triples"]
+    g,d = (bytes.fromhex(image["sha256"][name]) for name in ("graph.seg","dictionary.unified"))
+    certificate = cert.Certificate(blob,bytes.fromhex(c.pin(pin)),g,d,ids,rows,cert.SCOPE)
+    return dict(bytes=len(blob),nodes=certificate.nodes,terms=cert.HEADER.unpack_from(blob)[4],
+                role_hex=blob.hex(),catalog=runs(ids))
+
+
+def side_stamp(path):
+    stamp = stores.stamp(path)
+    require(stamp[-1]==1 and not stamp[-2]&0o022 and
+            cert.HEADER.size<stamp[2]<=cert.HEADER.size+(cert.MAX_P+7)//8,
+            "node seal permissions, links or length")
+    return stamp
+
+
+def option(args,setup,excluded):
+    require(bool(args.node_seal)==bool(args.node_sha),"both node parameters required")
+    require_policy(args.variant,setup["pages"],args.node_seal,args.node_bound)
+    if args.node_seal is None:
+        return None
+    require(args.node_seal.is_absolute(),"absolute node file path")
+    path = stores.direct(args.node_seal)
+    require(all(not path.is_relative_to(root) for root in excluded) and
+            path!=Path(setup["pages"]["path"]),"separate trusted role path")
+    stamp = side_stamp(path)
+    store = Path(setup["stores"]["seg"])
+    with (store/"graph.seg").open("rb") as graph:
+        ids = roster(graph,setup["design"]["images"]["seg"]["bytes"]["graph.seg"],
+                     setup["design"]["limits"]["expected_triples"])
+    with path.open("rb") as src:
+        require(stamp==stores.identity(os.fstat(src.fileno())),"role handle changed")
+        metadata = check_blob(setup,src.read(stamp[2]+1),ids,args.node_sha)
+    require(metadata["bytes"]==stamp[2] and side_stamp(path)==stamp,"role drift")
+    return dict(path=str(path),pin=args.node_sha,stamp=stamp,**metadata)
+
+
+def validate(setup):
+    role = setup["nodes"]
+    require_policy(setup["variant"],setup["pages"],role,setup["node_bound"])
+    if role is None:
+        return
+    path = Path(role["path"])
+    require(path.is_absolute() and ".." not in path.parts and role["path"]!=setup["pages"]["path"]
+            and role["stamp"][-1]==1 and not role["stamp"][-2]&0o022,"invalid role path")
+    require(len(role["role_hex"])==role["stamp"][2]*2<=2*(cert.HEADER.size+(cert.MAX_P+7)//8),
+            "role length")
+    expected = check_blob(setup,bytes.fromhex(role["role_hex"]),expanded(role["catalog"]),role["pin"])
+    require(all(role[k]==v for k,v in expected.items()),"role evidence drift")
+
+
+def unchanged(setup):
+    role = setup["nodes"]
+    if role is not None:
+        require(side_stamp(Path(role["path"]))==role["stamp"],"node seal changed")
+
+
+@contextmanager
+def locked(setup,handles):
+    role = setup["nodes"]
+    if role is None:
+        yield
+        return
+    path = Path(role["path"])
+    flags = os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
+    with os.fdopen(os.open(path,flags),"rb") as file:
+        fcntl.flock(file,fcntl.LOCK_SH|fcntl.LOCK_NB)
+        def check():
+            unchanged(setup)
+            validate(setup)
+            require(stores.identity(os.fstat(file.fileno()))==role["stamp"],"role handle mismatch")
+            ids = roster(handles["graph.seg"],setup["design"]["images"]["seg"]["bytes"]["graph.seg"],
+                         setup["design"]["limits"]["expected_triples"])
+            file.seek(0)
+            observed = check_blob(setup,file.read(role["bytes"]+1),ids,role["pin"])
+            require(all(role[k]==v for k,v in observed.items()),"role or predicate catalog changed")
+            unchanged(setup)
+        check()
+        try:
+            yield
+        finally:
+            check()
+
+
+def switches(setup,arm):
+    extra = {}
+    if arm=="A":
+        return extra
+    variant = setup["variant"]
+    if variant in DOMAINS:
+        role = setup["nodes"]
+        extra.update(TL_SEGMENT_DISCOVERY="1",TL_SEGMENT_NODE_SEAL=role["path"],
+                     TL_SEGMENT_NODE_PIN=role["pin"])
+    if variant in ("node-proof","domain-proof"):
+        extra["TL_NODE_PROOF"] = "1"
+    if setup.get("node_bound") is not None:
+        extra["TL_SEGMENT_NODE_BOUND"] = setup["node_bound"]
+    if variant in ROUTES:
+        extra["TL_SEGMENT_ROUTE"] = variant.rsplit("-",1)[1]
+        if setup["trace"]:
+            extra["TL_SEGMENT_ROUTE_TRACE"] = "1"
+    if variant in ("domain-anchor","domain-anchor-merge","domain-anchor-memo"):
+        extra["TL_SEGMENT_ANCHOR"] = "1"
+    return extra

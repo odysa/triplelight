@@ -1,0 +1,318 @@
+"""Static and simulated checks only. No engines, signals, sockets, clocks or graph access."""
+import argparse
+from contextlib import ExitStack
+from copy import deepcopy
+from pathlib import Path
+from types import SimpleNamespace as Obj
+import itertools
+import sys
+import tempfile
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import audit
+import common as c
+import controls as ctl
+import engine
+import full
+import ledger
+import monitor
+import public
+import registration
+import stats
+
+BODY = c.packed(dict(head=dict(vars=["x"]),results=dict(bindings=[dict(x=dict(type="uri",value="u"))])))
+SIG = c.base.check_body(BODY,{"x"},10,1,c.base.ISOLATED_BNODES)["typed"]
+
+
+def deny(fn):
+    try:
+        fn()
+    except (KeyError,ValueError,IndexError,TypeError):
+        return
+    raise AssertionError("bad record admitted")
+
+
+def model(out,name="pages",mode="probe",group="paired",trace=True):
+    seal = None if mode is None else dict(path="/private/side",root="a"*64,sha256="b"*64,
+            policy="off-"+mode,rdf12=False,stamp=[1,2,15892528,4,5,0o100400,1])
+    role = None if name not in ctl.nodes.DOMAINS else dict(path="/private/role",pin="d"*64,nodes=37,bytes=1260,stamp=[1,4,1260,1,1,0o100400,1])
+    prior = dict(kind="bounded",sha256="c"*64)
+    plan = dict(format=ctl.PRIVATE,output=str(out),stores=dict(seg="/private/image"),variant=name,
+                pages=seal,nodes=role,trace=trace,node_bound=None,host=dict(secret="private"),
+                prlimit="/private/prlimit",reference="/private/refs",programs={
+                    k:"/private/"+c.BIN[k] for k in ("ids","http")})
+    plan["design"] = ctl.design(group,prior,dict(ids="1"*64,http="2"*64),"3"*64,ctl.profile(plan))
+    return plan
+
+
+def contracts(root):
+    for name in ctl.VARIANTS:
+        modes = ("proof","probe") if name in ("pages",*ctl.nodes.DOMAINS) else (None,"proof","probe")
+        for mode in modes:
+            for trace in (False,True) if mode else (False,):
+                plan = model(root,name,mode,trace=trace)
+                design = plan["design"]
+                if name in ctl.nodes.ROUTES and mode!="probe":
+                    deny(lambda:ctl.validate(design))
+                    continue
+                ctl.validate(design)
+                for job in design["jobs"]:
+                    overlay = ctl.extra(plan,job)
+                    assert overlay==ctl.expected(plan,job)
+                    assert bool(overlay)==(job["arm"]=="B")
+                    folder = root/job["key"]
+                    w = engine.Engine(plan,job,folder,0,None)
+                    with patch.object(engine.socket,"socket") as sock:
+                        sock.return_value.__enter__.return_value.getsockname.return_value = ("127.0.0.1",8123)
+                        cmd = w.command()
+                    env = engine.environment(job,str(folder/"scratch/tmp01"))|overlay
+                    def check(e=env,a=cmd):
+                        engine.check_launch(plan,job,dict(argv=a,env=e))
+                    check()
+                    deny(lambda:check(env|dict(TL_FACTOR_PAGE="weighted-sparse")))
+                    deny(lambda:check(env|dict(TL_SEGMENT_PAGE_PIN="0"*64)))
+                    deny(lambda:check(env|dict(TL_SEGMENT_NODE_PIN="a"*64)))
+                    deny(lambda:check(env|dict(TL_SEGMENT_ROUTE="other")))
+                    deny(lambda:check(env|dict(TL_SEGMENT_ROUTE_TRACE="0")))
+                    deny(lambda:check(env|dict(TL_NODE_PROOF="0")))
+                    deny(lambda:check(env|dict(TL_SEGMENT_ANCHOR="0")))
+                    deny(lambda:check(env|dict(TL_SEGMENT_DISCOVERY="0")))
+                    deny(lambda:check(a=cmd[:-1]))
+                    for key in overlay:
+                        deny(lambda:check({k:v for k,v in env.items() if k!=key}))
+                    if job["arm"]=="B" and trace:
+                        path = root/"activation"
+                        page = (f"segment_pages_open\tsparse={str(mode=='probe').lower()}"
+                                "\tspine=62000\tcapacity=1024\n")
+                        node = "segment_discovery\tloaded=1\tnodes=37\tbytes=1260\n" if plan["nodes"] else ""
+                        route = ""
+                        if name in ctl.nodes.ROUTES:
+                            size = 137664 if name.endswith("-memo") else 0
+                            route = f"segment_route_open\tmemo_bytes={size}\thead_bytes=32\theap_limit=16777216\n"
+                            for bad in ("",route*2,route.replace("=32","=24"),route.replace(f"={size}","=3",1)):
+                                path.write_text(page+bad+node)
+                                deny(lambda:ctl.attest(design,job,path))
+                        path.write_text(page+route+node)
+                        ctl.attest(design,job,path)
+                        for wrong in ["",(page+node).rstrip(),page+page+node,page.replace("62000","62001")+node]:
+                            path.write_text(wrong)
+                            deny(lambda:ctl.attest(design,job,path))
+                        if node:
+                            path.write_text(page+node.replace("nodes=37","nodes=36"))
+                            deny(lambda:ctl.attest(design,job,path))
+    plan = model(root)
+    for name,bad in (("cool",False),("jobs",list(reversed(ctl.jobs("paired")))),("tag","private"),
+                     ("seed","a"*64),("delivery","legacy"),("recycle_every",100),("owned",True)):
+        deny(lambda:ctl.validate(dict(plan["design"],**{name:bad})))
+    broken = deepcopy(plan)
+    broken["pages"]["policy"] = "proof-probe"
+    deny(lambda:ctl.validate_plan(broken))
+    assert [(x["mode"],x["arm"]) for x in ctl.jobs("optimized")]==[("http","B"),("ids","B")]
+    assert set(registration.cold_files(plan))=={"TLSEGP02","graph.seg","dictionary.unified"}
+    assert set(registration.cold_files(model(root,"domain")))=={
+        "TLSEGP02","TLNODE01","graph.seg","dictionary.unified"}
+
+
+def historical(root):
+    target = root/"source"
+    target.mkdir()
+    # Local test identities never refer to a real store.
+    orig = model(root)["design"]
+    orig.update(delivery="bounded-v1",jobs=c.schedule("off",False),kit=ctl.BASE_KIT)
+    def enroll(**overrides):
+        plan = dict(output=str(target),format="wd-full-856-bounded-v1",design=orig|overrides)
+        path = target/"plan.json"
+        path.write_bytes(c.packed(plan))
+        return registration.prior(target,c.sha(path.read_bytes()))
+    source,identity = enroll()
+    assert identity["kind"]=="bounded"
+    deny(lambda:registration.prior(target,"0"*64))
+    for change in (dict(kit="0"*64),dict(seed="a"*64),dict(cool=False),dict(recycle_every=100),
+                   dict(jobs=c.schedule("off",True)),dict(primary="7"*64),dict(secondary="6"*64),
+                   dict(limits=c.limits(timeout=12)),dict(images={"seg":None}),dict(monitor={}),
+                   dict(delivery="other"),dict(workload="0"*64),dict(pages="weighted-sparse")):
+        deny(lambda:enroll(**change))
+    # A bare ordinary-SEG control needs no sidecar.
+    assert set(registration.cold_files(model(root,"anchor",mode=None,trace=False)))=={
+        "graph.seg","dictionary.unified"}
+
+
+class Fake:
+    pid = 999991
+    returncode = stdin = stdout = None
+
+    def __init__(self,cmd,**opts):
+        log = opts["stderr"]
+        if opts["env"].get("TL_SEGMENT_PAGE_TRACE")=="1":
+            log.write(b"segment_pages_open\tsparse=true\tspine=62000\tcapacity=1024\n")
+        if "serve" in cmd:
+            log.write(b"serving SPARQL at http://127.0.0.1:8123/sparql\n")
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.returncode = -15
+
+    def kill(self):
+        self.returncode = -9
+
+    def wait(self,timeout=None):
+        return self.returncode
+
+
+def answer(w,query):
+    i = int(query)
+    row = dict(start=w.starts,wall_ns=12)
+    if i==1:
+        row.update(status="client_timeout",aborted=True,worker_exit=None)
+        w.stop("client_timeout")
+        return row,None
+    row[w.mode+"_ns"] = 8
+    if i in (2,3,4):
+        status = {2:"oversized_rows",3:"oversized_bytes",4:"memory_limit"}[i]
+        row.update(status=status)
+        if w.mode=="http":
+            row["http_status"] = 503
+        if i==2:
+            row["minimum_rows"] = 100001
+        if i==3:
+            row["minimum_bytes"] = (32<<20)+1
+            if w.mode=="ids":
+                row["id_rows"] = 5
+        return row,None
+    row["status"] = "ok"
+    if w.mode=="ids":
+        row["id_rows"] = 1
+    return row,BODY.replace(b'"u"',b'"v"') if i==7 and w.job["arm"]=="B" else BODY
+
+
+def mock(stack):
+    def fixed(owner,key,**kwargs):
+        return stack.enter_context(patch.object(owner,key,create=True,**kwargs))
+    sock = fixed(engine.socket,"socket")
+    sock.return_value.__enter__.return_value.getsockname.return_value = ("127.0.0.1",8123)
+    fixed(engine.subprocess,"Popen",new=Fake)
+    fixed(engine.Engine,"ask",new=answer)
+    fixed(engine.Engine,"await_ready",new=lambda _:None)
+    fixed(engine.resource,"prlimit",return_value=(c.AS,c.AS))
+    fixed(engine.os.path,"samefile",return_value=True)
+    fixed(monitor.threading.Thread,"start",new=lambda _:None)
+    fixed(monitor,"descriptors",return_value=True)
+    fixed(monitor.shutil,"disk_usage",return_value=Obj(free=1<<40))
+    fixed(engine,"observe",return_value={})
+    fixed(engine,"clocks",new=lambda:dict.fromkeys((*engine.METRICS,"rss_peak"),0))
+    fixed(engine,"CLOCK",new=itertools.count(step=100).__next__)
+    fixed(full,"say",return_value=None)
+
+
+def cohort(root,kind):
+    roster = c.roster()
+    rows = [next(r for r in roster if r["authority"]==k) for k in
+            ("v3","none","hdt_refusal","none","none","hdt","none","v3")]
+    rows = [dict(r,case=f"synthetic/{i}",position=str(i+1)) for i,r in enumerate(rows)]
+    selected = [Obj(key=r["case"],variables={"x"},query=str(i).encode()) for i,r in enumerate(rows)]
+    refs = ({r["case"]:SIG for r in rows if r["authority"]=="v3"},
+            {r["case"]:[*SIG,0] for r in rows if r["authority"]=="hdt"})
+    out = root/kind
+    out.mkdir()
+    plan = model(out,group="optimized" if kind=="optimized" else "paired")
+    pin = c.save(out/"plan.json",plan)
+    sizes = {k:v[1] for k,v in registration.cold_files(plan).items()}
+    cache = dict(page_bytes=4096,seg={k:dict(pages=(n+4095)//4096,resident=0) for k,n in sizes.items()})
+    done = []
+    with ExitStack() as stack:
+        mock(stack)
+        for name,data in (("roster",rows),("references",refs)):
+            stack.enter_context(patch.object(c,name,return_value=data))
+        stack.enter_context(patch.object(c,"COUNT",len(rows)))
+        for job in plan["design"]["jobs"]:
+            if kind=="interrupted" and job["index"]==2:
+                full.empty_tail(out,plan,pin,done,refs)
+                break
+            folder = out/job["key"]
+            folder.mkdir()
+            c.save(folder/"start.json",dict(plan=pin,job=job,host=plan["host"],cache=cache))
+            if kind=="interrupted" and job["index"]==1:
+                (folder/"samples.jsonl").write_bytes(b"{partial")
+                record = dict(outcome="recovered")
+            else:
+                if kind=="interrupted":
+                    stack.enter_context(patch.object(monitor.shutil,"disk_usage",return_value=Obj(free=0)))
+                record = full.timed(plan,job,folder,selected,refs,0)
+                record["after"] = cache
+            seal,_ = ledger.close(out,job,refs,pin,done,**record)
+            done.append(seal)
+        final = c.save(out/"final.json",dict(plan=pin,sweeps=done,post_hash=True))
+        meta,runs = public.sanitize(out,pin,final,None)
+        for private in (b"/private",b"secret",SIG[1].encode(),str(root).encode()):
+            assert private not in c.packed([meta,runs])
+        release = root/("export-"+kind)
+        index = public.publish(release,meta,runs)
+        assert public.replay(release,index)==len(runs)*len(rows)
+        counts = stats.aggregate(meta,runs)
+        if kind=="interrupted":
+            assert [x["outcome"] for x in counts["sweeps"]]==["disk_floor","recovered","not_started","not_started"]
+            assert counts["sweeps"][1]["unknown_delivery"]==1
+            assert counts["sweeps"][2]["issued"]==counts["sweeps"][3]["issued"]==0
+        else:
+            assert all(x["issued"]==len(rows) and x["aborted"]==1 for x in counts["sweeps"])
+            assert all(x["typed_bag_mismatches"]==1 for x in counts["comparisons"] if x["axis"]=="arm")
+            assert len(counts["comparisons"])==(4 if kind=="paired" else 1)
+            corrupt = deepcopy(runs)
+            corrupt[0][1]["aborted"] = False
+            deny(lambda:public.validate(meta,corrupt))
+            bad = deepcopy(meta)
+            bad["sweeps"][0]["before"]["seg"].pop("TLSEGP02")
+            deny(lambda:public.validate(bad,runs))
+            bad = deepcopy(meta)
+            bad["sweeps"][0]["segments"][0]["activation"] = "domain_loaded"
+            deny(lambda:public.validate(bad,runs))
+        sample = out/plan["design"]["jobs"][0]["key"]/"samples.jsonl"
+        sample.write_bytes(sample.read_bytes()+b"tamper")
+        deny(lambda:public.sanitize(out,pin,final,None))
+
+
+def full_tail(root):
+    # Test every real cohort position without fabricating a single execution.
+    out = root/"unattempted"
+    out.mkdir()
+    plan = model(out,group="optimized")
+    pin = c.save(out/"plan.json",plan)
+    done = []
+    with patch.object(full,"say",return_value=None), patch.object(c,"references",return_value=({},{})):
+        full.empty_tail(out,plan,pin,done,({},{}))
+        final = c.save(out/"final.json",dict(plan=pin,sweeps=done,post_hash=True))
+        release = root/"all-unissued"
+        public_meta,runs = public.sanitize(out,pin,final,None)
+        index = public.publish(release,public_meta,runs)
+        assert public.replay(release,index)==5316
+        assert audit.audit(release,index)==dict(assigned=5316)
+        wrong = deepcopy(runs)
+        wrong[1][100]["issued"] = True
+        deny(lambda:public.validate(public_meta,wrong))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source",type=Path)
+    ap.add_argument("--reference",type=Path)
+    args = ap.parse_args()
+    if args.source or args.reference:
+        assert args.source and args.reference
+        assert len(c.workload(args.source.resolve()))==2658
+        assert list(map(len,c.references(args.reference.resolve())))==[1249,16]
+    assert __debug__ and c.kit()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        contracts(root)
+        historical(root)
+        full_tail(root)
+        for mode in ("paired","optimized","interrupted"):
+            cohort(root,mode)
+    print("OK: controls, sealed mock schedules, abort, disk guard, recovery and closed export")
+
+
+if __name__=="__main__":
+    main()

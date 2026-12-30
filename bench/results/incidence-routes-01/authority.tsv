@@ -1,0 +1,17 @@
+arm	authority	assigned	issued	verified	ok	oversized_rows	oversized_bytes	memory_limit	timeout	client_timeout	unsupported_bnode	transport_error	unissued
+ids.A	v3	1249	297	281	281	0	0	2	0	14	0	0	952
+http.B	v3	1249	794	783	783	1	0	6	4	0	0	0	455
+ids.B	v3	1249	1249	1229	1229	1	0	11	8	0	0	0	0
+http.A	v3	1249	56	53	53	0	0	1	1	0	0	1	1193
+ids.A	hdt	16	3	3	3	0	0	0	0	0	0	0	13
+http.B	hdt	16	10	10	10	0	0	0	0	0	0	0	6
+ids.B	hdt	16	16	16	16	0	0	0	0	0	0	0	0
+http.A	hdt	16	0	0	0	0	0	0	0	0	0	0	16
+ids.A	hdt_refusal	1	0	0	0	0	0	0	0	0	0	0	1
+http.B	hdt_refusal	1	0	0	0	0	0	0	0	0	0	0	1
+ids.B	hdt_refusal	1	1	0	0	0	0	1	0	0	0	0	0
+http.A	hdt_refusal	1	0	0	0	0	0	0	0	0	0	0	1
+ids.A	none	1392	296	0	0	184	0	98	2	10	1	1	1096
+http.B	none	1392	902	0	0	538	1	358	2	0	2	1	490
+ids.B	none	1392	1392	0	0	843	1	539	6	0	3	0	0
+http.A	none	1392	51	0	0	34	0	14	0	3	0	0	1341

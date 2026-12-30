@@ -1,0 +1,127 @@
+"""Optional strict TLSEGP02 sidecar enrollment. A trusted issuer supplies both pins."""
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import struct
+
+import common as c
+from common import require
+import stores
+
+POLICIES = ("off-proof","off-probe","proof-probe","probe-probe","proof-proof")
+VARIANTS = ("discovery","anchor","both","pages","node-proof","domain","domain-proof","domain-anchor","domain-merge","domain-memo","domain-anchor-merge","domain-anchor-memo")
+BLOCK = 16384
+GROUP = 256
+
+
+def validate(config,variant):
+    require(variant in VARIANTS,"unknown variant")
+    if config is None:
+        require(variant!="pages","pages-only needs a policy")
+        return
+    require(config["policy"] in POLICIES and
+            (variant!="pages" or config["policy"] not in ("probe-probe","proof-proof")),"no treatment difference")
+    require(c.pin(config["root"])!=c.pin(config["sha256"]) and type(config["rdf12"]) is bool,
+            "root and full-file pins required")
+    path = Path(config["path"])
+    require(path.is_absolute() and ".." not in path.parts,"ambiguous seal")
+
+
+def option(args):
+    if args.page_policy is None:
+        require(not any((args.page_seal,args.page_root,args.page_sha,args.rdf12)),"unused sidecar settings")
+        validate(None,args.variant)
+        return None
+    require(args.page_seal and args.page_seal.is_absolute(),"absolute external seal path")
+    path = stores.direct(args.page_seal)
+    stamp = stores.stamp(path)
+    require(stamp[-1]==1 and not stamp[-2]&0o022,"shared or writable seal")
+    config = dict(path=str(path),stamp=stamp,policy=args.page_policy,root=args.page_root,
+                  sha256=args.page_sha,rdf12=args.rdf12)
+    validate(config,args.variant)
+    return config
+
+
+def mode(config,arm):
+    return "off" if config is None else config["policy"].split("-")[arm=="B"]
+
+
+def switches(config,arm):
+    active = mode(config,arm)
+    if active=="off":
+        return {}
+    return dict(TL_SEGMENT_PAGE_MODE=active,TL_SEGMENT_PAGE_SEAL=config["path"],
+                TL_SEGMENT_PAGE_PIN=config["root"],TL_SEGMENT_PAGE_TRACE="1")
+
+
+def identity(graph,dictionary,image,n,rdf12):
+    size = image["bytes"]["graph.seg"]
+    graph.seek(size-32)
+    magic,count,rows,start = struct.unpack("<8s3Q",graph.read(32))
+    require(magic==b"TLSEG001" and rows==n and 1<=count<=8604
+            and size-start==32*(count+1),"page layout")
+    graph.seek(start)
+    layout = graph.read(size-start)
+    require(len(layout)==size-start,"directory size")
+    total = offset = leaves = 0
+    last = -1
+    for pred,num,here,width in struct.iter_unpack("<4Q",layout[:-32]):
+        require(pred>last and num>0 and here==offset and 248<=width<=248+40*num
+                and width%8==0,"page descriptor")
+        total += num
+        last = pred
+        offset += width
+        leaves += (width+BLOCK-1)//BLOCK
+    require(total==n and offset==start,"page coverage")
+    dictionary.seek(-32,os.SEEK_END)
+    trailer = dictionary.read(32)
+    require(len(trailer)==32,"dictionary trailer")
+    known = image["sha256"]
+    header = (struct.pack("<8sQ",b"TLSEGP02",int(rdf12))+trailer+hashlib.sha256(layout).digest()+
+              bytes.fromhex(known["graph.seg"])+bytes.fromhex(known["dictionary.unified"]))
+    return header,leaves
+
+
+def verify(file,config,header,leaves):
+    groups = (leaves+GROUP-1)//GROUP
+    size = 144+groups*32
+    require(config["stamp"][2]==size+32*leaves,"page file size")
+    file.seek(0)
+    spine = file.read(size)
+    require(len(spine)==size and spine[:144]==header and c.sha(spine)==config["root"],"page root or generation")
+    total = hashlib.sha256(spine)
+    for group in range(groups):
+        count = 32*min(leaves-group*GROUP,GROUP)
+        block = file.read(count)
+        at = 144+32*group
+        require(len(block)==count and hashlib.sha256(block).digest()==spine[at:at+32],"leaf group differs")
+        total.update(block)
+    require(file.read(1)==b"" and total.hexdigest()==config["sha256"],"seal file digest")
+    return size
+
+
+@contextmanager
+def locked(setup,handles):
+    config = setup["pages"]
+    if config is None:
+        yield
+        return
+    def unchanged(file):
+        require(stores.identity(os.fstat(file.fileno()))==config["stamp"]==
+                stores.stamp(Path(config["path"])),"page seal changed")
+    flags = os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK
+    with os.fdopen(os.open(config["path"],flags),"rb") as file:
+        fcntl.flock(file,fcntl.LOCK_SH|fcntl.LOCK_NB)
+        unchanged(file)
+        header,count = identity(handles["graph.seg"],handles["dictionary.unified"],
+                                setup["design"]["images"]["seg"],setup["design"]["limits"]["expected_triples"],
+                                config["rdf12"])
+        verify(file,config,header,count)
+        try:
+            yield
+        finally:
+            unchanged(file)
+            verify(file,config,header,count)
+            unchanged(file)
