@@ -1,0 +1,28 @@
+{
+  "coarse_bytes": 4814939928,
+  "coarse_sha256": "61068f8448415f67e2f9585ca8bf236f4c5253257d17c30efbbcc298005fcb50",
+  "orders": {
+    "POS": "53032d0a5983df9afad60b3a86b8bd2de8a0ba64379a280f4c32418b226ce29e",
+    "PSO": "fec93e51161b4925197b1fc9fb0fdc962d551c2173d9a5f443f31b0303f6d74c",
+    "bytes_per_order": 30085627152,
+    "predicates": 8604,
+    "rows": 1253567798
+  },
+  "roles": {
+    "o": {
+      "individual_wire_bytes": 5914987952,
+      "keys": 305877616,
+      "pairs": 369686747,
+      "shared_triples": 540114549
+    },
+    "s": {
+      "individual_wire_bytes": 13204616176,
+      "keys": 92498623,
+      "pairs": 825288511,
+      "shared_triples": 1247334109
+    }
+  },
+  "seg_bytes": 8004449712,
+  "seg_sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8",
+  "union_plus_shared_pairs": 1194975258
+}

@@ -221,6 +221,35 @@ common answers rose from 500 to 533 seconds. One previously delivered
 answer timed out. Both builds ran on the same Linux boot. Worker and
 collector changes prevent attribution to one optimization.
 
+### Which predicate lists can the two directions share?
+
+To enumerate triples for a fixed subject or object, the engine needs to
+know which predicates to open. Define a role entry as a key and a predicate
+observed together on that side. A subject can also occur as an object, but
+it can use different predicates in the two roles.
+
+| On 1,253,567,798 triples | Count |
+|---|---:|
+| Subject entries | 825,288,511 |
+| Object entries | 369,686,747 |
+| Distinct entries across both roles | 1,180,945,810 |
+| Entries present in both roles | 14,029,448 |
+| Endpoint keys present in both roles | 33,580,954 |
+
+The [independent SEG and Coarse readers](../bench/results/incidence-support-source-01/README.md)
+agreed on the three projection streams, including the two degrees in the
+union stream. The [replay](../bench/results/incidence-support-01/README.md)
+compares all 470 cumulative prefixes and all three final digests. It also
+reconstructs the support storage models.
+
+One shared directory with differential lists costs an estimated
+1,626,430,554 bytes. Two independent adaptive maps cost 1,567,167,835
+bytes. The data suggest another use for the sparse overlap. In a join
+such as `?k ?p ?a . ?b ?p ?k`, only common entries can contribute.
+Each contributes the product of its two degrees to COUNT. Returning the
+bindings themselves still requires endpoint access. The model prices
+support alone and supplies no query timings or physical order proofs.
+
 ### Does grouping inverse lookups by block save time?
 
 A degree product count can skip unit corrections and still spend most of

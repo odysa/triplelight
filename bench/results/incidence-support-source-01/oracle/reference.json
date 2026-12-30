@@ -1,0 +1,38 @@
+{
+  "dual_records_bounds": [
+    1038667504,
+    1194975258
+  ],
+  "predicates": 8604,
+  "roles": {
+    "o": {
+      "bytes": 5914987952,
+      "keys": 305877616,
+      "max_local_degree": 37280216,
+      "max_total_degree": 37280466,
+      "pairs": 369686747,
+      "shared_triples": 540114549
+    },
+    "s": {
+      "bytes": 13204616176,
+      "keys": 92498623,
+      "max_local_degree": 8307,
+      "max_total_degree": 8345,
+      "pairs": 825288511,
+      "shared_triples": 1247334109
+    }
+  },
+  "seg": {
+    "bytes": 8004449712,
+    "sha256": "4ccfd450416cd6efd4e2cea88ca3b6543b767cf95cb418e487071a1eea30fca8"
+  },
+  "triples": 1253567798,
+  "verified_orders": [
+    "OPS",
+    "OSP",
+    "POS",
+    "PSO",
+    "SOP",
+    "SPO"
+  ]
+}
