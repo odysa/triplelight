@@ -1,4 +1,5 @@
-//! Lossless, value-ordered RDF literal IDs. Each tag has **one spelling per value**.
+//! Lossless, value-ordered RDF literal IDs. Canonical tags have one spelling per value.
+//! The separate signed codec retains scale variants in adjacent IDs.
 //! A failed encode means the original term must be interned unchanged. In particular,
 //! equal SPARQL values may still be distinct RDF terms in the dictionary.
 //!
@@ -13,6 +14,7 @@ use triplelight_rdf::vocab::xsd;
 
 mod calendar;
 mod number;
+pub mod signed;
 
 pub use number::{inline_num, promotion};
 

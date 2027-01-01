@@ -19,6 +19,8 @@ pub mod id_tag {
     pub const INLINE_DBL: u64 = 8;
     pub const INLINE_DATE: u64 = 9;
     pub const INLINE_DATETIME: u64 = 0xa;
+    /// Explicitly signed decimal with a lexical scale suffix (embedded experiment).
+    pub const SIGNED_DECIMAL: u64 = 0xb;
     /// A term first seen in a write-ahead-log delta; it can be of any kind.
     pub const DELTA: u64 = 0xd;
     /// A term computed during one query (the executor's scratch table); it can be of any kind.
@@ -26,10 +28,10 @@ pub mod id_tag {
     /// A short string literal encoded in the ID itself (in-memory store).
     pub const INLINE: u64 = 0xf;
     /// Every tag in use, with its name.
-    pub const ALL: [(u64, &str); 13] = [(IRI, "iri"), (BLANK_NODE, "blank node"), (LITERAL, "literal"),
+    pub const ALL: [(u64, &str); 14] = [(IRI, "iri"), (BLANK_NODE, "blank node"), (LITERAL, "literal"),
         (TRIPLE_TERM, "triple term"), (INLINE_BOOL, "boolean"), (INLINE_INT, "integer"),
         (INLINE_DEC, "decimal"), (INLINE_DBL, "double"), (INLINE_DATE, "date"),
-        (INLINE_DATETIME, "dateTime"), (DELTA, "delta"), (SCRATCH, "scratch"), (INLINE, "inline")];
+        (INLINE_DATETIME, "dateTime"), (SIGNED_DECIMAL, "signed decimal"), (DELTA, "delta"), (SCRATCH, "scratch"), (INLINE, "inline")];
     /// The tag of `id`.
     pub const fn of(id: super::TermId) -> u64 { id.0 >> 60 }
 
