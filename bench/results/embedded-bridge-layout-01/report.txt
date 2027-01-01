@@ -1,0 +1,25 @@
+split one-4096 s 113.68 RSS 239812608 peak 106272
+split split-4096 s 54.8778 RSS 238059520 peak 106272
+split multiple_bgps/435 [19629.412, 18995.93] [18663.084, 16908.171] median ratio 1.086
+split multiple_bgps/151 [37515.196, 37539.467] [9859.331, 9447.255] median ratio 3.888
+one-1024 build seconds 14.3516
+zero one-1024 s 67.2867 RSS 242450432 peak 57120
+zero-1024 build seconds 15.2142
+zero candidate and skipped centers [('2789336', '32379'), ('6446811', '2917')]
+zero zero-1024 s 67.5883 RSS 240910336 peak 57192
+zero multiple_bgps/435 [21714.104, 21141.586] [22976.895, 20468.549] median ratio 0.986
+zero multiple_bgps/151 [12245.902, 12185.063] [12156.358, 11986.514] median ratio 1.012
+point one-1024 s 72.3753 RSS 243023872 peak 57120
+point point-1024 s 58.6464 RSS 239747072 peak 53856
+point multiple_bgps/435 [24292.124, 22585.993] [19741.102, 17253.085] median ratio 1.267
+point multiple_bgps/151 [12659.057, 12838.177] [10804.025, 10848.153] median ratio 1.178
+transfer one-4096 s 10.5275 RSS 241238016 peak 106272
+transfer split-4096 s 9.8817 RSS 239304704 peak 106272
+transfer multiple_bgps/126 [2620.522, 2751.167] [2436.059, 2348.588] median ratio 1.123
+transfer multiple_bgps/286 [9.528, 8.851] [9.731, 8.143] median ratio 1.028
+transfer multiple_bgps/354 [52.458, 48.095] [64.851, 47.278] median ratio 0.897
+transfer multiple_bgps/355 [713.344, 763.065] [718.854, 771.601] median ratio 0.991
+transfer multiple_bgps/356 [42.531, 51.803] [42.649, 74.861] median ratio 0.803
+transfer multiple_bgps/357 [1515.342, 1623.378] [1521.059, 1571.831] median ratio 1.015
+transfer multiple_bgps/438 [0.18, 0.236] [0.215, 0.174] median ratio 1.069
+transfer multiple_bgps/515 [144.721, 182.281] [123.209, 142.548] median ratio 1.23
