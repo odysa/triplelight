@@ -15,10 +15,11 @@ def require(ok, detail):
         raise ValueError(detail)
 
 
-def verify(folder, refs):
+def verify(folder, refs, modes=("arena","inline","split"), terms=None):
     observations = {}
-    terms = {}
-    for mode in ("arena","inline","split"):
+    if terms is None:
+        terms = {}
+    for mode in modes:
         times = defaultdict(list)
         route = {}
         peak = {}
@@ -28,7 +29,7 @@ def verify(folder, refs):
                 require(m==mode and int(i)==len(times[key]) and int(build)>0 and int(ns)>0,line)
                 require(strategy==route.setdefault(key,strategy),line)
                 require(int(reserved)>=0 and peak.setdefault(key,int(reserved))==int(reserved),line)
-                require(strategy=="ordinary" or mode=="split",line)
+                require(strategy=="ordinary" or mode in ("split","residual"),line)
                 binding, = json.loads(raw)["results"]["bindings"]
                 term=binding["n"]
                 datatype,value = refs[key]
@@ -38,7 +39,11 @@ def verify(folder, refs):
                 times[key].append(int(ns))
         require(times.keys()==refs.keys() and all(len(t)==4 for t in times.values()),mode)
         observations[mode]=times
-    for key in refs:
+    return observations, route, peak
+
+
+def show(observations, route, peak):
+    for key in route:
         print(key, route[key], peak[key], *(round(median(t[key])/1000,2) for t in observations.values()))
 
 
@@ -47,4 +52,4 @@ if __name__=="__main__":
     require(refs==answers(Path(sys.argv[1])),"independent answers")
     require((ROOT/"queries.tsv").read_text()=="".join(f"{k}\t{q}\n" for k,q in queries()),"query text")
     for name in sys.argv[2:]:
-        verify(Path(name), refs)
+        show(*verify(Path(name), refs))
