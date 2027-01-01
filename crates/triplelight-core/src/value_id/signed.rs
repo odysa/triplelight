@@ -94,7 +94,9 @@ pub fn cut(value: i64, after: bool) -> TermId {
     })
 }
 
-pub fn decode(id: TermId) -> Option<Term> {
+/// Exact signed coefficient and lexical scale, without allocating a term.
+/// The sign of zero is carried separately by the original ID.
+pub fn parts(id: TermId) -> Option<(i64, u32)> {
     if id.0 < ZERO - TOTAL || id.0 >= ZERO + TOTAL {
         return None;
     }
@@ -113,16 +115,40 @@ pub fn decode(id: TermId) -> Option<Term> {
     }
     let whole = (rank - offset) / nodes(h);
     let mut rem = (rank - offset) % nodes(h);
-    let mut text = format!("{sign}{whole}");
-    if rem > 0 {
-        text.push('.')
-    }
+    let mut coefficient = whole as i64;
+    let mut scale = 0;
     while rem > 0 {
         h -= 1;
         let count = nodes(h);
-        text.push(char::from(b'0' + ((rem - 1) / count) as u8));
+        coefficient = coefficient * 10 + ((rem - 1) / count) as i64;
         rem = (rem - 1) % count;
+        scale += 1;
     }
+    Some((
+        if sign == '-' {
+            -coefficient
+        } else {
+            coefficient
+        },
+        scale,
+    ))
+}
+
+pub fn decode(id: TermId) -> Option<Term> {
+    let (coefficient, scale) = parts(id)?;
+    let sign = if id.0 < ZERO { '-' } else { '+' };
+    let n = coefficient.unsigned_abs();
+    let text = if scale == 0 {
+        format!("{sign}{n}")
+    } else {
+        let unit = 10_u64.pow(scale);
+        format!(
+            "{sign}{}.{:0width$}",
+            n / unit,
+            n % unit,
+            width = scale as usize
+        )
+    };
     Some(Literal::new_typed_literal(text, xsd::DECIMAL).into())
 }
 

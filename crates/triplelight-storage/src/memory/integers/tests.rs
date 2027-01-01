@@ -235,3 +235,114 @@ fn signed_decimal_scale_is_identity_but_not_value_order() {
         assert_eq!(run(&snap, &q, true), run(&reference, &q, false), "{q}");
     }
 }
+
+fn check_fold(triples: Vec<Triple>, agg: &str, filter: &str, expected_path: bool) {
+    let q = format!("SELECT ({agg}(?o) AS ?n) WHERE {{ ?s <urn:p> ?o {filter} }}");
+    let snap = IntegerSnapshot::with_signed_decimals(triples.clone()).unwrap();
+    let (result, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+    assert_eq!(
+        trace
+            .iter()
+            .any(|s| s.contains("strategy=numeric-interval-fold")),
+        expected_path,
+        "{q}: {trace:?}"
+    );
+    assert_eq!(result, run(&snap, &q, false), "{q} same snapshot");
+    if expected_path {
+        let reference = MemorySnapshot::from_triples(triples);
+        let opts = Options {
+            general_group: true,
+            count_pushdown: false,
+            ..Default::default()
+        };
+        let oracle = results::serialize(&query_with(&reference, &q, &opts).unwrap()).1;
+        assert_eq!(result, oracle, "{q} general evaluator");
+    }
+}
+
+fn decimal(text: &str) -> Literal {
+    Literal::new_typed_literal(text, xsd::DECIMAL)
+}
+
+#[test]
+fn compressed_folds_preserve_bags_and_empty_groups() {
+    let data = vec![
+        triple(0, integer("-7")),
+        triple(1, decimal("-1.100")),
+        triple(2, decimal("+0.25")),
+        triple(3, decimal("+0.25")),
+        triple(4, decimal("+0.250")),
+        triple(5, integer("+1")),
+        triple(6, decimal("1.75")),
+        triple(7, decimal("+10.01")),
+        triple(7, decimal("+10.01")),
+    ];
+    for agg in ["SUM", "AVG", "MIN", "MAX"] {
+        for filter in [
+            "",
+            "FILTER(?o > 20)",
+            "FILTER(?o >= -7 && ?o <= 2)",
+            "FILTER(?o < 1 && ?o > -2)",
+            "FILTER(?o > 0 && ?o < 1)",
+        ] {
+            let tie = match agg {
+                "MAX" => filter.contains("?o < 1"),
+                "MIN" => filter.contains("?o > 0"),
+                _ => false,
+            };
+            check_fold(data.clone(), agg, filter, !tie);
+        }
+    }
+}
+
+#[test]
+fn unsafe_prefixes_and_mixed_arithmetic_decline() {
+    for agg in ["SUM", "AVG"] {
+        let mut data: Vec<_> = (0..17)
+            .map(|i| triple(i, integer("576460752303423487")))
+            .collect();
+        data.push(triple(17, integer("-576460752303423487")));
+        check_fold(data, agg, "", false);
+        check_fold(
+            vec![
+                triple(1, decimal("+35999999999999999")),
+                triple(2, decimal("+0.000000000000001")),
+            ],
+            agg,
+            "",
+            false,
+        );
+        check_fold(
+            vec![
+                triple(1, integer("1")),
+                triple(2, Literal::new_typed_literal("0.5", xsd::FLOAT)),
+            ],
+            agg,
+            "",
+            false,
+        );
+        check_fold(
+            vec![
+                triple(1, integer("1")),
+                triple(2, Literal::new_simple_literal("oops")),
+            ],
+            agg,
+            "",
+            false,
+        );
+    }
+    for agg in ["MIN", "MAX"] {
+        check_fold(
+            vec![triple(0, decimal("-0.00")), triple(1, decimal("+0"))],
+            agg,
+            "",
+            false,
+        );
+        check_fold(
+            vec![triple(1, integer("2")), triple(2, decimal("+2.0"))],
+            agg,
+            "",
+            false,
+        );
+    }
+}
