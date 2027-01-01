@@ -252,7 +252,10 @@ jobs:
       - name: Verify the extended embedded star timeout diagnostics
         run: python3 -B bench/results/embedded-star-timeouts-01/check.py
       - name: Check grouped bridge corrections and independent HDT digests
-        run: python3 -B bench/results/embedded-bridge-corrections-01/check.py
+        run: |
+          d=bench/results/embedded-bridge-corrections-01
+          python3 -B "$d/check.py"
+          python3 -B "$d/focus/verify_focus.py" bench/results/embedded-star-groups-03/pivot1646.tsv
       - name: Replay the embedded integer and Wikidata decimal observations
         run: |
           unzip -q bench/results/integer-range-01/raw.zip -d "$RUNNER_TEMP/integers"

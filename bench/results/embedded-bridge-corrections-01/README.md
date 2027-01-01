@@ -73,3 +73,14 @@ including construction on this run. Test building it during ingestion
 or on demonstrated reuse. Avoid admitting the dense pair by default.
 Isolate ID production and decoding on 151 before spending more memory.
 See [replay and limitations](replay.md) and [all attempts](panel.tsv).
+
+## Does 151 only need a faster dictionary?
+
+No. A [four-pair follow-up](focus/relaxed.tsv) with both tables and a
+60 s deadline verified all eight full results against the same ordered
+digest. ID delivery alone took 3.256–3.638 s (median 3.417). IRI delivery
+took 3.597–4.062 s (median 3.777). The additional paired elapsed time
+ranged from 0.123 to 0.686 s. Decoder activity overlapped production.
+Even eliminating that stage leaves every measured ID run over two
+seconds. These times include count formatting, parsing and hashing.
+Measure the ordered scan separately from those consumer costs next.

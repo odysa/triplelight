@@ -59,3 +59,23 @@ state. The measured correction allocation is additional snapshot state,
 outside both the graph target and query budget. Process peak RSS includes
 startup. Zero query spill does not measure temporary disk used for the
 separate audit and sort.
+
+## Relaxed ID versus decode follow-up
+
+Use the same setup in another fresh directory. In pages.rs, set
+`let secs = 60;` unconditionally in place of the audit-only deadline
+selection. This is the only source difference in local diagnostic build
+`aa39048d2d4979ab9304e6a4aefa942aad1ad3e3`. Both modes still hash the
+complete ID and count stream. Neither writes row files.
+
+```sh
+head -1 timeout.in >focus.in
+python3 -B measure.py relaxed focus ids-lift-1024,decode-lift-1024 4
+```
+
+Run the offline checker from the public repository root.
+
+```sh
+python3 -B bench/results/embedded-bridge-corrections-01/focus/verify_focus.py \
+  bench/results/embedded-star-groups-03/pivot1646.tsv
+```
