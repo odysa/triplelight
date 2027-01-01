@@ -1,0 +1,25 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+fixed calls,physical,eager,untouched [1326658, 1296318, 1296318, 0]
+census distinct=236588 Census { outer: 2789336, bridges: 2802352, misses: 1326658, negative: 3150, single: 1454573, multiple: 17971, miss_ns: 10767656443, hit_ns: 187221088, total_ns: 16924490500 }
+fixed calls,physical,eager,untouched [224305, 219747, 219747, 0]
+census distinct=15519 Census { outer: 6446811, bridges: 8501245, misses: 224305, negative: 5346, single: 3280150, multiple: 4991444, miss_ns: 1178225402, hit_ns: 1192926537, total_ns: 9278173083 }
+fixed calls,physical,eager,untouched [132, 116, 116, 0]
+census distinct=131 Census { outer: 1221, bridges: 1229, misses: 132, negative: 1, single: 1007, multiple: 89, miss_ns: 10623209, hit_ns: 247612, total_ns: 1633712083 }
+       60.01 real        29.73 user         1.56 sys
+           238387200  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42625  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   4  voluntary context switches
+               30727  involuntary context switches
+        234711271440  instructions retired
+         97406522385  cycles elapsed
+           250298992  peak memory footprint

@@ -1,0 +1,20 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+multiple_bgps/9001 query timed out
+       36.94 real        28.23 user         1.27 sys
+           239960064  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               38751  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  17  voluntary context switches
+               15044  involuntary context switches
+        353211773085  instructions retired
+         91585143058  cycles elapsed
+           239092336  peak memory footprint
