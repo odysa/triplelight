@@ -1,0 +1,24 @@
+control build s 14.691 q/s 1.01 incl build 0.737
+control 11315758 243515392 total s 39.595 p50/95/99 539.24 3059.77 3445.91
+indexed build s 14.645 q/s 1.031 incl build 0.748
+indexed 11892366 253526016 total s 38.801 p50/95/99 592.81 3052.98 3222.65
+transfer/P106-P21-Q6581097 3085.135 3072.665
+  indexed wins 2 of 4
+transfer/P106-P21-Q6581072 1824.368 1813.518
+  indexed wins 1 of 4
+transfer/P106-P1412-Q1860 611.311 608.572
+  indexed wins 2 of 4
+transfer/P106-P103-Q1860 66.959 43.626
+  indexed wins 4 of 4
+transfer/P106-P31-Q43229 126.474 99.878
+  indexed wins 4 of 4
+transfer/P19-P21-Q6581097 2005.64 2082.629
+  indexed wins 2 of 4
+transfer/P19-P21-Q6581072 1253.706 1247.079
+  indexed wins 2 of 4
+transfer/P19-P1412-Q1860 500.518 497.383
+  indexed wins 2 of 4
+transfer/P19-P103-Q1860 46.639 34.46
+  indexed wins 4 of 4
+transfer/P19-P31-Q43229 108.457 115.189
+  indexed wins 0 of 4
