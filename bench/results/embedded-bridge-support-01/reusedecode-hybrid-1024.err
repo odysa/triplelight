@@ -1,0 +1,69 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=8505907417
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=92420 bytes=236951 ns=5544067042
+bridge_corrections active
+weight probe active
+star_count centers=437174 lists=3 axes=2 scratch=2256
+decode guard/P27 437174 447572517 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=23921 lists=3 axes=2 scratch=2256
+decode guard/P19 23921 157658544 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=666738 lists=3 axes=2 scratch=2256
+decode guard/P106 666738 532490902 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=437174 lists=3 axes=2 scratch=2256
+decode guard/P27 437174 437532494 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=23921 lists=3 axes=2 scratch=2256
+decode guard/P19 23921 46565835 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=666738 lists=3 axes=2 scratch=2256
+decode guard/P106 666738 535580218 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=437174 lists=3 axes=2 scratch=2256
+decode guard/P27 437174 431885778 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=23921 lists=3 axes=2 scratch=2256
+decode guard/P19 23921 45993042 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=666738 lists=3 axes=2 scratch=2256
+decode guard/P106 666738 532051148 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=437174 lists=3 axes=2 scratch=2256
+decode guard/P27 437174 439932209 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=23921 lists=3 axes=2 scratch=2256
+decode guard/P19 23921 50113920 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=666738 lists=3 axes=2 scratch=2256
+decode guard/P106 666738 529534629 0 0 0 0 0
+       38.29 real        39.55 user        16.99 sys
+           244269056  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               35745  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  13  voluntary context switches
+              711894  involuntary context switches
+        414105756258  instructions retired
+        170350430929  cycles elapsed
+           248857248  peak memory footprint

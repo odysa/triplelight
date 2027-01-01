@@ -240,6 +240,8 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           PYTHON=python3 bash verify.sh
+      - name: Replay positive support and bridge guard observations
+        run: python3 -B bench/results/embedded-bridge-support-01/check.py
       - name: Verify bounded reads of incidence frames
         working-directory: bench/results/incidence-reader-01
         run: |
