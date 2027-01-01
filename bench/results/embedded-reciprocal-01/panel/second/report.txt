@@ -1,0 +1,15 @@
+forward dense {'ok': 6, 'timeout': 1} 7.3737 2530184 239517696
+forward ranked {'ok': 6, 'timeout': 1} 7.5829 2586936 238223360
+forward small {'ok': 5, 'timeout': 2} 7.6131 1427772 240386048
+forward project {'ok': 7} 6.2542 2854728 240369664
+reverse dense {'ok': 6, 'timeout': 1} 6.9207 2530184 240828416
+reverse ranked {'ok': 6, 'timeout': 1} 7.1704 2586936 238649344
+reverse small {'ok': 6, 'timeout': 1} 6.9689 1427772 238485504
+reverse project {'ok': 7} 6.1883 2854728 238452736
+derived/17 420 ok/415.39,ok/391.24 ok/574.14,ok/397.38 ok/613.76,ok/405.89 ok/443.53,ok/406.43
+derived/22 96 ok/547.64,ok/465.98 ok/488.89,ok/530.99 ok/505.89,ok/487.79 ok/494.73,ok/485.94
+derived/26 675796 timeout/2000.11,timeout/2000.08 timeout/2000.11,timeout/2000.10 timeout/2000.28,timeout/2000.12 ok/1854.09,ok/1838.04
+derived/131 41 ok/1632.21,ok/1533.94 ok/1706.58,ok/1638.49 ok/1644.89,ok/1494.33 ok/1584.28,ok/1528.00
+derived/150 15 ok/244.25,ok/217.44 ok/240.57,ok/226.18 ok/242.32,ok/225.29 ok/245.26,ok/226.17
+derived/279 6 ok/579.05,ok/573.69 ok/604.04,ok/572.67 ok/605.92,ok/575.95 ok/603.51,ok/574.82
+derived/3373 369931 ok/1955.02,ok/1738.34 ok/1968.52,ok/1804.62 timeout/2000.08,ok/1779.54 ok/1028.80,ok/1128.88

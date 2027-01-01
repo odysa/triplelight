@@ -1,0 +1,2 @@
+key	path	state	rows	ns	first_ns	peak	spill	sha256	bag
+multiple_bgps/656	star	timeout	114	2000380542	60652583	1000	0	b0a5b96f281365568cc09d1ad5081e28a49ccce6f4ebe34d795a95a457b95a0c	0329e2ad135dc615036b78e79a10f3c6

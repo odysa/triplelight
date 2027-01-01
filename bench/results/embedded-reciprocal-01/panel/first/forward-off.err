@@ -1,0 +1,36 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request derived/17
+limit derived/17 query needs more memory than its budget: 223953424 more bytes requested, 16777216 available
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+limit derived/131 query needs more memory than its budget: 169551776 more bytes requested, 16777216 available
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+limit derived/279 query needs more memory than its budget: 50047344 more bytes requested, 16777216 available
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       51.28 real        10.65 user         5.02 sys
+           239042560  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42009  page reclaims
+                 241  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  49  voluntary context switches
+              534073  involuntary context switches
+         91472496637  instructions retired
+         48079013635  cycles elapsed
+           293356216  peak memory footprint
