@@ -1,0 +1,27 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=3196 bytes=10274 ns=7743939292
+absence probes=6472467 skipped=2058980
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=33258 bytes=91020 ns=6044751083
+absence probes=2794626 skipped=12519
+weight filter centers=2789336 rejected=32379
+weight filter centers=6446811 rejected=2917
+weight filter centers=2789336 rejected=32379
+weight filter centers=6446811 rejected=2917
+      154.63 real        82.85 user         1.79 sys
+           239927296  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               44416  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   5  voluntary context switches
+               42775  involuntary context switches
+        740967561057  instructions retired
+        262852710141  cycles elapsed
+           243106440  peak memory footprint

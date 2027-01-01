@@ -232,6 +232,9 @@ jobs:
       - name: Verify posting cursor pairs, full answers and refused requests
         working-directory: bench/results/incidence-runs-01
         run: PYTHON=python3 sh verify.sh
+      - name: Replay crossed bridge lookups and sparse rejection experiments
+        working-directory: bench/results/embedded-bridge-interaction-01
+        run: python3 -B replay.py | diff -u report.txt -
       - name: Replay fixed-memory projected bridge layouts
         working-directory: bench/results/embedded-bridge-layout-01
         run: python3 -B verify.py | diff -u report.txt -
