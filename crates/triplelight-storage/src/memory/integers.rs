@@ -27,7 +27,7 @@ impl IntegerSnapshot {
         Self::build(triples, false)
     }
 
-    /// Additionally preserve signed decimal scale in the low four bits.
+    /// Additionally preserve signed decimal spellings by prefix rank.
     pub fn with_signed_decimals(
         triples: impl IntoIterator<Item = Triple>,
     ) -> Result<Self, StorageError> {

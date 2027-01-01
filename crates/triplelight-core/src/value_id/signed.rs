@@ -1,31 +1,38 @@
-//! Signed fixed-point decimal spellings with an explicit sign and at
-//! most 15 unscaled digits. Equal numerical values occupy one 16-ID
-//! interval. The low four bits preserve the original fractional width.
-//! This is a separate codec from the one-spelling canonical tags.
+//! Lexicographic rank of signed decimal spellings in a bounded decimal
+//! prefix forest. Each whole number roots a full ten-way tree. A node is
+//! one spelling and its children append one fractional digit. Preorder
+//! visits equal values together, shortest spelling first on the positive side.
+//! Reverse the entire negative side, including its distinct negative zeros.
 use crate::model::{TermId, id_tag};
 use triplelight_rdf::{Literal, Term, vocab::xsd};
 
-const UNIT: u64 = 1_000_000_000_000_000;
+const DEPTH: usize = 15;
+// Largest multiple of 10^15 whose 16 scales fit in 59 magnitude bits.
+// Divisibility makes every tree full through its last permitted level.
+const CAP: u64 = 36_000_000_000_000_000;
 const BASE: u64 = id_tag::SIGNED_DECIMAL << 60;
 const ZERO: u64 = BASE + (1 << 59);
+const TOTAL: u64 = CAP * (DEPTH as u64 + 1);
+const _: () = assert!(TOTAL <= 1 << 59 && CAP.is_multiple_of(10u64.pow(DEPTH as u32)));
 
-// Pad a nonzero coefficient to 15 digits. d-scale ranges from -14
-// through 15. The largest rank times 16 is below 2^59.
-fn rank(coefficient: u64, scale: u32) -> u64 {
-    if coefficient == 0 {
-        return 0;
+const fn nodes(height: usize) -> u64 {
+    (10_u64.pow(height as u32 + 1) - 1) / 9
+}
+
+// At height h the deeper scales have each contributed all CAP terms.
+// Every remaining scale j contributes whole * 10^j preceding terms.
+fn root(whole: u64) -> (u64, usize) {
+    let mut h = DEPTH;
+    let mut limit = CAP / 10u64.pow(DEPTH as u32);
+    while whole >= limit {
+        h -= 1;
+        limit *= 10;
     }
-    let digits = coefficient.ilog10() + 1;
-    u64::from(digits + 14 - scale) * UNIT + coefficient * 10_u64.pow(15 - digits)
+    ((DEPTH - h) as u64 * CAP + whole * nodes(h), h)
 }
 
-fn key(negative: bool, coefficient: u64, scale: u32) -> u64 {
-    let delta = rank(coefficient, scale) * 16;
-    if negative { ZERO - delta } else { ZERO + delta }
-}
-
-/// Accept only explicit signs and one whole digit or more. The scale
-/// participates in RDF identity, even for integral and zero values.
+/// Preserve the sign, all trailing zeros and up to 15 fractional digits.
+/// Unsupported lexical forms and coefficients stay in the dictionary.
 pub fn encode(text: &str) -> Option<TermId> {
     let negative = match text.as_bytes().first()? {
         b'-' => true,
@@ -40,67 +47,84 @@ pub fn encode(text: &str) -> Option<TermId> {
     };
     if whole.is_empty()
         || (whole.len() > 1 && whole.starts_with('0'))
-        || fraction.len() > 15
-        || whole.len() > 15
+        || whole.len() > 17
+        || !whole.bytes().all(|b| b.is_ascii_digit())
     {
         return None;
     }
-    let mut n = 0;
-    for digit in whole.bytes().chain(fraction.bytes()) {
+    let w = whole.parse::<u64>().ok()?;
+    if w >= CAP {
+        return None;
+    }
+    let (mut rank, mut h) = root(w);
+    if fraction.len() > h {
+        return None;
+    }
+    for digit in fraction.bytes() {
         if !digit.is_ascii_digit() {
             return None;
         }
-        n = n * 10 + u64::from(digit - b'0');
-        if n >= UNIT {
-            return None;
-        }
+        h -= 1;
+        rank += 1 + u64::from(digit - b'0') * nodes(h);
     }
-    if n == 0 && negative {
-        return None;
-    }
-    Some(TermId(
-        key(negative, n, fraction.len() as u32) + fraction.len() as u64,
-    ))
+    Some(TermId(if negative {
+        ZERO - 1 - rank
+    } else {
+        ZERO + rank
+    }))
 }
 
-/// First possible ID at (or strictly above) an integer. Never shift
-/// the value by one, as a fractional value can lie between two integers.
+/// The whole spelling and its chain of zero children are exactly its
+/// value peers. Both signs of zero must participate at a zero boundary.
 pub fn cut(value: i64, after: bool) -> TermId {
-    if value.unsigned_abs() >= UNIT {
-        return TermId(if value < 0 { BASE } else { BASE + (1 << 60) });
+    let n = value.unsigned_abs();
+    if n >= CAP {
+        return TermId(if value < 0 {
+            ZERO - TOTAL
+        } else {
+            ZERO + TOTAL
+        });
     }
-    TermId(key(value < 0, value.unsigned_abs(), 0) + 16 * u64::from(after))
+    let (rank, h) = root(n);
+    let peers = h as u64 + 1;
+    TermId(if value < 0 || value == 0 && !after {
+        ZERO - rank - if after { 0 } else { peers }
+    } else {
+        ZERO + rank + if after { peers } else { 0 }
+    })
 }
 
 pub fn decode(id: TermId) -> Option<Term> {
-    if id_tag::of(id) != id_tag::SIGNED_DECIMAL {
+    if id.0 < ZERO - TOTAL || id.0 >= ZERO + TOTAL {
         return None;
     }
-    let scale = (id.0 & 15) as u32;
-    let magnitude = (id.0 & !15).abs_diff(ZERO) / 16;
-    let n = if magnitude == 0 {
-        0
+    let (sign, rank) = if id.0 < ZERO {
+        ('-', ZERO - 1 - id.0)
     } else {
-        let digits = (magnitude / UNIT) as u32 + scale;
-        if !(15..=29).contains(&digits) {
-            return None;
-        }
-        magnitude % UNIT / 10_u64.pow(29 - digits)
+        ('+', id.0 - ZERO)
     };
-    let sign = if id.0 < ZERO { "-" } else { "+" };
-    let text = if scale == 0 {
-        format!("{sign}{n}")
-    } else {
-        let unit = 10_u64.pow(scale);
-        format!(
-            "{sign}{}.{:0width$}",
-            n / unit,
-            n % unit,
-            width = scale as usize
-        )
-    };
-    if encode(&text) != Some(id) {
-        return None;
+    let mut h = DEPTH;
+    let mut limit = CAP / 10u64.pow(DEPTH as u32);
+    let mut offset = 0;
+    while rank >= offset + limit * nodes(h) {
+        offset += CAP;
+        h -= 1;
+        limit *= 10;
+    }
+    let whole = (rank - offset) / nodes(h);
+    let mut rem = (rank - offset) % nodes(h);
+    let mut text = format!("{sign}{whole}");
+    if rem > 0 {
+        text.push('.')
+    }
+    while rem > 0 {
+        h -= 1;
+        let count = nodes(h);
+        text.push(char::from(b'0' + ((rem - 1) / count) as u8));
+        rem = (rem - 1) % count;
     }
     Some(Literal::new_typed_literal(text, xsd::DECIMAL).into())
 }
+
+#[cfg(test)]
+mod tests;
