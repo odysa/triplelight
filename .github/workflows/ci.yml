@@ -257,6 +257,12 @@ jobs:
           set -eo pipefail
           python3 -B verify_order.py | diff -u report.txt -
           python3 -B crosscheck.py | diff -u checks.txt -
+          python3 -B replay.py | diff -u routing.txt -
+          python3 -B cohort.py | diff -u singles/cohort.txt -
+          python3 -B fit_check.py | diff -u fit/report.txt -
+          (cd products && python3 -B verify_products.py ../full.tsv | diff -u report.txt -)
+          (cd products && python3 -B compare.py | diff -u derived.txt -)
+          (cd products && python3 -B compare.py roles | diff -u roles/report.txt -)
           python3 -B negative.py
       - name: Recompute reversible frame choices and test both navigation directions
         working-directory: bench/results/incidence-reversible-01

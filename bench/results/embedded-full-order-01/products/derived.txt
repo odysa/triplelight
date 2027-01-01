@@ -1,0 +1,11 @@
+wide multiple_bgps/270 memory 6768608
+wide {'memory': 1, 'ok': 226} 33.892 [0.076, 0.192, 0.429] 244744192
+off multiple_bgps/154 storage 1669694108458642494742206
+off multiple_bgps/270 memory 6768608
+off {'memory': 1, 'ok': 225, 'storage': 1} 22.562 [0.069, 0.179, 0.387] 243187712
+new/off multiple_bgps/154 storage 1669694108458642494742206
+new/off multiple_bgps/270 memory 6768608
+new/off {'memory': 1, 'ok': 225, 'storage': 1} 21.811 [0.069, 0.174, 0.377] 245268480
+new/wide multiple_bgps/270 memory 6768608
+new/wide {'memory': 1, 'ok': 226} 24.455 [0.072, 0.316, 0.529] 244416512
+new/diagonal {'ok': 227} 1717.11 [0.083, 0.354, 1.04] 243990528
