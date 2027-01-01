@@ -1,0 +1,54 @@
+off RSS 238862336
+280 {'memory': 40, 'ok': 237, 'timeout': 3} 41.847 5.6635 [5.355, 1308.039, 1854.599] 0 0
+general 280 {'memory': 40, 'ok': 237, 'timeout': 3} 41.847 5.6635 [5.355, 1308.039, 1854.599] 0 0
+bound RSS 239124480
+280 {'memory': 35, 'ok': 237, 'timeout': 8} 54.139 4.3776 [5.259, 1461.769, 1846.652] 8912 0
+star 193 {'ok': 188, 'timeout': 5} 27.005 6.9618 [2.442, 640.686, 1473.114] 8912 0
+general 87 {'memory': 35, 'ok': 49, 'timeout': 3} 27.134 1.8058 [20.309, 1846.652, 1896.237] 0 0
+pairs {'memory->memory': 35, 'memory->timeout': 5, 'same': 237, 'timeout->timeout': 3} joint ms 35817.54 38083.607
+all RSS 238665728
+280 {'memory': 3, 'ok': 240, 'timeout': 37} 111.349 2.1554 [4.304, 1020.82, 1902.126] 20368 0
+star 257 {'ok': 221, 'timeout': 36} 109.138 2.025 [3.912, 1110.427, 1902.126] 20368 0
+general 23 {'memory': 3, 'ok': 19, 'timeout': 1} 2.211 8.5936 [8.16, 28.887, 28.887] 0 0
+single_bgps/228 memory ok 1272843
+single_bgps/224 memory ok 1118353
+single_bgps/118 memory ok 3127958
+single_bgps/65 memory ok 1433403
+single_bgps/259 ok timeout 507872
+single_bgps/257 ok timeout 660448
+single_bgps/98 memory ok 1304876
+pairs {'memory->memory': 3, 'memory->ok': 5, 'memory->timeout': 32, 'ok->timeout': 2, 'same': 235, 'timeout->timeout': 3} joint ms 32141.096 30920.683
+bound vs all
+single_bgps/228 memory ok 1272843
+single_bgps/224 memory ok 1118353
+single_bgps/118 memory ok 3127958
+single_bgps/65 memory ok 1433403
+single_bgps/259 ok timeout 507872
+single_bgps/257 ok timeout 660448
+single_bgps/98 memory ok 1304876
+pairs {'memory->memory': 3, 'memory->ok': 5, 'memory->timeout': 27, 'ok->timeout': 2, 'same': 235, 'timeout->timeout': 8} joint ms 34347.205 30920.683
+off RSS 257097728
+280 {'memory': 40, 'ok': 236, 'timeout': 4} 42.771 5.5178 [4.384, 1304.804, 1853.054] 0 0
+general 280 {'memory': 40, 'ok': 236, 'timeout': 4} 42.771 5.5178 [4.384, 1304.804, 1853.054] 0 0
+rescue RSS 257490944
+280 {'memory': 33, 'ok': 239, 'timeout': 8} 53.153 4.4965 [4.325, 1297.928, 1839.242] 20368 0
+star 7 {'ok': 4, 'timeout': 3} 11.052 0.3619 [1118.614, 1804.371, 1804.371] 20368 0
+general 273 {'memory': 33, 'ok': 235, 'timeout': 5} 42.101 5.5818 [3.943, 1073.533, 1839.242] 0 0
+single_bgps/228 memory ok 1272843
+single_bgps/224 memory ok 1118353
+single_bgps/53 ok timeout 0
+single_bgps/65 memory ok 1433403
+single_bgps/98 memory ok 1304876
+pairs {'memory->memory': 33, 'memory->ok': 4, 'memory->timeout': 3, 'ok->timeout': 1, 'same': 235, 'timeout->timeout': 4} joint ms 32881.38 32060.437
+window RSS 240910336
+280 {'memory': 33, 'ok': 240, 'timeout': 7} 48.259 4.9732 [4.271, 910.419, 1894.314] 20368 0
+star 39 {'ok': 33, 'timeout': 6} 30.132 1.0952 [295.037, 1947.142, 1973.889] 20368 0
+general 241 {'memory': 33, 'ok': 207, 'timeout': 1} 18.127 11.4196 [2.882, 540.01, 1376.684] 0 0
+single_bgps/228 memory ok 1272843
+single_bgps/224 memory ok 1118353
+single_bgps/65 memory ok 1433403
+single_bgps/98 memory ok 1304876
+pairs {'memory->memory': 33, 'memory->ok': 4, 'memory->timeout': 3, 'same': 236, 'timeout->timeout': 4} joint ms 34734.435 29100.972
+rescue vs window
+single_bgps/53 timeout ok 680971
+pairs {'memory->memory': 33, 'same': 239, 'timeout->ok': 1, 'timeout->timeout': 7} joint ms 37111.716 33262.376

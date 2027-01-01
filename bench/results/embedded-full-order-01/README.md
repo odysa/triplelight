@@ -93,3 +93,6 @@ completions/s, success percentiles in ms, peak reservation and peak
 spill in bytes. Nine of 13 prior audited streams completed per reader
 and agreed. Four timed out per reader. All 233 and 232 successful
 single-pattern counts respectively matched the independent scan.
+
+The [single-edge routing and memory accounting follow-up](followup.md)
+uses fresh controls and retains the original 2,658 pairs unchanged.
