@@ -249,6 +249,8 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --features server,async -- -D warnings
       - name: Test
         run: cargo test --locked --workspace --features server,async
+      - name: Verify the extended embedded star timeout diagnostics
+        run: python3 -B bench/results/embedded-star-timeouts-01/check.py
       - name: Replay the embedded integer and Wikidata decimal observations
         run: |
           unzip -q bench/results/integer-range-01/raw.zip -d "$RUNNER_TEMP/integers"

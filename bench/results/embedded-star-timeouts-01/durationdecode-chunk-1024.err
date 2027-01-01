@@ -1,0 +1,25 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+star_count centers=8491341 lists=3 axes=2 scratch=3984
+decode multiple_bgps/151 6443894 2924162679 0 0 0 0 0
+star_count centers=2768862 lists=3 axes=2 scratch=3984
+decode multiple_bgps/435 2756957 2042288091 0 0 0 0 0
+star_count centers=2532400 lists=3 axes=3 scratch=4584
+decode multiple_bgps/144 2521439 2165375345 0 0 0 0 0
+       60.38 real        37.72 user        18.87 sys
+           242171904  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               47274  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   4  voluntary context switches
+             1173214  involuntary context switches
+        332345634227  instructions retired
+        168754798373  cycles elapsed
+           241287840  peak memory footprint
