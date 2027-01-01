@@ -136,9 +136,57 @@ This checks answer reuse, not speed on a different distribution.
 
 The last guard constrains a second occurrence of the bridge predicate.
 It must not restrict the independent bridge variable to Q82955.
-P19/Q90 selects relatively few groups. A full positive scan may be
-expensive there. Compare it with driving a small adjacency before
+P19/Q90 selects relatively few groups. A full positive scan can be
+expensive there. The following experiment tests a smaller adjacency before
 selecting the probe automatically.
 
 See [checks, source dependencies and limitations](replay.md).
 No automatic admission rule or broader speedup is established.
+
+## Counterexample to unconditional probing
+
+The [four-pass guard experiment](reuse.tsv) found regressions in all
+12 paired comparisons. Use the same positive support layout and fully
+decoded output in both modes. Times below are medians in milliseconds.
+
+| Guard | Original traversal | Forced probe | Ratio |
+|---|---:|---:|---:|
+| P27/Q30 | 597.936 | 1054.351 | 1.76× |
+| P19/Q90 | 89.377 | 979.441 | 10.96× |
+| P106/Q82955 | 775.266 | 1343.732 | 1.73× |
+
+An exact precomputed weight does not automatically make its support
+a good driver. For P19/Q90 there are only 26,740 subjects with that
+guard, versus 6,465,182 entries in the positive stream. Even successful
+reuse of the table can amplify the number of candidates visited.
+
+The follow-up compares the number of encoded positive entries with
+the exact size of the fixed reverse adjacency. Probe from the positive
+stream only when it is no larger. Otherwise decline the probe before
+output and retain the usual traversal. This gives no bound on physical
+work, cache traffic or elapsed time. It also does not amortize builds.
+
+## Does the entry-count rule avoid the known regression?
+
+The [three-way follow-up](choice.tsv) uses the same binary and the
+same table choices for all modes, rotating order over three trials.
+The table shows medians in ms for full decoded output. The 60 s
+deadline is diagnostic. All 36 answers matched the prior references.
+
+| Pattern | Guard subjects | Existing traversal | Forced probe | Entry-count rule |
+|---|---:|---:|---:|---:|
+| 151 | 9,181,487 | 3551.219 | 2154.813 | 1890.101 |
+| P27/Q30 | 453,874 | 619.729 | 1091.414 | 642.213 |
+| P19/Q90 | 26,740 | 95.330 | 988.140 | 96.074 |
+| P106/Q82955 | 666,738 | 842.175 | 1540.126 | 875.995 |
+
+The rule chose the positive scan only for 151. Its time difference
+from the forced probe on that case cannot be credited to routing.
+Small guards were 0.8–4.0% slower than the original traversal on
+medians. The rule avoided the large observed penalties but did not
+eliminate all regressions. Across 12 requests per mode the total
+times were 15.380, 17.200 and 11.095 s respectively. Adding each
+process's table construction lowered the rates from 0.780, 0.698,
+1.082 to 0.405, 0.384, 0.475 successful queries/s. These four patterns
+informed the rule. A separate evaluation on unseen predicates and a
+cost model including physical locality are still needed.

@@ -59,6 +59,10 @@ def check(label, keys, names, passes):
             prefix = " ".join("http://www.wikidata.org/prop/direct/P"+p for p in pair)
             require(s.replace("exceptions=","entries=")==f"{prefix} {shape} {tail}" and int(ns)>0,s)
         events = iter(part)
+        if layout=="choose":
+            decisions=re.findall(r"^guard size=(\d+) support_scan=(true|false)$",log,re.M)
+            require(decisions==[("9181487","true"),("453874","false"),
+                                ("26740","false"),("666738","false")]*passes,decisions)
         active = []
         fail = None
         for line in log.splitlines():
@@ -72,10 +76,10 @@ def check(label, keys, names, passes):
             r = next(events)
             _,key,n,d,*_ = line.split()
             require(r["key"]==key and (int(d)==0 if mode.startswith("ids") else int(d)>=0),r)
-            expect = ["bridge_corrections active"] if key in FOCUS else []
+            expect = ["bridge_corrections active"] if key in FOCUS or key.startswith("guard/") else []
             if layout=="merge":
                 expect.append("support merge active")
-            if r["state"]=="ok" and ((layout=="probe" and key in FOCUS[:2]) or (layout=="hybrid" and key==FOCUS[0])):
+            if r["state"]=="ok" and ((layout=="probe" and key in FOCUS[:2]) or (layout=="hybrid" and (key==FOCUS[0] or key.startswith("guard/"))) or (layout=="choose" and key==FOCUS[0])):
                 expect.append("weight probe active")
             require(active==expect,(r,active))
             active = []
@@ -99,6 +103,10 @@ def check(label, keys, names, passes):
             observed = sorted(elapsed)
             print("all-attempt ms (nearest rank)",[round(1000*observed[ceil(q*len(observed))-1],2)
                                                  for q in (.50,.95,.99)])
+        if label in ("reuse","choice"):
+            for key in keys:
+                values = [int(r["ns"])/1e6 for r in part if r["key"]==key]
+                print(key,mode,"median ms",round(median(values),3),"all",values)
         if label=="steps":
             print(elapsed,"median",median(elapsed))
     if label in ("panel","batch"):
@@ -138,3 +146,8 @@ def guard_check():
 
 
 guard_check()
+
+guards = {r["key"]:r["answer"] for r in read("extra.tsv")}
+refs.update(guards)
+check("reuse",list(guards),["decode-control","decode-hybrid"],4)
+check("choice",FOCUS[:1]+list(guards),["decode-control","decode-hybrid","decode-choose"],3)

@@ -1,0 +1,57 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=8646325416
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=92420 bytes=236951 ns=5576888292
+bridge_corrections active
+star_count centers=6446811 lists=3 axes=2 scratch=3984
+decode multiple_bgps/151 6443894 1673875727 0 0 0 0 0
+bridge_corrections active
+star_count centers=437329 lists=3 axes=2 scratch=3984
+decode guard/P27 437174 431822542 0 0 0 0 0
+bridge_corrections active
+star_count centers=23933 lists=3 axes=2 scratch=3984
+decode guard/P19 23921 44960749 0 0 0 0 0
+bridge_corrections active
+star_count centers=666738 lists=3 axes=2 scratch=3984
+decode guard/P106 666738 621450249 0 0 0 0 0
+bridge_corrections active
+star_count centers=6446811 lists=3 axes=2 scratch=3984
+decode multiple_bgps/151 6443894 1671927033 0 0 0 0 0
+bridge_corrections active
+star_count centers=437329 lists=3 axes=2 scratch=3984
+decode guard/P27 437174 490240379 0 0 0 0 0
+bridge_corrections active
+star_count centers=23933 lists=3 axes=2 scratch=3984
+decode guard/P19 23921 53361955 0 0 0 0 0
+bridge_corrections active
+star_count centers=666738 lists=3 axes=2 scratch=3984
+decode guard/P106 666738 657327562 0 0 0 0 0
+bridge_corrections active
+star_count centers=6446811 lists=3 axes=2 scratch=3984
+decode multiple_bgps/151 6443894 1776778388 0 0 0 0 0
+bridge_corrections active
+star_count centers=437329 lists=3 axes=2 scratch=3984
+decode guard/P27 437174 455617200 0 0 0 0 0
+bridge_corrections active
+star_count centers=23933 lists=3 axes=2 scratch=3984
+decode guard/P19 23921 50546170 0 0 0 0 0
+bridge_corrections active
+star_count centers=666738 lists=3 axes=2 scratch=3984
+decode guard/P106 666738 617857448 0 0 0 0 0
+      101.67 real        47.42 user        32.99 sys
+           248954880  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               54512  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  17  voluntary context switches
+             1843773  involuntary context switches
+        506847445002  instructions retired
+        239195264374  cycles elapsed
+           248971936  peak memory footprint

@@ -106,3 +106,33 @@ for k in P27 P19 P106; do
 done > regenerated-iri.log
 cmp regenerated.log regenerated-iri.log
 ```
+
+## Guard routing comparisons
+
+First reproduce the counterexample on the original measured binary
+(fcc60727f). Use guards.in from guard-reference.sh. The control uses
+the same complete table as the forced probe and keeps the original
+join traversal. Rotate both modes across four passes.
+
+```sh
+RELAXED=1 python3 -B measure.py reuse guards decode-control-1024,decode-hybrid-1024 4
+```
+
+Then apply choice.patch on top of final.patch. Rebuild using the same
+consumer and build options. This gives the follow-up engine
+3054ddae817dd27dc0d9989d3b6f7bb6a93f7dc5. Replace the binary and
+launcher in the run directory, retaining the previous observations.
+Rotate all three modes across three passes, with complete IRI delivery
+and a 60 s deadline. Each mode admits exactly the same two layouts.
+
+```sh
+cp page-choice.sh page.sh
+cat focus.in guards.in >four.in
+bash run-choice.sh
+```
+
+All four patterns used to test the rule were known when it was
+selected. There is no held-out performance claim. The default engine
+does not use the rule. The adaptive path compares exact support entry
+counts only after shape and snapshot checks, and may decline before
+output. Skipping a probe still requires a valid original traversal.
