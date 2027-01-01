@@ -257,6 +257,8 @@ jobs:
           python3 -B bench/results/wd-values-01/archive.py
           python3 -B bench/results/wd-fold-01/archive.py
           python3 -B bench/results/wd-numstar-01/archive.py
+      - name: Recheck bridge degree residuals and both generated Rust codecs
+        run: python3 -B bench/results/bridge-degree-residual-01/check.py
       - name: Check query-local reservations and worker diagnostics
         run: |
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins

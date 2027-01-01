@@ -1,0 +1,27 @@
+151 support 9181487
+151 support 90392189
+151 edges 8531447
+435 support 9181487
+435 support 8496314
+435 edges 2807145
+144 support 6468378
+144 support 8496314
+144 edges 2807145
+       20.20 real        13.38 user         3.26 sys
+          8314077184  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              619253  page reclaims
+                  33  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                4776  voluntary context switches
+               37571  involuntary context switches
+        212611034637  instructions retired
+         50799687428  cycles elapsed
+          2017925792  peak memory footprint

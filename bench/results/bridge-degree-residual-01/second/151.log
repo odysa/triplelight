@@ -1,0 +1,19 @@
+rows=6468378 edges=8531447 rhs=92498624 exc=4460243 kinds=[66, 1246, 23956] packed=3139720 packed_ns=62365375 raw_ns=33844625
+        1.80 real         0.91 user         0.59 sys
+          1554055168  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              103222  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  50  voluntary context switches
+                7046  involuntary context switches
+         14381843233  instructions retired
+          4402162277  cycles elapsed
+          1554237024  peak memory footprint
