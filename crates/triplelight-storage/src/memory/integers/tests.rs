@@ -1,0 +1,146 @@
+use super::*;
+use triplelight_exec::{MemoryBudget, Options, query_with, results};
+use triplelight_rdf::{Literal, NamedNode};
+
+fn triple(i: usize, value: impl Into<Term>) -> Triple {
+    Triple::new(
+        NamedNode::new(format!("urn:s{i}")).unwrap(),
+        NamedNode::new("urn:p").unwrap(),
+        value.into(),
+    )
+}
+fn integer(text: &str) -> Literal {
+    Literal::new_typed_literal(text, xsd::INTEGER)
+}
+fn count(filter: &str) -> String {
+    format!("SELECT (COUNT(*) AS ?n) WHERE {{ ?s <urn:p> ?o FILTER({filter}) }}")
+}
+fn run(s: &impl Snapshot, q: &str, on: bool) -> String {
+    let opts = Options {
+        numeric_range_pushdown: on,
+        ..Default::default()
+    };
+    results::serialize(&query_with(s, q, &opts).unwrap()).1
+}
+
+#[test]
+fn lexical_membership_and_residuals() {
+    let mut triples: Vec<_> = [
+        "-576460752303423488",
+        "-0",
+        "0",
+        "05",
+        "+5",
+        "5",
+        "5",
+        "6",
+        "576460752303423487",
+        "576460752303423488",
+        "abc",
+        "9007199254740993",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, t)| triple(i, integer(t)))
+    .collect();
+    triples.extend([
+        triple(20, Literal::new_typed_literal("5.0", xsd::DECIMAL)),
+        triple(21, Literal::new_typed_literal("NaN", xsd::DOUBLE)),
+        triple(22, Literal::new_simple_literal("5")),
+        triple(23, NamedNode::new("urn:value").unwrap()),
+        triple(24, integer("05")),
+        triple(25, Literal::new_typed_literal("5E0", xsd::DOUBLE)),
+    ]);
+    triples.push(triples[5].clone());
+    let snap = IntegerSnapshot::try_from_triples(triples.clone()).unwrap();
+    for t in &triples {
+        let id = snap.lookup(&t.object).unwrap().unwrap();
+        assert_eq!(snap.resolve(id).unwrap(), t.object);
+        if id_tag::of(id) == id_tag::INLINE_INT {
+            assert!(snap.0.lookup(&t.object).unwrap().is_none())
+        }
+    }
+    let missing: Term = integer("7").into();
+    assert_eq!(snap.lookup(&missing).unwrap(), None);
+    let absent = encode(missing.as_ref()).unwrap();
+    assert!(snap.with_term(absent, &mut |_| panic!()).is_err());
+    let reference = MemorySnapshot::from_triples(triples);
+    for filter in [
+        "?o = 5",
+        "?o > 5",
+        "5 > ?o",
+        "5 >= ?o",
+        "?o <= 5",
+        "?o < 6 && 5 <= ?o",
+        "?o > 6 && ?o <= 5",
+        "?o >= -576460752303423488",
+        "?o <= 576460752303423487",
+        "?o > 9007199254740992",
+        "?o < 576460752303423488",
+        "?o = 5 || ?o = 6",
+        "sameTerm(?o,5)",
+        "?o = 5 && ?s = <urn:s5>",
+    ] {
+        let q = count(filter);
+        let expected = run(&reference, &q, false);
+        assert_eq!(run(&snap, &q, false), expected, "storage {filter}");
+        assert_eq!(run(&snap, &q, true), expected, "pushdown {filter}");
+    }
+    for q in [
+        "SELECT ?s ?o WHERE { ?s <urn:p> ?o } ORDER BY ?s",
+        "SELECT (COUNT(*) AS ?n) WHERE { ?o <urn:p> ?o FILTER(?o > 0) }",
+        "SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p> 5 }",
+    ] {
+        assert_eq!(run(&snap, q, true), run(&reference, q, false), "{q}");
+    }
+}
+
+#[test]
+fn pure_count_has_only_one_output_id_charge() {
+    let snap =
+        IntegerSnapshot::try_from_triples((0..1000).map(|i| triple(i, integer(&i.to_string()))))
+            .unwrap();
+    let budget = MemoryBudget::new(8).with_accounting();
+    let q = count("10 <= ?o && ?o < 990");
+    let opts = Options {
+        numeric_range_pushdown: true,
+        memory_budget: Some(&budget),
+        ..Default::default()
+    };
+    let result = query_with(&snap, &q, &opts).unwrap();
+    assert_eq!(results::serialize_tsv(&result).unwrap().1.trim(), "?n\n980");
+    assert_eq!(budget.report().unwrap().peak_reserved_bytes, 8);
+}
+
+#[test]
+fn repeated_exceptions_are_compared_once_per_object() {
+    let snap = IntegerSnapshot::try_from_triples(
+        ["05", "05", "5", "+5", "6", "6"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, t)| triple(i, integer(t))),
+    )
+    .unwrap();
+    for (filter, n) in [
+        ("?o = 5", 4),
+        ("?o > 5", 2),
+        ("?o >= 5", 6),
+        ("?o < 5", 0),
+        ("?o <= 5", 4),
+        ("5 < ?o", 2),
+        ("5 <= ?o", 6),
+        ("5 > ?o", 0),
+        ("5 >= ?o", 4),
+        ("5 = ?o", 4),
+    ] {
+        let (_, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &count(filter), true));
+        let expected = format!("canonical=3 residual_rows=3 residual_terms=2 matches={n}");
+        assert!(
+            trace
+                .iter()
+                .any(|line| line.contains("strategy=integer-range-count")
+                    && line.contains(&expected)),
+            "{filter} {trace:?}"
+        );
+    }
+}

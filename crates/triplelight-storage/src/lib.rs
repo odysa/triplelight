@@ -14,7 +14,7 @@ pub use store::wide_tables;
 mod rdf12_tests;
 
 mod memory;
-pub use memory::MemorySnapshot;
+pub use memory::{IntegerSnapshot, MemorySnapshot};
 
 #[cfg(unix)]
 pub mod disk_index;

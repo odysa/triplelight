@@ -1,4 +1,7 @@
 //! Immutable, in-memory reference snapshot. Bulk construction deduplicates RDF triples.
+mod integers;
+pub use integers::IntegerSnapshot;
+
 use super::{Dictionary, Snapshot, StorageError};
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::{Term, Triple};
@@ -432,6 +435,14 @@ impl MemorySnapshot {
         }
     }
     fn try_build_triples<E>(triples: impl IntoIterator<Item = Result<Triple, E>>, parallel_sort: bool) -> Result<Self, E> {
+        Self::try_build_with(triples, parallel_sort, Self::intern)
+    }
+
+    fn try_build_with<E>(
+        triples: impl IntoIterator<Item = Result<Triple, E>>,
+        parallel_sort: bool,
+        object_id: impl Fn(&mut Self, triplelight_rdf::TermRef<'_>) -> TermId,
+    ) -> Result<Self, E> {
         let mut store = Self { arena: TermArena::default(), indexes: Default::default() };
         // Only the subject-predicate-object rows grow during the load; the other five orders are derived once the
         // deduplicated triple count is known, so no permutation carries growth slack or duplicates.
@@ -442,7 +453,7 @@ impl MemorySnapshot {
             spo.push([
                 store.intern(triple.subject.as_ref().into()),
                 store.intern(triple.predicate.as_ref().into()),
-                store.intern(triple.object.as_ref()),
+                object_id(&mut store, triple.object.as_ref()),
             ]);
         }
         store.arena.shrink();
