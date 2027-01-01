@@ -144,3 +144,39 @@ fn repeated_exceptions_are_compared_once_per_object() {
         );
     }
 }
+
+#[test]
+fn residual_only_extremes_obey_integer_order() {
+    let triples: Vec<_> = [
+        "-9223372036854775808",
+        "-576460752303423489",
+        "-0",
+        "+0",
+        "000",
+        "576460752303423488",
+        "9223372036854775807",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, t)| triple(i, integer(t)))
+    .collect();
+    let reference = MemorySnapshot::from_triples(triples.clone());
+    let snap = IntegerSnapshot::try_from_triples(triples).unwrap();
+    for (filter, n) in [
+        ("?o < -576460752303423488", 2),
+        ("?o > 576460752303423487", 2),
+        ("?o = 0", 3),
+        ("?o > 0 && ?o < 0", 0),
+        ("0 < ?o && ?o <= 1", 0),
+    ] {
+        let q = count(filter);
+        let (result, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+        assert_eq!(result, run(&reference, &q, false));
+        assert!(
+            trace.iter().any(|line| line.contains(&format!(
+                "canonical=0 residual_rows=7 residual_terms=7 matches={n} general=0"
+            ))),
+            "{filter} {trace:?}"
+        );
+    }
+}

@@ -21,11 +21,17 @@ def summarize(root, stride, mode):
         timings.append(int(elapsed))
     rss, = [int(line.split()[0]) for line in stem.with_suffix(".txt").read_text().splitlines()
             if "maximum resident set size" in line]
-    print(stride, mode, round(int(build) / 1e6, 2),
-          round(statistics.median(timings[1:]) / 1e3, 2), rows[0][6], round(rss / 2**20, 2))
+    return (int(build) / 1e6, statistics.median(timings[1:]) / 1e3,
+            int(rows[0][6]), rss / 2**20)
 
 
 if __name__ == "__main__":
+    root = Path(sys.argv[1])
+    paired = (root / "1").is_dir()
     for interval in (0, 10000, 100, 2, 1):
         for variant in ("arena", "inline", "split"):
-            summarize(Path(sys.argv[1]), interval, variant)
+            for version in (("v1", "v2") if paired else ("single",)):
+                paths = [root / str(i) / version for i in range(1, 5)] if paired else [root]
+                values = [summarize(folder, interval, variant) for folder in paths]
+                print(interval, variant, version,
+                      *(round(statistics.median(column), 2) for column in zip(*values)))

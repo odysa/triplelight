@@ -5,44 +5,71 @@ use crate::{
     sparql::{Expression, GraphPattern, NamedNodePattern, TermPattern},
     storage::Snapshot,
 };
-use triplelight_core::value_id::try_encode_canonical;
+use triplelight_core::value_id::{InlineNum, inline_num, try_encode_canonical};
 use triplelight_rdf::Variable;
 
-type Posting = [TermId; 2];
+fn integer(id: TermId) -> i64 {
+    let Some(InlineNum::Integer(n)) = inline_num(id) else {
+        unreachable!("certified integer tag")
+    };
+    n
+}
 
-/// Restrict only the canonical interval. Validate every conjunct, even if
-/// the intersection becomes empty, before evaluating any residual runs.
-fn restrict<'a>(rows: &'a [Posting], expr: &Expression, var: &Variable) -> Option<&'a [Posting]> {
+/// Closed bounds cover the whole evaluator integer domain, including
+/// residual values outside the codec. Only inline constants may shift
+/// an endpoint by one, so strict comparisons cannot overflow i64.
+fn bounds(expr: &Expression, var: &Variable) -> Option<(i64, i64)> {
     use Expression::*;
     let (lhs, rhs) = match expr {
-        And(a, b) => return restrict(restrict(rows, a, var)?, b, var),
+        And(a, b) => {
+            let (l, r) = bounds(a, var)?;
+            let (x, y) = bounds(b, var)?;
+            return Some((l.max(x), r.min(y)));
+        }
         Greater(a, b) | GreaterOrEqual(a, b) | Less(a, b) | LessOrEqual(a, b) | Equal(a, b) => {
             (a.as_ref(), b.as_ref())
         }
         _ => return None,
     };
-    let (v, lit, reverse) = match (lhs, rhs) {
-        (Variable(v), Literal(l)) => (v, l, false),
-        (Literal(l), Variable(v)) => (v, l, true),
+    let (v, constant, reverse) = match (lhs, rhs) {
+        (Variable(v), l) => (v, l, false),
+        (l, Variable(v)) => (v, l, true),
         _ => return None,
     };
-    if v != var || lit.datatype() != triplelight_rdf::vocab::xsd::INTEGER {
+    if v != var {
         return None;
     }
-    let id = try_encode_canonical(lit.as_ref())?;
-    let lower = || rows.partition_point(|r| r[0] < id);
-    let upper = || rows.partition_point(|r| r[0] <= id);
-    if matches!(expr, Equal(..)) {
-        return Some(&rows[lower()..upper()]);
-    }
-    let inclusive = matches!(expr, LessOrEqual(..) | GreaterOrEqual(..));
-    let prefix = matches!(expr, Less(..) | LessOrEqual(..)) != reverse;
-    let at = if inclusive == prefix {
-        upper()
-    } else {
-        lower()
+    // The parser may represent a negative constant as negation of
+    // a magnitude one above the largest positive inline integer.
+    let (lit, negative) = match constant {
+        Literal(l) => (l, false),
+        UnaryMinus(e) => {
+            let Literal(l) = e.as_ref() else { return None };
+            (l, true)
+        }
+        _ => return None,
     };
-    Some(if prefix { &rows[..at] } else { &rows[at..] })
+    if lit.datatype() != triplelight_rdf::vocab::xsd::INTEGER {
+        return None;
+    }
+    let n = if negative {
+        let crate::expr::Num::Int(v) = crate::expr::literal_num(lit.as_ref())? else {
+            return None;
+        };
+        let neg = triplelight_rdf::Literal::from(v.checked_neg()?);
+        integer(try_encode_canonical(neg.as_ref())?)
+    } else {
+        integer(try_encode_canonical(lit.as_ref())?)
+    };
+    if matches!(expr, Equal(..)) {
+        return Some((n, n));
+    }
+    let shift = i64::from(matches!(expr, Less(..) | Greater(..)));
+    if matches!(expr, Less(..) | LessOrEqual(..)) != reverse {
+        Some((i64::MIN, n - shift))
+    } else {
+        Some((n + shift, i64::MAX))
+    }
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -82,13 +109,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let rows = self.snap.integer_pos(self.lookup(&p.clone().into())?)?;
         let start = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::INLINE_INT);
         let end = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::INLINE_INT);
-        if start == end {
-            return None;
-        }
-        let mut n = restrict(&rows[start..end], expr, o)?.len();
+        let (low, high) = bounds(expr, o)?;
+        let canonical = &rows[start..end];
+        let left = canonical.partition_point(|r| integer(r[0]) < low);
+        let mut n = canonical[left..].partition_point(|r| integer(r[0]) <= high);
         let trace =
             crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         let mut residual_terms = 0usize;
+        let mut general = 0usize;
         if start != 0 || end != rows.len() {
             let _held = self.reserve(self.row_bytes());
             let mut row = self.empty_row();
@@ -104,8 +132,22 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         1
                     };
                     residual_terms += 1;
-                    row[col] = id;
-                    if self.ebv(expr, &row) {
+                    // Borrow the original term. Parsing via the evaluator keeps
+                    // its integer semantics without interning a normalized alias.
+                    let mut matched = None;
+                    self.snap
+                        .with_term(id, &mut |term| {
+                            if let Some(crate::expr::Num::Int(v)) = crate::expr::term_ref_num(term)
+                            {
+                                matched = Some(low <= v && v <= high);
+                            }
+                        })
+                        .unwrap_or_else(|e| crate::storage_failure(e));
+                    if matched.unwrap_or_else(|| {
+                        general += 1;
+                        row[col] = id;
+                        self.ebv(expr, &row)
+                    }) {
                         n += size
                     }
                     tail = &tail[size..];
@@ -120,6 +162,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             tr.note("residual_rows", rows.len() - (end - start));
             tr.note("residual_terms", residual_terms);
             tr.note("matches", n);
+            tr.note("general", general);
             tr.finish("integer-range-count", 1);
         }
         Some(IdSolutions {
