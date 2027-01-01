@@ -1,0 +1,189 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+degree_memo calls=330167 hits=200284 negative=454 bypassed=643
+star_count centers=328160 lists=3 axes=2 scratch=3984
+decode multiple_bgps/126 326891 404989044 0 0 0 0 0
+degree_memo calls=123 hits=75 negative=0 bypassed=0
+star_count centers=122 lists=5 axes=4 scratch=5184
+decode multiple_bgps/376 121 1030541 0 0 0 0 0
+degree_memo calls=5277 hits=5067 negative=32 bypassed=0
+star_count centers=5203 lists=3 axes=3 scratch=4584
+decode multiple_bgps/353 5196 6681207 0 0 0 0 0
+degree_memo calls=184 hits=2 negative=0 bypassed=0
+star_count centers=183 lists=3 axes=2 scratch=3984
+decode multiple_bgps/286 182 651375 0 0 0 0 0
+reverse_groups drivers=183 hits=184 cap=64512 complete=true
+star_count centers=183 lists=3 axes=2 scratch=5456
+decode multiple_bgps/286-rev 181 631792 0 0 0 0 0
+degree_memo calls=8760 hits=8437 negative=134 bypassed=0
+star_count centers=8504 lists=3 axes=2 scratch=3984
+decode multiple_bgps/356 8495 19961834 0 0 0 0 0
+degree_memo calls=0 hits=0 negative=0 bypassed=0
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode multiple_bgps/438 0 0 0 0 0 0 0
+degree_memo calls=298461 hits=298118 negative=142 bypassed=2
+star_count centers=298238 lists=4 axes=2 scratch=3984
+decode multiple_bgps/138 279051 325992134 0 0 0 0 0
+degree_memo calls=7550 hits=856 negative=258 bypassed=6
+star_count centers=3380 lists=4 axes=1 scratch=3984
+decode multiple_bgps/23 3378 9602833 0 0 0 0 0
+degree_memo calls=547056 hits=546672 negative=798 bypassed=0
+star_count centers=546090 lists=3 axes=2 scratch=3984
+decode multiple_bgps/355 545722 326418422 0 0 0 0 0
+degree_memo calls=242326 hits=191367 negative=191336 bypassed=1
+star_count centers=98 lists=4 axes=1 scratch=3984
+decode multiple_bgps/216 98 310125 0 0 0 0 0
+reverse_groups drivers=5 hits=122 cap=64512 complete=true
+star_count centers=122 lists=3 axes=2 scratch=4960
+decode multiple_bgps/280 118 454000 0 0 0 0 0
+degree_memo calls=1956192 hits=1941462 negative=888 bypassed=27
+multiple_bgps/151 query timed out partial=1408294
+decode multiple_bgps/151 1408294 450635753 0 0 0 0 0
+reverse_groups drivers=4 hits=145 cap=64512 complete=true
+star_count centers=34 lists=4 axes=3 scratch=5144
+decode multiple_bgps/371 34 251875 0 0 0 0 0
+degree_memo calls=1229 hits=1098 negative=1 bypassed=0
+star_count centers=1212 lists=3 axes=2 scratch=3984
+decode multiple_bgps/357 1205 2175416 0 0 0 0 0
+degree_memo calls=2259 hits=432 negative=2 bypassed=0
+star_count centers=2201 lists=5 axes=4 scratch=5184
+decode multiple_bgps/486 2107 5817957 0 0 0 0 0
+degree_memo calls=559593 hits=558973 negative=123150 bypassed=1
+star_count centers=436001 lists=4 axes=3 scratch=4584
+decode multiple_bgps/168 435402 560198575 0 0 0 0 0
+degree_memo calls=4535 hits=4296 negative=649 bypassed=0
+star_count centers=3813 lists=4 axes=2 scratch=4584
+decode multiple_bgps/167 3810 10812793 0 0 0 0 0
+degree_memo calls=1007722 hits=744340 negative=2314 bypassed=2282
+multiple_bgps/435 query timed out partial=991501
+decode multiple_bgps/435 991501 283061069 0 0 0 0 0
+degree_memo calls=259029 hits=258711 negative=26485 bypassed=0
+star_count centers=232385 lists=3 axes=1 scratch=3984
+decode multiple_bgps/533 216182 728802748 0 0 0 0 0
+degree_memo calls=80654 hits=50039 negative=23048 bypassed=23
+star_count centers=45017 lists=4 axes=2 scratch=4584
+decode multiple_bgps/212 44630 40772251 0 0 0 0 0
+reverse_groups drivers=2515 hits=46833 cap=64512 complete=true
+star_count centers=17176 lists=3 axes=2 scratch=378648
+decode multiple_bgps/253 17133 64773335 0 0 0 0 0
+degree_memo calls=13319 hits=13057 negative=177 bypassed=0
+star_count centers=13087 lists=3 axes=2 scratch=3984
+decode multiple_bgps/354 13043 26070542 0 0 0 0 0
+degree_memo calls=8204 hits=2657 negative=1154 bypassed=16
+star_count centers=5455 lists=5 axes=2 scratch=4584
+decode multiple_bgps/210 5377 9582041 0 0 0 0 0
+degree_memo calls=63081 hits=62088 negative=28753 bypassed=0
+star_count centers=34108 lists=3 axes=2 scratch=3984
+decode multiple_bgps/515 25351 42945459 0 0 0 0 0
+degree_memo calls=242553 hits=242216 negative=139 bypassed=2
+star_count centers=242337 lists=4 axes=2 scratch=3984
+decode multiple_bgps/137 223432 1130730511 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638 1 14458 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638-rev 7 51667 0 0 0 0 0
+degree_memo calls=535383 hits=398076 negative=1064 bypassed=1309
+multiple_bgps/144 query timed out partial=527126
+decode multiple_bgps/144 527126 193040909 0 0 0 0 0
+degree_memo calls=330167 hits=200284 negative=454 bypassed=643
+star_count centers=328160 lists=3 axes=2 scratch=3984
+decode multiple_bgps/126 326891 410088007 0 0 0 0 0
+degree_memo calls=123 hits=75 negative=0 bypassed=0
+star_count centers=122 lists=5 axes=4 scratch=5184
+decode multiple_bgps/376 121 633666 0 0 0 0 0
+degree_memo calls=5277 hits=5067 negative=32 bypassed=0
+star_count centers=5203 lists=3 axes=3 scratch=4584
+decode multiple_bgps/353 5196 10056499 0 0 0 0 0
+degree_memo calls=184 hits=2 negative=0 bypassed=0
+star_count centers=183 lists=3 axes=2 scratch=3984
+decode multiple_bgps/286 182 665834 0 0 0 0 0
+reverse_groups drivers=183 hits=184 cap=64512 complete=true
+star_count centers=183 lists=3 axes=2 scratch=5456
+decode multiple_bgps/286-rev 181 525000 0 0 0 0 0
+degree_memo calls=8760 hits=8437 negative=134 bypassed=0
+star_count centers=8504 lists=3 axes=2 scratch=3984
+decode multiple_bgps/356 8495 36110707 0 0 0 0 0
+degree_memo calls=0 hits=0 negative=0 bypassed=0
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode multiple_bgps/438 0 0 0 0 0 0 0
+degree_memo calls=298461 hits=298118 negative=142 bypassed=2
+star_count centers=298238 lists=4 axes=2 scratch=3984
+decode multiple_bgps/138 279051 353337548 0 0 0 0 0
+degree_memo calls=7550 hits=856 negative=258 bypassed=6
+star_count centers=3380 lists=4 axes=1 scratch=3984
+decode multiple_bgps/23 3378 9624916 0 0 0 0 0
+degree_memo calls=547056 hits=546672 negative=798 bypassed=0
+star_count centers=546090 lists=3 axes=2 scratch=3984
+decode multiple_bgps/355 545722 650232592 0 0 0 0 0
+degree_memo calls=242326 hits=191367 negative=191336 bypassed=1
+star_count centers=98 lists=4 axes=1 scratch=3984
+decode multiple_bgps/216 98 405458 0 0 0 0 0
+reverse_groups drivers=5 hits=122 cap=64512 complete=true
+star_count centers=122 lists=3 axes=2 scratch=4960
+decode multiple_bgps/280 118 442042 0 0 0 0 0
+degree_memo calls=2376202 hits=2359238 negative=1099 bypassed=79
+multiple_bgps/151 query timed out partial=1712282
+decode multiple_bgps/151 1712282 322129501 0 0 0 0 0
+reverse_groups drivers=4 hits=145 cap=64512 complete=true
+star_count centers=34 lists=4 axes=3 scratch=5144
+decode multiple_bgps/371 34 85625 0 0 0 0 0
+degree_memo calls=1144 hits=1025 negative=1 bypassed=0
+multiple_bgps/357 query timed out partial=1124
+decode multiple_bgps/357 1124 16435792 0 0 0 0 0
+degree_memo calls=2259 hits=432 negative=2 bypassed=0
+star_count centers=2201 lists=5 axes=4 scratch=5184
+decode multiple_bgps/486 2107 5121542 0 0 0 0 0
+degree_memo calls=559593 hits=558973 negative=123150 bypassed=1
+star_count centers=436001 lists=4 axes=3 scratch=4584
+decode multiple_bgps/168 435402 519353576 0 0 0 0 0
+degree_memo calls=4535 hits=4296 negative=649 bypassed=0
+star_count centers=3813 lists=4 axes=2 scratch=4584
+decode multiple_bgps/167 3810 10056624 0 0 0 0 0
+degree_memo calls=987977 hits=729903 negative=2269 bypassed=2183
+multiple_bgps/435 query timed out partial=972127
+decode multiple_bgps/435 972127 318644872 0 0 0 0 0
+degree_memo calls=259029 hits=258711 negative=26485 bypassed=0
+star_count centers=232385 lists=3 axes=1 scratch=3984
+decode multiple_bgps/533 216182 298265250 0 0 0 0 0
+degree_memo calls=80654 hits=50039 negative=23048 bypassed=23
+star_count centers=45017 lists=4 axes=2 scratch=4584
+decode multiple_bgps/212 44630 50531289 0 0 0 0 0
+reverse_groups drivers=2515 hits=46833 cap=64512 complete=true
+star_count centers=17176 lists=3 axes=2 scratch=378648
+decode multiple_bgps/253 17133 71868292 0 0 0 0 0
+degree_memo calls=13319 hits=13057 negative=177 bypassed=0
+star_count centers=13087 lists=3 axes=2 scratch=3984
+decode multiple_bgps/354 13043 29148626 0 0 0 0 0
+degree_memo calls=8204 hits=2657 negative=1154 bypassed=16
+star_count centers=5455 lists=5 axes=2 scratch=4584
+decode multiple_bgps/210 5377 4601875 0 0 0 0 0
+degree_memo calls=63081 hits=62088 negative=28753 bypassed=0
+star_count centers=34108 lists=3 axes=2 scratch=3984
+decode multiple_bgps/515 25351 51432165 0 0 0 0 0
+degree_memo calls=242553 hits=242216 negative=139 bypassed=2
+star_count centers=242337 lists=4 axes=2 scratch=3984
+decode multiple_bgps/137 223432 361524249 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638 1 2667 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638-rev 7 17167 0 0 0 0 0
+degree_memo calls=571879 hits=424949 negative=1121 bypassed=1350
+multiple_bgps/144 query timed out partial=563078
+decode multiple_bgps/144 563078 160407284 0 0 0 0 0
+      105.06 real        43.17 user        29.29 sys
+           240943104  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               60587  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  59  voluntary context switches
+             1367025  involuntary context switches
+        440368044161  instructions retired
+        214564061497  cycles elapsed
+           243663520  peak memory footprint
