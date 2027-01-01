@@ -1,5 +1,5 @@
-//! Order-independent folds. Decline before emitting if a different
-//! traversal order could change an intermediate error or a lexical tie.
+//! Order-independent sums and extrema with a PSO tie witness.
+//! Produce a scalar without accessing the query dictionary or buffers.
 use crate::{
     expr::Num,
     model::{TermId, id_tag},
@@ -9,6 +9,12 @@ use rust_decimal::Decimal;
 use triplelight_core::value_id::signed;
 use triplelight_rdf::Variable;
 
+pub(super) enum Scalar {
+    Count,
+    Existing(TermId),
+    Computed(Num),
+}
+
 pub(super) enum Fold {
     Count,
     Sum {
@@ -17,7 +23,7 @@ pub(super) enum Fold {
     },
     Extreme {
         maximum: bool,
-        best: Option<(TermId, Decimal)>,
+        best: Option<([TermId; 2], Decimal)>,
         tie: bool,
     },
 }
@@ -118,26 +124,34 @@ impl Fold {
         }
     }
 
-    pub(super) fn observe(&mut self, id: TermId, value: Num, n: usize) -> Option<()> {
+    pub(super) fn observe(&mut self, run: &[[TermId; 2]], value: Num) -> Option<()> {
         match self {
             Self::Count => {}
-            Self::Sum { acc, .. } => acc.add(value, n)?,
+            Self::Sum { acc, .. } => acc.add(value, run.len())?,
             Self::Extreme { maximum, best, tie } => {
                 let v = match value {
                     Num::Int(x) => Decimal::from(x),
                     Num::Dec(x) => x,
                     _ => return None,
                 };
+                // Within POS, each object's subjects are ordered. The ordinary
+                // single-predicate PSO producer visits the smallest (s,o)
+                // first and the largest last, including same-subject peers.
+                let &[id, subject] = if *maximum { run.last()? } else { run.first()? };
+                let key = [subject, id];
                 if let Some((prev, x)) = best {
                     if *x == v {
-                        *tie |= *prev != id;
+                        *tie = true;
+                        if (key > *prev) == *maximum {
+                            *prev = key
+                        }
                         return Some(());
                     }
                     if (v > *x) != *maximum {
                         return Some(());
                     }
                 }
-                *best = Some((id, v));
+                *best = Some((key, v));
                 *tie = false;
             }
         }
@@ -148,20 +162,30 @@ impl Fold {
         match self {
             Self::Count => return Some(()),
             Self::Extreme { maximum, .. } => {
-                // Only the edge and its next distinct ID can determine
-                // whether the extremal value has a second spelling.
-                let edge = if *maximum { rows.last() } else { rows.first() };
-                let Some(&[id, _]) = edge else {
-                    return Some(());
-                };
-                let other = if *maximum {
-                    rows[..rows.partition_point(|r| r[0] < id)].last()
-                } else {
-                    rows.get(rows.partition_point(|r| r[0] == id))
-                };
-                self.observe(id, number(id)?, 1)?;
-                if let Some(&[next, _]) = other {
-                    self.observe(next, number(next)?, 1)?
+                // All spellings tied at an edge form one contiguous band.
+                // Seek from run to run, without visiting interior subjects.
+                let reverse = *maximum;
+                let mut edge = None;
+                while !rows.is_empty() {
+                    check();
+                    let id = if reverse { rows.last()?[0] } else { rows[0][0] };
+                    let value = number(id)?;
+                    let numeric = match value {
+                        Num::Int(x) => Decimal::from(x),
+                        Num::Dec(x) => x,
+                        _ => return None,
+                    };
+                    if *edge.get_or_insert(numeric) != numeric {
+                        break;
+                    }
+                    let (run, rest) = if reverse {
+                        let (prefix, run) = rows.split_at(rows.partition_point(|r| r[0] < id));
+                        (run, prefix)
+                    } else {
+                        rows.split_at(super::run_len(rows, id))
+                    };
+                    self.observe(run, value)?;
+                    rows = rest;
                 }
                 return Some(());
             }
@@ -170,21 +194,19 @@ impl Fold {
         while let Some(&[id, _]) = rows.first() {
             check();
             let n = super::run_len(rows, id);
-            self.observe(id, number(id)?, n)?;
+            self.observe(&rows[..n], number(id)?)?;
             rows = &rows[n..];
         }
         Some(())
     }
 
-    pub(super) fn finish<S: crate::storage::Snapshot + ?Sized>(
-        &self,
-        ctx: &crate::Ctx<'_, S>,
-        n: usize,
-    ) -> Option<TermId> {
+    pub(super) fn finish(&self, n: usize, pso_order: bool) -> Option<Scalar> {
         Some(match self {
-            Self::Count => ctx.count_literal(n),
-            Self::Extreme { tie: true, .. } => return None,
-            Self::Extreme { best, .. } => best.map_or(crate::UNBOUND, |(id, _)| id),
+            Self::Count => Scalar::Count,
+            Self::Extreme { tie: true, .. } if !pso_order => return None,
+            Self::Extreme { best, .. } => {
+                Scalar::Existing(best.map_or(crate::UNBOUND, |([_, id], _)| id))
+            }
             Self::Sum { average, acc } => {
                 let sum = acc.value()?;
                 let value = if *average && n != 0 {
@@ -192,7 +214,7 @@ impl Fold {
                 } else {
                     sum
                 };
-                ctx.intern(&value.term())
+                Scalar::Computed(value)
             }
         })
     }

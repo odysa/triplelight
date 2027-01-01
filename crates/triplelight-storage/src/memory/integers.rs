@@ -87,6 +87,9 @@ impl Dictionary for IntegerSnapshot {
 }
 
 impl Snapshot for IntegerSnapshot {
+    fn numeric_pso_order(&self) -> bool {
+        true
+    }
     fn integer_pos(&self, p: TermId) -> Option<&[[TermId; 2]]> {
         self.matching_tail(Perm::Pos, &[p])
     }
