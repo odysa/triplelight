@@ -1,0 +1,33 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       37.02 real         9.87 user         0.82 sys
+           240566272  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               40299  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   8  voluntary context switches
+                7140  involuntary context switches
+         84764042517  instructions retired
+         33242028023  cycles elapsed
+           245957256  peak memory footprint

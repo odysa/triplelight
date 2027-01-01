@@ -1,0 +1,131 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/26
+account derived/26 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/3373
+account derived/3373 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/131
+account derived/131 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/150
+account derived/150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/22
+account derived/22 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/17
+account derived/17 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request derived/279
+account derived/279 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+      111.76 real        52.74 user         1.98 sys
+           239124480  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42407  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  97  voluntary context switches
+               44527  involuntary context switches
+        569049931510  instructions retired
+        170376787027  cycles elapsed
+           246973040  peak memory footprint

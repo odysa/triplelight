@@ -235,6 +235,16 @@ jobs:
       - name: Replay crossed bridge lookups and sparse rejection experiments
         working-directory: bench/results/embedded-bridge-interaction-01
         run: python3 -B replay.py | diff -u report.txt -
+      - name: Replay reciprocal join limits, delivery and independent lexical audit
+        working-directory: bench/results/embedded-reciprocal-01
+        run: |
+          set -eo pipefail
+          python3 -B verify.py | diff -u report.txt -
+          cd panel
+          python3 -B check_panel.py first | diff -u first/report.txt -
+          python3 -B check_panel.py second | diff -u second/report.txt -
+          python3 -B check_panel.py third | diff -u third/report.txt -
+          (cd repeat && python3 -B verify_repeat.py | diff -u report.txt -)
       - name: Replay fixed-memory projected bridge layouts
         working-directory: bench/results/embedded-bridge-layout-01
         run: python3 -B verify.py | diff -u report.txt -

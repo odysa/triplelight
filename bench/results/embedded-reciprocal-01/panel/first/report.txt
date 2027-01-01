@@ -1,0 +1,15 @@
+forward off {'memory': 3, 'timeout': 4} 8.0234 0 239042560
+forward short {'ok': 4, 'timeout': 3} 8.7912 1000 239894528
+forward dense {'ok': 5, 'timeout': 2} 7.3994 2530160 238190592
+forward ranked {'ok': 5, 'timeout': 2} 7.501 2586912 241418240
+reverse off {'memory': 3, 'timeout': 4} 8.0077 0 238878720
+reverse short {'ok': 4, 'timeout': 3} 8.8111 1000 239009792
+reverse dense {'ok': 6, 'timeout': 1} 6.9921 2530160 239026176
+reverse ranked {'ok': 6, 'timeout': 1} 7.1485 2586912 238354432
+derived/17 420 memory/13.68,memory/0.29 ok/449.09,ok/426.20 ok/435.92,ok/421.75 ok/429.96,ok/422.52
+derived/22 96 timeout/2005.60,timeout/2001.52 ok/972.69,ok/1032.93 ok/485.58,ok/475.88 ok/492.11,ok/506.65
+derived/26 675796 timeout/2001.07,timeout/2002.13 timeout/2001.87,timeout/2000.08 timeout/2001.27,timeout/2000.19 timeout/2000.10,timeout/2000.54
+derived/131 41 memory/0.21,memory/0.17 timeout/2000.07,timeout/2000.10 ok/1666.11,ok/1532.58 ok/1702.53,ok/1575.13
+derived/150 15 timeout/2000.91,timeout/2000.97 ok/423.55,ok/471.57 ok/227.25,ok/233.61 ok/238.23,ok/238.30
+derived/279 6 memory/0.26,memory/0.34 ok/943.86,ok/880.19 ok/583.20,ok/577.61 ok/638.02,ok/579.02
+derived/3373 369931 timeout/2001.73,timeout/2002.25 timeout/2000.06,timeout/2000.08 timeout/2000.10,ok/1750.53 timeout/2000.09,ok/1826.32

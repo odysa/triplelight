@@ -1,0 +1,32 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request multiple_bgps/656
+account multiple_bgps/656 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request reverse
+account reverse refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request partial
+limit partial query needs more memory than its budget: 22712560 more bytes requested, 16777216 available
+account partial refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request limit
+limit limit query needs more memory than its budget: 22712560 more bytes requested, 16777216 available
+account limit refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request filter
+limit filter query needs more memory than its budget: 22712560 more bytes requested, 16777216 available
+account filter refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+        9.27 real         8.10 user         0.77 sys
+           240467968  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               21181  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                8164  involuntary context switches
+         54109546935  instructions retired
+         27649006319  cycles elapsed
+           238715504  peak memory footprint

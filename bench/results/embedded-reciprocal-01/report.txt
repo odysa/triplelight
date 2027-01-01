@@ -1,0 +1,15 @@
+short audit [('multiple_bgps/656', 'ok', '130'), ('reverse', 'ok', '130'), ('partial', 'memory', '0'), ('limit', 'memory', '0'), ('filter', 'memory', '0')]
+short off0 memory 0 1841792 0 0 0 241876992
+short on0 timeout 113 2000203291 74707041 1000 0 241172480
+short on1 timeout 113 2000098833 70093083 1000 0 241123328
+short off1 memory 0 423833 0 0 0 241287168
+dense audit [('multiple_bgps/656', 'ok', '130'), ('reverse', 'ok', '130'), ('partial', 'memory', '0'), ('limit', 'memory', '0'), ('filter', 'memory', '0')]
+dense on0 timeout 114 2000380542 60652583 1000 0 240271360
+dense dense0 ok 130 1071727916 179973958 2872204 0 243793920
+dense dense1 ok 130 1123636250 159562625 2872204 0 243646464
+dense on1 timeout 113 2000119084 71910542 1000 0 240156672
+ranked audit [('multiple_bgps/656', 'ok', '130'), ('reverse', 'ok', '130'), ('partial', 'memory', '0'), ('limit', 'memory', '0'), ('filter', 'memory', '0')]
+ranked dense0 ok 130 1040873500 173352709 2872284 0 243744768
+ranked ranked0 ok 130 1105673000 179434125 301104 0 240205824
+ranked ranked1 ok 130 1193472083 244782542 301104 0 240336896
+ranked dense1 ok 130 1140018125 179486125 2872284 0 243236864
