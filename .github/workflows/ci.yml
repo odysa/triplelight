@@ -249,6 +249,13 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --features server,async -- -D warnings
       - name: Test
         run: cargo test --locked --workspace --features server,async
+      - name: Replay the embedded integer and Wikidata decimal observations
+        run: |
+          unzip -q bench/results/integer-range-01/raw.zip -d "$RUNNER_TEMP/integers"
+          python3 -B bench/results/integer-range-01/report.py "$RUNNER_TEMP/integers/sweep1"
+          python3 -B bench/results/integer-range-01/report.py "$RUNNER_TEMP/integers/pairs"
+          python3 -B bench/results/wd-values-01/archive.py
+          python3 -B bench/results/wd-fold-01/archive.py
       - name: Check query-local reservations and worker diagnostics
         run: |
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins
