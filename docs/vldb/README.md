@@ -6,6 +6,9 @@ traversal. Competitive Reachability Joins (CRJ) are a physical operator
 in that system. Their comparator prices traversal events, one part of
 end-to-end cost.
 
+* [Embedded grouped joins handoff](embedded-groups-handoff.md) summarizes
+  the bounded-output experiments, the throughput trade-off and how to
+  recover the local research implementation.
 * [The manuscript](paper.md) ties all three components to one
   [worked query](example/weighted.rq). Its [typesetting guide](tex/README.md)
   includes the evidence checks. The [novelty matrix](novelty.md)
