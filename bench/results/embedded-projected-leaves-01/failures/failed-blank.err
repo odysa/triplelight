@@ -1,0 +1,26 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+
+thread 'main' (1109539661) panicked at bench/vldb/bridge/bindings.rs:38:34:
+unexpected binding kind
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1109539661) panicked at bench/vldb/bridge/bindings.rs:32:25:
+assertion failed: writer.is_empty()
+        8.26 real         4.48 user         1.36 sys
+           316686336  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               19762  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  22  voluntary context switches
+               25918  involuntary context switches
+         25744303133  instructions retired
+         17783284763  cycles elapsed
+           314262200  peak memory footprint

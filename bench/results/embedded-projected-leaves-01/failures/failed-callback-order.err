@@ -1,0 +1,30 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+
+thread 'main' (1109538025) panicked at bench/vldb/bridge/bindings.rs:24:25:
+assertion `left == right` failed
+  left: 3
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1109538025) panicked at bench/vldb/bridge/bindings.rs:24:25:
+assertion `left == right` failed
+  left: 3
+ right: 1
+        7.81 real         3.85 user         1.04 sys
+           241827840  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15187  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  37  voluntary context switches
+               11053  involuntary context switches
+         18199541750  instructions retired
+         14412965576  cycles elapsed
+           239567472  peak memory footprint

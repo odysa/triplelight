@@ -232,6 +232,8 @@ jobs:
       - name: Verify posting cursor pairs, full answers and refused requests
         working-directory: bench/results/incidence-runs-01
         run: PYTHON=python3 sh verify.sh
+      - name: Compare projected bridge bindings with pinned HDT bags
+        run: python3 -B bench/results/embedded-projected-leaves-01/check.py
       - name: Recompute reversible frame choices and test both navigation directions
         working-directory: bench/results/incidence-reversible-01
         run: PYTHON=python3 sh verify.sh "$RUNNER_TEMP/reversible-build"
