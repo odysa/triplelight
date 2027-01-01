@@ -62,7 +62,7 @@ fn lexical_membership_and_residuals() {
     }
     let missing: Term = integer("7").into();
     assert_eq!(snap.lookup(&missing).unwrap(), None);
-    let absent = encode(missing.as_ref()).unwrap();
+    let absent = encode(missing.as_ref(), false).unwrap();
     assert!(snap.with_term(absent, &mut |_| panic!()).is_err());
     let reference = MemorySnapshot::from_triples(triples);
     for filter in [
@@ -178,5 +178,60 @@ fn residual_only_extremes_obey_integer_order() {
             ))),
             "{filter} {trace:?}"
         );
+    }
+}
+
+#[test]
+fn signed_decimal_scale_is_identity_but_not_value_order() {
+    let mut triples: Vec<_> = [
+        "-1.001",
+        "-1",
+        "-0.50",
+        "-0",
+        "+0",
+        "+0.00",
+        "+0.000000000000001",
+        "+0.8",
+        "+1",
+        "+1.0",
+        "+1.00",
+        "01.00",
+        "+001",
+        "1.0000000000000001",
+        "+1.0000000000000001",
+        "+999999999999999",
+        "+1000000000000000",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, t)| triple(i, Literal::new_typed_literal(t, xsd::DECIMAL)))
+    .collect();
+    triples.extend([
+        triple(31, integer("1")),
+        triple(32, integer("01")),
+        triple(33, Literal::new_simple_literal("1")),
+    ]);
+    let snap = IntegerSnapshot::with_signed_decimals(triples.clone()).unwrap();
+    for t in &triples {
+        let id = snap.lookup(&t.object).unwrap().unwrap();
+        assert_eq!(snap.resolve(id).unwrap(), t.object);
+    }
+    let reference = MemorySnapshot::from_triples(triples);
+    for filter in [
+        "?o = 1",
+        "?o = 0",
+        "?o = -1",
+        "?o < 1",
+        "0 < ?o && ?o < 1",
+        "?o > -1 && ?o <= 0",
+        "?o >= 1 && ?o < 1",
+        "?o < -999999999999999",
+        "?o >= 1000000000000000",
+        "?o >= -576460752303423488",
+        "?o <= 576460752303423487",
+        "sameTerm(?o,\"+1.00\"^^<http://www.w3.org/2001/XMLSchema#decimal>)",
+    ] {
+        let q = count(filter);
+        assert_eq!(run(&snap, &q, true), run(&reference, &q, false), "{q}");
     }
 }

@@ -282,7 +282,8 @@ pub struct WeightedPage {
 pub trait Snapshot: Dictionary + Send + Sync {
     /// Complete, sorted (object, subject) rows for one predicate, including
     /// lexical exceptions. Every INLINE_INT ID must denote exactly the
-    /// canonical xsd:integer given by value_id::decode_inline. Other IDs
+    /// canonical xsd:integer given by value_id::decode_inline. SIGNED_DECIMAL
+    /// must follow value_id::signed, including its lexical scale. Other IDs
     /// confer no value-order guarantee. Decline for incomplete views.
     fn integer_pos(&self, _predicate: TermId) -> Option<&[[TermId; 2]]> { None }
 

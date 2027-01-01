@@ -2,17 +2,18 @@
 use super::*;
 use triplelight_core::{
     model::id_tag,
-    value_id::{decode_inline, try_encode_canonical},
+    value_id::{decode_inline, signed, try_encode_canonical},
 };
 use triplelight_rdf::{TermRef, vocab::xsd};
 
 /// Embedded RDF snapshot with canonical integers stored only in the indexes.
 /// All other terms retain their lexical identity in the ordinary arena.
-pub struct IntegerSnapshot(MemorySnapshot);
+pub struct IntegerSnapshot(MemorySnapshot, bool);
 
-fn encode(term: TermRef<'_>) -> Option<TermId> {
+fn encode(term: TermRef<'_>, signed: bool) -> Option<TermId> {
     match term {
         TermRef::Literal(l) if l.datatype() == xsd::INTEGER => try_encode_canonical(term),
+        TermRef::Literal(l) if signed && l.datatype() == xsd::DECIMAL => signed::encode(l.value()),
         _ => None,
     }
 }
@@ -22,6 +23,20 @@ impl IntegerSnapshot {
     /// interns components, which could assign a second ID to one integer.
     pub fn try_from_triples(
         triples: impl IntoIterator<Item = Triple>,
+    ) -> Result<Self, StorageError> {
+        Self::build(triples, false)
+    }
+
+    /// Additionally preserve signed decimal scale in the low four bits.
+    pub fn with_signed_decimals(
+        triples: impl IntoIterator<Item = Triple>,
+    ) -> Result<Self, StorageError> {
+        Self::build(triples, true)
+    }
+
+    fn build(
+        triples: impl IntoIterator<Item = Triple>,
+        signed: bool,
     ) -> Result<Self, StorageError> {
         let checked = triples.into_iter().map(|t| {
             #[cfg(feature = "rdf-12")]
@@ -34,9 +49,9 @@ impl IntegerSnapshot {
             Ok(t)
         });
         MemorySnapshot::try_build_with(checked, false, |store, t| {
-            encode(t).unwrap_or_else(|| store.intern(t))
+            encode(t, signed).unwrap_or_else(|| store.intern(t))
         })
-        .map(Self)
+        .map(|inner| Self(inner, signed))
     }
 
     fn contains_object(&self, id: TermId) -> bool {
@@ -46,23 +61,24 @@ impl IntegerSnapshot {
 
 impl Dictionary for IntegerSnapshot {
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
-        if let Some(id) = encode(term.as_ref()) {
+        if let Some(id) = encode(term.as_ref(), self.1) {
             return Ok(self.contains_object(id).then_some(id));
         }
         self.0.lookup(term)
     }
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
-        if id_tag::of(id) == id_tag::INLINE_INT {
+        if matches!(id_tag::of(id), id_tag::INLINE_INT | id_tag::SIGNED_DECIMAL) {
             return decode_inline(id)
+                .or_else(|| signed::decode(id))
                 .filter(|_| self.contains_object(id))
                 .ok_or_else(|| {
-                    StorageError::new(std::io::ErrorKind::InvalidData, "unknown integer ID")
+                    StorageError::new(std::io::ErrorKind::InvalidData, "unknown numeric ID")
                 });
         }
         self.0.resolve(id)
     }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
-        if id_tag::of(id) == id_tag::INLINE_INT {
+        if matches!(id_tag::of(id), id_tag::INLINE_INT | id_tag::SIGNED_DECIMAL) {
             f(self.resolve(id)?.as_ref());
             return Ok(());
         }

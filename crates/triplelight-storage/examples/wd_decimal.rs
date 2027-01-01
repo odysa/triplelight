@@ -1,0 +1,92 @@
+//! One process per layout, HDT decimal projections prepared by wd-values-01.
+use std::{io::BufRead, time::Instant};
+use triplelight_core::model::{Perm, id_tag};
+use triplelight_exec::{Options, query_with, results};
+use triplelight_rdf::{Literal, NamedNode, Triple, vocab::xsd};
+use triplelight_storage::{IntegerSnapshot, MemorySnapshot, Snapshot};
+
+fn run(s: &impl Snapshot, mode: &str, t: Instant) {
+    let build = t.elapsed().as_micros();
+    let opts = Options {
+        numeric_range_pushdown: matches!(mode, "split" | "residual"),
+        ..Default::default()
+    };
+    for (p, lo, hi) in [
+        (200, 10, 15),
+        (1128, -15, 5),
+        (5130, 125, 275),
+        (948, 121, 584),
+        (90, 0, 1),
+        (1138, -1, 0),
+    ] {
+        let name = NamedNode::new(format!("urn:p{p}")).unwrap();
+        let id = s.lookup(&name.clone().into()).unwrap().unwrap();
+        let rows = s.matching_tail(Perm::Pos, &[id]).unwrap();
+        assert_eq!(rows.len(), 100000);
+        let inline = rows
+            .iter()
+            .filter(|r| id_tag::of(r[0]) == id_tag::SIGNED_DECIMAL)
+            .count();
+        for (case, expr) in [
+            format!("{lo} <= ?v && ?v < {hi}"),
+            format!("?v > {lo} && ?v < {hi}"),
+            format!("?v = {lo}"),
+            format!("?v > {hi} && ?v < {lo}"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let q = format!("SELECT (COUNT(*) AS ?n) WHERE {{ ?s {name} ?v FILTER({expr}) }}");
+            for round in 0..5 {
+                let start = Instant::now();
+                let result = query_with(s, &q, &opts).unwrap();
+                let elapsed = start.elapsed().as_nanos();
+                let answer = results::serialize_tsv(&result).unwrap().1;
+                let count = answer
+                    .trim()
+                    .strip_prefix("?n\n")
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap();
+                println!("{mode},{p},{inline},{case},{round},{build},{elapsed},{count}");
+            }
+        }
+    }
+}
+fn main() {
+    let mode = std::env::args().nth(1).unwrap();
+    let input: Vec<_> = std::io::stdin()
+        .lock()
+        .lines()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(input.len(), 600000);
+    let start = Instant::now();
+    let triples = input.iter().map(|line| {
+        let mut fields = line.split('\t');
+        let p = fields.next().unwrap();
+        let s = fields.next().unwrap();
+        let _o = fields.next().unwrap();
+        let value = fields.next().unwrap();
+        assert!(fields.next().is_none());
+        Triple::new(
+            NamedNode::new(format!("urn:s{s}")).unwrap(),
+            NamedNode::new(format!("urn:p{p}")).unwrap(),
+            Literal::new_typed_literal(value, xsd::DECIMAL),
+        )
+    });
+    match mode.as_str() {
+        "arena" => run(&MemorySnapshot::from_triples(triples), &mode, start),
+        "residual" => run(
+            &IntegerSnapshot::try_from_triples(triples).unwrap(),
+            &mode,
+            start,
+        ),
+        "inline" | "split" => run(
+            &IntegerSnapshot::with_signed_decimals(triples).unwrap(),
+            &mode,
+            start,
+        ),
+        _ => panic!("unknown layout"),
+    }
+}

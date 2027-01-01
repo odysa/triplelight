@@ -5,7 +5,7 @@ use crate::{
     sparql::{Expression, GraphPattern, NamedNodePattern, TermPattern},
     storage::Snapshot,
 };
-use triplelight_core::value_id::{InlineNum, inline_num, try_encode_canonical};
+use triplelight_core::value_id::{InlineNum, inline_num, signed, try_encode_canonical};
 use triplelight_rdf::Variable;
 
 fn integer(id: TermId) -> i64 {
@@ -15,10 +15,10 @@ fn integer(id: TermId) -> i64 {
     n
 }
 
-/// Closed bounds cover the whole evaluator integer domain, including
-/// residual values outside the codec. Only inline constants may shift
-/// an endpoint by one, so strict comparisons cannot overflow i64.
-fn bounds(expr: &Expression, var: &Variable) -> Option<(i64, i64)> {
+/// A cut lies immediately before (false) or after (true) an integer.
+/// Preserve open ends so decimal values between consecutive integers survive.
+type Cut = (i64, bool);
+fn bounds(expr: &Expression, var: &Variable) -> Option<(Cut, Cut)> {
     use Expression::*;
     let (lhs, rhs) = match expr {
         And(a, b) => {
@@ -62,13 +62,13 @@ fn bounds(expr: &Expression, var: &Variable) -> Option<(i64, i64)> {
         integer(try_encode_canonical(lit.as_ref())?)
     };
     if matches!(expr, Equal(..)) {
-        return Some((n, n));
+        return Some(((n, false), (n, true)));
     }
-    let shift = i64::from(matches!(expr, Less(..) | Greater(..)));
+    let strict = matches!(expr, Less(..) | Greater(..));
     if matches!(expr, Less(..) | LessOrEqual(..)) != reverse {
-        Some((i64::MIN, n - shift))
+        Some(((i64::MIN, false), (n, !strict)))
     } else {
-        Some((n + shift, i64::MAX))
+        Some(((n, strict), (i64::MAX, true)))
     }
 }
 
@@ -111,19 +111,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let end = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::INLINE_INT);
         let (low, high) = bounds(expr, o)?;
         let canonical = &rows[start..end];
-        let left = canonical.partition_point(|r| integer(r[0]) < low);
-        let mut n = canonical[left..].partition_point(|r| integer(r[0]) <= high);
+        let left = canonical.partition_point(|r| (integer(r[0]), false) < low);
+        let mut n = canonical[left..].partition_point(|r| (integer(r[0]), false) < high);
+        let a = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::SIGNED_DECIMAL);
+        let b = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::SIGNED_DECIMAL);
+        let decimals = &rows[a..b];
+        let lo = signed::cut(low.0, low.1);
+        let hi = signed::cut(high.0, high.1);
+        let skip = decimals.partition_point(|r| r[0] < lo);
+        n += decimals[skip..].partition_point(|r| r[0] < hi);
+        let residual = rows.len() - canonical.len() - decimals.len();
         let trace =
             crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         let mut residual_terms = 0usize;
         let mut general = 0usize;
-        if start != 0 || end != rows.len() {
+        if residual != 0 {
             let _held = self.reserve(self.row_bytes());
             let mut row = self.empty_row();
             let col = self.var(o);
             // Only the object can affect this deterministic comparison.
             // Evaluate each exceptional term once, preserving bag multiplicity.
-            for mut tail in [&rows[..start], &rows[end..]] {
+            for mut tail in [&rows[..start], &rows[end..a], &rows[b..]] {
                 while let Some(&[id, _]) = tail.first() {
                     self.check();
                     let size = if tail.get(1).is_some_and(|r| r[0] == id) {
@@ -139,7 +147,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         .with_term(id, &mut |term| {
                             if let Some(crate::expr::Num::Int(v)) = crate::expr::term_ref_num(term)
                             {
-                                matched = Some(low <= v && v <= high);
+                                matched = Some(low <= (v, false) && (v, false) < high);
                             }
                         })
                         .unwrap_or_else(|e| crate::storage_failure(e));
@@ -159,10 +167,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let ids = vec![self.count_literal(n)];
         if let Some(mut tr) = trace {
             tr.note("canonical", end - start);
-            tr.note("residual_rows", rows.len() - (end - start));
+            tr.note("residual_rows", residual);
             tr.note("residual_terms", residual_terms);
             tr.note("matches", n);
             tr.note("general", general);
+            tr.note("signed_decimals", decimals.len());
             tr.finish("integer-range-count", 1);
         }
         Some(IdSolutions {
