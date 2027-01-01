@@ -40,11 +40,11 @@ def measure(log, empty):
     require(filters == [("2789336", "32379"), ("6446811", "2917")] * 2, filters)
 
 
-def replay(label, modes, answers):
+def replay(label, modes, answers, passes=None):
     rows = audit.reader(ROOT / (label + ".tsv"))
     width = len(modes)
     keys = list(answers)
-    require(len(rows) == len(keys) * width**2, label)
+    require(len(rows) == len(keys) * width * (passes or width), label)
     for i, r in enumerate(rows):
         request, pos = divmod(i, width)
         trial, j = divmod(request, len(keys))
@@ -74,7 +74,7 @@ def replay(label, modes, answers):
             57192
             if label == "absence"
             else 103008
-            if mode.startswith(("point", "both"))
+            if mode.startswith(("point", "both", "fused"))
             else 106272
         )
         require(0 < int(r["peak"]) <= peak, r)
@@ -132,3 +132,9 @@ if __name__ == "__main__":
     for label in ("combined", "tight"):
         replay(label, FACTORS, base)
     replay("extra", FACTORS, audit.reference(audit.ROOT, audit.EXTRA))
+    lease = ["both-4096", "fused-4096"]
+    extra = audit.reference(audit.ROOT, audit.EXTRA)
+    replay("transfer", lease, extra)
+    replay("fused", lease, base)
+    key = "multiple_bgps/357"
+    replay("repeat", lease, {key: extra[key]}, passes=12)

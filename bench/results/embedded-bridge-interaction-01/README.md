@@ -91,3 +91,60 @@ shape within WDBench. They do not measure the full corpus.
 
 [Reproduction and build rejection](reproduce.md) ·
 [Recomputed metrics](report.txt)
+
+## Follow-up experiment on short rows
+
+The direct leaf still reacquires the reader for the first requested
+rank. With TL_STAR_POINT=fused, physical rows of up to 32 IDs are
+instead decoded into the already reserved window while locating the
+row. The lease is released before calling the consumer so nested
+reads are safe. A reverse cursor or longer list still reads lazily.
+A consumer stopping before any rank now risks unnecessary work. This
+experiment did not quantify that cost.
+
+The control here uses **both** earlier features and lazy decoding.
+A separately built executable ran both arms of this follow-up, with
+two alternating passes per query. All [eight development](fused.tsv)
+and [32 additional](transfer.tsv) requests matched. Peak tracked
+reservation stayed at 103,008 bytes with no tracked spill.
+
+| Query | Lazy median ms | Fused median ms |
+|---|---:|---:|
+| 151 | 9847.445 | 8715.696 |
+| 435 | 15921.962 | 14756.646 |
+| 126 | 2045.324 | 2038.673 |
+| 286 | 22.646 | 11.659 |
+| 354 | 96.850 | 85.861 |
+| 355 | 846.895 | 816.116 |
+| 356 | 64.656 | 55.528 |
+| 357 | 1750.128 | 2008.753 |
+| 438 | 0.185 | 0.168 |
+| 515 | 133.425 | 132.020 |
+
+Total time over the two development cases fell from 51.539 to
+46.945 s. Over the additional eight it rose from 9.920 to 10.298 s.
+The /357 regression outweighed seven smaller improvements. Its
+cause is unresolved. The two observations do not separate variation
+from an effect of the reader change. Keep the fused path opt-in.
+
+### Does the /357 regression recur?
+
+We selected /357 after seeing its regression. In a [separate panel](repeat.tsv)
+we alternated the two orders for 12 pairs on that query alone. All
+24 requests returned the verified 1,327 rows. The fused method was
+slower in nine pairs. Median latency increased from 1,623.517 to
+1,663.340 ms (+2.45%). Total latency rose from 19.715 to 20.617 s.
+The direction recurred, though the magnitude was smaller than in
+the eight-query panel. Repeated runs of one query change locality
+and cannot replace the original mixed panel.
+
+### Engineering handoff
+
+Before considering admission, count distinct endpoints, suffix hits,
+physical row decodes and rows whose ranks are never consumed in an
+untimed run. Compare /357 with /151 and /435. A merge of two reader
+leases can only remove work on misses that actually need a rank.
+Instrument the outer intersection separately. Its cost is unaffected
+by a hit on the right arm. Audit the same complete bags again after
+any change in routing. Keep this separate from the two-second panel
+where all configurations still fail.

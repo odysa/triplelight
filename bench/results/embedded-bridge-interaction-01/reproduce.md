@@ -68,3 +68,27 @@ preflight check. It supplied no timed samples. We rebuilt the changed
 crates and example, confirmed the distinct [artifact hashes](builds.txt),
 checked the fixed-leaf and shared-suffix paths and reran the focused
 tests. Use separate target directories to avoid reproducing this failure.
+
+## Follow-up on the reader lease
+
+For the additional fused build use the same procedure with variant
+set to fused. Its patch starts from the same initial revision. In a
+fresh run directory use the following commands in place of the
+previous panel commands.
+
+~~~sh
+unzip -p "$d/source.zip" fused.sh >page.sh
+unzip -p "$d/source.zip" fused-extra.py >extra.py
+unzip -p "$d/source.zip" fused.py >run.py
+SECS=120 python3 -B extra.py transfer both-4096,fused-4096 2
+SECS=120 python3 -B run.py fused both-4096,fused-4096 2
+~~~
+
+After discovering the /357 regression we ran a separate follow-up
+on that query alone. Repeat in the same fused directory with fresh
+reader processes.
+
+~~~sh
+unzip -p "$d/source.zip" repeat.py >repeat.py
+SECS=120 python3 -B repeat.py repeat both-4096,fused-4096 12
+~~~
