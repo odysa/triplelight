@@ -77,6 +77,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "decimal=%u integer=%u\n", distinct[1], distinct[2]);
     FILE *sample = fopen("samples.tsv", "wx");
     require(sample);
+    std::vector<unsigned> frequency(lexical.size());
     unsigned counts[predicates+1][3] = {};
     unsigned pair = 0, subject = 1;
     for (size_t i = 0; i < 1253567798; ++i) {
@@ -88,6 +89,7 @@ int main(int argc, char **argv) {
             kind[o] == 1 && counts[p][1] < 100000) {
             require(fprintf(sample,"%u\t%u\t%u\t%s\n",p,subject,o,lexical[index[o]].c_str()) > 0);
         }
+        if (kind[o] == 1) ++frequency[index[o]];
         ++counts[p][kind[o]];
         if (field<1>(data + 6997256750ULL, i)) {
             subject += field<1>(data + 6894095675ULL, pair++);
@@ -98,5 +100,12 @@ int main(int argc, char **argv) {
         printf("%u\t%s\t%u\t%u\t%u\n",p,names[p].c_str(),counts[p][0],counts[p][1],counts[p][2]);
     }
     require(fclose(sample)==0);
+    FILE *out = fopen("decimal.tsv", "wx");
+    require(out);
+    for (size_t i=0; i<frequency.size(); ++i) {
+        require(frequency[i] && lexical[i].find_first_of("\n\r\t")==std::string::npos);
+        require(fprintf(out,"%u\t%s\n",frequency[i],lexical[i].c_str())>0);
+    }
+    require(fclose(out)==0);
     return fflush(stdout) != 0;
 }
