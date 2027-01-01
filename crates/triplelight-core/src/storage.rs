@@ -280,6 +280,12 @@ pub struct WeightedPage {
 
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
+    /// Complete, sorted (object, subject) rows for one predicate, including
+    /// lexical exceptions. Every INLINE_INT ID must denote exactly the
+    /// canonical xsd:integer given by value_id::decode_inline. Other IDs
+    /// confer no value-order guarantee. Decline for incomplete views.
+    fn integer_pos(&self, _predicate: TermId) -> Option<&[[TermId; 2]]> { None }
+
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(

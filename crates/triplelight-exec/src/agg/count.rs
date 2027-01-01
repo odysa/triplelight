@@ -1,4 +1,5 @@
 //! Exact aggregate pushdown. Unsupported algebra keeps the ordinary evaluator.
+mod integer;
 mod mass;
 mod ordered;
 mod product;
