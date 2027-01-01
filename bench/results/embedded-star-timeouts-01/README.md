@@ -45,3 +45,23 @@ counts per query. The sampling clock and thread scheduling affect
 these counts. They prioritize investigation, without attributing all
 elapsed time to any one leaf. Next compare frequency and locality of
 rank/select lookups per bridge endpoint before changing cache sizes.
+
+## Word selection ablation
+
+The sampled select implementation first finds a rank block, then a
+64-bit word, then the requested bit. On the same executable, isolate
+the last step by varying TL_PICK between off (binary subdivision) and
+byte (byte population prefix sums and a table lookup). Both arms keep
+TL_PIVOT=chunk. The former is labeled ids-chunk-1024 and the latter
+ids-byte-1024. Neither enables the separate one-shot select change.
+Use two persistent processes and alternate which goes first by query.
+Reverse that order on pass two. Do not compare with the earlier duration
+run as a control. Check pick.tsv for each individual attempt.
+
+The byte path was faster in all six paired observations. Total time
+was 29.409 → 27.789 s on pass one and 26.062 → 24.266 s on pass two.
+Across both passes elapsed time fell 3.93% on 151, 5.38% on 435 and
+8.29% on 144. All twelve results have the audited digests with identical
+tracked peak reservations per query and zero spill. All still took more
+than six seconds. This small, hotspot-selected panel does not support
+default enablement or broad speedup claims.
