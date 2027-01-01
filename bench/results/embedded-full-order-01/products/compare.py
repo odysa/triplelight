@@ -16,13 +16,16 @@ def digest(n):
     ).hexdigest()
 
 
-def main():
+def main(roles=False):
     counts = {i: int(v) for i, (_, v) in enumerate(lines("atoms.txt"), 1)}
     expected = {
         k: math.prod(counts[int(i)] for i in indices)
         for k, _, *indices in lines("factors.tsv")
     }
-    for mode in ("wide", "off", "new/off", "new/wide", "new/diagonal"):
+    modes = ("wide", "off", "new/off", "new/wide", "new/diagonal")
+    if roles:
+        modes = ("roles/batch0", "roles/roles0", "roles/roles1", "roles/batch1")
+    for mode in modes:
         with open(mode + ".tsv") as f:
             data = list(csv.DictReader(f, delimiter="\t"))
         require([r["key"] for r in data] == list(expected), mode)
@@ -51,7 +54,12 @@ def main():
             [round(ms[math.ceil(q * len(ms)) - 1], 3) for q in (0.5, 0.95, 0.99)],
             rss,
         )
+        if roles:
+            (loop,) = [r for r in data if r["key"] == "multiple_bgps/270"]
+            print("loop", loop["state"], loop["ns"], loop["peak"])
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main(roles=sys.argv[1:] == ["roles"])
