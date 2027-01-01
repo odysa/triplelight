@@ -96,3 +96,6 @@ single-pattern counts respectively matched the independent scan.
 
 The [single-edge routing and memory accounting follow-up](followup.md)
 uses fresh controls and retains the original 2,658 pairs unchanged.
+
+The [output volume audit](products/) separates independent products
+from connected joins, with derived COUNT results reported separately.
