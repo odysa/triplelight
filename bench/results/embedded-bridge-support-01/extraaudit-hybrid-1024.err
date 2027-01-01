@@ -1,0 +1,33 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=10366805667
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=92420 bytes=236951 ns=6414536542
+bridge_corrections active
+weight probe active
+star_count centers=437174 lists=3 axes=2 scratch=2256
+decode guard/P27 437174 502296073 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=23921 lists=3 axes=2 scratch=2256
+decode guard/P19 23921 54164957 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=666738 lists=3 axes=2 scratch=2256
+decode guard/P106 666738 641657462 0 0 0 0 0
+       27.77 real        24.88 user         6.29 sys
+           239009792  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               36764  page reclaims
+                 177  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                7838  voluntary context switches
+              319870  involuntary context switches
+        219729195462  instructions retired
+         91923529071  cycles elapsed
+           249070240  peak memory footprint

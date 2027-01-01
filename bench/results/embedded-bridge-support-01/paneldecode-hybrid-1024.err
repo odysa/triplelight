@@ -1,0 +1,153 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=8674865000
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=92420 bytes=236951 ns=6167938083
+star_count centers=328160 lists=3 axes=2 scratch=3984
+decode multiple_bgps/126 326891 435816117 0 0 0 0 0
+star_count centers=122 lists=5 axes=4 scratch=5184
+decode multiple_bgps/376 121 668417 0 0 0 0 0
+star_count centers=5203 lists=3 axes=3 scratch=4584
+decode multiple_bgps/353 5196 7346166 0 0 0 0 0
+star_count centers=183 lists=3 axes=2 scratch=3984
+decode multiple_bgps/286 182 540666 0 0 0 0 0
+reverse_groups drivers=183 hits=184 cap=64512 complete=true
+star_count centers=183 lists=3 axes=2 scratch=5456
+decode multiple_bgps/286-rev 181 577083 0 0 0 0 0
+star_count centers=8504 lists=3 axes=2 scratch=3984
+decode multiple_bgps/356 8495 18917416 0 0 0 0 0
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode multiple_bgps/438 0 0 0 0 0 0 0
+star_count centers=298238 lists=4 axes=2 scratch=3984
+decode multiple_bgps/138 279051 373702414 0 0 0 0 0
+star_count centers=3380 lists=4 axes=1 scratch=3984
+decode multiple_bgps/23 3378 8507251 0 0 0 0 0
+star_count centers=546090 lists=3 axes=2 scratch=3984
+decode multiple_bgps/355 545722 272514636 0 0 0 0 0
+star_count centers=98 lists=4 axes=1 scratch=3984
+decode multiple_bgps/216 98 306500 0 0 0 0 0
+reverse_groups drivers=5 hits=122 cap=64512 complete=true
+star_count centers=122 lists=3 axes=2 scratch=4960
+decode multiple_bgps/280 118 419958 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=6443894 lists=3 axes=2 scratch=2256
+decode multiple_bgps/151 6443894 1651809681 0 0 0 0 0
+reverse_groups drivers=4 hits=145 cap=64512 complete=true
+star_count centers=34 lists=4 axes=3 scratch=5144
+decode multiple_bgps/371 34 221000 0 0 0 0 0
+star_count centers=1212 lists=3 axes=2 scratch=3984
+decode multiple_bgps/357 1205 2172959 0 0 0 0 0
+star_count centers=2201 lists=5 axes=4 scratch=5184
+decode multiple_bgps/486 2107 6918124 0 0 0 0 0
+star_count centers=436001 lists=4 axes=3 scratch=4584
+decode multiple_bgps/168 435402 479914955 0 0 0 0 0
+star_count centers=3813 lists=4 axes=2 scratch=4584
+decode multiple_bgps/167 3810 9763334 0 0 0 0 0
+bridge_corrections active
+multiple_bgps/435 query timed out partial=2574803
+decode multiple_bgps/435 2574803 1507796636 0 0 0 0 0
+star_count centers=232385 lists=3 axes=1 scratch=3984
+decode multiple_bgps/533 216182 263033621 0 0 0 0 0
+star_count centers=45017 lists=4 axes=2 scratch=4584
+decode multiple_bgps/212 44630 42531703 0 0 0 0 0
+reverse_groups drivers=2515 hits=46833 cap=64512 complete=true
+star_count centers=17176 lists=3 axes=2 scratch=378648
+decode multiple_bgps/253 17133 40021793 0 0 0 0 0
+star_count centers=13087 lists=3 axes=2 scratch=3984
+decode multiple_bgps/354 13043 27865585 0 0 0 0 0
+star_count centers=5455 lists=5 axes=2 scratch=4584
+decode multiple_bgps/210 5377 4417291 0 0 0 0 0
+star_count centers=34108 lists=3 axes=2 scratch=3984
+decode multiple_bgps/515 25351 43607167 0 0 0 0 0
+star_count centers=242337 lists=4 axes=2 scratch=3984
+decode multiple_bgps/137 223432 342495707 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638 1 10208 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638-rev 7 47708 0 0 0 0 0
+bridge_corrections active
+star_count centers=2548472 lists=3 axes=3 scratch=4584
+decode multiple_bgps/144 2521439 1401704145 0 0 0 0 0
+star_count centers=328160 lists=3 axes=2 scratch=3984
+decode multiple_bgps/126 326891 450348827 0 0 0 0 0
+star_count centers=122 lists=5 axes=4 scratch=5184
+decode multiple_bgps/376 121 446875 0 0 0 0 0
+star_count centers=5203 lists=3 axes=3 scratch=4584
+decode multiple_bgps/353 5196 7016209 0 0 0 0 0
+star_count centers=183 lists=3 axes=2 scratch=3984
+decode multiple_bgps/286 182 723833 0 0 0 0 0
+reverse_groups drivers=183 hits=184 cap=64512 complete=true
+star_count centers=183 lists=3 axes=2 scratch=5456
+decode multiple_bgps/286-rev 181 640083 0 0 0 0 0
+star_count centers=8504 lists=3 axes=2 scratch=3984
+decode multiple_bgps/356 8495 21681959 0 0 0 0 0
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode multiple_bgps/438 0 0 0 0 0 0 0
+star_count centers=298238 lists=4 axes=2 scratch=3984
+decode multiple_bgps/138 279051 325884049 0 0 0 0 0
+star_count centers=3380 lists=4 axes=1 scratch=3984
+decode multiple_bgps/23 3378 8207334 0 0 0 0 0
+star_count centers=546090 lists=3 axes=2 scratch=3984
+decode multiple_bgps/355 545722 274952201 0 0 0 0 0
+star_count centers=98 lists=4 axes=1 scratch=3984
+decode multiple_bgps/216 98 328208 0 0 0 0 0
+reverse_groups drivers=5 hits=122 cap=64512 complete=true
+star_count centers=122 lists=3 axes=2 scratch=4960
+decode multiple_bgps/280 118 455042 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=6443894 lists=3 axes=2 scratch=2256
+decode multiple_bgps/151 6443894 1604005765 0 0 0 0 0
+reverse_groups drivers=4 hits=145 cap=64512 complete=true
+star_count centers=34 lists=4 axes=3 scratch=5144
+decode multiple_bgps/371 34 47541 0 0 0 0 0
+star_count centers=1212 lists=3 axes=2 scratch=3984
+decode multiple_bgps/357 1205 2469624 0 0 0 0 0
+star_count centers=2201 lists=5 axes=4 scratch=5184
+decode multiple_bgps/486 2107 6285666 0 0 0 0 0
+star_count centers=436001 lists=4 axes=3 scratch=4584
+decode multiple_bgps/168 435402 534056161 0 0 0 0 0
+star_count centers=3813 lists=4 axes=2 scratch=4584
+decode multiple_bgps/167 3810 16069208 0 0 0 0 0
+bridge_corrections active
+star_count centers=2789336 lists=3 axes=2 scratch=3984
+decode multiple_bgps/435 2756957 1373742764 0 0 0 0 0
+star_count centers=232385 lists=3 axes=1 scratch=3984
+decode multiple_bgps/533 216182 289065289 0 0 0 0 0
+star_count centers=45017 lists=4 axes=2 scratch=4584
+decode multiple_bgps/212 44630 40300750 0 0 0 0 0
+reverse_groups drivers=2515 hits=46833 cap=64512 complete=true
+star_count centers=17176 lists=3 axes=2 scratch=378648
+decode multiple_bgps/253 17133 39181414 0 0 0 0 0
+star_count centers=13087 lists=3 axes=2 scratch=3984
+decode multiple_bgps/354 13043 27333583 0 0 0 0 0
+star_count centers=5455 lists=5 axes=2 scratch=4584
+decode multiple_bgps/210 5377 4170001 0 0 0 0 0
+star_count centers=34108 lists=3 axes=2 scratch=3984
+decode multiple_bgps/515 25351 46377669 0 0 0 0 0
+star_count centers=242337 lists=4 axes=2 scratch=3984
+decode multiple_bgps/137 223432 324695336 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638 1 4000 0 0 0 0 0
+star_count centers=7 lists=4 axes=3 scratch=3984
+decode multiple_bgps/638-rev 7 14291 0 0 0 0 0
+bridge_corrections active
+star_count centers=2548472 lists=3 axes=3 scratch=4584
+decode multiple_bgps/144 2521439 1265329783 0 0 0 0 0
+       78.10 real        67.30 user        52.30 sys
+           242188288  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               38717  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  59  voluntary context switches
+             2593657  involuntary context switches
+        721339548648  instructions retired
+        353725790064  cycles elapsed
+           250757792  peak memory footprint
