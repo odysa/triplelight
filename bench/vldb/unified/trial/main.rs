@@ -70,13 +70,17 @@ fn stats<T: Index>(index: &T) -> Value {
            "framing":size.framing,"total":size.payload+size.navigation+size.replicas+size.framing})
 }
 
-fn build<T: Index>(input: &Path, image: &Path, construct: fn(&[Triple]) -> T) -> io::Result<()> {
+fn build<T: Index>(
+    input: &Path,
+    image: &Path,
+    construct: impl FnOnce(&[Triple]) -> io::Result<T>,
+) -> io::Result<()> {
     let start = Instant::now();
     let rows = read_sorted(input)?;
     let count = rows.len();
     let input_ns = start.elapsed().as_nanos();
     let started = Instant::now();
-    let index = construct(&rows);
+    let index = construct(&rows)?;
     let elapsed = started.elapsed().as_nanos();
     drop(rows);
     let packed = Instant::now();
@@ -118,7 +122,7 @@ fn run<T: Index + Send + Sync + 'static>(
     let input = Path::new(&args[2]);
     let output = Path::new(&args[3]);
     if args[1] == "build" {
-        return build::<T>(input, output, construct);
+        return build::<T>(input, output, |rows| Ok(construct(rows)));
     }
     let proof = match args[1].as_str() {
         "sparql" => return sparql::start::<T>(input, output),
@@ -162,6 +166,18 @@ fn run<T: Index + Send + Sync + 'static>(
 
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.len() == 6 && args[0] == "D-lists" && args[1] == "certify" {
+        let minimum = args[4]
+            .parse()
+            .map_err(|_| invalid("expected positive minimum run length"))?;
+        let budget = args[5]
+            .parse()
+            .map_err(|_| invalid("expected byte budget"))?;
+        production::set_cache_budget_mb(128)?;
+        return build(Path::new(&args[2]), Path::new(&args[3]), |rows| {
+            reverse_lists::certify(rows, minimum, budget)
+        });
+    }
     if args.len() != 4 {
         return Err(invalid(
             "relation-trial ARM build SPO IMAGE | ARM (proof|time) IMAGE-OR-STORE REQUESTS | ARM sparql IMAGE CONFIG",

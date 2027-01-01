@@ -502,3 +502,132 @@ fn refinement_preserves_heavy_admissions_and_identical_join_images() {
     assert!(direct.trace().get("lists").is_some());
     assert!(direct.trace().get("lists").is_none());
 }
+
+#[test]
+fn one_entry_charges_framing_and_preserves_shared_misses() {
+    let input = fixture();
+    let base = Relation::build(&input);
+    let single = Single::build(&input);
+    assert_eq!(single.lists.len(), 1);
+    let hot = &single.lists[0];
+    assert_eq!(hot.key(), [3, 5]);
+    let cost = FRAME + hot.bytes();
+    assert_eq!(
+        admit::single::<PACKED>(&base, &input, cost)[0].key(),
+        hot.key()
+    );
+    assert!(admit::single::<PACKED>(&base, &input, cost - 1)
+        .iter()
+        .all(|p| p.key() != hot.key()));
+    let mut image = Vec::new();
+    single.write(&mut image).unwrap();
+    let reopened = Single::open(&image).unwrap();
+    let mut raw = Vec::new();
+    base.write(&mut raw).unwrap();
+    assert_eq!(image.len(), raw.len() + cost);
+    for (order, prefix) in [
+        (ORDERS[3], [3, 5]),
+        (ORDERS[5], [5, 3]),
+        (ORDERS[3], [71, 13]),
+        (ORDERS[5], [13, 71]),
+    ] {
+        for (lo, hi) in [(0, None), (120, Some(512)), (u64::MAX, None)] {
+            let mut w = Work::default();
+            let mut got = Vec::new();
+            let mut want = Vec::new();
+            reopened.visit(order, &prefix, lo, hi, &mut w, &mut |t| {
+                got.push(t);
+                true
+            });
+            base.visit(order, &prefix, lo, hi, &mut w, &mut |t| {
+                want.push(t);
+                true
+            });
+            assert_eq!(got, want);
+            assert_eq!(
+                reopened.seek(order, &prefix, lo, &mut w),
+                base.seek(order, &prefix, lo, &mut w)
+            );
+            assert_eq!(
+                reopened.count(order, &prefix, &mut w),
+                base.count(order, &prefix, &mut w)
+            );
+            let stats = reopened.trace();
+            assert_eq!(stats["reverse"]["comparisons"], 3);
+            assert_eq!(
+                stats["reverse"]["hits"],
+                if prefix.contains(&3) { 3 } else { 0 }
+            );
+        }
+    }
+    image.clear();
+    Accelerated::<PACKED>::build(&input)
+        .write(&mut image)
+        .unwrap();
+    assert!(Single::open(&image).is_err());
+}
+
+#[test]
+fn single_directory_prices_misses_and_exposes_shifted_demand() {
+    let input = fixture();
+    let base = Relation::build(&input);
+    let pair = Accelerated::<PACKED>::build(&input);
+    let single = Single::build(&input);
+    fn scan(reader: &impl Index, key: &[u64]) -> (Vec<Triple>, u64) {
+        let mut w = Work::default();
+        let mut rows = Vec::new();
+        reader.visit(ORDERS[3], key, 0, None, &mut w, &mut |t| {
+            rows.push(t);
+            true
+        });
+        (rows, w.read_bytes)
+    }
+    for key in [[3, 5], [71, 13]] {
+        let (gold, shared) = scan(&base, &key);
+        let (all, both) = scan(&pair, &key);
+        let (one, solo) = scan(&single, &key);
+        assert_eq!(gold, all);
+        assert_eq!(gold, one);
+        if key == [3, 5] {
+            assert_eq!(solo + 16, both);
+        } else {
+            assert_eq!(solo, shared + 16);
+            assert!(solo > both);
+        }
+        eprintln!(
+            "key={key:?} rows={} shared={shared} both={both} solo={solo}",
+            gold.len()
+        );
+    }
+}
+
+#[test]
+fn shifted_workload_forces_both_postings_or_explicit_budget_failure() {
+    let rows = fixture();
+    let min = std::num::NonZeroUsize::new(400).unwrap();
+    let both = super::certify(&rows, min, usize::MAX).unwrap();
+    assert_eq!(both.lists.len(), 2);
+    let need = FRAME + both.lists.iter().map(Posting::bytes).sum::<usize>();
+    assert!(super::certify(&rows, min, need - 1).is_err());
+    let mut image = Vec::new();
+    super::certify(&rows, min, need)
+        .unwrap()
+        .write(&mut image)
+        .unwrap();
+    let reopened = Accelerated::<PACKED>::open(&image).unwrap();
+    for list in &both.lists {
+        let [p, o] = list.key();
+        for (order, prefix) in [(ORDERS[3], [p, o]), (ORDERS[5], [o, p])] {
+            let mut w = Work::default();
+            let mut got = Vec::new();
+            reopened.visit(order, &prefix, 0, None, &mut w, &mut |row| {
+                got.push(row);
+                true
+            });
+            let mut expected: Vec<_> = rows.iter().copied().filter(|r| r[1..] == [p, o]).collect();
+            expected.dedup();
+            assert_eq!(got, expected);
+            assert!(2 * w.read_bytes <= 3 * (list.bytes() - ENTRY + 8) as u64);
+        }
+    }
+}
