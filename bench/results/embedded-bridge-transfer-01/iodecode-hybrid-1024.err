@@ -1,0 +1,81 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=9036219959
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=2760849 bytes=3408938 ns=6502535416
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=11280	bytes=184778820	hits=274202319	ranks=68552212	selects=65318775	loaded=5	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=13370	bytes=219021380	hits=332887295	ranks=94720850	selects=68434580	loaded=5	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=3927977 lists=3 axes=2 scratch=2256
+decode transfer/P106-P21-Q6581097 3927977 1471688982 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=13370	bytes=219021380	hits=332887308	ranks=94720859	selects=68434582	loaded=5	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=13377	bytes=219136068	hits=391651524	ranks=120889497	selects=71613870	loaded=5	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=1052382 lists=3 axes=2 scratch=2256
+decode transfer/P106-P21-Q6581072 1052382 874555870 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=13392	bytes=219381828	hits=391651563	ranks=120889515	selects=71613872	loaded=6	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=16391	bytes=268517444	hits=430732812	ranks=151093726	selects=72056112	loaded=6	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=377634 lists=3 axes=2 scratch=2256
+decode transfer/P106-P1412-Q1860 377634 473942798 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=16418	bytes=268959812	hits=430732850	ranks=151093749	selects=72056114	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=18406	bytes=301531204	hits=470661396	ranks=167792782	selects=72062596	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=6025 lists=3 axes=2 scratch=2256
+decode transfer/P106-P103-Q1860 6025 17281334 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=18419	bytes=301744196	hits=470661446	ranks=167792798	selects=72062598	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=21898	bytes=358744132	hits=475372781	ranks=174348154	selects=77422683	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=45 lists=3 axes=2 scratch=2256
+decode transfer/P106-P31-Q43229 45 293959 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=21905	bytes=358858820	hits=475372787	ranks=174348163	selects=77422685	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=23989	bytes=393003076	hits=507189864	ranks=189285019	selects=79876867	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=2229170 lists=3 axes=2 scratch=2256
+decode transfer/P19-P21-Q6581097 2229170 1112864176 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=23989	bytes=393003076	hits=507189877	ranks=189285028	selects=79876869	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=23990	bytes=393019460	hits=539050265	ranks=204221884	selects=82383707	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=506131 lists=3 axes=2 scratch=2256
+decode transfer/P19-P21-Q6581072 506131 491872961 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=24003	bytes=393232452	hits=539050283	ranks=204221902	selects=82383709	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=26993	bytes=442220612	hits=563622958	ranks=224194425	selects=82742970	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=244195 lists=3 axes=2 scratch=2256
+decode transfer/P19-P1412-Q1860 244195 520355134 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=27013	bytes=442548292	hits=563622974	ranks=224194448	selects=82742972	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=29004	bytes=475168836	hits=589265045	ranks=235390138	selects=82760195	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=4916 lists=3 axes=2 scratch=2256
+decode transfer/P19-P103-Q1860 4916 14929207 0 0 0 0 0
+bridge_corrections active
+guard_io before probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=29011	bytes=475283524	hits=589265067	ranks=235390154	selects=82760197	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+guard_io after probe scans=0	batches=0	rows=0	counts=11338594	seeks=0	reads=32375	bytes=530399300	hits=592904836	ranks=238167408	selects=85960549	loaded=7	starts=1	reverse_sort=0	reverse_merge=0	reverse_probe=0	fallback=0
+weight probe active
+star_count centers=0 lists=3 axes=2 scratch=2256
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+       66.52 real        36.17 user        19.94 sys
+           241565696  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               54652  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  11  voluntary context switches
+              950188  involuntary context switches
+        359238773881  instructions retired
+        167498575348  cycles elapsed
+           254050952  peak memory footprint

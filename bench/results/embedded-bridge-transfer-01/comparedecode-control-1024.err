@@ -1,0 +1,111 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=8296145583
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=2760849 bytes=3408938 ns=5523471417
+bridge_corrections active
+star_count centers=3930349 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1385210380 0 0 0 0 0
+bridge_corrections active
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 808746169 0 0 0 0 0
+bridge_corrections active
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 435795339 0 0 0 0 0
+bridge_corrections active
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 17438249 0 0 0 0 0
+bridge_corrections active
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 432917 0 0 0 0 0
+bridge_corrections active
+star_count centers=2257054 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581097 2229170 1213609475 0 0 0 0 0
+bridge_corrections active
+star_count centers=510522 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 519659328 0 0 0 0 0
+bridge_corrections active
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 481782372 0 0 0 0 0
+bridge_corrections active
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 13011001 0 0 0 0 0
+bridge_corrections active
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+bridge_corrections active
+star_count centers=3930349 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1389881353 0 0 0 0 0
+bridge_corrections active
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 803806622 0 0 0 0 0
+bridge_corrections active
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 826258671 0 0 0 0 0
+bridge_corrections active
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 16159292 0 0 0 0 0
+bridge_corrections active
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 60417 0 0 0 0 0
+bridge_corrections active
+star_count centers=2257054 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581097 2229170 1176396162 0 0 0 0 0
+bridge_corrections active
+star_count centers=510522 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 605214210 0 0 0 0 0
+bridge_corrections active
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 390645075 0 0 0 0 0
+bridge_corrections active
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 14600625 0 0 0 0 0
+bridge_corrections active
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+bridge_corrections active
+star_count centers=3930349 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1320842250 0 0 0 0 0
+bridge_corrections active
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 736852702 0 0 0 0 0
+bridge_corrections active
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 835669662 0 0 0 0 0
+bridge_corrections active
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 30595750 0 0 0 0 0
+bridge_corrections active
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 58875 0 0 0 0 0
+bridge_corrections active
+star_count centers=2257054 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581097 2229170 2101736149 0 0 0 0 0
+bridge_corrections active
+star_count centers=510522 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 541686829 0 0 0 0 0
+bridge_corrections active
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 732086759 0 0 0 0 0
+bridge_corrections active
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 17630292 0 0 0 0 0
+bridge_corrections active
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+      145.75 real        70.61 user        57.90 sys
+           253739008  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               66585  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  48  voluntary context switches
+             2993168  involuntary context switches
+        789845839708  instructions retired
+        380883895180  cycles elapsed
+           254509728  peak memory footprint
