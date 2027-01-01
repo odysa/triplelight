@@ -413,3 +413,5 @@ fn pure_folds_need_only_a_single_reserved_output_id() {
         assert_eq!(budget.report().unwrap().peak_reserved_bytes, 8);
     }
 }
+
+mod stars;

@@ -84,6 +84,38 @@ fn bounds(expr: &Expression, var: &Variable) -> Option<(Cut, Cut)> {
     }
 }
 
+type Pair = [TermId; 2];
+
+/// Split POS in tag order. Clip only the two certified numeric bands.
+/// The three remaining bands must be checked even for an empty interval.
+/// Report the untrimmed numeric cardinalities for tracing.
+fn intervals(rows: &[Pair], low: Cut, high: Cut) -> ([&[Pair]; 5], usize, usize) {
+    let start = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::INLINE_INT);
+    let end = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::INLINE_INT);
+    let canonical = &rows[start..end];
+    let left = canonical.partition_point(|r| (integer(r[0]), false) < low);
+    let n = canonical[left..].partition_point(|r| (integer(r[0]), false) < high);
+    let a = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::SIGNED_DECIMAL);
+    let b = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::SIGNED_DECIMAL);
+    let decimals = &rows[a..b];
+    let lo = signed::cut(low.0, low.1);
+    let hi = signed::cut(high.0, high.1);
+    let skip = decimals.partition_point(|r| r[0] < lo);
+    let take = decimals[skip..].partition_point(|r| r[0] < hi);
+
+    (
+        [
+            &rows[..start],
+            &canonical[left..left + n],
+            &rows[end..a],
+            &decimals[skip..skip + take],
+            &rows[b..],
+        ],
+        canonical.len(),
+        decimals.len(),
+    )
+}
+
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(crate) fn try_numeric_aggregate(
         &self,
@@ -112,8 +144,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if self.budget.is_some_and(|b| b.check_fit(bytes).is_err()) {
                 return None;
             }
-            let _held = self.reserve(bytes);
+            let held = self.reserve(bytes);
             let scalar = star::evaluate(self.snap, patterns, agg, filter, || self.check())?;
+            drop(held);
             return Some(self.numeric_result(projected, scalar));
         }
         let [t] = patterns.as_slice() else {
@@ -136,26 +169,16 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         self.check();
         let rows = self.snap.integer_pos(self.lookup(&p.clone().into())?)?;
-        let start = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::INLINE_INT);
-        let end = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::INLINE_INT);
         let (low, high) = match filter {
             Some(expr) => bounds(expr, o)?,
             None => ((i64::MIN, false), (i64::MAX, true)),
         };
-        let canonical = &rows[start..end];
-        let left = canonical.partition_point(|r| (integer(r[0]), false) < low);
-        let mut n = canonical[left..].partition_point(|r| (integer(r[0]), false) < high);
-        let a = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::SIGNED_DECIMAL);
-        let b = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::SIGNED_DECIMAL);
-        let decimals = &rows[a..b];
-        let lo = signed::cut(low.0, low.1);
-        let hi = signed::cut(high.0, high.1);
-        let skip = decimals.partition_point(|r| r[0] < lo);
-        let take = decimals[skip..].partition_point(|r| r[0] < hi);
-        fold.interval(&canonical[left..left + n], || self.check())?;
-        fold.interval(&decimals[skip..skip + take], || self.check())?;
-        n += take;
-        let residual = rows.len() - canonical.len() - decimals.len();
+        let ([before, ints, between, decimals, after], int_rows, decimal_rows) =
+            intervals(rows, low, high);
+        fold.interval(ints, || self.check())?;
+        fold.interval(decimals, || self.check())?;
+        let mut n = ints.len() + decimals.len();
+        let residual = rows.len() - int_rows - decimal_rows;
         let mut residual_terms = 0usize;
         let mut general = 0usize;
         if residual != 0 {
@@ -164,7 +187,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let col = self.var(o);
             // Only the object can affect this deterministic comparison.
             // Evaluate each exceptional term once, preserving bag multiplicity.
-            for mut tail in [&rows[..start], &rows[end..a], &rows[b..]] {
+            for mut tail in [before, between, after] {
                 while let Some(&[id, _]) = tail.first() {
                     self.check();
                     let size = run_len(tail, id);
@@ -199,12 +222,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         self.check();
         let value = fold.finish(n, self.snap.numeric_pso_order())?;
         if let Some(mut tr) = trace {
-            tr.note("canonical", end - start);
+            tr.note("canonical", int_rows);
             tr.note("residual_rows", residual);
             tr.note("residual_terms", residual_terms);
             tr.note("matches", n);
             tr.note("general", general);
-            tr.note("signed_decimals", decimals.len());
+            tr.note("signed_decimals", decimal_rows);
             tr.finish(
                 if count {
                     "integer-range-count"
