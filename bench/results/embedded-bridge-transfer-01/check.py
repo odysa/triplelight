@@ -140,6 +140,23 @@ def verify(label, modes, repeats, ref, answers):
     return times
 
 
+def retrospective(times, drivers):
+    costs = {}
+    for line in text("walks.txt").splitlines():
+        key, shape, reads, size, hits, ranks, selects = line.split()
+        costs[key, "decode-"+shape+"-1024"] = (
+            int(size), int(hits)+int(reads), int(ranks)+int(selects))
+    for index, metric in enumerate(("bytes","lookups","rank+select")):
+        misses = {}
+        for key in KEYS:
+            chosen = min(drivers, key=lambda m: costs[key,m][index])
+            best = min(median(times[key][m]) for m in drivers)
+            gap = median(times[key][chosen])-best
+            if gap:
+                misses[key] = gap
+        print("retrospective",metric,len(KEYS)-len(misses),round(sum(misses.values()),2),list(misses))
+
+
 def main():
     ref=oracle()
     answers={}
@@ -150,6 +167,7 @@ def main():
     verify("confirm",["audit-pilot-1024"],1,ref,answers)
     modes=["decode-"+m+"-1024" for m in ("control","hybrid","choose")]
     times=verify("compare",modes,3,ref,answers)
+    retrospective(times,modes[:2])
     print("case guard-size existing-ms probe-ms choose-ms selected best-median")
     for key in KEYS:
         vals=[median(times[key][m]) for m in modes]

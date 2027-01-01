@@ -137,3 +137,11 @@ For P103, probing requested 46% fewer bytes yet issued over 160
 times as many rank and select operations. File requests can be
 served from the OS cache. This comparison motivates counting CPU
 work alongside file traffic. It does not isolate either cost.
+
+Across all ten cases, retrospectively choosing the driver with fewer
+requested bytes matched the faster first-run median 5/10 times. The
+sum of the selected medians exceeded the sum of the per-case minima
+by 2,349.83 ms. Using fewer graph lookups (hits plus reads) or fewer
+rank plus select operations matched 9/10 each. Both missed P106 with
+P21/Q6581072, costing 254.58 ms. These comparisons require **both
+completed walks**. A live router cannot use this information up front.
