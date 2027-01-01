@@ -19,6 +19,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         &self,
         pattern: &'q GraphPattern,
     ) -> Option<(&'q Variable, &'q GraphPattern)> {
+        let (projected, inner, AggregateExpression::CountSolutions { distinct: false }) =
+            self.terminal_scalar(pattern)?
+        else {
+            return None;
+        };
+        Some((projected, inner))
+    }
+
+    pub(super) fn terminal_scalar<'q>(
+        &self,
+        pattern: &'q GraphPattern,
+    ) -> Option<(&'q Variable, &'q GraphPattern, &'q AggregateExpression)> {
         if !self.count_pushdown {
             return None;
         }
@@ -47,15 +59,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         else {
             return None;
         };
-        let [(output, AggregateExpression::CountSolutions { distinct: false })] =
-            aggregates.as_slice()
-        else {
+        let [(output, aggregate)] = aggregates.as_slice() else {
             return None;
         };
         if !variables.is_empty() || source != output {
             return None;
         }
-        Some((projected, inner))
+        Some((projected, inner, aggregate))
     }
 
     /// Only invoked by run_select before any correlations or inner

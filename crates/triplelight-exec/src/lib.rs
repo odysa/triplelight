@@ -254,6 +254,8 @@ pub struct Options<'a> {
     /// Permit integer and decimal FILTER bounds to become ID ranges on the ordinary triple-index path.
     /// Also permits terminal COUNT(*) to count certified canonical integers by POS interval
     /// length and apply the ordinary filter once per distinct residual object.
+    /// Certified numeric snapshots may also fold terminal SUM, AVG, MIN and MAX
+    /// when reordering cannot alter intermediate errors or the chosen RDF term.
     /// Off by default until independent index-path timing validation passes. This does not gate numeric
     /// intervals in explicitly selected wide tables; those remain controlled by `range_pushdown`.
     pub numeric_range_pushdown: bool,
@@ -430,7 +432,7 @@ fn select_ids<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
-    match ctx.try_integer_count(pattern, opts)
+    match ctx.try_numeric_aggregate(pattern, opts)
         .or_else(|| ctx.try_ordered_counts(pattern, &vars, opts))
         .or_else(|| ctx.try_flat_select(pattern, &vars))
         .or_else(|| ctx.try_path_ids(pattern))

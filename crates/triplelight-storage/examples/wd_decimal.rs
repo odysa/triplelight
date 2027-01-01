@@ -27,6 +27,33 @@ fn run(s: &impl Snapshot, mode: &str, t: Instant) {
             .iter()
             .filter(|r| id_tag::of(r[0]) == id_tag::SIGNED_DECIMAL)
             .count();
+        if std::env::args().nth(2).as_deref() == Some("--aggregates") {
+            for (case, filter) in [String::new(), format!("FILTER({lo} <= ?v && ?v < {hi})")]
+                .iter()
+                .enumerate()
+            {
+                for op in ["SUM", "AVG", "MIN", "MAX"] {
+                    let q = format!("SELECT ({op}(?v) AS ?n) WHERE {{ ?s {name} ?v {filter} }}");
+                    let (warm, trace) =
+                        triplelight_exec::plan_trace::capture(|| query_with(s, &q, &opts).unwrap());
+                    let fast = trace
+                        .iter()
+                        .any(|s| s.contains("strategy=numeric-interval-fold"));
+                    let expected = results::serialize(&warm).1;
+                    for round in 0..4 {
+                        let start = Instant::now();
+                        let result = query_with(s, &q, &opts).unwrap();
+                        let elapsed = start.elapsed().as_nanos();
+                        let answer = results::serialize(&result).1;
+                        assert_eq!(answer, expected);
+                        println!(
+                            "{mode}\t{p}\t{case}\t{op}\t{round}\t{fast}\t{build}\t{elapsed}\t{answer}"
+                        );
+                    }
+                }
+            }
+            continue;
+        }
         for (case, expr) in [
             format!("{lo} <= ?v && ?v < {hi}"),
             format!("?v > {lo} && ?v < {hi}"),
