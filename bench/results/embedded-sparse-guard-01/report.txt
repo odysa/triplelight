@@ -1,0 +1,26 @@
+audit [('1221', '4093', '4197', '0'), ('1221', '4093', '4197', '1'), ('1221', '4093', '4197', '2'), ('1221', '4093', '4197', '3'), ('1221', '4093', '4197', '4'), ('1221', '4093', '4197', '5'), ('1221', '4093', '4197', '6'), ('1221', '4093', '4197', '7')] 239910912
+dense [('0', '0', '0', '0')] 239697920
+family both 16 16 26628.078 0.601 240173056 103008
+first ms 1897.842 remaining median ms 1627.124
+first use of seven new leaves ms 11846.663 second pass ms 12883.573
+family sparse 16 16 1855.783 8.622 240123904 103008
+first ms 1715.926 remaining median ms 5.107
+first use of seven new leaves ms 74.301 second pass ms 65.556
+deadline both 15 16 26119.157 0.574 239960064 103008
+first ms 1653.043 remaining median ms 1575.865
+first use of seven new leaves ms 11974.758 second pass ms 12491.355
+deadline sparse 16 16 1878.626 8.517 240893952 103008
+first ms 1735.889 remaining median ms 3.947
+first use of seven new leaves ms 96.768 second pass ms 45.97
+trace both 2 2 3295.277 0.607 238501888 103008
+first ms 1649.871 remaining median ms 1645.407
+trace reject 2 2 3150.524 0.635 239550464 103008
+first ms 1605.625 remaining median ms 1544.899
+trace mask 2 2 3119.252 0.641 240648192 103008
+first ms 1548.904 remaining median ms 1570.347
+warm both 6 6 9816.096 0.611 240680960 103008
+first ms 1708.833 remaining median ms 1584.123
+warm reject 6 6 10891.599 0.551 238747648 103008
+first ms 2275.998 remaining median ms 1563.035
+warm mask 6 6 9628.333 0.623 239435776 103008
+first ms 1734.933 remaining median ms 1568.307
