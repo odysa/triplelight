@@ -1,0 +1,31 @@
+off process RSS 323911680
+combined process RSS 303579136
+off 2658 {'memory': 1106, 'ok': 1279, 'timeout': 273} 943.454 1.3557 [14.21, 891.903, 1591.483] 16777216 0
+single_bgps 280 {'memory': 40, 'ok': 233, 'timeout': 7} 42.343 5.5027 [4.205, 912.939, 1583.846] 0 0
+multiple_bgps 681 {'memory': 395, 'ok': 200, 'timeout': 86} 270.391 0.7397 [31.918, 1259.992, 1685.602] 145168 0
+opts 498 {'memory': 378, 'ok': 117, 'timeout': 3} 76.384 1.5317 [13.872, 756.041, 1330.723] 16777200 0
+paths 660 {'memory': 79, 'ok': 448, 'timeout': 133} 382.643 1.1708 [18.943, 586.15, 1211.25] 16777216 0
+c2rpqs 539 {'memory': 214, 'ok': 281, 'timeout': 44} 171.694 1.6366 [34.698, 1081.809, 1562.944] 16777216 0
+star 239 {'ok': 168, 'timeout': 71} 182.017 0.923 [32.07, 1535.819, 1698.116] 145168 0
+general 2419 {'memory': 1106, 'ok': 1111, 'timeout': 202} 761.437 1.4591 [12.106, 789.237, 1487.476] 16777216 0
+nonempty completed with zero reservation 244
+combined 2658 {'memory': 1097, 'ok': 1285, 'timeout': 276} 947.661 1.356 [13.886, 877.626, 1573.098] 16777216 0
+single_bgps 280 {'memory': 33, 'ok': 238, 'timeout': 9} 46.721 5.0941 [4.337, 882.324, 1455.785] 20368 0
+multiple_bgps 681 {'memory': 394, 'ok': 201, 'timeout': 86} 271.337 0.7408 [31.435, 1265.232, 1701.445] 1615092 0
+opts 498 {'memory': 377, 'ok': 117, 'timeout': 4} 75.678 1.546 [14.082, 768.666, 1281.625] 16777200 0
+paths 660 {'memory': 79, 'ok': 448, 'timeout': 133} 382.076 1.1725 [16.68, 615.071, 1183.739] 16777216 0
+c2rpqs 539 {'memory': 214, 'ok': 281, 'timeout': 44} 171.849 1.6352 [37.079, 924.686, 1592.798] 16777216 0
+star 279 {'ok': 200, 'timeout': 79} 213.29 0.9377 [40.65, 1455.785, 1701.445] 1615092 0
+general 2379 {'memory': 1097, 'ok': 1085, 'timeout': 197} 734.371 1.4775 [10.865, 709.23, 1424.73] 16777216 0
+nonempty completed with zero reservation 218
+lost multiple_bgps/126 ok timeout
+gained single_bgps/228 memory ok
+gained multiple_bgps/656 memory ok
+gained single_bgps/224 memory ok
+gained multiple_bgps/282 timeout ok
+lost multiple_bgps/289 ok timeout
+gained single_bgps/53 timeout ok
+gained single_bgps/65 memory ok
+gained multiple_bgps/283 timeout ok
+gained single_bgps/98 memory ok
+paired {'both_failed': 1371, 'gained': 8, 'identical': 1277, 'lost': 2}
