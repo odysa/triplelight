@@ -82,6 +82,8 @@ jobs:
             --tables "$RUNNER_TEMP/reverse-tier" | cmp - "$r/tier.json"
           python3 -IB "$r/tier_analysis.py" "$RUNNER_TEMP/reverse-tier" "$RUNNER_TEMP/reverse-tier-report"
           python3 -IB "$r/test_tier_analysis.py" "$RUNNER_TEMP/reverse-tier" -v
+      - name: Recompute certified reverse scan receipts
+        run: python3 -B -W error bench/results/reverse-cap-01/check.py
       - name: Check the production controls and attached SPARQL snapshot
         working-directory: bench/vldb/unified
         run: |

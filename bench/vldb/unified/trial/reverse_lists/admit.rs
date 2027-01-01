@@ -100,7 +100,7 @@ pub(super) fn choose<const MODE: u8>(
     input: &[Triple],
     cap: usize,
 ) -> Vec<Posting<MODE>> {
-    select(base, input, cap, CELLS)
+    select(base, input, cap, CELLS, false)
 }
 
 pub(super) fn refine<const MODE: u8>(
@@ -108,7 +108,17 @@ pub(super) fn refine<const MODE: u8>(
     input: &[Triple],
     cap: usize,
 ) -> Vec<Posting<MODE>> {
-    select(base, input, cap, FINE_CELLS)
+    select(base, input, cap, FINE_CELLS, false)
+}
+
+// Limit lookup overhead to one exact key comparison. Pick the largest
+// qualifying run that fits after charging all framing and payload bytes.
+pub(super) fn single<const MODE: u8>(
+    base: &Relation,
+    input: &[Triple],
+    cap: usize,
+) -> Vec<Posting<MODE>> {
+    select(base, input, cap, CELLS, true)
 }
 
 fn select<const MODE: u8>(
@@ -116,6 +126,7 @@ fn select<const MODE: u8>(
     input: &[Triple],
     cap: usize,
     cells: usize,
+    single: bool,
 ) -> Vec<Posting<MODE>> {
     let Some(mut available) = cap.checked_sub(FRAME) else {
         return Vec::new();
@@ -134,6 +145,13 @@ fn select<const MODE: u8>(
     // Compare the unrounded ratios by cross-multiplication. Subtracting
     // the serialized price from both forecasts does not change this order.
     choices.sort_unstable_by(|a, b| {
+        if single {
+            return b
+                .count
+                .cmp(&a.count)
+                .then_with(|| a.price.bytes::<MODE>().cmp(&b.price.bytes::<MODE>()))
+                .then_with(|| a.key.cmp(&b.key));
+        }
         // Retain every coarse decision, then use remaining space to
         // minimize the largest unserved full-run forecast in the finer
         // tier. Within equal forecasts prefer the cheaper wire image.
@@ -158,9 +176,16 @@ fn select<const MODE: u8>(
         if cost > available || cost as u64 >= c.forecast() {
             return false;
         }
-        available -= cost;
+        available = if single { 0 } else { available - cost };
         true
     });
+    materialize(input, choices)
+}
+
+fn materialize<const MODE: u8>(
+    input: &[Triple],
+    mut choices: Vec<Candidate>,
+) -> Vec<Posting<MODE>> {
     choices.sort_unstable_by_key(|c| c.key);
     let keys: Vec<_> = choices.iter().map(|c| c.key).collect();
     let mut lists: Vec<_> = choices
@@ -211,3 +236,6 @@ mod tests {
         assert_eq!(got, want);
     }
 }
+
+mod certificate;
+pub(super) use certificate::certify;

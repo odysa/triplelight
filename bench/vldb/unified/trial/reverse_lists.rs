@@ -47,10 +47,15 @@ struct Meter {
     residual_probes: u64,
 }
 
+pub(super) type Single = Accelerated<PACKED, false, false, true>;
 pub(super) type Tiered<const JOIN: bool> = Accelerated<PACKED, true, JOIN>;
 
-pub(super) struct Accelerated<const MODE: u8, const REFINE: bool = false, const JOIN: bool = false>
-{
+pub(super) struct Accelerated<
+    const MODE: u8,
+    const REFINE: bool = false,
+    const JOIN: bool = false,
+    const SINGLE: bool = false,
+> {
     base: Relation,
     lists: Vec<Posting<MODE>>,
     // Combine once per call, never inside a sink or per decoded subject.
@@ -60,7 +65,9 @@ pub(super) struct Accelerated<const MODE: u8, const REFINE: bool = false, const 
     directory_sent: AtomicBool,
 }
 
-impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Accelerated<MODE, REFINE, JOIN> {
+impl<const MODE: u8, const REFINE: bool, const JOIN: bool, const SINGLE: bool>
+    Accelerated<MODE, REFINE, JOIN, SINGLE>
+{
     fn new(base: Relation, lists: Vec<Posting<MODE>>) -> Self {
         Self {
             base,
@@ -150,10 +157,11 @@ impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Accelerated<MODE, REF
     }
 }
 
-impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Index
-    for Accelerated<MODE, REFINE, JOIN>
+impl<const MODE: u8, const REFINE: bool, const JOIN: bool, const SINGLE: bool> Index
+    for Accelerated<MODE, REFINE, JOIN, SINGLE>
 {
     const NAME: &'static str = match MODE {
+        PACKED if SINGLE => "D-single",
         PACKED if REFINE && JOIN => "D-tier-meet",
         PACKED if REFINE => "D-tier",
         PACKED => "D-lists",
@@ -167,7 +175,9 @@ impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Index
         let base = Relation::build(input);
         let s = base.size();
         let limit = (s.payload + s.navigation + s.framing + s.replicas) / 25;
-        let lists = if REFINE {
+        let lists = if SINGLE {
+            admit::single::<MODE>(&base, input, limit as usize)
+        } else if REFINE {
             admit::refine::<MODE>(&base, input, limit as usize)
         } else {
             admit::choose::<MODE>(&base, input, limit as usize)
@@ -190,6 +200,9 @@ impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Index
 
     fn open(bytes: &[u8]) -> io::Result<Self> {
         let (base, lists) = image::open(bytes)?;
+        if SINGLE && lists.len() > 1 {
+            return Err(invalid());
+        }
         Ok(Self::new(base, lists))
     }
 
@@ -240,4 +253,16 @@ impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Index
         self.meet(left, right, w, None)
             .unwrap_or_else(|| self.base.intersect_count(left, right, w))
     }
+}
+
+pub(super) fn certify(
+    input: &[Triple],
+    minimum: std::num::NonZeroUsize,
+    budget: usize,
+) -> io::Result<Accelerated<PACKED>> {
+    let base = Relation::build(input);
+    let s = base.size();
+    let limit = (s.payload + s.navigation + s.framing + s.replicas) / 25;
+    let lists = admit::certify(&base, input, minimum, budget.min(limit as usize))?;
+    Ok(Accelerated::new(base, lists))
 }
