@@ -88,3 +88,36 @@ The original binary ran wide then off. The new binary ran off, wide
 then diagonal. Each mode used a fresh process with warm filesystem
 caches and no concurrent timing. Fixed order and one run limit any
 timing inference. See [reproduction](replay.md).
+
+## Intersect role supports before checking a loop
+
+The new optional reader operation walks the sorted subject and object
+supports of a predicate with two compressed cursors. IRI and blank
+keys use the same compact order on both sides. Literal keys follow the
+subject domain. Advance the smaller key, or both on equality. A key
+absent on either side cannot be a loop. An equal key is only a candidate.
+Check the actual edge using both local ranks before counting it. Each
+key occurs at most once in each support. This counts every loop exactly
+once with two cursors and no materialized candidate set. The method
+does at most the sum of the support lengths in cursor advances and
+one edge-membership check per shared key. This does not bound I/O time.
+
+In the same new binary, run fresh readers in batch, roles, roles,
+batch order. All four passes completed all 227 derived aggregates
+and all 908 term digests matched independent counts. Only /270
+uses the new operation. No other query in this panel tests its speed.
+
+|Pass|/270 ms|All 227 ms|Tracked peak for /270, bytes|Process peak bytes|
+|---|---:|---:|---:|---:|
+|Batch 0|1,660.119|1,684.394|8|244,350,976|
+|Roles 0|129.338|157.761|632|243,499,008|
+|Roles 1|138.365|162.137|632|243,122,176|
+|Batch 1|1,687.926|1,715.129|8|241,942,528|
+
+Paired ratios for /270 were 12.84 and 12.20. The reservation
+increased for the role cursors. Storage batches on the baseline are
+not included in that counter. RSS does not show a consistent win.
+The comparison is exploratory, local, warm and limited to one
+self-loop workload. The method remains opt-in. On a missing capability
+or denied workspace the existing batch path is available before
+any result is delivered. See the [four ledgers](roles/report.txt).

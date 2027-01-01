@@ -41,3 +41,20 @@ for mode in off wide diagonal; do
   PRODUCT=$mode MIB=16 SLOTS=4096 SECS=2 bash page.sh allfullboth wide4off128 bindings-1024 <../derived.in >"$mode.tsv" 2>"$mode.err"
 done
 ~~~
+
+## Compressed role follow-up
+
+Run `python3 -B compare.py roles | diff -u roles/report.txt -` in the
+published products directory. Loop lines give state, ns and tracked
+peak bytes. For a private rerun use another fresh worktree and the
+cumulative roles.patch in roles/source.zip with the same release build.
+In a fresh run directory use that archive's page.sh, the new executable
+named pages, the same auxiliary files and the derived.in created above.
+
+~~~sh
+for name in batch0 roles0 roles1 batch1; do
+  case "$name" in batch*) flag=0 ;; roles*) flag=1 ;; esac
+  ROLES=$flag PRODUCT=diagonal MIB=16 SLOTS=4096 SECS=2 \
+    bash page.sh allfullboth wide4off128 bindings-1024 <derived.in >"$name.tsv" 2>"$name.err"
+done
+~~~
