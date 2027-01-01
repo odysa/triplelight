@@ -246,6 +246,11 @@ jobs:
           python3 -B census.py | diff -u census.txt -
       - name: Compare projected bridge bindings with pinned HDT bags
         run: python3 -B bench/results/embedded-projected-leaves-01/check.py
+      - name: Check guard reuse across WDBench projections
+        working-directory: bench/results/embedded-guard-pairs-01
+        run: |
+          set -eo pipefail
+          python3 -B verify_pairs.py | diff -u report.txt -
       - name: Recompute reversible frame choices and test both navigation directions
         working-directory: bench/results/incidence-reversible-01
         run: PYTHON=python3 sh verify.sh "$RUNNER_TEMP/reversible-build"
