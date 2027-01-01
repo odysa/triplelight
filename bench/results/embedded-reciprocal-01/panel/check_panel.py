@@ -16,6 +16,7 @@ def main(folder):
     modes = {
         "first": ["off", "short", "dense", "ranked"],
         "second": ["dense", "ranked", "small", "project"],
+        "third": ["ranked", "small", "project", "packed"],
     }[folder]
     expected = {}
     for line in Path("reference.txt").read_text().splitlines():
