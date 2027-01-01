@@ -62,7 +62,7 @@ fn lexical_membership_and_residuals() {
     }
     let missing: Term = integer("7").into();
     assert_eq!(snap.lookup(&missing).unwrap(), None);
-    let absent = encode(missing.as_ref()).unwrap();
+    let absent = encode(missing.as_ref(), false).unwrap();
     assert!(snap.with_term(absent, &mut |_| panic!()).is_err());
     let reference = MemorySnapshot::from_triples(triples);
     for filter in [
@@ -178,5 +178,238 @@ fn residual_only_extremes_obey_integer_order() {
             ))),
             "{filter} {trace:?}"
         );
+    }
+}
+
+#[test]
+fn signed_decimal_scale_is_identity_but_not_value_order() {
+    let mut triples: Vec<_> = [
+        "-1.001",
+        "-1",
+        "-0.50",
+        "-0",
+        "+0",
+        "+0.00",
+        "+0.000000000000001",
+        "+0.8",
+        "+1",
+        "+1.0",
+        "+1.00",
+        "01.00",
+        "+001",
+        "1.0000000000000001",
+        "+1.0000000000000001",
+        "+999999999999999",
+        "+1000000000000000",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, t)| triple(i, Literal::new_typed_literal(t, xsd::DECIMAL)))
+    .collect();
+    triples.extend([
+        triple(31, integer("1")),
+        triple(32, integer("01")),
+        triple(33, Literal::new_simple_literal("1")),
+    ]);
+    let snap = IntegerSnapshot::with_signed_decimals(triples.clone()).unwrap();
+    for t in &triples {
+        let id = snap.lookup(&t.object).unwrap().unwrap();
+        assert_eq!(snap.resolve(id).unwrap(), t.object);
+    }
+    let reference = MemorySnapshot::from_triples(triples);
+    for filter in [
+        "?o = 1",
+        "?o = 0",
+        "?o = -1",
+        "?o < 1",
+        "0 < ?o && ?o < 1",
+        "?o > -1 && ?o <= 0",
+        "?o >= 1 && ?o < 1",
+        "?o < -999999999999999",
+        "?o >= 1000000000000000",
+        "?o >= -576460752303423488",
+        "?o <= 576460752303423487",
+        "sameTerm(?o,\"+1.00\"^^<http://www.w3.org/2001/XMLSchema#decimal>)",
+    ] {
+        let q = count(filter);
+        assert_eq!(run(&snap, &q, true), run(&reference, &q, false), "{q}");
+    }
+}
+
+fn check_fold(triples: Vec<Triple>, agg: &str, filter: &str, expected_path: bool) {
+    let q = format!("SELECT ({agg}(?o) AS ?n) WHERE {{ ?s <urn:p> ?o {filter} }}");
+    let snap = IntegerSnapshot::with_signed_decimals(triples.clone()).unwrap();
+    let (result, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+    assert_eq!(
+        trace
+            .iter()
+            .any(|s| s.contains("strategy=numeric-interval-fold")),
+        expected_path,
+        "{q}: {trace:?}"
+    );
+    assert_eq!(result, run(&snap, &q, false), "{q} same snapshot");
+    if expected_path {
+        let reference = MemorySnapshot::from_triples(triples);
+        let opts = Options {
+            general_group: true,
+            count_pushdown: false,
+            ..Default::default()
+        };
+        let oracle = results::serialize(&query_with(&reference, &q, &opts).unwrap()).1;
+        assert_eq!(result, oracle, "{q} general evaluator");
+    }
+}
+
+fn decimal(text: &str) -> Literal {
+    Literal::new_typed_literal(text, xsd::DECIMAL)
+}
+
+#[test]
+fn compressed_folds_preserve_bags_and_empty_groups() {
+    let data = vec![
+        triple(0, integer("-7")),
+        triple(1, decimal("-1.100")),
+        triple(2, decimal("+0.25")),
+        triple(3, decimal("+0.25")),
+        triple(4, decimal("+0.250")),
+        triple(5, integer("+1")),
+        triple(6, decimal("1.75")),
+        triple(7, decimal("+10.01")),
+        triple(7, decimal("+10.01")),
+    ];
+    for agg in ["SUM", "AVG", "MIN", "MAX"] {
+        for filter in [
+            "",
+            "FILTER(?o > 20)",
+            "FILTER(?o >= -7 && ?o <= 2)",
+            "FILTER(?o < 1 && ?o > -2)",
+            "FILTER(?o > 0 && ?o < 1)",
+        ] {
+            check_fold(data.clone(), agg, filter, true);
+        }
+    }
+}
+
+#[test]
+fn unsafe_prefixes_and_mixed_arithmetic_decline() {
+    for agg in ["SUM", "AVG"] {
+        let mut data: Vec<_> = (0..17)
+            .map(|i| triple(i, integer("576460752303423487")))
+            .collect();
+        data.push(triple(17, integer("-576460752303423487")));
+        check_fold(data, agg, "", false);
+        check_fold(
+            vec![
+                triple(1, decimal("+35999999999999999")),
+                triple(2, decimal("+0.000000000000001")),
+            ],
+            agg,
+            "",
+            false,
+        );
+        check_fold(
+            vec![
+                triple(1, integer("1")),
+                triple(2, Literal::new_typed_literal("0.5", xsd::FLOAT)),
+            ],
+            agg,
+            "",
+            false,
+        );
+        check_fold(
+            vec![
+                triple(1, integer("1")),
+                triple(2, Literal::new_simple_literal("oops")),
+            ],
+            agg,
+            "",
+            false,
+        );
+    }
+}
+
+#[test]
+fn lexical_ties_select_the_original_pso_witness() {
+    for agg in ["MIN", "MAX"] {
+        check_fold(
+            vec![triple(0, decimal("-0.00")), triple(1, decimal("+0"))],
+            agg,
+            "",
+            true,
+        );
+        check_fold(
+            vec![triple(1, integer("2")), triple(2, decimal("+2.0"))],
+            agg,
+            "",
+            true,
+        );
+    }
+}
+
+#[test]
+fn tied_extrema_follow_subject_order_across_residual_and_inline_runs() {
+    let forms = [
+        decimal("+1.00"),
+        integer("1"),
+        decimal("1.0"),
+        decimal("+1"),
+        decimal("+1.0"),
+        integer("+1"),
+    ];
+    for rotation in 0..forms.len() {
+        let mut data: Vec<_> = forms
+            .iter()
+            .cycle()
+            .skip(rotation)
+            .take(forms.len())
+            .enumerate()
+            .map(|(i, t)| triple(i, t.clone()))
+            .collect();
+        data.push(triple(20, forms[rotation].clone()));
+        for agg in ["MIN", "MAX"] {
+            check_fold(data.clone(), agg, "FILTER(?o = 1)", true);
+        }
+    }
+    let same =
+        IntegerSnapshot::with_signed_decimals(forms.into_iter().map(|t| triple(0, t))).unwrap();
+    for agg in ["MIN", "MAX"] {
+        let q = format!("SELECT ({agg}(?o) AS ?n) WHERE {{?s <urn:p> ?o}}");
+        let (result, trace) = triplelight_exec::plan_trace::capture(|| run(&same, &q, true));
+        assert_eq!(result, run(&same, &q, false));
+        assert!(
+            trace
+                .iter()
+                .any(|s| s.contains("strategy=numeric-interval-fold"))
+        );
+    }
+}
+
+#[test]
+fn pure_folds_need_only_a_single_reserved_output_id() {
+    let snapshot = IntegerSnapshot::with_signed_decimals(
+        (0..4096).map(|i| triple(i, decimal(if i % 2 == 0 { "+1.25" } else { "-0.25" }))),
+    )
+    .unwrap();
+    for (agg, n) in [
+        ("SUM", "2048.0"),
+        ("AVG", "0.5"),
+        ("MIN", "-0.25"),
+        ("MAX", "+1.25"),
+    ] {
+        let budget = MemoryBudget::new(8).with_accounting();
+        let q = format!("SELECT ({agg}(?o) AS ?n) WHERE {{ ?s <urn:p> ?o }}");
+        let opts = Options {
+            numeric_range_pushdown: true,
+            memory_budget: Some(&budget),
+            ..Default::default()
+        };
+        let result = query_with(&snapshot, &q, &opts).unwrap();
+        let expected = results::serialize(&triplelight_exec::QueryResult::Solutions {
+            vars: vec![triplelight_rdf::Variable::new("n").unwrap()],
+            rows: vec![vec![Some(decimal(n).into())]],
+        })
+        .1;
+        assert_eq!(results::serialize(&result).1, expected);
+        assert_eq!(budget.report().unwrap().peak_reserved_bytes, 8);
     }
 }

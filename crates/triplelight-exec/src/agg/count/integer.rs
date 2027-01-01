@@ -1,11 +1,22 @@
-//! Terminal integer range counts over a losslessly tagged POS snapshot.
+//! Terminal aggregates over losslessly tagged POS intervals.
+mod fold;
+use fold::{Fold, Scalar};
+
+fn run_len(rows: &[[TermId; 2]], id: TermId) -> usize {
+    if rows.get(1).is_some_and(|r| r[0] == id) {
+        rows.partition_point(|r| r[0] == id)
+    } else {
+        1
+    }
+}
+
 use crate::{
     Ctx, Entailment, IdSolutions, Options,
     model::{TermId, id_tag},
     sparql::{Expression, GraphPattern, NamedNodePattern, TermPattern},
     storage::Snapshot,
 };
-use triplelight_core::value_id::{InlineNum, inline_num, try_encode_canonical};
+use triplelight_core::value_id::{InlineNum, inline_num, signed, try_encode_canonical};
 use triplelight_rdf::Variable;
 
 fn integer(id: TermId) -> i64 {
@@ -15,10 +26,10 @@ fn integer(id: TermId) -> i64 {
     n
 }
 
-/// Closed bounds cover the whole evaluator integer domain, including
-/// residual values outside the codec. Only inline constants may shift
-/// an endpoint by one, so strict comparisons cannot overflow i64.
-fn bounds(expr: &Expression, var: &Variable) -> Option<(i64, i64)> {
+/// A cut lies immediately before (false) or after (true) an integer.
+/// Preserve open ends so decimal values between consecutive integers survive.
+type Cut = (i64, bool);
+fn bounds(expr: &Expression, var: &Variable) -> Option<(Cut, Cut)> {
     use Expression::*;
     let (lhs, rhs) = match expr {
         And(a, b) => {
@@ -62,18 +73,18 @@ fn bounds(expr: &Expression, var: &Variable) -> Option<(i64, i64)> {
         integer(try_encode_canonical(lit.as_ref())?)
     };
     if matches!(expr, Equal(..)) {
-        return Some((n, n));
+        return Some(((n, false), (n, true)));
     }
-    let shift = i64::from(matches!(expr, Less(..) | Greater(..)));
+    let strict = matches!(expr, Less(..) | Greater(..));
     if matches!(expr, Less(..) | LessOrEqual(..)) != reverse {
-        Some((i64::MIN, n - shift))
+        Some(((i64::MIN, false), (n, !strict)))
     } else {
-        Some((n + shift, i64::MAX))
+        Some(((n, strict), (i64::MAX, true)))
     }
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(crate) fn try_integer_count(
+    pub(crate) fn try_numeric_aggregate(
         &self,
         pattern: &GraphPattern,
         opts: &Options<'_>,
@@ -87,11 +98,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         {
             return None;
         }
-        let (projected, GraphPattern::Filter { expr, inner }) = self.terminal_count(pattern)?
-        else {
-            return None;
+        let (projected, body, agg) = self.terminal_scalar(pattern)?;
+        let (filter, inner) = match body {
+            GraphPattern::Filter { expr, inner } => (Some(expr), inner.as_ref()),
+            _ => (None, body),
         };
-        let GraphPattern::Bgp { patterns } = inner.as_ref() else {
+        let GraphPattern::Bgp { patterns } = inner else {
             return None;
         };
         let [t] = patterns.as_slice() else {
@@ -105,50 +117,70 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if s == o {
             return None;
         }
+        let mut fold = Fold::new(agg, o)?;
+        let count = matches!(fold, Fold::Count);
+        if count && filter.is_none() {
+            return None;
+        }
+        let trace =
+            crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         self.check();
         let rows = self.snap.integer_pos(self.lookup(&p.clone().into())?)?;
         let start = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::INLINE_INT);
         let end = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::INLINE_INT);
-        let (low, high) = bounds(expr, o)?;
+        let (low, high) = match filter {
+            Some(expr) => bounds(expr, o)?,
+            None => ((i64::MIN, false), (i64::MAX, true)),
+        };
         let canonical = &rows[start..end];
-        let left = canonical.partition_point(|r| integer(r[0]) < low);
-        let mut n = canonical[left..].partition_point(|r| integer(r[0]) <= high);
-        let trace =
-            crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
+        let left = canonical.partition_point(|r| (integer(r[0]), false) < low);
+        let mut n = canonical[left..].partition_point(|r| (integer(r[0]), false) < high);
+        let a = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::SIGNED_DECIMAL);
+        let b = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::SIGNED_DECIMAL);
+        let decimals = &rows[a..b];
+        let lo = signed::cut(low.0, low.1);
+        let hi = signed::cut(high.0, high.1);
+        let skip = decimals.partition_point(|r| r[0] < lo);
+        let take = decimals[skip..].partition_point(|r| r[0] < hi);
+        fold.interval(&canonical[left..left + n], || self.check())?;
+        fold.interval(&decimals[skip..skip + take], || self.check())?;
+        n += take;
+        let residual = rows.len() - canonical.len() - decimals.len();
         let mut residual_terms = 0usize;
         let mut general = 0usize;
-        if start != 0 || end != rows.len() {
+        if residual != 0 {
             let _held = self.reserve(self.row_bytes());
             let mut row = self.empty_row();
             let col = self.var(o);
             // Only the object can affect this deterministic comparison.
             // Evaluate each exceptional term once, preserving bag multiplicity.
-            for mut tail in [&rows[..start], &rows[end..]] {
+            for mut tail in [&rows[..start], &rows[end..a], &rows[b..]] {
                 while let Some(&[id, _]) = tail.first() {
                     self.check();
-                    let size = if tail.get(1).is_some_and(|r| r[0] == id) {
-                        tail.partition_point(|r| r[0] == id)
-                    } else {
-                        1
-                    };
+                    let size = run_len(tail, id);
                     residual_terms += 1;
                     // Borrow the original term. Parsing via the evaluator keeps
                     // its integer semantics without interning a normalized alias.
-                    let mut matched = None;
+                    let mut number = None;
                     self.snap
-                        .with_term(id, &mut |term| {
-                            if let Some(crate::expr::Num::Int(v)) = crate::expr::term_ref_num(term)
-                            {
-                                matched = Some(low <= v && v <= high);
-                            }
-                        })
+                        .with_term(id, &mut |term| number = crate::expr::term_ref_num(term))
                         .unwrap_or_else(|e| crate::storage_failure(e));
-                    if matched.unwrap_or_else(|| {
-                        general += 1;
-                        row[col] = id;
-                        self.ebv(expr, &row)
-                    }) {
-                        n += size
+                    let matched = match (filter, number) {
+                        (None, _) => true,
+                        (_, Some(crate::expr::Num::Int(v))) => {
+                            low <= (v, false) && (v, false) < high
+                        }
+                        (Some(expr), _) => {
+                            general += 1;
+                            row[col] = id;
+                            self.ebv(expr, &row)
+                        }
+                    };
+                    if matched {
+                        if !count {
+                            fold.observe(&tail[..size], number?)?;
+                        }
+                        n += size;
                     }
                     tail = &tail[size..];
                 }
@@ -156,14 +188,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         self.check();
         let _held = self.reserve(size_of::<TermId>() as u64);
-        let ids = vec![self.count_literal(n)];
+        let value = fold.finish(n, self.snap.numeric_pso_order())?;
+        let ids = vec![match value {
+            Scalar::Count => self.count_literal(n),
+            Scalar::Existing(id) => id,
+            Scalar::Computed(num) => self.intern(&num.term()),
+        }];
         if let Some(mut tr) = trace {
             tr.note("canonical", end - start);
-            tr.note("residual_rows", rows.len() - (end - start));
+            tr.note("residual_rows", residual);
             tr.note("residual_terms", residual_terms);
             tr.note("matches", n);
             tr.note("general", general);
-            tr.finish("integer-range-count", 1);
+            tr.note("signed_decimals", decimals.len());
+            tr.finish(
+                if count {
+                    "integer-range-count"
+                } else {
+                    "numeric-interval-fold"
+                },
+                1,
+            );
         }
         Some(IdSolutions {
             vars: vec![projected.clone()],

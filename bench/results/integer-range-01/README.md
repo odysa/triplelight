@@ -1,5 +1,16 @@
 # Embedded canonical integer range counts
 
+The executable and reverse patch below refer to [the measured revision](https://github.com/odysa/triplelight/commit/afa35c2e1cd53053ea506fb54a7fc27f515e1758).
+Later changes to the executor can invalidate the patch context. Run the
+build and replay commands from a checkout of that revision. The archived
+measurements can still be checked from the current tree.
+
+```sh
+git fetch origin afa35c2e1cd53053ea506fb54a7fc27f515e1758
+git worktree add --detach /tmp/integer-range-01-source afa35c2e1cd53053ea506fb54a7fc27f515e1758
+cd /tmp/integer-range-01-source
+```
+
 This opt-in experiment isolates dictionary omission from execution over POS
 (predicate, object, subject). It changes neither the disk format nor default
 query options. Use an immutable `IntegerSnapshot` and enable

@@ -280,9 +280,15 @@ pub struct WeightedPage {
 
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
+    /// With integer_pos, promise that an ordinary fixed-predicate scan of
+    /// two free variables produces ascending (subject,object) IDs, with
+    /// no alternative range or column order. Needed only for lexical ties.
+    fn numeric_pso_order(&self) -> bool { false }
+
     /// Complete, sorted (object, subject) rows for one predicate, including
     /// lexical exceptions. Every INLINE_INT ID must denote exactly the
-    /// canonical xsd:integer given by value_id::decode_inline. Other IDs
+    /// canonical xsd:integer given by value_id::decode_inline. SIGNED_DECIMAL
+    /// must follow value_id::signed, including its lexical scale. Other IDs
     /// confer no value-order guarantee. Decline for incomplete views.
     fn integer_pos(&self, _predicate: TermId) -> Option<&[[TermId; 2]]> { None }
 
