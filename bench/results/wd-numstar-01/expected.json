@@ -1,0 +1,98 @@
+{
+  "wide-COUNT": [
+    "integer",
+    "126154"
+  ],
+  "wide-SUM": [
+    "decimal",
+    "1367100.2567"
+  ],
+  "wide-AVG": [
+    "decimal",
+    "10.836757111942546411528766428"
+  ],
+  "band-COUNT": [
+    "integer",
+    "62088"
+  ],
+  "band-SUM": [
+    "decimal",
+    "760016.1791"
+  ],
+  "band-AVG": [
+    "decimal",
+    "12.240951216015977322509985827"
+  ],
+  "point-COUNT": [
+    "integer",
+    "144"
+  ],
+  "point-SUM": [
+    "decimal",
+    "1440.00"
+  ],
+  "point-AVG": [
+    "decimal",
+    "10.000000000000000000000000000"
+  ],
+  "other-COUNT": [
+    "integer",
+    "41"
+  ],
+  "other-SUM": [
+    "decimal",
+    "488.039"
+  ],
+  "other-AVG": [
+    "decimal",
+    "11.903390243902439024390243902"
+  ],
+  "multi-COUNT": [
+    "integer",
+    "13030"
+  ],
+  "multi-SUM": [
+    "decimal",
+    "170147.2947"
+  ],
+  "multi-AVG": [
+    "decimal",
+    "13.058119316960859554873369148"
+  ],
+  "four-COUNT": [
+    "integer",
+    "19298"
+  ],
+  "four-SUM": [
+    "decimal",
+    "207338.0976"
+  ],
+  "four-AVG": [
+    "decimal",
+    "10.744019981345217120945175666"
+  ],
+  "empty-COUNT": [
+    "integer",
+    "0"
+  ],
+  "empty-SUM": [
+    "integer",
+    "0"
+  ],
+  "empty-AVG": [
+    "integer",
+    "0"
+  ],
+  "full-COUNT": [
+    "integer",
+    "126154"
+  ],
+  "full-SUM": [
+    "decimal",
+    "1367100.2567"
+  ],
+  "full-AVG": [
+    "decimal",
+    "10.836757111942546411528766428"
+  ]
+}

@@ -10,7 +10,7 @@ use triplelight_core::value_id::signed;
 use triplelight_rdf::Variable;
 
 pub(super) enum Scalar {
-    Count,
+    Count(usize),
     Existing(TermId),
     Computed(Num),
 }
@@ -86,7 +86,7 @@ impl Accumulator {
     }
 }
 
-fn number(id: TermId) -> Option<Num> {
+pub(super) fn number(id: TermId) -> Option<Num> {
     match id_tag::of(id) {
         id_tag::INLINE_INT => Some(Num::Int(super::integer(id))),
         id_tag::SIGNED_DECIMAL => {
@@ -121,6 +121,21 @@ impl Fold {
                 tie: false,
             }),
             _ => None,
+        }
+    }
+
+    /// One leaf value represents the product of the other branches'
+    /// matching degrees. An independent star has no PSO tie guarantee.
+    pub(super) fn weighted(
+        &mut self,
+        id: TermId,
+        subject: TermId,
+        value: Num,
+        multiplicity: usize,
+    ) -> Option<()> {
+        match self {
+            Self::Sum { acc, .. } => acc.add(value, multiplicity),
+            _ => self.observe(&[[id, subject]], value),
         }
     }
 
@@ -202,7 +217,7 @@ impl Fold {
 
     pub(super) fn finish(&self, n: usize, pso_order: bool) -> Option<Scalar> {
         Some(match self {
-            Self::Count => Scalar::Count,
+            Self::Count => Scalar::Count(n),
             Self::Extreme { tie: true, .. } if !pso_order => return None,
             Self::Extreme { best, .. } => {
                 Scalar::Existing(best.map_or(crate::UNBOUND, |([_, id], _)| id))

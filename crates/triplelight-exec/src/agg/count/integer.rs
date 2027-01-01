@@ -1,5 +1,6 @@
 //! Terminal aggregates over losslessly tagged POS intervals.
 mod fold;
+mod star;
 use fold::{Fold, Scalar};
 
 fn run_len(rows: &[[TermId; 2]], id: TermId) -> usize {
@@ -106,6 +107,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Bgp { patterns } = inner else {
             return None;
         };
+        if patterns.len() > 1 {
+            let bytes = star::state_bytes(patterns.len())?;
+            if self.budget.is_some_and(|b| b.check_fit(bytes).is_err()) {
+                return None;
+            }
+            let _held = self.reserve(bytes);
+            let scalar = star::evaluate(self.snap, patterns, agg, filter, || self.check())?;
+            return Some(self.numeric_result(projected, scalar));
+        }
         let [t] = patterns.as_slice() else {
             return None;
         };
@@ -187,13 +197,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         }
         self.check();
-        let _held = self.reserve(size_of::<TermId>() as u64);
         let value = fold.finish(n, self.snap.numeric_pso_order())?;
-        let ids = vec![match value {
-            Scalar::Count => self.count_literal(n),
-            Scalar::Existing(id) => id,
-            Scalar::Computed(num) => self.intern(&num.term()),
-        }];
         if let Some(mut tr) = trace {
             tr.note("canonical", end - start);
             tr.note("residual_rows", residual);
@@ -210,11 +214,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 1,
             );
         }
-        Some(IdSolutions {
+        Some(self.numeric_result(projected, value))
+    }
+
+    fn numeric_result(&self, projected: &Variable, value: Scalar) -> IdSolutions {
+        let _held = self.reserve(size_of::<TermId>() as u64);
+        let ids = vec![match value {
+            Scalar::Count(n) => self.count_literal(n),
+            Scalar::Existing(id) => id,
+            Scalar::Computed(num) => self.intern(&num.term()),
+        }];
+        IdSolutions {
             vars: vec![projected.clone()],
             scratch: self.collect_scratch(&ids),
             ids,
             rows: 1,
-        })
+        }
     }
 }

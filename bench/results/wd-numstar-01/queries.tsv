@@ -1,0 +1,24 @@
+wide-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x >= -30) }
+wide-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x >= -30) }
+wide-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x >= -30) }
+band-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(10 <= ?x && ?x < 15) }
+band-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(10 <= ?x && ?x < 15) }
+band-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(10 <= ?x && ?x < 15) }
+point-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x = 10) }
+point-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x = 10) }
+point-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x = 10) }
+other-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?y = -15) }
+other-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?y = -15) }
+other-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?y = -15) }
+multi-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x > 10 && ?y < 0 && ?z >= 125 && ?z < 275) }
+multi-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x > 10 && ?y < 0 && ?z >= 125 && ?z < 275) }
+multi-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x > 10 && ?y < 0 && ?z >= 125 && ?z < 275) }
+four-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . ?s <urn:p1138> ?w . FILTER(?x < 15 && ?y >= -15) }
+four-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . ?s <urn:p1138> ?w . FILTER(?x < 15 && ?y >= -15) }
+four-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . ?s <urn:p1138> ?w . FILTER(?x < 15 && ?y >= -15) }
+empty-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x > 10 && ?x < 10) }
+empty-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x > 10 && ?x < 10) }
+empty-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . FILTER(?x > 10 && ?x < 10) }
+full-COUNT	SELECT (COUNT(*) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . }
+full-SUM	SELECT (SUM(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . }
+full-AVG	SELECT (AVG(?x) AS ?n) WHERE { ?s <urn:p200> ?x . ?s <urn:p1128> ?y . ?s <urn:p5130> ?z . }

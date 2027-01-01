@@ -11,6 +11,37 @@ fn run(s: &impl Snapshot, mode: &str, t: Instant) {
         numeric_range_pushdown: matches!(mode, "split" | "residual"),
         ..Default::default()
     };
+    if std::env::args().nth(2).as_deref() == Some("--stars") {
+        let requests = std::fs::read_to_string(std::env::args().nth(3).unwrap()).unwrap();
+        for line in requests.lines() {
+            let (case, q) = line.split_once('\t').unwrap();
+            let budget = triplelight_exec::MemoryBudget::new(1 << 30).with_accounting();
+            let profiled = Options {
+                numeric_range_pushdown: opts.numeric_range_pushdown,
+                memory_budget: Some(&budget),
+                ..Default::default()
+            };
+            let (warm, trace) =
+                triplelight_exec::plan_trace::capture(|| query_with(s, q, &profiled).unwrap());
+            let route = trace
+                .iter()
+                .flat_map(|l| l.split_whitespace())
+                .filter_map(|k| k.strip_prefix("strategy="))
+                .find(|k| k.starts_with("numeric-star-"))
+                .unwrap_or("ordinary");
+            let peak = budget.report().unwrap().peak_reserved_bytes;
+            let expected = results::serialize(&warm).1;
+            for round in 0..4 {
+                let start = Instant::now();
+                let result = query_with(s, q, &opts).unwrap();
+                let elapsed = start.elapsed().as_nanos();
+                let answer = results::serialize(&result).1;
+                assert_eq!(answer, expected);
+                println!("{mode}\t{case}\t{round}\t{route}\t{peak}\t{build}\t{elapsed}\t{answer}");
+            }
+        }
+        return;
+    }
     for (p, lo, hi) in [
         (200, 10, 15),
         (1128, -15, 5),
