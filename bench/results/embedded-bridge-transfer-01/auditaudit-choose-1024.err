@@ -1,0 +1,62 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=9188460333
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=2760849 bytes=3408938 ns=6247470209
+bridge_corrections active
+guard size=5549218 support_scan=false
+star_count centers=3930349 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1646130634 0 0 0 0 0
+bridge_corrections active
+guard size=1740810 support_scan=false
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 863229089 0 0 0 0 0
+bridge_corrections active
+guard size=404054 support_scan=false
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 650025460 0 0 0 0 0
+bridge_corrections active
+guard size=6244 support_scan=false
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 14375291 0 0 0 0 0
+bridge_corrections active
+guard size=72879 support_scan=false
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 334416 0 0 0 0 0
+bridge_corrections active
+guard size=5549218 support_scan=true
+weight probe active
+star_count centers=2229170 lists=3 axes=2 scratch=2256
+decode transfer/P19-P21-Q6581097 2229170 1227280570 0 0 0 0 0
+bridge_corrections active
+guard size=1740810 support_scan=false
+star_count centers=510522 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 570938716 0 0 0 0 0
+bridge_corrections active
+guard size=404054 support_scan=false
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 370326123 0 0 0 0 0
+bridge_corrections active
+guard size=6244 support_scan=false
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 13069125 0 0 0 0 0
+bridge_corrections active
+guard size=72879 support_scan=false
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+       31.63 real        35.22 user        17.42 sys
+           241516544  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               34253  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+               12466  voluntary context switches
+             1157160  involuntary context switches
+        362667686438  instructions retired
+        158110787853  cycles elapsed
+           254427808  peak memory footprint
