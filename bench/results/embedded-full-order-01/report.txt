@@ -1,0 +1,82 @@
+both process RSS 251707392
+either process RSS 266698752
+both 2658 {'invalid': 2, 'memory': 1104, 'ok': 1273, 'timeout': 279} 960.206 1.3258 [15.856, 884.344, 1558.729] 16777216 0
+single_bgps 280 {'memory': 40, 'ok': 233, 'timeout': 7} 43.238 5.3888 [3.753, 905.061, 1710.128] 0 0
+multiple_bgps 681 {'memory': 395, 'ok': 198, 'timeout': 88} 277.173 0.7144 [29.978, 1399.19, 1722.387] 145168 0
+opts 498 {'memory': 377, 'ok': 116, 'timeout': 5} 80.262 1.4453 [16.09, 769.359, 1226.95] 16777200 0
+paths 660 {'invalid': 2, 'memory': 80, 'ok': 445, 'timeout': 133} 387.471 1.1485 [18.817, 498.122, 1008.98] 16777216 0
+c2rpqs 539 {'memory': 212, 'ok': 281, 'timeout': 46} 172.062 1.6331 [38.949, 891.643, 1530.425] 16777216 0
+star 239 {'ok': 166, 'timeout': 73} 186.86 0.8884 [36.197, 1409.465, 1722.387] 145168 0
+general 2419 {'invalid': 2, 'memory': 1104, 'ok': 1107, 'timeout': 206} 773.347 1.4314 [13.248, 794.466, 1497.534] 16777216 0
+nonempty completed with zero reservation 244
+either 2658 {'invalid': 2, 'memory': 1105, 'ok': 1274, 'timeout': 277} 957.072 1.3311 [15.867, 883.87, 1546.076] 16777216 0
+single_bgps 280 {'memory': 40, 'ok': 232, 'timeout': 8} 43.793 5.2976 [3.874, 882.132, 1546.076] 0 0
+multiple_bgps 681 {'memory': 395, 'ok': 199, 'timeout': 87} 276.314 0.7202 [34.395, 1326.559, 1749.498] 145168 0
+opts 498 {'memory': 377, 'ok': 117, 'timeout': 4} 80.49 1.4536 [16.145, 807.174, 1453.535] 16777200 0
+paths 660 {'invalid': 2, 'memory': 80, 'ok': 446, 'timeout': 132} 384.136 1.161 [19.498, 611.146, 1326.228] 16777216 0
+c2rpqs 539 {'memory': 213, 'ok': 280, 'timeout': 46} 172.339 1.6247 [33.901, 898.038, 1501.076] 16777216 0
+star 239 {'ok': 167, 'timeout': 72} 186.946 0.8933 [39.822, 1422.655, 1749.498] 145168 0
+general 2419 {'invalid': 2, 'memory': 1105, 'ok': 1107, 'timeout': 205} 770.127 1.4374 [12.688, 805.975, 1482.509] 16777216 0
+nonempty completed with zero reservation 243
+lost c2rpqs/257 ok timeout
+gained opts/344 timeout ok
+gained paths/147 timeout ok
+gained multiple_bgps/288 timeout ok
+lost single_bgps/257 ok timeout
+paired {'both_failed': 1382, 'gained': 3, 'identical': 1271, 'lost': 2}
+guard {'build': 11, 'full': 39, 'hit': 1, 'publish': 4}
+multiple_bgps/126 guard build size=666738
+multiple_bgps/598 guard build size=4424767
+multiple_bgps/356 guard build size=9072
+multiple_bgps/356 guard publish rows=8606 paid=32355 peak=100411
+multiple_bgps/525 guard build size=261418
+multiple_bgps/512 guard build size=3792623
+multiple_bgps/385 guard build size=3754771
+multiple_bgps/603 guard build size=245095
+multiple_bgps/345 guard hit size=9072
+multiple_bgps/147 guard build size=6468378
+multiple_bgps/170 guard build size=9072
+multiple_bgps/170 guard publish rows=4432 paid=15564 peak=115975
+multiple_bgps/626 guard build size=11827
+multiple_bgps/626 guard publish rows=5922 paid=18323 peak=134298
+multiple_bgps/264 guard build size=9072
+multiple_bgps/264 guard publish rows=1959 paid=7650 peak=141948
+multiple_bgps/560 guard full size=24904
+multiple_bgps/476 guard full size=8868
+multiple_bgps/584 guard full size=9072
+multiple_bgps/255 guard full size=37280216
+multiple_bgps/546 guard full size=27136814
+multiple_bgps/348 guard full size=10476
+multiple_bgps/530 guard full size=261418
+multiple_bgps/14 guard full size=2524827
+multiple_bgps/520 guard full size=34855282
+multiple_bgps/343 guard full size=148518
+multiple_bgps/456 guard full size=1740810
+multiple_bgps/355 guard full size=575736
+multiple_bgps/622 guard full size=10476
+multiple_bgps/597 guard full size=2516783
+multiple_bgps/513 guard full size=3792623
+multiple_bgps/568 guard full size=83420
+multiple_bgps/151 guard full size=6468378
+multiple_bgps/289 guard full size=546293
+multiple_bgps/593 guard full size=759358
+multiple_bgps/579 guard full size=69355
+multiple_bgps/357 guard full size=9181487
+multiple_bgps/288 guard full size=546293
+multiple_bgps/238 guard full size=81115
+multiple_bgps/613 guard full size=1934003
+multiple_bgps/548 guard full size=10363030
+multiple_bgps/435 guard full size=2794107
+multiple_bgps/599 guard full size=3220345
+multiple_bgps/533 guard full size=261418
+multiple_bgps/253 guard full size=114554
+multiple_bgps/629 guard full size=9181487
+multiple_bgps/354 guard full size=13654
+multiple_bgps/283 guard full size=210029
+multiple_bgps/515 guard full size=73136
+multiple_bgps/595 guard full size=5127685
+multiple_bgps/527 guard full size=261418
+multiple_bgps/528 guard full size=261418
+multiple_bgps/547 guard full size=10748678
+multiple_bgps/531 guard full size=134708
+multiple_bgps/344 guard full size=13654
