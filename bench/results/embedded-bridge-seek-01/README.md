@@ -112,3 +112,35 @@ dispersion is weak evidence for a general benefit. Keep this opt-in.
 Both experiments completed all 170 requests combined with matching
 ordered digests and zero reported query spill. Decoded output was not
 independently re-sorted for each timed request.
+
+## Transfer to the original workload
+
+The [shape census](coverage.txt) finds **zero direct aggregate queries**
+in the original 2,658 SELECT * requests. It checks the pinned five files
+for GROUP BY and COUNT. The following syntactic counts concern only
+the 681 multiple_bgps requests. They overlap and are not execution hits.
+
+| Fixed-predicate motif | Whole BGP | Contained, including whole |
+|---|---:|---:|
+| Two outgoing edges from one subject to distinct variables | 21 | 134 |
+| Outgoing two-edge chain | 7 | 65 |
+| Chain plus fixed outgoing guard at its start | 10 | 26 |
+| Guarded chain using one of the two stored predicate pairs | 2 | 7 |
+
+All three variable roles are distinct. A guard has an IRI object.
+A contained motif can have other constraints on its variables. Only
+multiple_bgps/151 and /435 match the exact guarded shape with these
+pairs. Even on those two, substituting a count loses projected bindings.
+For SELECT * an exact zero can prune a center, but every surviving
+bridge and leaf binding must still be enumerated with its multiplicity.
+No speedup for the original workload follows from the grouped results.
+
+To reproduce with the [private pinned source](../../vldb/wdbench/README.md),
+run from this directory with its source root containing Queries/.
+
+~~~sh
+python3 -B coverage.py "$src" | diff -u coverage.txt -
+~~~
+
+The script checks the source hashes through prepare.py and rejects any
+unparsed multiple-BGP input. Public CI does not download the workload.
