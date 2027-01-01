@@ -1,12 +1,14 @@
 """Independent fixed-grid arithmetic on the signed decimal projection."""
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, getcontext
 from fractions import Fraction
 from pathlib import Path
 import hashlib
 import json
 import statistics
 import sys
+
+getcontext().prec = 80
 
 BOUNDS = {200: (10, 15), 1128: (-15, 5), 5130: (125, 275),
           948: (121, 584), 90: (0, 1), 1138: (-1, 0)}
@@ -33,14 +35,14 @@ def oracle(path):
     rows = defaultdict(list)
     with path.open() as source:
         for line in source:
-            p, _, _, lex = line.split()
-            rows[int(p)].append((Decimal(lex), lex))
+            p, subject, _, lex = line.split()
+            rows[int(p)].append((Decimal(lex), lex, int(subject)))
     answers = {}
     for p, (lo, hi) in BOUNDS.items():
         require(len(rows[p]) == 100000, p)
         for case in (0, 1):
-            data = [(v, t) for v, t in rows[p] if not case or lo <= v < hi]
-            values = [v for v, _ in data]
+            data = [(v, t, s) for v, t, s in rows[p] if not case or lo <= v < hi]
+            values = [v for v, _, _ in data]
             exponent = min(x.as_tuple().exponent for x in values)
             scaled = sum(int(x.scaleb(-exponent)) for x in values)
             total = Decimal(f"{scaled}e{exponent}")
@@ -48,7 +50,10 @@ def oracle(path):
             answers[p, case, "AVG"] = divide(total, len(data))
             for op, fn in (("MIN", min), ("MAX", max)):
                 target = fn(values)
-                answers[p, case, op] = {t for x, t in data if x == target}
+                subject = fn(s for x, _, s in data if x == target)
+                spellings = {t for x, t, s in data if x == target and s == subject}
+                require(len(spellings) == 1, (p, case, op, spellings))
+                answers[p, case, op] = spellings
     return answers
 
 

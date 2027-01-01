@@ -1,5 +1,16 @@
 # Reproduction
 
+The executable and reverse patch below refer to [the measured revision](https://github.com/odysa/triplelight/commit/ef940409cbb61a637f41eccc1d1e26b4c0cc1db7).
+Later changes to the executor can invalidate the patch context. Run the
+build and replay commands from a checkout of that revision. The archived
+measurements can still be checked from the current tree.
+
+```sh
+git fetch origin ef940409cbb61a637f41eccc1d1e26b4c0cc1db7
+git worktree add --detach /tmp/wd-values-01-source ef940409cbb61a637f41eccc1d1e26b4c0cc1db7
+cd /tmp/wd-values-01-source
+```
+
 Use the repository root, macOS, a C++20 compiler, Python 3.11+ and the
 locked Rust workspace. The pinned HDT is public and must be obtained
 separately. Only process this authenticated little-endian layout. The

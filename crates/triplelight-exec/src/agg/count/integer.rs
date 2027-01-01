@@ -1,6 +1,6 @@
 //! Terminal aggregates over losslessly tagged POS intervals.
 mod fold;
-use fold::Fold;
+use fold::{Fold, Scalar};
 
 fn run_len(rows: &[[TermId; 2]], id: TermId) -> usize {
     if rows.get(1).is_some_and(|r| r[0] == id) {
@@ -122,6 +122,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if count && filter.is_none() {
             return None;
         }
+        let trace =
+            crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         self.check();
         let rows = self.snap.integer_pos(self.lookup(&p.clone().into())?)?;
         let start = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::INLINE_INT);
@@ -144,8 +146,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         fold.interval(&decimals[skip..skip + take], || self.check())?;
         n += take;
         let residual = rows.len() - canonical.len() - decimals.len();
-        let trace =
-            crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         let mut residual_terms = 0usize;
         let mut general = 0usize;
         if residual != 0 {
@@ -178,7 +178,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     };
                     if matched {
                         if !count {
-                            fold.observe(id, number?, size)?;
+                            fold.observe(&tail[..size], number?)?;
                         }
                         n += size;
                     }
@@ -188,7 +188,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         self.check();
         let _held = self.reserve(size_of::<TermId>() as u64);
-        let ids = vec![fold.finish(self, n)?];
+        let value = fold.finish(n, self.snap.numeric_pso_order())?;
+        let ids = vec![match value {
+            Scalar::Count => self.count_literal(n),
+            Scalar::Existing(id) => id,
+            Scalar::Computed(num) => self.intern(&num.term()),
+        }];
         if let Some(mut tr) = trace {
             tr.note("canonical", end - start);
             tr.note("residual_rows", residual);

@@ -285,12 +285,7 @@ fn compressed_folds_preserve_bags_and_empty_groups() {
             "FILTER(?o < 1 && ?o > -2)",
             "FILTER(?o > 0 && ?o < 1)",
         ] {
-            let tie = match agg {
-                "MAX" => filter.contains("?o < 1"),
-                "MIN" => filter.contains("?o > 0"),
-                _ => false,
-            };
-            check_fold(data.clone(), agg, filter, !tie);
+            check_fold(data.clone(), agg, filter, true);
         }
     }
 }
@@ -331,18 +326,90 @@ fn unsafe_prefixes_and_mixed_arithmetic_decline() {
             false,
         );
     }
+}
+
+#[test]
+fn lexical_ties_select_the_original_pso_witness() {
     for agg in ["MIN", "MAX"] {
         check_fold(
             vec![triple(0, decimal("-0.00")), triple(1, decimal("+0"))],
             agg,
             "",
-            false,
+            true,
         );
         check_fold(
             vec![triple(1, integer("2")), triple(2, decimal("+2.0"))],
             agg,
             "",
-            false,
+            true,
         );
+    }
+}
+
+#[test]
+fn tied_extrema_follow_subject_order_across_residual_and_inline_runs() {
+    let forms = [
+        decimal("+1.00"),
+        integer("1"),
+        decimal("1.0"),
+        decimal("+1"),
+        decimal("+1.0"),
+        integer("+1"),
+    ];
+    for rotation in 0..forms.len() {
+        let mut data: Vec<_> = forms
+            .iter()
+            .cycle()
+            .skip(rotation)
+            .take(forms.len())
+            .enumerate()
+            .map(|(i, t)| triple(i, t.clone()))
+            .collect();
+        data.push(triple(20, forms[rotation].clone()));
+        for agg in ["MIN", "MAX"] {
+            check_fold(data.clone(), agg, "FILTER(?o = 1)", true);
+        }
+    }
+    let same =
+        IntegerSnapshot::with_signed_decimals(forms.into_iter().map(|t| triple(0, t))).unwrap();
+    for agg in ["MIN", "MAX"] {
+        let q = format!("SELECT ({agg}(?o) AS ?n) WHERE {{?s <urn:p> ?o}}");
+        let (result, trace) = triplelight_exec::plan_trace::capture(|| run(&same, &q, true));
+        assert_eq!(result, run(&same, &q, false));
+        assert!(
+            trace
+                .iter()
+                .any(|s| s.contains("strategy=numeric-interval-fold"))
+        );
+    }
+}
+
+#[test]
+fn pure_folds_need_only_a_single_reserved_output_id() {
+    let snapshot = IntegerSnapshot::with_signed_decimals(
+        (0..4096).map(|i| triple(i, decimal(if i % 2 == 0 { "+1.25" } else { "-0.25" }))),
+    )
+    .unwrap();
+    for (agg, n) in [
+        ("SUM", "2048.0"),
+        ("AVG", "0.5"),
+        ("MIN", "-0.25"),
+        ("MAX", "+1.25"),
+    ] {
+        let budget = MemoryBudget::new(8).with_accounting();
+        let q = format!("SELECT ({agg}(?o) AS ?n) WHERE {{ ?s <urn:p> ?o }}");
+        let opts = Options {
+            numeric_range_pushdown: true,
+            memory_budget: Some(&budget),
+            ..Default::default()
+        };
+        let result = query_with(&snapshot, &q, &opts).unwrap();
+        let expected = results::serialize(&triplelight_exec::QueryResult::Solutions {
+            vars: vec![triplelight_rdf::Variable::new("n").unwrap()],
+            rows: vec![vec![Some(decimal(n).into())]],
+        })
+        .1;
+        assert_eq!(results::serialize(&result).1, expected);
+        assert_eq!(budget.report().unwrap().peak_reserved_bytes, 8);
     }
 }
