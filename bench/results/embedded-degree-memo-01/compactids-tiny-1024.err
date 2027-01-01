@@ -1,0 +1,37 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+degree_memo calls=8501245 hits=8281159 negative=5362 bypassed=522
+star_count centers=8491341 lists=3 axes=2 scratch=3984
+decode multiple_bgps/151 6443894 0 0 0 0 0 0
+degree_memo calls=2802352 hits=1473953 negative=3279 bypassed=8063
+star_count centers=2768862 lists=3 axes=2 scratch=3984
+decode multiple_bgps/435 2756957 0 0 0 0 0 0
+degree_memo calls=2560390 hits=1339516 negative=2437 bypassed=7678
+star_count centers=2532400 lists=3 axes=3 scratch=4584
+decode multiple_bgps/144 2521439 0 0 0 0 0 0
+degree_memo calls=8501245 hits=8281159 negative=5362 bypassed=522
+star_count centers=8491341 lists=3 axes=2 scratch=3984
+decode multiple_bgps/151 6443894 0 0 0 0 0 0
+degree_memo calls=2802352 hits=1473953 negative=3279 bypassed=8063
+star_count centers=2768862 lists=3 axes=2 scratch=3984
+decode multiple_bgps/435 2756957 0 0 0 0 0 0
+degree_memo calls=2560390 hits=1339516 negative=2437 bypassed=7678
+star_count centers=2532400 lists=3 axes=3 scratch=4584
+decode multiple_bgps/144 2521439 0 0 0 0 0 0
+      102.70 real        49.91 user         1.24 sys
+           239681536  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               49110  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   7  voluntary context switches
+               19666  involuntary context switches
+        434163922245  instructions retired
+        158750586887  cycles elapsed
+           240026248  peak memory footprint

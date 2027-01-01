@@ -466,6 +466,12 @@ jobs:
           python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
           python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
           cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
+      - name: Check embedded degree reuse against the audited group streams
+        working-directory: bench/results/embedded-degree-memo-01
+        run: |
+          sha256sum -c SHA256SUMS
+          python3 -B check.py
+          python3 -B panel.py
       - name: Check native reachability schedules and classifiers
         run: |
           for price in calibrated0 endpoint calibrated concave saturated plateau4 plateau2; do
