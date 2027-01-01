@@ -1,0 +1,10 @@
+both process RSS 251707392
+either process RSS 266698752
+both
+HDT counts {'memory': 40, 'ok': 233, 'timeout': 7}
+audited streams {'ok': 9, 'timeout': 4}
+either
+HDT counts {'memory': 40, 'ok': 232, 'timeout': 8}
+audited streams {'ok': 9, 'timeout': 4}
+16 MiB {('invalid', 'ok', False): 2, ('refusal', 'memory', False): 16, ('refusal', 'memory', True): 8, ('uncharged', 'ok', False): 4}
+64 MiB {('invalid', 'ok', False): 2, ('refusal', 'memory', False): 11, ('refusal', 'memory', True): 4, ('refusal', 'ok', False): 3, ('refusal', 'timeout', False): 6, ('uncharged', 'ok', False): 4}

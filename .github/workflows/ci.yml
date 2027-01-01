@@ -251,6 +251,13 @@ jobs:
         run: |
           set -eo pipefail
           python3 -B verify_pairs.py | diff -u report.txt -
+      - name: Check all 2658 embedded pairs, HDT counts and diagnostic failures
+        working-directory: bench/results/embedded-full-order-01
+        run: |
+          set -eo pipefail
+          python3 -B verify_order.py | diff -u report.txt -
+          python3 -B crosscheck.py | diff -u checks.txt -
+          python3 -B negative.py
       - name: Recompute reversible frame choices and test both navigation directions
         working-directory: bench/results/incidence-reversible-01
         run: PYTHON=python3 sh verify.sh "$RUNNER_TEMP/reversible-build"
