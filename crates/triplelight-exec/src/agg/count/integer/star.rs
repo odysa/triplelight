@@ -1,9 +1,9 @@
 //! Factorized numeric stars. Each leaf variable occurs once. The center
 //! is the only shared variable, so the other arms contribute multiplicity.
 use super::{
-    Cut, bounds,
+    Cut, Pair, bounds,
     fold::{self, Fold, Scalar},
-    run_len,
+    intervals, run_len,
 };
 use crate::{
     expr::{self, Num},
@@ -17,10 +17,9 @@ use rust_decimal::Decimal;
 use triplelight_core::value_id::signed;
 use triplelight_rdf::Variable;
 
-type Pair = [TermId; 2];
-
 struct Arm<'a> {
     leaf: &'a Variable,
+    pos: &'a [Pair],
     rows: &'a [Pair],
     range: Option<Range>,
 }
@@ -58,8 +57,11 @@ impl Range {
                     Num::Dec(d) => d,
                     _ => return None,
                 };
-                (Decimal::from(self.low.0), self.low.1) <= (x, false)
-                    && (x, false) < (Decimal::from(self.high.0), self.high.1)
+                // Cut sentinels are outside every encodable constant,
+                // but a residual decimal can lie beyond either sentinel.
+                (self.low.0 == i64::MIN || (Decimal::from(self.low.0), self.low.1) <= (x, false))
+                    && (self.high.0 == i64::MAX
+                        || (x, false) < (Decimal::from(self.high.0), self.high.1))
             }
         })
     }
@@ -106,6 +108,52 @@ impl Arm<'_> {
     }
 }
 
+// Each ordered object run is also a subject stream. Union a bounded
+// number of such streams only as a necessary condition. Multiplicity
+// always comes from the PSO runs, including all residual spellings.
+#[derive(Default)]
+struct Candidates<'a> {
+    runs: [&'a [Pair]; 8],
+    used: usize,
+    postings: usize,
+}
+
+impl<'a> Candidates<'a> {
+    fn from_arm(arm: &Arm<'a>, limit: usize) -> Option<Self> {
+        let r = arm.range.as_ref()?;
+        let (parts, _, _) = intervals(arm.pos, r.low, r.high);
+        let postings = parts.iter().map(|part| part.len()).sum();
+        if postings > limit {
+            return None;
+        }
+        let mut streams = Self {
+            postings,
+            ..Self::default()
+        };
+        for mut part in parts {
+            while let Some(&[o, _]) = part.first() {
+                let n = run_len(part, o);
+                *streams.runs.get_mut(streams.used)? = &part[..n];
+                streams.used += 1;
+                part = &part[n..];
+            }
+        }
+        Some(streams)
+    }
+
+    fn seek(&mut self, s: TermId) -> Option<TermId> {
+        self.runs[..self.used]
+            .iter_mut()
+            .filter_map(|run| {
+                if run.first().is_some_and(|r| r[1] < s) {
+                    *run = &run[run.partition_point(|r| r[1] < s)..];
+                }
+                run.first().map(|r| r[1])
+            })
+            .min()
+    }
+}
+
 pub(super) fn evaluate(
     snap: &(impl Snapshot + ?Sized),
     patterns: &[TriplePattern],
@@ -130,9 +178,10 @@ pub(super) fn evaluate(
         let id = snap
             .lookup(&p.clone().into())
             .unwrap_or_else(|e| storage_failure(e))?;
-        snap.integer_pos(id)?;
+        let pos = snap.integer_pos(id)?;
         arms.push(Arm {
             leaf: v,
+            pos,
             rows: snap.matching_tail(Perm::Pso, &[id])?,
             range: None,
         });
@@ -144,16 +193,22 @@ pub(super) fn evaluate(
         .iter()
         .enumerate()
         .find_map(|(i, a)| Some((i, Fold::new(agg, a.leaf)?)))?;
-    if filter.is_none() && matches!(fold, Fold::Count) {
-        return None;
-    }
     arms.swap(0, index);
     let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
+    let limit = arms.iter().map(|arm| arm.rows.len()).min()? / 32;
+    let mut candidates = arms
+        .iter()
+        .filter_map(|arm| Candidates::from_arm(arm, limit))
+        .min_by_key(|c| c.postings);
     let mut n = 0usize;
     let mut common = 0usize;
-    let mut s = arms[0].rows.first()?[0];
+    let mut s = arms[0].rows.first().map_or(crate::UNBOUND, |r| r[0]);
     'merge: loop {
         check();
+        if let Some(ref mut streams) = candidates {
+            let Some(next) = streams.seek(s) else { break };
+            s = next;
+        }
         for arm in &mut arms {
             arm.seek(s);
             let Some(&[next, _]) = arm.rows.first() else {
@@ -182,7 +237,9 @@ pub(super) fn evaluate(
         }
         let (run, rest) = target.rows.split_at(run_len(target.rows, s));
         target.rows = rest;
-        if product != 0 {
+        if target.range.is_none() && matches!(fold, Fold::Count) {
+            n = n.checked_add(run.len().checked_mul(product)?)?;
+        } else if product != 0 {
             for &[_, o] in run {
                 check();
                 if let Some(range) = &target.range
@@ -206,7 +263,13 @@ pub(super) fn evaluate(
     if let Some(mut tr) = trace {
         tr.note("centers", common);
         tr.note("matches", n);
-        tr.finish("numeric-star-merge", 1);
+        if let Some(streams) = candidates {
+            tr.note("candidate_rows", streams.postings);
+            tr.note("streams", streams.used);
+            tr.finish("numeric-star-seek", 1);
+        } else {
+            tr.finish("numeric-star-merge", 1);
+        }
     }
     Some(result)
 }

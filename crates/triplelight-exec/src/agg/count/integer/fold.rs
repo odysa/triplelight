@@ -156,7 +156,7 @@ impl Fold {
                 let key = [subject, id];
                 if let Some((prev, x)) = best {
                     if *x == v {
-                        *tie = true;
+                        *tie |= prev[1] != id;
                         if (key > *prev) == *maximum {
                             *prev = key
                         }
