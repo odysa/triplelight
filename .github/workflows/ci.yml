@@ -237,6 +237,8 @@ jobs:
         run: PYTHON=python3 sh verify.sh "$RUNNER_TEMP/reversible-build"
       - name: Verify bridge routing on ten additional guard patterns
         run: python3 -B bench/results/embedded-bridge-transfer-01/check.py
+      - name: Verify compressed weight traversal and block seeks
+        run: bash bench/results/embedded-bridge-seek-01/verify.sh
       - name: Verify segmented writes without frame copies
         working-directory: bench/results/incidence-stream-01
         run: |

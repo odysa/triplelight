@@ -1,0 +1,141 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=8844716125
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=2760849 bytes=3408938 ns=6125222250
+bridge_corrections active
+support merge active
+star_count centers=5549218 lists=3 axes=2 scratch=3384
+decode transfer/P106-P21-Q6581097 3927977 1332373909 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=1740810 lists=3 axes=2 scratch=3384
+decode transfer/P106-P21-Q6581072 1052382 789915142 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=404054 lists=3 axes=2 scratch=3384
+decode transfer/P106-P1412-Q1860 377634 524978878 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=6244 lists=3 axes=2 scratch=3384
+decode transfer/P106-P103-Q1860 6025 17028042 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=72879 lists=3 axes=2 scratch=3384
+decode transfer/P106-P31-Q43229 45 295750 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=5549218 lists=3 axes=2 scratch=3384
+decode transfer/P19-P21-Q6581097 2229170 1393932355 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=1740810 lists=3 axes=2 scratch=3384
+decode transfer/P19-P21-Q6581072 506131 583305377 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=404054 lists=3 axes=2 scratch=3384
+decode transfer/P19-P1412-Q1860 244195 487272222 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=6244 lists=3 axes=2 scratch=3384
+decode transfer/P19-P103-Q1860 4916 11894458 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=72879 lists=3 axes=2 scratch=3384
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=5549218 lists=3 axes=2 scratch=3384
+decode transfer/P106-P21-Q6581097 3927977 1552840087 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=1740810 lists=3 axes=2 scratch=3384
+decode transfer/P106-P21-Q6581072 1052382 869946934 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=404054 lists=3 axes=2 scratch=3384
+decode transfer/P106-P1412-Q1860 377634 467764917 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=6244 lists=3 axes=2 scratch=3384
+decode transfer/P106-P103-Q1860 6025 29269459 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=72879 lists=3 axes=2 scratch=3384
+decode transfer/P106-P31-Q43229 45 54875 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=5549218 lists=3 axes=2 scratch=3384
+decode transfer/P19-P21-Q6581097 2229170 1063858296 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=1740810 lists=3 axes=2 scratch=3384
+decode transfer/P19-P21-Q6581072 506131 598859832 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=404054 lists=3 axes=2 scratch=3384
+decode transfer/P19-P1412-Q1860 244195 391003086 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=6244 lists=3 axes=2 scratch=3384
+decode transfer/P19-P103-Q1860 4916 14219209 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=72879 lists=3 axes=2 scratch=3384
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=5549218 lists=3 axes=2 scratch=3384
+decode transfer/P106-P21-Q6581097 3927977 1495211081 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=1740810 lists=3 axes=2 scratch=3384
+decode transfer/P106-P21-Q6581072 1052382 738919546 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=404054 lists=3 axes=2 scratch=3384
+decode transfer/P106-P1412-Q1860 377634 428093922 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=6244 lists=3 axes=2 scratch=3384
+decode transfer/P106-P103-Q1860 6025 14024750 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=72879 lists=3 axes=2 scratch=3384
+decode transfer/P106-P31-Q43229 45 53542 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=5549218 lists=3 axes=2 scratch=3384
+decode transfer/P19-P21-Q6581097 2229170 1090735760 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=1740810 lists=3 axes=2 scratch=3384
+decode transfer/P19-P21-Q6581072 506131 511583957 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=404054 lists=3 axes=2 scratch=3384
+decode transfer/P19-P1412-Q1860 244195 356127832 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=6244 lists=3 axes=2 scratch=3384
+decode transfer/P19-P103-Q1860 4916 11377251 0 0 0 0 0
+bridge_corrections active
+support merge active
+star_count centers=72879 lists=3 axes=2 scratch=3384
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+      151.13 real        81.79 user        56.54 sys
+           242548736  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               56333  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  74  voluntary context switches
+             2821905  involuntary context switches
+        997033846006  instructions retired
+        411406198175  cycles elapsed
+           255492768  peak memory footprint

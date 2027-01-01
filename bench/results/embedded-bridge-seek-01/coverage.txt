@@ -1,0 +1,13 @@
+total 2658 multiple_bgps 681 aggregate 0
+out_star_exact 21
+out_star_subpattern 134
+out_chain_exact 7
+multiple_bgps/150 multiple_bgps/182 multiple_bgps/352 multiple_bgps/367 multiple_bgps/407 multiple_bgps/439 multiple_bgps/518
+out_chain_subpattern 65
+guarded_chain_exact 10
+multiple_bgps/126 multiple_bgps/151 multiple_bgps/286 multiple_bgps/354 multiple_bgps/355 multiple_bgps/356 multiple_bgps/357 multiple_bgps/435 multiple_bgps/438 multiple_bgps/515
+guarded_chain_subpattern 26
+guarded_chain_current_pair 7
+multiple_bgps/151 multiple_bgps/378 multiple_bgps/428 multiple_bgps/429 multiple_bgps/430 multiple_bgps/435 multiple_bgps/437
+guarded_chain_exact_current_pair 2
+multiple_bgps/151 multiple_bgps/435

@@ -1,0 +1,132 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+measure http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 rows=6468378 edges=8531447 entries=6465182 bytes=7906820 ns=8718718833
+measure http://www.wikidata.org/prop/direct/P19 http://www.wikidata.org/prop/direct/P625 rows=2794107 edges=2807145 entries=2760849 bytes=3408938 ns=6261498375
+bridge_corrections active
+pilot guard=5549218 groups=4096 original_ns=3973208 probe_ns=1561458 select=true
+weight probe active
+star_count centers=3927977 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1372409814 0 0 0 0 0
+bridge_corrections active
+pilot guard=1740810 groups=4096 original_ns=6281750 probe_ns=10095041 select=false
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 841861455 0 0 0 0 0
+bridge_corrections active
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 520146256 0 0 0 0 0
+bridge_corrections active
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 17744083 0 0 0 0 0
+bridge_corrections active
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 317708 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=2229170 lists=3 axes=2 scratch=2256
+decode transfer/P19-P21-Q6581097 2229170 1399986995 0 0 0 0 0
+bridge_corrections active
+pilot guard=1740810 groups=4096 original_ns=9439625 probe_ns=5835667 select=true
+weight probe active
+star_count centers=506131 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 546015043 0 0 0 0 0
+bridge_corrections active
+pilot guard=404054 groups=4096 original_ns=10815667 probe_ns=18616584 select=false
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 417787414 0 0 0 0 0
+bridge_corrections active
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 12058667 0 0 0 0 0
+bridge_corrections active
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+bridge_corrections active
+pilot guard=5549218 groups=4096 original_ns=3703417 probe_ns=1633584 select=true
+weight probe active
+star_count centers=3927977 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1600059157 0 0 0 0 0
+bridge_corrections active
+pilot guard=1740810 groups=4096 original_ns=6025250 probe_ns=10024375 select=false
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 806708497 0 0 0 0 0
+bridge_corrections active
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 483687207 0 0 0 0 0
+bridge_corrections active
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 19784584 0 0 0 0 0
+bridge_corrections active
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 172708 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=2229170 lists=3 axes=2 scratch=2256
+decode transfer/P19-P21-Q6581097 2229170 1081350754 0 0 0 0 0
+bridge_corrections active
+pilot guard=1740810 groups=4096 original_ns=9404833 probe_ns=5775459 select=true
+weight probe active
+star_count centers=506131 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 588942661 0 0 0 0 0
+bridge_corrections active
+pilot guard=404054 groups=4096 original_ns=10007959 probe_ns=17426708 select=false
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 387491911 0 0 0 0 0
+bridge_corrections active
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 11985498 0 0 0 0 0
+bridge_corrections active
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+bridge_corrections active
+pilot guard=5549218 groups=4096 original_ns=4819458 probe_ns=1554292 select=true
+weight probe active
+star_count centers=3927977 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581097 3927977 1445907619 0 0 0 0 0
+bridge_corrections active
+pilot guard=1740810 groups=4096 original_ns=6505375 probe_ns=10069750 select=false
+star_count centers=1052982 lists=3 axes=2 scratch=3984
+decode transfer/P106-P21-Q6581072 1052382 727277571 0 0 0 0 0
+bridge_corrections active
+star_count centers=377736 lists=3 axes=2 scratch=3984
+decode transfer/P106-P1412-Q1860 377634 405985252 0 0 0 0 0
+bridge_corrections active
+star_count centers=6026 lists=3 axes=2 scratch=3984
+decode transfer/P106-P103-Q1860 6025 14372041 0 0 0 0 0
+bridge_corrections active
+star_count centers=50 lists=3 axes=2 scratch=3984
+decode transfer/P106-P31-Q43229 45 59584 0 0 0 0 0
+bridge_corrections active
+weight probe active
+star_count centers=2229170 lists=3 axes=2 scratch=2256
+decode transfer/P19-P21-Q6581097 2229170 1193879144 0 0 0 0 0
+bridge_corrections active
+pilot guard=1740810 groups=4096 original_ns=9119542 probe_ns=5631042 select=true
+weight probe active
+star_count centers=506131 lists=3 axes=2 scratch=3984
+decode transfer/P19-P21-Q6581072 506131 514910928 0 0 0 0 0
+bridge_corrections active
+pilot guard=404054 groups=4096 original_ns=9883875 probe_ns=17533292 select=false
+star_count centers=245485 lists=3 axes=2 scratch=3984
+decode transfer/P19-P1412-Q1860 244195 346652457 0 0 0 0 0
+bridge_corrections active
+star_count centers=4957 lists=3 axes=2 scratch=3984
+decode transfer/P19-P103-Q1860 4916 12144917 0 0 0 0 0
+bridge_corrections active
+star_count centers=0 lists=3 axes=2 scratch=3984
+decode transfer/P19-P31-Q43229 0 0 0 0 0 0 0
+      130.17 real        63.25 user        54.57 sys
+           242958336  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               65930  page reclaims
+                   4  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  31  voluntary context switches
+             2837190  involuntary context switches
+        707573454177  instructions retired
+        347859249985  cycles elapsed
+           254116512  peak memory footprint
