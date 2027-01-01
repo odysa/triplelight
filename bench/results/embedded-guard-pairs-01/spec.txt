@@ -1,0 +1,3 @@
+344 http://www.wikidata.org/prop/direct/P17 http://www.wikidata.org/prop/direct/P31 http://www.wikidata.org/entity/Q3918
+345 http://www.wikidata.org/prop/direct/P17 http://www.wikidata.org/prop/direct/P31 http://www.wikidata.org/entity/Q515
+147 http://www.wikidata.org/prop/direct/P106 http://www.wikidata.org/prop/direct/P31 http://www.wikidata.org/entity/Q5
