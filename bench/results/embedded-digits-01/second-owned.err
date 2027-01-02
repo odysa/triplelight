@@ -1,0 +1,133 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+star_count centers=1387786 lists=2 axes=1 scratch=3984
+decode multiple_bgps/598 1387786 0 0 0 0 0 0
+star_count centers=13111 lists=2 axes=2 scratch=4968
+decode multiple_bgps/150 13111 0 0 0 0 0 0
+multiple_bgps/632 query timed out partial=5076401
+decode multiple_bgps/632 5076401 0 0 0 0 0 0
+star_count centers=2339954 lists=2 axes=2 scratch=4968
+decode multiple_bgps/662 2339954 0 0 0 0 0 0
+multiple_bgps/512 query timed out partial=3708882
+decode multiple_bgps/512 3708882 0 0 0 0 0 0
+star_count centers=3648766 lists=2 axes=2 scratch=4968
+decode multiple_bgps/391 3648766 0 0 0 0 0 0
+multiple_bgps/143 query timed out partial=1201908
+decode multiple_bgps/143 1201908 0 0 0 0 0 0
+multiple_bgps/596 query timed out partial=2222424
+decode multiple_bgps/596 2222424 0 0 0 0 0 0
+star_count centers=1281520 lists=2 axes=2 scratch=4968
+decode multiple_bgps/447 1281520 0 0 0 0 0 0
+star_count centers=915327 lists=2 axes=2 scratch=4968
+decode multiple_bgps/394 915327 0 0 0 0 0 0
+multiple_bgps/147 query timed out partial=4176850
+decode multiple_bgps/147 4176850 0 0 0 0 0 0
+multiple_bgps/633 query timed out partial=5413481
+decode multiple_bgps/633 5413481 0 0 0 0 0 0
+multiple_bgps/255 query timed out partial=5102089
+decode multiple_bgps/255 5102089 0 0 0 0 0 0
+multiple_bgps/546 query timed out partial=4568871
+decode multiple_bgps/546 4568871 0 0 0 0 0 0
+multiple_bgps/256 query timed out partial=3608279
+decode multiple_bgps/256 3608279 0 0 0 0 0 0
+star_count centers=2486149 lists=2 axes=2 scratch=4968
+decode multiple_bgps/667 2486149 0 0 0 0 0 0
+star_count centers=215745 lists=2 axes=2 scratch=4584
+decode multiple_bgps/439 215745 0 0 0 0 0 0
+star_count centers=8449 lists=3 axes=5 scratch=5568
+decode multiple_bgps/149 8449 0 0 0 0 0 0
+star_count centers=2524801 lists=2 axes=1 scratch=3984
+decode multiple_bgps/14 2524801 0 0 0 0 0 0
+multiple_bgps/520 query timed out partial=6056219
+decode multiple_bgps/520 6056219 0 0 0 0 0 0
+multiple_bgps/469 query timed out partial=4890636
+decode multiple_bgps/469 4890636 0 0 0 0 0 0
+multiple_bgps/349 query timed out partial=5156424
+decode multiple_bgps/349 5156424 0 0 0 0 0 0
+star_count centers=1076107 lists=2 axes=1 scratch=4368
+decode multiple_bgps/456 1076107 0 0 0 0 0 0
+multiple_bgps/468 query timed out partial=1603132
+decode multiple_bgps/468 1603132 0 0 0 0 0 0
+star_count centers=4500 lists=2 axes=2 scratch=4584
+decode multiple_bgps/158 4500 0 0 0 0 0 0
+star_count centers=6561 lists=3 axes=3 scratch=5568
+decode multiple_bgps/498 6561 0 0 0 0 0 0
+star_count centers=2511719 lists=2 axes=1 scratch=4368
+decode multiple_bgps/597 2511719 0 0 0 0 0 0
+multiple_bgps/513 query timed out partial=3709976
+decode multiple_bgps/513 3709976 0 0 0 0 0 0
+star_count centers=912735 lists=3 axes=2 scratch=4968
+decode multiple_bgps/386 912735 0 0 0 0 0 0
+multiple_bgps/449 query timed out partial=1842327
+decode multiple_bgps/449 1842327 0 0 0 0 0 0
+multiple_bgps/601 query timed out partial=2177547
+decode multiple_bgps/601 2177547 0 0 0 0 0 0
+star_count centers=16801 lists=2 axes=2 scratch=4584
+decode multiple_bgps/407 16801 0 0 0 0 0 0
+star_count centers=2206741 lists=2 axes=2 scratch=4968
+decode multiple_bgps/631 2206741 0 0 0 0 0 0
+star_count centers=1614916 lists=2 axes=2 scratch=4584
+decode multiple_bgps/395 1614916 0 0 0 0 0 0
+star_count centers=423 lists=2 axes=2 scratch=4584
+decode multiple_bgps/352 423 0 0 0 0 0 0
+star_count centers=202365 lists=1 axes=2 scratch=3984
+decode multiple_bgps/669 202365 0 0 0 0 0 0
+star_count centers=1916632 lists=2 axes=1 scratch=3984
+decode multiple_bgps/613 1916632 0 0 0 0 0 0
+multiple_bgps/548 query timed out partial=4951886
+decode multiple_bgps/548 4951886 0 0 0 0 0 0
+star_count centers=16096 lists=1 axes=2 scratch=3984
+decode multiple_bgps/155 16096 0 0 0 0 0 0
+multiple_bgps/466 query timed out partial=1415756
+decode multiple_bgps/466 1415756 0 0 0 0 0 0
+multiple_bgps/434 query timed out partial=1095904
+decode multiple_bgps/434 1095904 0 0 0 0 0 0
+star_count centers=3208980 lists=2 axes=1 scratch=3984
+decode multiple_bgps/599 3208980 0 0 0 0 0 0
+star_count centers=7923 lists=2 axes=2 scratch=4584
+decode multiple_bgps/640 7923 0 0 0 0 0 0
+multiple_bgps/629 query timed out partial=2480250
+decode multiple_bgps/629 2480250 0 0 0 0 0 0
+multiple_bgps/148 query timed out partial=1542542
+decode multiple_bgps/148 1542542 0 0 0 0 0 0
+star_count centers=874120 lists=6 axes=5 scratch=6768
+decode multiple_bgps/425 874120 0 0 0 0 0 0
+multiple_bgps/351 query timed out partial=5544488
+decode multiple_bgps/351 5544488 0 0 0 0 0 0
+multiple_bgps/595 query timed out partial=3901594
+decode multiple_bgps/595 3901594 0 0 0 0 0 0
+multiple_bgps/145 query timed out partial=2519388
+decode multiple_bgps/145 2519388 0 0 0 0 0 0
+multiple_bgps/547 query timed out partial=4903660
+decode multiple_bgps/547 4903660 0 0 0 0 0 0
+multiple_bgps/514 query timed out partial=1282482
+decode multiple_bgps/514 1282482 0 0 0 0 0 0
+star_count centers=3083733 lists=2 axes=2 scratch=4584
+decode multiple_bgps/299 3083733 0 0 0 0 0 0
+multiple_bgps/518 query timed out partial=3407448
+decode multiple_bgps/518 3407448 0 0 0 0 0 0
+star_count centers=603430 lists=2 axes=2 scratch=4968
+decode multiple_bgps/494 603430 0 0 0 0 0 0
+star_count centers=3286102 lists=2 axes=2 scratch=4968
+decode multiple_bgps/146 3286102 0 0 0 0 0 0
+star_count centers=990549 lists=5 axes=4 scratch=6168
+decode multiple_bgps/424 990549 0 0 0 0 0 0
+multiple_bgps/600 query timed out partial=2116235
+decode multiple_bgps/600 2116235 0 0 0 0 0 0
+      169.41 real        84.13 user         2.02 sys
+           239894528  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               36022  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  58  voluntary context switches
+               22182  involuntary context switches
+       1018185249053  instructions retired
+        268872338410  cycles elapsed
+           247956080  peak memory footprint

@@ -245,6 +245,19 @@ jobs:
           python3 -B check_panel.py second | diff -u second/report.txt -
           python3 -B check_panel.py third | diff -u third/report.txt -
           (cd repeat && python3 -B verify_repeat.py | diff -u report.txt -)
+      - name: Cross-check embedded cardinalities and grouped timeout probes
+        working-directory: bench/results/embedded-forest-01
+        run: |
+          set -eo pipefail
+          c++ -std=c++20 -O2 -I../bridge-degree-residual-01 test.cpp -o "$RUNNER_TEMP/forest-test"
+          "$RUNNER_TEMP/forest-test"
+          c++ -std=c++20 -I../bridge-degree-residual-01 -fsyntax-only forest.cpp
+          python3 -B check.py | diff -u report.txt -
+      - name: Verify crossed grouped decimal measurements
+        working-directory: bench/results/embedded-digits-01
+        run: |
+          set -eo pipefail
+          python3 -B check.py | diff -u report.txt -
       - name: Check optional leaf memory and constrained continuation
         working-directory: bench/results/embedded-optional-leaf-01
         run: |
