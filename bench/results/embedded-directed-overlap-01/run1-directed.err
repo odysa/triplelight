@@ -1,0 +1,95 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+pair-stats heap=266240
+request grid/1082-17-6256-36
+delivery grid/1082-17-6256-36 9496623
+account grid/1082-17-6256-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-17-6256-150
+delivery grid/1082-17-6256-150 240998924
+account grid/1082-17-6256-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-17-35657-36
+delivery grid/1082-17-35657-36 2083
+account grid/1082-17-35657-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-17-35657-150
+delivery grid/1082-17-35657-150 41333
+account grid/1082-17-35657-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-131-6256-36
+delivery grid/1082-131-6256-36 65834
+account grid/1082-131-6256-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-131-6256-150
+delivery grid/1082-131-6256-150 1545077
+account grid/1082-131-6256-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-131-35657-36
+delivery grid/1082-131-35657-36 131583
+account grid/1082-131-35657-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/1082-131-35657-150
+delivery grid/1082-131-35657-150 8706205
+account grid/1082-131-35657-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-17-6256-36
+delivery grid/625-17-6256-36 7374379
+account grid/625-17-6256-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-17-6256-150
+delivery grid/625-17-6256-150 132073270
+account grid/625-17-6256-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-17-35657-36
+delivery grid/625-17-35657-36 2875
+account grid/625-17-35657-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-17-35657-150
+delivery grid/625-17-35657-150 54377
+account grid/625-17-35657-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-131-6256-36
+delivery grid/625-131-6256-36 1493328
+account grid/625-131-6256-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-131-6256-150
+delivery grid/625-131-6256-150 28937581
+account grid/625-131-6256-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-131-35657-36
+delivery grid/625-131-35657-36 3507623
+account grid/625-131-35657-36 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request grid/625-131-35657-150
+delivery grid/625-131-35657-150 18110040
+account grid/625-131-35657-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/168
+delivery multiple_bgps/168 301974490
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-27-6256-37
+delivery new/569-27-6256-37 6164464
+account new/569-27-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-27-35657-37
+delivery new/569-27-35657-37 1125
+account new/569-27-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-495-6256-37
+delivery new/569-495-6256-37 17250
+account new/569-495-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-495-35657-37
+delivery new/569-495-35657-37 916
+account new/569-495-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-27-6256-37
+delivery new/577-27-6256-37 13042
+account new/577-27-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-27-35657-37
+delivery new/577-27-35657-37 1000
+account new/577-27-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-495-6256-37
+delivery new/577-495-6256-37 10865207
+account new/577-495-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-495-35657-37
+delivery new/577-495-35657-37 1459
+account new/577-495-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       87.17 real        25.71 user         1.52 sys
+           239550464  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               36714  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  26  voluntary context switches
+               19029  involuntary context switches
+        256522489923  instructions retired
+         84914592278  cycles elapsed
+           240337520  peak memory footprint

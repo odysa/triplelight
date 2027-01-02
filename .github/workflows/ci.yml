@@ -275,6 +275,11 @@ jobs:
         run: |
           set -eo pipefail
           python3 -B check.py | diff -u report.txt -
+      - name: Check directed bridge overlap and transfer controls
+        working-directory: bench/results/embedded-directed-overlap-01
+        run: |
+          set -eo pipefail
+          python3 -B -W error check.py | diff -u report.txt -
       - name: Check driver word ablations and lexical group evidence
         working-directory: bench/results/embedded-driver-rows-01
         run: |

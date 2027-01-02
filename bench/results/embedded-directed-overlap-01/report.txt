@@ -1,0 +1,96 @@
+scan rank [4.32819, 1.94356, 1.93603] 1.94356
+scan sweep [9.48462, 8.74779, 8.77543] 8.77543
+matrix rank [1.94841, 1.93928, 1.92659] 1.93928
+matrix sweep [12.2301, 12.235, 12.2509] 12.235
+('1082', '131') 137 15 679742
+('1082', '17') 137 11 559593
+('2048', '27') 106 33 186513
+('2048', '495') 106 75 30360
+('569', '27') 29 33 3446375
+('569', '495') 29 75 403
+('570', '27') 50 33 1600454
+('570', '495') 50 75 145
+('577', '27') 2 33 189
+('577', '495') 2 75 475453
+('625', '131') 16 15 7803302
+('625', '17') 16 11 8395448
+prefix 16 0 of 12
+prefix 32 2 of 12
+prefix 64 5 of 12
+prefix 128 10 of 12
+prefix 256 12 of 12
+rss . run0 normal 239845376
+rss . run0 parity 238960640
+rss . run0 directed 240746496
+rss . run1 normal 240828416
+rss . run1 parity 238485504
+rss . run1 directed 239550464
+rss . run2 normal 240500736
+rss . run2 parity 242073600
+rss . run2 directed 240910336
+grid/1082-17-6256-36 normal 48 33 0.62436 46464 50368 893.823 2000.206 2000.479
+grid/1082-17-6256-36 parity 48 39 0.7912 93121 391296 1001.131 2000.202 2000.215
+grid/1082-17-6256-36 directed 48 39 0.79619 93121 391296 905.938 2000.157 2000.228
+normal [(('ok', 'ok'), 33), (('timeout', 'ok'), 6), (('timeout', 'timeout'), 9)]
+parity [(('ok', 'ok'), 39), (('timeout', 'timeout'), 9)]
+multiple_bgps/168 normal 3 0 0.0 50752 50752 2000.148 2000.21 2000.21
+multiple_bgps/168 parity 3 3 0.56997 391580 391580 1761.822 1767.937 1767.937
+multiple_bgps/168 directed 3 3 0.56288 391580 391580 1779.924 1792.643 1792.643
+normal [(('timeout', 'ok'), 3)]
+parity [(('ok', 'ok'), 3)]
+new/569-27-6256-37 normal 24 12 0.49928 34752 108096 4.232 2000.144 2000.151
+new/569-27-6256-37 parity 24 12 0.4993 34837.33 108096 4.005 2000.126 2000.182
+new/569-27-6256-37 directed 24 21 1.36697 73143 348264 5.522 2000.136 2000.14
+normal [(('ok', 'ok'), 12), (('timeout', 'ok'), 9), (('timeout', 'timeout'), 3)]
+parity [(('ok', 'ok'), 12), (('timeout', 'ok'), 9), (('timeout', 'timeout'), 3)]
+grid/1082-17-6256-36 0 3 3
+grid/1082-17-6256-150 0 3 3
+grid/1082-17-35657-36 3 3 3
+grid/1082-17-35657-150 3 3 3
+grid/1082-131-6256-36 3 3 3
+grid/1082-131-6256-150 3 3 3
+grid/1082-131-35657-36 3 3 3
+grid/1082-131-35657-150 3 3 3
+grid/625-17-6256-36 0 0 0
+grid/625-17-6256-150 0 0 0
+grid/625-17-35657-36 3 3 3
+grid/625-17-35657-150 3 3 3
+grid/625-131-6256-36 3 3 3
+grid/625-131-6256-150 3 3 3
+grid/625-131-35657-36 3 3 3
+grid/625-131-35657-150 0 0 0
+multiple_bgps/168 0 3 3
+new/569-27-6256-37 0 0 0
+new/569-27-35657-37 3 3 3
+new/569-495-6256-37 0 0 3
+new/569-495-35657-37 3 3 3
+new/577-27-6256-37 0 0 3
+new/577-27-35657-37 3 3 3
+new/577-495-6256-37 0 0 3
+new/577-495-35657-37 3 3 3
+rss transfer relaxed normal 238977024
+rss transfer relaxed parity 238436352
+rss transfer relaxed directed 240418816
+rss transfer run0 normal 242417664
+rss transfer run0 parity 241631232
+rss transfer run0 directed 241434624
+rss transfer run1 normal 241188864
+rss transfer run1 parity 239599616
+rss transfer run1 directed 239632384
+rss transfer run2 normal 241778688
+rss transfer run2 parity 241696768
+rss transfer run2 directed 241205248
+transfer/570-27-6256-30 normal 24 12 0.49944 30656 50752 3.657 2000.162 2000.43
+transfer/570-27-6256-30 parity 24 18 1.20911 34275 73160 5.0 2000.158 2000.218
+transfer/570-27-6256-30 directed 24 21 2.12226 34940 73160 4.749 2000.148 2000.16
+normal [(('ok', 'ok'), 12), (('timeout', 'ok'), 9), (('timeout', 'timeout'), 3)]
+parity [(('ok', 'ok'), 18), (('timeout', 'ok'), 3), (('timeout', 'timeout'), 3)]
+relaxed complete 24
+transfer/570-27-6256-30 0 0 0
+transfer/570-27-35657-30 3 3 3
+transfer/570-495-6256-30 0 0 3
+transfer/570-495-35657-30 3 3 3
+transfer/2048-27-6256-30 0 3 3
+transfer/2048-27-35657-30 3 3 3
+transfer/2048-495-6256-30 0 3 3
+transfer/2048-495-35657-30 3 3 3
