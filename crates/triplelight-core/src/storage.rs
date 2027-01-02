@@ -299,6 +299,16 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// exclude comparison errors, and decline unless exact for every row.
     fn integer_residual_count(&self, _predicate: TermId, _cuts: std::ops::Range<(i64, bool)>) -> Option<usize> { None }
 
+    /// Filtered decimal SUM/AVG only, with the cuts of integer_residual_count.
+    /// On success each matching decimal occurs once across the emitted
+    /// (signed coefficient sum, scale, multiplicity) batches. A batch must
+    /// have one sign and one exact scale so absolute mass is recoverable.
+    /// No other row may pass the filter. Ignore all batches on refusal.
+    fn decimal_subtotals(
+        &self, _predicate: TermId, _cuts: std::ops::Range<(i64, bool)>,
+        _emit: &mut dyn FnMut(i128, u32, usize),
+    ) -> bool { false }
+
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(

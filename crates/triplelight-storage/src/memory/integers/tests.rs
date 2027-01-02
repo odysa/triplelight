@@ -627,3 +627,123 @@ fn integer_cuts_are_exact_for_negative_fractions_aliases_and_blank_nodes() {
         );
     }
 }
+
+#[test]
+fn subtotal_budget_signed_ranges_and_lexical_aliases() {
+    let mut rows: Vec<_> = [
+        "-3.10", "-3.09", "-0.9", "-0", "0.00", "1.2", "1.20", "+1.200", "+1.200", "2.0001",
+        "2.01", "3.0",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, s)| triple(i, Literal::new_typed_literal(s, xsd::DECIMAL)))
+    .collect();
+    rows.push(rows[0].clone());
+    rows.push(triple(
+        20,
+        triplelight_rdf::BlankNode::new("blank").unwrap(),
+    ));
+    let make = |b| {
+        IntegerSnapshot::with_signed_decimals(rows.clone())
+            .unwrap()
+            .with_decimal_totals(b)
+            .unwrap()
+    };
+    let snap = make(usize::MAX);
+    let size = snap.decimal_totals_bytes();
+    assert!(size > 0);
+    assert_eq!(make(size - 1).decimal_totals_bytes(), 0);
+    assert_eq!(make(size).decimal_totals_bytes(), size);
+    let plain = MemorySnapshot::from_triples(rows);
+    for expr in [
+        "?o>=-4",
+        "?o<0",
+        "?o=-3",
+        "?o<=0 && ?o>=0",
+        "1<?o && ?o<2",
+        "?o>1 && ?o<1",
+        "?o>=2 && ?o<3",
+        "?o > -4 && ?o < -3",
+        "?o > -1 && ?o < 0",
+    ] {
+        for op in ["SUM(?o)", "AVG(?o)"] {
+            let q = count(expr).replace("COUNT(*)", op);
+            let (answer, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+            assert_eq!(answer, run(&plain, &q, false), "{q}");
+            assert!(
+                trace
+                    .iter()
+                    .any(|r| r.contains("strategy=decimal-cut-subtotals")),
+                "{q} {trace:?}"
+            );
+        }
+    }
+    for q in [
+        count("?o>=0").replace("COUNT(*)", "SUM(DISTINCT ?o)"),
+        count("?o>1.1").replace("COUNT(*)", "SUM(?o)"),
+        "SELECT (SUM(?o) AS ?n) WHERE { ?s <urn:p> ?o }".to_owned(),
+    ] {
+        let (answer, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+        assert_eq!(answer, run(&plain, &q, false), "{q}");
+        assert!(
+            !trace
+                .iter()
+                .any(|r| r.contains("strategy=decimal-cut-subtotals"))
+        );
+    }
+}
+
+#[test]
+fn late_mass_refusal_leaves_no_partial_sum() {
+    let rows: Vec<_> = [
+        "9000000000000.0",
+        "-9000000000000",
+        "-0.00000000000000000001",
+        "1.25",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, v)| triple(i, Literal::new_typed_literal(v, xsd::DECIMAL)))
+    .collect();
+    let snap = IntegerSnapshot::with_signed_decimals(rows.clone())
+        .unwrap()
+        .with_decimal_totals(4096)
+        .unwrap();
+    let plain = MemorySnapshot::from_triples(rows);
+    for (expr, used) in [
+        ("?o < 10000000000000", false),
+        ("?o>=0", true),
+        ("?o>-1 && ?o<2", true),
+    ] {
+        let q = count(expr).replace("COUNT(*)", "SUM(?o)");
+        let (answer, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+        assert_eq!(answer, run(&plain, &q, false), "{q}");
+        assert_eq!(
+            trace
+                .iter()
+                .any(|r| r.contains("strategy=decimal-cut-subtotals")),
+            used,
+            "{q}"
+        );
+    }
+}
+
+#[test]
+fn unsupported_totals_decline_the_whole_predicate() {
+    for invalid in [
+        integer("1"),
+        integer("+1"),
+        Literal::new_typed_literal("1e5", xsd::DECIMAL),
+        Literal::new_typed_literal("1.5", xsd::DOUBLE),
+    ] {
+        let rows = vec![
+            triple(0, Literal::new_typed_literal("+1.25", xsd::DECIMAL)),
+            triple(1, invalid),
+        ];
+        let snap = IntegerSnapshot::with_signed_decimals(rows)
+            .unwrap()
+            .with_decimal_totals(4096)
+            .unwrap();
+        assert_eq!(snap.decimal_totals_bytes(), 0);
+    }
+}

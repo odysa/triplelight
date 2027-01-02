@@ -173,6 +173,38 @@ impl Fold {
         Some(())
     }
 
+    // Build a separate accumulator so a late refusal cannot pollute
+    // the ordinary interval fold. The sum already includes multiplicity.
+    pub(super) fn subtotals(
+        &self,
+        snap: &(impl crate::storage::Snapshot + ?Sized),
+        predicate: TermId,
+        cuts: std::ops::Range<(i64, bool)>,
+    ) -> Option<(Scalar, usize)> {
+        let Self::Sum { average, .. } = self else {
+            return None;
+        };
+        let mut acc = Accumulator::default();
+        let mut rows = Some(0usize);
+        let complete = snap.decimal_subtotals(predicate, cuts, &mut |m, s, n| {
+            rows = rows.and_then(|count| {
+                let number = Decimal::try_from_i128_with_scale(m, s).ok()?;
+                acc.add(Num::Dec(number), 1)?;
+                count.checked_add(n)
+            });
+        });
+        if !complete {
+            return None;
+        }
+        let n = rows?;
+        let value = Self::Sum {
+            average: *average,
+            acc,
+        }
+        .finish(n, false)?;
+        Some((value, n))
+    }
+
     pub(super) fn interval(&mut self, mut rows: &[[TermId; 2]], check: impl Fn()) -> Option<()> {
         match self {
             Self::Count => return Some(()),

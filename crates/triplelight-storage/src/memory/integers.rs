@@ -8,7 +8,9 @@ use triplelight_rdf::{TermRef, vocab::xsd};
 
 /// Embedded RDF snapshot with canonical integers stored only in the indexes.
 /// All other terms retain their lexical identity in the ordinary arena.
-pub struct IntegerSnapshot(MemorySnapshot, bool, Box<[Ranks]>);
+pub struct IntegerSnapshot(MemorySnapshot, bool, Box<[Ranks]>, totals::Index);
+
+mod totals;
 
 struct Ranks {
     predicate: TermId,
@@ -39,38 +41,63 @@ fn cut_key(term: TermRef<'_>) -> Option<i64> {
     let key = if l.datatype() == xsd::INTEGER {
         i128::from(text.parse::<i64>().ok()?) * 2
     } else if l.datatype() == xsd::DECIMAL {
-        let abs = text.strip_prefix(['+', '-']).unwrap_or(text);
-        let (whole, frac) = abs.split_once('.').unwrap_or((abs, ""));
-        if whole.is_empty()
-            || abs.ends_with('.')
-            || !whole
-                .bytes()
-                .chain(frac.bytes())
-                .all(|c| c.is_ascii_digit())
-        {
-            return None;
-        }
-        // Restrict the recognized lexical subset to exact evaluator
-        // decimals (96-bit coefficient and scale at most 28).
-        let frac = frac.trim_end_matches('0');
-        if frac.len() > 28 {
-            return None;
-        }
-        let coefficient = whole.bytes().chain(frac.bytes()).try_fold(0i128, |x, b| {
-            let next = x * 10 + i128::from(b - b'0');
-            (next < (1i128 << 96)).then_some(next)
-        })?;
-        let key = 2 * (coefficient / 10i128.pow(frac.len() as u32)) + i128::from(!frac.is_empty());
-        if text.starts_with('-') { -key } else { key }
+        let (m, scale) = exact_decimal(text)?;
+        return Some(decimal_key(m, scale));
     } else {
         return None;
     };
     Some(key.clamp(-LIMIT, LIMIT) as i64)
 }
 
+fn exact_decimal(text: &str) -> Option<(i128, u32)> {
+    let abs = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let (whole, frac) = abs.split_once('.').unwrap_or((abs, ""));
+    if whole.is_empty()
+        || abs.ends_with('.')
+        || !whole
+            .bytes()
+            .chain(frac.bytes())
+            .all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    // Restrict the recognized lexical subset to exact evaluator
+    // decimals (96-bit coefficient and scale at most 28).
+    let frac = frac.trim_end_matches('0');
+    if frac.len() > 28 {
+        return None;
+    }
+    let coefficient = whole.bytes().chain(frac.bytes()).try_fold(0i128, |x, b| {
+        let next = x * 10 + i128::from(b - b'0');
+        (next < (1i128 << 96)).then_some(next)
+    })?;
+    Some((
+        if text.starts_with('-') {
+            -coefficient
+        } else {
+            coefficient
+        },
+        frac.len() as u32,
+    ))
+}
+
+fn decimal_key(coefficient: i128, scale: u32) -> i64 {
+    let unit = 10i128.pow(scale);
+    let key = 2 * coefficient.div_euclid(unit) + i128::from(coefficient % unit != 0);
+    key.clamp(-LIMIT, LIMIT) as i64
+}
+
+fn boundary(cut: (i64, bool)) -> Option<i64> {
+    if !matches!(cut, (i64::MIN, false) | (i64::MAX, true))
+        && !(-(1i64 << 59)..(1i64 << 59)).contains(&cut.0)
+    {
+        return None;
+    }
+    Some(cut.0.saturating_mul(2).saturating_add(i64::from(cut.1)))
+}
+
 impl Distribution {
-    fn rank(&self, cut: (i64, bool)) -> usize {
-        let cut = cut.0.saturating_mul(2).saturating_add(i64::from(cut.1));
+    fn rank(&self, cut: i64) -> usize {
         match self {
             Self::Plain(v) => v.partition_point(|&x| x < cut),
             Self::Cumulative(v) => {
@@ -193,7 +220,7 @@ impl IntegerSnapshot {
         MemorySnapshot::try_build_with(checked, false, |store, t| {
             encode(t, signed).unwrap_or_else(|| store.intern(t))
         })
-        .map(|inner| Self(inner, signed, Box::default()))
+        .map(|inner| Self(inner, signed, Box::default(), totals::Index::default()))
     }
 
     /// Opt into a snapshot-local range-count accelerator. Admit whole
@@ -261,19 +288,24 @@ impl Snapshot for IntegerSnapshot {
         p: TermId,
         cuts: std::ops::Range<(i64, bool)>,
     ) -> Option<usize> {
-        for c in [cuts.start, cuts.end] {
-            if !matches!(c, (i64::MIN, false) | (i64::MAX, true))
-                && !(-(1i64 << 59)..(1i64 << 59)).contains(&c.0)
-            {
-                return None;
-            }
-        }
         let i = self
             .2
             .binary_search_by_key(&p, |entry| entry.predicate)
             .ok()?;
         let index = &self.2[i].values;
-        Some(index.rank(cuts.end).saturating_sub(index.rank(cuts.start)))
+        Some(
+            index
+                .rank(boundary(cuts.end)?)
+                .saturating_sub(index.rank(boundary(cuts.start)?)),
+        )
+    }
+    fn decimal_subtotals(
+        &self,
+        p: TermId,
+        cuts: std::ops::Range<(i64, bool)>,
+        emit: &mut dyn FnMut(i128, u32, usize),
+    ) -> bool {
+        self.3.visit(p, cuts, emit).is_some()
     }
     fn integer_pos(&self, p: TermId) -> Option<&[[TermId; 2]]> {
         self.matching_tail(Perm::Pos, &[p])
