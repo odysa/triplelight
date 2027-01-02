@@ -1,0 +1,109 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request multiple_bgps/385
+delivery multiple_bgps/385 7845216
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+delivery multiple_bgps/282 13888751
+account multiple_bgps/282 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/608
+delivery paths/608 0
+account paths/608 refused=1 refused_bytes=10485760 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+delivery multiple_bgps/283 9194690
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+delivery multiple_bgps/122 8231469
+account multiple_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/385
+delivery multiple_bgps/385 9411793
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+delivery multiple_bgps/282 14060573
+account multiple_bgps/282 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/608
+delivery paths/608 0
+account paths/608 refused=1 refused_bytes=10485760 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+delivery multiple_bgps/283 9157557
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+delivery multiple_bgps/122 9654935
+account multiple_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/385
+delivery multiple_bgps/385 8865290
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+delivery multiple_bgps/282 13830666
+account multiple_bgps/282 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/608
+delivery paths/608 0
+account paths/608 refused=1 refused_bytes=10485760 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+delivery multiple_bgps/283 9153682
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+delivery multiple_bgps/122 9625131
+account multiple_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/385
+delivery multiple_bgps/385 8918872
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+delivery multiple_bgps/282 14174081
+account multiple_bgps/282 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/608
+delivery paths/608 0
+account paths/608 refused=1 refused_bytes=10485760 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+delivery multiple_bgps/283 9124837
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+delivery multiple_bgps/122 9479406
+account multiple_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/385
+delivery multiple_bgps/385 8722549
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+delivery multiple_bgps/282 13857751
+account multiple_bgps/282 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/608
+delivery paths/608 0
+account paths/608 refused=1 refused_bytes=10485760 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+delivery multiple_bgps/283 9190732
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+delivery multiple_bgps/122 9842345
+account multiple_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/385
+delivery multiple_bgps/385 9089085
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+delivery multiple_bgps/282 14241734
+account multiple_bgps/282 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/608
+delivery paths/608 0
+account paths/608 refused=1 refused_bytes=10485760 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+delivery multiple_bgps/283 8774539
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+delivery multiple_bgps/122 9504544
+account multiple_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+      113.37 real        51.83 user         2.13 sys
+           239271936  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               51827  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 404  voluntary context switches
+               35018  involuntary context switches
+        513296604189  instructions retired
+        167964078872  cycles elapsed
+           310346424  peak memory footprint

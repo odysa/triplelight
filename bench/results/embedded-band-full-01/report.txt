@@ -1,0 +1,56 @@
+off process RSS 363659264
+defer process RSS 358449152
+off 2658 {'memory': 1099, 'ok': 1290, 'timeout': 269} 944.223 1.3662 [14.726, 880.884, 1587.494] 16777216 0
+single_bgps 280 {'memory': 33, 'ok': 242, 'timeout': 5} 43.928 5.509 [4.184, 900.199, 1587.494] 20368 0
+multiple_bgps 681 {'memory': 394, 'ok': 202, 'timeout': 85} 271.861 0.743 [31.128, 1426.558, 1742.216] 1615092 0
+opts 498 {'memory': 377, 'ok': 117, 'timeout': 4} 75.503 1.5496 [14.839, 753.532, 1426.499] 16777200 0
+paths 660 {'memory': 80, 'ok': 448, 'timeout': 132} 382.159 1.1723 [17.086, 643.207, 1232.455] 16777216 0
+c2rpqs 539 {'memory': 215, 'ok': 281, 'timeout': 43} 170.773 1.6455 [33.832, 890.549, 1555.854] 16777216 0
+star 279 {'ok': 205, 'timeout': 74} 211.424 0.9696 [52.311, 1550.981, 1746.631] 1615092 0
+general 2379 {'memory': 1099, 'ok': 1085, 'timeout': 195} 732.799 1.4806 [11.044, 726.052, 1447.073] 16777216 0
+nonempty completed with zero reservation 218
+defer 2658 {'memory': 1100, 'ok': 1292, 'timeout': 266} 929.615 1.3898 [14.762, 804.086, 1503.881] 16777216 0
+single_bgps 280 {'memory': 33, 'ok': 246, 'timeout': 1} 29.648 8.2974 [4.4, 652.684, 1317.158] 5260320 0
+multiple_bgps 681 {'memory': 394, 'ok': 200, 'timeout': 87} 272.811 0.7331 [31.012, 1353.797, 1869.387] 1615092 0
+opts 498 {'memory': 377, 'ok': 117, 'timeout': 4} 75.665 1.5463 [15.533, 751.622, 1475.315] 16777200 0
+paths 660 {'memory': 81, 'ok': 448, 'timeout': 131} 382.305 1.1718 [16.713, 615.302, 1202.439] 16777216 0
+c2rpqs 539 {'memory': 215, 'ok': 281, 'timeout': 43} 169.186 1.6609 [33.628, 881.907, 1512.971] 16777216 0
+star 279 {'ok': 207, 'timeout': 72} 198.08 1.045 [40.791, 1354.052, 1869.387] 5260320 0
+general 2379 {'memory': 1100, 'ok': 1085, 'timeout': 194} 731.535 1.4832 [10.969, 722.882, 1449.65] 16777216 0
+nonempty completed with zero reservation 218
+gained single_bgps/74 timeout ok
+gained multiple_bgps/385 timeout ok
+lost multiple_bgps/282 ok timeout
+gained single_bgps/122 timeout ok
+gained single_bgps/103 timeout ok
+gained single_bgps/128 timeout ok
+lost multiple_bgps/283 ok timeout
+lost multiple_bgps/122 ok timeout
+paired {'both_failed': 1363, 'gained': 5, 'identical': 1287, 'lost': 3}
+window single_bgps/74 timeout ok 1333216 1337601
+other multiple_bgps/385 timeout ok 843744 967563
+other multiple_bgps/282 ok timeout 819685 758752
+window single_bgps/122 timeout ok 1145824 1836329
+other paths/608 timeout memory 0 0
+window single_bgps/103 timeout ok 575456 1323072
+window single_bgps/128 timeout ok 682976 817998
+other multiple_bgps/283 ok timeout 973570 742368
+other multiple_bgps/122 ok timeout 733805 730080
+off independent counts 242 prior streams or constants 12 physical projections 35
+off window 39 {'ok': 35, 'timeout': 4} 27.555 1.2702 [335.603, 1643.914, 1818.083] 20368 0
+off other 2619 {'memory': 1099, 'ok': 1255, 'timeout': 265} 916.668 1.3691 [13.913, 827.398, 1555.854] 16777216 0
+defer independent counts 246 prior streams or constants 12 physical projections 39
+defer window 39 {'ok': 39} 13.335 2.9246 [241.384, 1317.158, 1445.958] 5260320 0
+defer other 2619 {'memory': 1100, 'ok': 1253, 'timeout': 266} 916.28 1.3675 [13.826, 788.943, 1503.881] 16777216 0
+isolated schedule
+multiple_bgps/385 off [('ok', 5), ('timeout', 1)] 1509.031
+multiple_bgps/385 defer [('ok', 5), ('timeout', 1)] 1652.44
+multiple_bgps/282 off [('ok', 6)] 1424.246
+multiple_bgps/282 defer [('ok', 6)] 1497.741
+paths/608 off [('timeout', 6)] 2005.778
+paths/608 defer [('timeout', 6)] 2006.753
+multiple_bgps/283 off [('ok', 5), ('timeout', 1)] 1770.584
+multiple_bgps/283 defer [('ok', 4), ('timeout', 2)] 1787.373
+multiple_bgps/122 off [('ok', 5), ('timeout', 1)] 1689.001
+multiple_bgps/122 defer [('ok', 5), ('timeout', 1)] 1757.716
+lexical linkage 3
