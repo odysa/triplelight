@@ -250,6 +250,7 @@ jobs:
         run: |
           set -eo pipefail
           python3 -B check.py | diff -u report.txt -
+          (cd integrated && python3 -B compare.py | diff -u report.txt -)
       - name: Verify observed leaf demand on multi-pattern projections
         working-directory: bench/results/embedded-band-leaf-01
         run: |

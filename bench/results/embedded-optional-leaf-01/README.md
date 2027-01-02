@@ -64,3 +64,18 @@ Do not enable this experimental path by default. The next test should vary
 budgets around the grant threshold and check later allocation pressure.
 
 See [the plan](plan.md), [report](report.txt) and [reproduction notes](reproduce.md).
+
+## Direct comparison against disabled dictionaries
+
+A separate [paired pass](integrated/report.txt) held the executable fixed
+and compared off directly to first-use allocation. Completions rose from
+169 to 172, total request time fell from 182.276 to 179.926 s, and throughput
+rose from 0.9272 to 0.9560 completions/s. All 169 shared successes matched.
+The gains were /282, /283 and /122. /385 slowed from 1,671 to 1,741 ms
+without a dictionary. No control success was lost.
+
+Mean peak reservation rose from 33,542 to 94,749 bytes versus off. It
+increased on 120 requests, including those paying only for tracking.
+RSS rose from 240,435,200 to 245,350,400 bytes. The 52.9% memory saving
+above applies only to the comparison with up-front reservation. These are
+two separate matched passes and must not be added together.

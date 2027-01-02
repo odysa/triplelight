@@ -45,3 +45,18 @@ two persistent readers alternating first position, a two-second inclusive
 deadline and a 128 MiB graph target per reader. Startup is excluded. The
 OS cache remains warm. The two diagnostic budgets use separate builds
 and processes. Keep fresh logs even when timing-dependent results differ.
+
+For the separate direct pass, use a fresh directory with the measured
+panel executable, the same 240 original requests and auxiliary files.
+Change the arm pair in the supplied launcher and run it once.
+
+~~~sh
+sed "s/'demand','grow'/'off','grow'/" run.py >direct.py
+python3 -B direct.py integrated
+~~~
+
+Run the saved check from this result directory with pipefail enabled.
+
+~~~sh
+(cd integrated && python3 -B compare.py | diff -u report.txt -)
+~~~
