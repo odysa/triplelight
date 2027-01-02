@@ -1,0 +1,75 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request multiple_bgps/385
+guard predicate=2081 candidates=3754771 compiled=true
+weighted calls=19551 misses=6
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0, 1]
+page_io size=16384 reads=7652 bytes=125337668 hits=21562814
+scatter rows=3284 edges=33760 nodes=1764867
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=1024 work=0 attempted=true
+ordinal restored=951799
+edge_rank bytes=3134647 hits=951690 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=1222444 fills=47082 hits=811780 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=21978 denied=115 symbol_steps=17743 ordinal_steps=58607 symbol_ranks=320911 ordinal_ranks=0
+symbols bytes=28926 probes=4929 hits=1507
+construction covered=4274950 deferred=0 folded=0 refetched=27839
+inverse bytes=453496 hits=1107553 scanned=4274950 tables=11
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=6352488 hits=3180535 loaded=3083244
+class bypass=0
+class hits=8856 fills=2932
+sparse points=0 fills=0 hits=0
+leaf selects=[34251, 6694, 23304]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=5383160
+cumulative reads=7652 hits=21562814 selects=7574933 steps=2572085 reused=6240925
+delivery multiple_bgps/385 9250528
+account multiple_bgps/385 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/282
+band_leaf bytes=741940 slots=0 served=0
+band_leaf bytes=741940 slots=0 served=0
+armstar mode=reuse outcome=decline arms=4 lists=4 guards=1 fixed=0 centers=0 rows=0 reads=0 scratch=0
+delivery multiple_bgps/282 0
+limit multiple_bgps/282 query needs more memory than its budget: 4068960 more bytes requested, 262144 available
+account multiple_bgps/282 refused=3 refused_bytes=5563208 rows=0 bytes=0 flat=0
+request multiple_bgps/283
+band_leaf bytes=741940 slots=0 served=0
+band_leaf bytes=741940 slots=0 served=0
+armstar mode=reuse outcome=decline arms=2 lists=2 guards=1 fixed=0 centers=0 rows=0 reads=0 scratch=0
+delivery multiple_bgps/283 0
+limit multiple_bgps/283 query needs more memory than its budget: 4182704 more bytes requested, 262144 available
+account multiple_bgps/283 refused=3 refused_bytes=5674552 rows=0 bytes=0 flat=0
+request multiple_bgps/122
+band_leaf bytes=442048 slots=0 served=0
+band_leaf bytes=442048 slots=0 served=0
+armstar mode=reuse outcome=decline arms=3 lists=3 guards=1 fixed=0 centers=0 rows=0 reads=0 scratch=0
+delivery multiple_bgps/122 0
+limit multiple_bgps/122 query needs more memory than its budget: 16001736 more bytes requested, 262144 available
+account multiple_bgps/122 refused=3 refused_bytes=16895000 rows=0 bytes=0 flat=0
+        6.66 real         5.36 user         0.76 sys
+           245235712  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               31111  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   3  voluntary context switches
+                9015  involuntary context switches
+         34276166210  instructions retired
+         19049469589  cycles elapsed
+           243794544  peak memory footprint

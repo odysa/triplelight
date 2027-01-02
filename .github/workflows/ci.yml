@@ -245,6 +245,11 @@ jobs:
           python3 -B check_panel.py second | diff -u second/report.txt -
           python3 -B check_panel.py third | diff -u third/report.txt -
           (cd repeat && python3 -B verify_repeat.py | diff -u report.txt -)
+      - name: Check optional leaf memory and constrained continuation
+        working-directory: bench/results/embedded-optional-leaf-01
+        run: |
+          set -eo pipefail
+          python3 -B check.py | diff -u report.txt -
       - name: Verify observed leaf demand on multi-pattern projections
         working-directory: bench/results/embedded-band-leaf-01
         run: |

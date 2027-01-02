@@ -1,0 +1,29 @@
+demand [('ok', 171), ('timeout', 69)] 179.9006 0.9505 1615092 241926144 201016.73
+grow [('ok', 171), ('timeout', 69)] 180.2594 0.9486 1615092 241319936 94749.35
+[(('ok', 'ok'), 171), (('timeout', 'timeout'), 69)]
+smaller same larger 79 161 0
+demand 244809728
+multiple_bgps/385 star ok 967563 20368 []
+multiple_bgps/282 star ok 819685 780788 ['band_leaf bytes=741940 slots=185073 served=511398']
+multiple_bgps/283 star ok 973570 762308 ['band_leaf bytes=741940 slots=185073 served=857431']
+multiple_bgps/122 star ok 733805 471208 ['band_leaf bytes=442048 slots=109676 served=460892']
+grow 246775808
+multiple_bgps/385 star ok 967563 20368 []
+multiple_bgps/282 star ok 819685 780788 ['band_leaf bytes=741940 slots=185073 served=511398']
+multiple_bgps/283 star ok 973570 762308 ['band_leaf bytes=741940 slots=185073 served=857431']
+multiple_bgps/122 star ok 733805 471208 ['band_leaf bytes=442048 slots=109676 served=460892']
+tight/off 246464512
+multiple_bgps/385 star ok 967563 20368 []
+multiple_bgps/282 star ok 819685 38848 []
+multiple_bgps/283 star ok 973570 20368 []
+multiple_bgps/122 star ok 733805 29160 []
+tight/demand 245235712
+multiple_bgps/385 star ok 967563 20368 []
+multiple_bgps/282 general memory 0 0 ['band_leaf bytes=741940 slots=0 served=0', 'band_leaf bytes=741940 slots=0 served=0']
+multiple_bgps/283 general memory 0 0 ['band_leaf bytes=741940 slots=0 served=0', 'band_leaf bytes=741940 slots=0 served=0']
+multiple_bgps/122 general memory 0 0 ['band_leaf bytes=442048 slots=0 served=0', 'band_leaf bytes=442048 slots=0 served=0']
+tight/grow 245252096
+multiple_bgps/385 star ok 967563 20368 []
+multiple_bgps/282 star ok 819685 39232 ['band_leaf bytes=384 slots=0 served=0']
+multiple_bgps/283 star ok 973570 20752 ['band_leaf bytes=384 slots=0 served=0']
+multiple_bgps/122 star ok 733805 29544 ['band_leaf bytes=384 slots=0 served=0']
