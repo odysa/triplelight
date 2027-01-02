@@ -258,6 +258,11 @@ jobs:
         run: |
           set -eo pipefail
           python3 -B check.py | diff -u report.txt -
+      - name: Check bridge cache capacity and long posting ledgers
+        working-directory: bench/results/embedded-link-pages-01
+        run: |
+          set -eo pipefail
+          python3 -B check.py | diff -u report.txt -
       - name: Check driver word ablations and lexical group evidence
         working-directory: bench/results/embedded-driver-rows-01
         run: |
