@@ -1,0 +1,8 @@
+off [('ok', 169), ('timeout', 71)] 182.2764 0.9272 1615092 240435200 33542.02
+grow [('ok', 172), ('timeout', 68)] 179.9256 0.956 1615092 245350400 94749.35
+[(('ok', 'ok'), 169), (('timeout', 'ok'), 3), (('timeout', 'timeout'), 68)]
+peak delta over control [('higher', 120), ('same', 120)]
+multiple_bgps/385 ok ok 967563 967563 20368 20368 1670.916 1740.763
+multiple_bgps/282 timeout ok 720864 819685 38848 780788 2000.111 1189.66
+multiple_bgps/283 timeout ok 729056 973570 20368 762308 2000.08 1100.7
+multiple_bgps/122 timeout ok 657376 733805 29160 471208 2000.081 1736.53
