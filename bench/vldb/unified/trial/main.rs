@@ -166,7 +166,8 @@ fn run<T: Index + Send + Sync + 'static>(
 
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.len() == 6 && args[0] == "D-lists" && args[1] == "certify" {
+    if args.len() == 6 && matches!(args[0].as_str(), "D-lists" | "D-nibble") && args[1] == "certify"
+    {
         let minimum = args[4]
             .parse()
             .map_err(|_| invalid("expected positive minimum run length"))?;
@@ -174,8 +175,13 @@ fn main() -> io::Result<()> {
             .parse()
             .map_err(|_| invalid("expected byte budget"))?;
         production::set_cache_budget_mb(128)?;
+        if args[0] == "D-nibble" {
+            return build(Path::new(&args[2]), Path::new(&args[3]), |rows| {
+                reverse_lists::certify::<{ reverse_lists::NIBBLE }>(rows, minimum, budget)
+            });
+        }
         return build(Path::new(&args[2]), Path::new(&args[3]), |rows| {
-            reverse_lists::certify(rows, minimum, budget)
+            reverse_lists::certify::<{ reverse_lists::PACKED }>(rows, minimum, budget)
         });
     }
     if args.len() != 4 {
