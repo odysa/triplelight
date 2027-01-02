@@ -1,0 +1,55 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request multiple_bgps/283
+guard predicate=2081 candidates=210029 compiled=true
+weighted calls=8643 misses=10
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0, 1]
+page_io size=16384 reads=7222 bytes=118292548 hits=34248118
+scatter rows=163 edges=2000 nodes=8516264
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=286512 fills=2637 hits=14203 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=52198 denied=7560 symbol_steps=212 ordinal_steps=946677 symbol_ranks=692989 ordinal_ranks=0
+symbols bytes=28926 probes=47928 hits=18975
+construction covered=2401434 deferred=0 folded=0 refetched=49728
+inverse bytes=271032 hits=814683 scanned=2401434 tables=19
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=324795 hits=100751 loaded=222136
+class bypass=0
+class hits=3383462 fills=3082730
+sparse points=0 fills=0 hits=0
+leaf selects=[503, 203327, 145128]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=14497517
+cumulative reads=7222 hits=34248118 selects=1916599 steps=8333646 reused=414599
+band_leaf bytes=741780 slots=185073 served=857431
+delivery multiple_bgps/283 10519613
+account multiple_bgps/283 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       28.76 real         8.42 user        17.03 sys
+           257212416  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               37944  page reclaims
+                 174  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                5885  voluntary context switches
+              115793  involuntary context switches
+        251222850999  instructions retired
+         77526296518  cycles elapsed
+           315163320  peak memory footprint
