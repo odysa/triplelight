@@ -415,3 +415,215 @@ fn pure_folds_need_only_a_single_reserved_output_id() {
 }
 
 mod stars;
+
+#[test]
+fn residual_ranks_are_complete_budgeted_and_count_only() {
+    let mut rows: Vec<_> = [
+        "-9223372036854775808",
+        "-0",
+        "+0",
+        "0",
+        "+5",
+        "05",
+        "5",
+        "05",
+        "9223372036854775807",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, s)| triple(i, integer(s)))
+    .collect();
+    rows.push(rows[5].clone());
+    rows.push(triple(20, Literal::new_typed_literal("+5.2", xsd::DECIMAL)));
+    let make = |limit| {
+        IntegerSnapshot::with_signed_decimals(rows.clone())
+            .unwrap()
+            .with_residual_ranks(limit)
+            .unwrap()
+    };
+    let snap = make(usize::MAX);
+    let p = snap
+        .lookup(&NamedNode::new("urn:p").unwrap().into())
+        .unwrap()
+        .unwrap();
+    let ranks = [i64::MIN, 0, 0, 5, 5, 5, i64::MAX];
+    let need = size_of::<Ranks>() + size_of_val(&ranks);
+    assert_eq!(snap.residual_rank_bytes(), need);
+    assert_eq!(
+        make(need).integer_residual_count(p, (i64::MIN, false)..(i64::MAX, true)),
+        Some(ranks.len())
+    );
+    assert_eq!(
+        make(need - 1).integer_residual_count(p, (i64::MIN, false)..(i64::MAX, true)),
+        None
+    );
+    assert_eq!(make(0).residual_rank_bytes(), 0);
+    let plain = MemorySnapshot::from_triples(rows);
+    for filter in [
+        "?o=5",
+        "?o=0",
+        "?o>5",
+        "?o<0",
+        "?o>=0 && ?o<=5",
+        "?o>5 && ?o<5",
+        "6>?o && ?o>5",
+        "?o>=5 && ?o<6",
+        "sameTerm(?o, \"05\"^^<http://www.w3.org/2001/XMLSchema#integer>)",
+    ] {
+        let q = count(filter);
+        assert_eq!(run(&snap, &q, true), run(&plain, &q, false), "{q}");
+    }
+    for aggregate in ["SUM(?o)", "AVG(?o)", "COUNT(DISTINCT ?o)"] {
+        let q = count("?o >= 0 && ?o <= 5").replace("COUNT(*)", aggregate);
+        assert_eq!(run(&snap, &q, true), run(&plain, &q, false), "{q}");
+    }
+}
+
+#[test]
+fn unrepresentable_residual_declines_only_its_predicate() {
+    for bad in [
+        integer("++1"),
+        Literal::new_typed_literal("5.2e4", xsd::DECIMAL),
+        Literal::new_typed_literal("0.00000000000000000000000000001", xsd::DECIMAL),
+        Literal::new_typed_literal("79228162514264337593543950336", xsd::DECIMAL),
+        integer("9223372036854775808"),
+        integer("1.2"),
+        Literal::new_simple_literal("1"),
+        Literal::new_typed_literal("1", xsd::DOUBLE),
+    ] {
+        let mut other = triple(3, integer("01"));
+        other.predicate = NamedNode::new("urn:other").unwrap();
+        let rows = vec![triple(1, integer("01")), triple(2, bad), other];
+        let snap = IntegerSnapshot::try_from_triples(rows.clone())
+            .unwrap()
+            .with_residual_ranks(1024)
+            .unwrap();
+        let id = |s| {
+            snap.lookup(&NamedNode::new(s).unwrap().into())
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(
+            snap.integer_residual_count(id("urn:p"), (1, false)..(1, true)),
+            None
+        );
+        assert_eq!(
+            snap.integer_residual_count(id("urn:other"), (1, false)..(1, true)),
+            Some(1)
+        );
+        let q = count("?o = 1");
+        assert_eq!(
+            run(&snap, &q, true),
+            run(&MemorySnapshot::from_triples(rows), &q, false)
+        );
+    }
+}
+
+#[test]
+fn cumulative_counts_cover_every_boundary_and_keep_alias_multiplicities() {
+    let terms = ["+0", "-0", "-03", "+5", "05", "005", "0001"];
+    let rows: Vec<_> = (0..101)
+        .map(|i| triple(i, integer(terms[i % terms.len()])))
+        .collect();
+    let need = size_of::<Ranks>() + terms.len() * size_of::<(i64, usize)>();
+    let make = |b| {
+        IntegerSnapshot::try_from_triples(rows.clone())
+            .unwrap()
+            .with_residual_ranks(b)
+            .unwrap()
+    };
+    let snap = make(need);
+    assert_eq!(snap.residual_rank_bytes(), need);
+    assert_eq!(make(need - 1).residual_rank_bytes(), 0);
+    let p = snap
+        .lookup(&NamedNode::new("urn:p").unwrap().into())
+        .unwrap()
+        .unwrap();
+    for lo in -4..=6 {
+        for hi in -4..=6 {
+            for (l, h) in [(false, false), (true, true), (false, true), (true, false)] {
+                let cuts = (lo, l)..(hi, h);
+                let expected = (0..101)
+                    .filter(|&i| {
+                        cuts.contains(&(terms[i % terms.len()].parse::<i64>().unwrap(), false))
+                    })
+                    .count();
+                assert_eq!(snap.integer_residual_count(p, cuts), Some(expected));
+            }
+        }
+    }
+    let q = count("?o = 5");
+    let (answer, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+    assert_eq!(answer, run(&MemorySnapshot::from_triples(rows), &q, false));
+    assert!(
+        trace
+            .iter()
+            .any(|line| line.contains("ranked_rows=101") && line.contains("residual_terms=0"))
+    );
+}
+
+#[test]
+fn integer_cuts_are_exact_for_negative_fractions_aliases_and_blank_nodes() {
+    let values = [
+        "-79228162514264337593543950335",
+        "-1.999",
+        "-1.000",
+        "-0.001",
+        "-0.0000",
+        "0.0",
+        "+0.0",
+        "0.0000000000000000000000000001",
+        "0.01",
+        "1.0",
+        "1.00000000000000000000000000000",
+        "5.2",
+        "79228162514264337593543950335",
+    ];
+    for repetitions in [1, 4] {
+        let mut rows: Vec<_> = (0..values.len() * repetitions)
+            .map(|i| {
+                triple(
+                    i,
+                    Literal::new_typed_literal(values[i % values.len()], xsd::DECIMAL),
+                )
+            })
+            .collect();
+        rows.push(triple(80, triplelight_rdf::BlankNode::new("b").unwrap()));
+        rows.push(triple(81, integer("+01")));
+        rows.push(triple(82, integer("0")));
+        let snap = IntegerSnapshot::with_signed_decimals(rows.clone())
+            .unwrap()
+            .with_residual_ranks(4096)
+            .unwrap();
+        let plain = MemorySnapshot::from_triples(rows);
+        assert!(snap.residual_rank_bytes() > 0);
+        for bound in [
+            "-576460752303423488",
+            "-2",
+            "-1",
+            "0",
+            "1",
+            "2",
+            "5",
+            "576460752303423487",
+        ] {
+            for op in [">", ">=", "=", "<=", "<"] {
+                let q = count(&format!("?o {op} {bound}"));
+                let (value, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+                assert_eq!(value, run(&plain, &q, false), "{q}");
+                assert!(
+                    trace.iter().any(|line| line.contains("ranked_rows=")),
+                    "{q} {trace:?}"
+                );
+            }
+        }
+        let p = snap
+            .lookup(&NamedNode::new("urn:p").unwrap().into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            snap.integer_residual_count(p, (0, false)..(1 << 59, true)),
+            None
+        );
+    }
+}
