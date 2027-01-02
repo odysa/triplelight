@@ -1,0 +1,44 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+pair-stats heap=266240
+request multiple_bgps/168
+delivery multiple_bgps/168 284243031
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 23540497
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/168
+delivery multiple_bgps/168 289348891
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 23923298
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/168
+delivery multiple_bgps/168 286664598
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 22946948
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/168
+delivery multiple_bgps/168 281322665
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 23441979
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       96.32 real        24.26 user         1.29 sys
+           238927872  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               47368  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  21  voluntary context switches
+               21687  involuntary context switches
+        221167025784  instructions retired
+         79474222468  cycles elapsed
+           239682184  peak memory footprint
