@@ -1,0 +1,140 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+pair-stats heap=266240
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 13110668
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-35657-30
+delivery transfer/570-27-35657-30 750
+account transfer/570-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-6256-30
+delivery transfer/570-495-6256-30 10583
+account transfer/570-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-35657-30
+delivery transfer/570-495-35657-30 1000
+account transfer/570-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-6256-30
+delivery transfer/2048-27-6256-30 3652503
+account transfer/2048-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-35657-30
+delivery transfer/2048-27-35657-30 625
+account transfer/2048-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-6256-30
+delivery transfer/2048-495-6256-30 782541
+account transfer/2048-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-35657-30
+delivery transfer/2048-495-35657-30 667
+account transfer/2048-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 13281738
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-35657-30
+delivery transfer/570-27-35657-30 958
+account transfer/570-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-6256-30
+delivery transfer/570-495-6256-30 8291
+account transfer/570-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-35657-30
+delivery transfer/570-495-35657-30 667
+account transfer/570-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-6256-30
+delivery transfer/2048-27-6256-30 3533077
+account transfer/2048-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-35657-30
+delivery transfer/2048-27-35657-30 542
+account transfer/2048-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-6256-30
+delivery transfer/2048-495-6256-30 771296
+account transfer/2048-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-35657-30
+delivery transfer/2048-495-35657-30 542
+account transfer/2048-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 13441061
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-35657-30
+delivery transfer/570-27-35657-30 958
+account transfer/570-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-6256-30
+delivery transfer/570-495-6256-30 7959
+account transfer/570-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-35657-30
+delivery transfer/570-495-35657-30 584
+account transfer/570-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-6256-30
+delivery transfer/2048-27-6256-30 3493542
+account transfer/2048-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-35657-30
+delivery transfer/2048-27-35657-30 542
+account transfer/2048-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-6256-30
+delivery transfer/2048-495-6256-30 769625
+account transfer/2048-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-35657-30
+delivery transfer/2048-495-35657-30 583
+account transfer/2048-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 13481286
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-35657-30
+delivery transfer/570-27-35657-30 833
+account transfer/570-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-6256-30
+delivery transfer/570-495-6256-30 7834
+account transfer/570-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-35657-30
+delivery transfer/570-495-35657-30 750
+account transfer/570-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-6256-30
+delivery transfer/2048-27-6256-30 3445876
+account transfer/2048-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-35657-30
+delivery transfer/2048-27-35657-30 500
+account transfer/2048-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-6256-30
+delivery transfer/2048-495-6256-30 786621
+account transfer/2048-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-35657-30
+delivery transfer/2048-495-35657-30 542
+account transfer/2048-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 13473922
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-35657-30
+delivery transfer/570-27-35657-30 917
+account transfer/570-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-6256-30
+delivery transfer/570-495-6256-30 13500
+account transfer/570-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-35657-30
+delivery transfer/570-495-35657-30 959
+account transfer/570-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-6256-30
+delivery transfer/2048-27-6256-30 3473126
+account transfer/2048-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-35657-30
+delivery transfer/2048-27-35657-30 458
+account transfer/2048-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-6256-30
+delivery transfer/2048-495-6256-30 771041
+account transfer/2048-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-35657-30
+delivery transfer/2048-495-35657-30 666
+account transfer/2048-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       63.18 real        18.95 user         1.20 sys
+           241156096  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               31928  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  41  voluntary context switches
+                9543  involuntary context switches
+        171067596022  instructions retired
+         62917286056  cycles elapsed
+           239338120  peak memory footprint

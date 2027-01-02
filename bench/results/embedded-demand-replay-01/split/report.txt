@@ -1,0 +1,132 @@
+timeout 0 0 short transfer/570-27-6256-30 617440
+timeout 0 0 small transfer/570-27-6256-30 636896
+timeout 0 0 bands transfer/570-27-6256-30 728032
+timeout 0 8 short transfer/570-27-6256-30 547808
+timeout 0 8 small transfer/570-27-6256-30 1045472
+timeout 0 8 bands transfer/570-27-6256-30 1122272
+timeout 0 16 short transfer/570-27-6256-30 781280
+timeout 0 16 small transfer/570-27-6256-30 1194976
+timeout 0 24 short transfer/570-27-6256-30 674784
+timeout 0 24 small transfer/570-27-6256-30 1149920
+timeout 0 32 short transfer/570-27-6256-30 770016
+timeout 0 32 small transfer/570-27-6256-30 1210336
+reserved short 134126682
+reader 0 short 0 240041984
+reserved small 134124634
+usage 0 small 8388608 1521240
+reader 0 small 0 231243776
+reserved bands 134122586
+usage 0 bands 16777216 2452649
+reader 0 bands 0 224493568
+reserved both 133736418
+reader 0 both 1657047625 238829568
+timeout 1 0 small transfer/570-27-6256-30 752608
+timeout 1 0 bands transfer/570-27-6256-30 773088
+timeout 1 0 short transfer/570-27-6256-30 773088
+timeout 1 8 small transfer/570-27-6256-30 1267680
+timeout 1 8 bands transfer/570-27-6256-30 1255392
+timeout 1 8 short transfer/570-27-6256-30 768992
+timeout 1 16 small transfer/570-27-6256-30 1234912
+timeout 1 16 short transfer/570-27-6256-30 796640
+timeout 1 24 small transfer/570-27-6256-30 1275872
+timeout 1 24 short transfer/570-27-6256-30 800736
+timeout 1 32 small transfer/570-27-6256-30 1226720
+timeout 1 32 short transfer/570-27-6256-30 804832
+reserved short 134126682
+reader 1 short 0 241156096
+reserved small 134124634
+usage 1 small 8388608 1521240
+reader 1 small 0 231358464
+reserved bands 134122586
+usage 1 bands 16777216 2484308
+reader 1 bands 0 222969856
+reserved both 133736418
+reader 1 both 1597334250 239058944
+timeout 2 0 bands transfer/570-27-6256-30 759776
+timeout 2 0 short transfer/570-27-6256-30 781280
+timeout 2 0 small transfer/570-27-6256-30 748512
+timeout 2 8 bands transfer/570-27-6256-30 1231840
+timeout 2 8 short transfer/570-27-6256-30 783328
+timeout 2 8 small transfer/570-27-6256-30 1240032
+timeout 2 16 short transfer/570-27-6256-30 791520
+timeout 2 16 small transfer/570-27-6256-30 1227744
+timeout 2 24 short transfer/570-27-6256-30 784352
+timeout 2 24 small transfer/570-27-6256-30 1079264
+timeout 2 32 bands transfer/570-27-6256-30 1264608
+timeout 2 32 short transfer/570-27-6256-30 759776
+timeout 2 32 small transfer/570-27-6256-30 1211360
+reserved short 134126682
+reader 2 short 0 241876992
+reserved small 134124634
+usage 2 small 8388608 1521240
+reader 2 small 0 241893376
+reserved bands 134122586
+usage 2 bands 16777216 2473803
+reader 2 bands 0 222953472
+reserved both 133736418
+reader 2 both 1597835625 239517696
+timeout 3 0 short transfer/570-27-6256-30 719840
+timeout 3 0 small transfer/570-27-6256-30 449504
+timeout 3 0 bands transfer/570-27-6256-30 665568
+timeout 3 8 short transfer/570-27-6256-30 468960
+timeout 3 8 small transfer/570-27-6256-30 562144
+timeout 3 8 bands transfer/570-27-6256-30 808928
+timeout 3 16 both transfer/570-27-6256-30 1302496
+timeout 3 16 short transfer/570-27-6256-30 543712
+timeout 3 16 small transfer/570-27-6256-30 797664
+timeout 3 16 bands transfer/570-27-6256-30 966624
+timeout 3 24 short transfer/570-27-6256-30 766944
+timeout 3 24 small transfer/570-27-6256-30 1136608
+timeout 3 24 bands transfer/570-27-6256-30 1308640
+timeout 3 32 short transfer/570-27-6256-30 750560
+timeout 3 32 small transfer/570-27-6256-30 1213408
+reserved short 134126682
+reader 3 short 0 240336896
+reserved small 134124634
+usage 3 small 8388608 1521240
+reader 3 small 0 231063552
+reserved bands 134122586
+usage 3 bands 16777216 2416733
+reader 3 bands 0 222920704
+reserved both 133736418
+reader 3 both 1603286208 238174208
+1 short 28 32 13.4212 0.0 2.0863 2.0863
+1 small 28 32 13.3686 0.0 2.0945 2.0945
+1 bands 28 32 13.1849 0.0 2.1236 2.1236
+1 both 32 32 10.5766 6.4555 3.0255 1.8788
+2 short 56 64 27.3972 0.0 2.044 2.044
+2 small 56 64 27.4669 0.0 2.0388 2.0388
+2 bands 56 64 26.5546 0.0 2.1089 2.1089
+2 both 64 64 21.9547 6.4555 2.9151 2.2527
+3 short 84 96 41.1496 0.0 2.0413 2.0413
+3 small 84 96 41.1575 0.0 2.0409 2.0409
+3 bands 87 96 38.6906 0.0 2.2486 2.2486
+3 both 95 96 33.6211 6.4555 2.8256 2.3705
+4 short 112 128 54.1657 0.0 2.0677 2.0677
+4 small 112 128 53.8631 0.0 2.0793 2.0793
+4 bands 118 128 49.9885 0.0 2.3605 2.3605
+4 both 127 128 44.1355 6.4555 2.8775 2.5103
+5 short 140 160 67.1308 0.0 2.0855 2.0855
+5 small 140 160 66.4824 0.0 2.1058 2.1058
+5 bands 149 160 61.5595 0.0 2.4204 2.4204
+5 both 159 160 54.3936 6.4555 2.9231 2.613
+pass 1 short ['timeout:617440', 'timeout:773088', 'timeout:781280', 'timeout:719840'] 74912 [5.683, 2000.161, 2000.753]
+pass 2 short ['timeout:547808', 'timeout:768992', 'timeout:783328', 'timeout:468960'] 74912 [11.431, 2001.16, 2003.94]
+pass 3 short ['timeout:781280', 'timeout:796640', 'timeout:791520', 'timeout:543712'] 74912 [10.376, 2000.1, 2000.118]
+pass 4 short ['timeout:674784', 'timeout:800736', 'timeout:784352', 'timeout:766944'] 74912 [11.064, 2000.105, 2000.12]
+pass 5 short ['timeout:770016', 'timeout:804832', 'timeout:759776', 'timeout:750560'] 74912 [7.174, 2000.127, 2000.129]
+pass 1 small ['timeout:636896', 'timeout:752608', 'timeout:748512', 'timeout:449504'] 74912 [7.58, 2000.177, 2000.199]
+pass 2 small ['timeout:1045472', 'timeout:1267680', 'timeout:1240032', 'timeout:562144'] 74912 [6.268, 2000.124, 2000.156]
+pass 3 small ['timeout:1194976', 'timeout:1234912', 'timeout:1227744', 'timeout:797664'] 74912 [9.645, 2000.101, 2000.177]
+pass 4 small ['timeout:1149920', 'timeout:1275872', 'timeout:1079264', 'timeout:1136608'] 74912 [7.12, 2000.097, 2016.491]
+pass 5 small ['timeout:1210336', 'timeout:1226720', 'timeout:1211360', 'timeout:1213408'] 74912 [4.835, 2000.128, 2000.137]
+pass 1 bands ['timeout:728032', 'timeout:773088', 'timeout:759776', 'timeout:665568'] 74912 [6.499, 2000.178, 2000.206]
+pass 2 bands ['timeout:1122272', 'timeout:1255392', 'timeout:1231840', 'timeout:808928'] 74912 [9.578, 2000.163, 2000.517]
+pass 3 bands [1847.959, 1698.077, 1754.001, 'timeout:966624'] 74912 [12.49, 1847.959, 2000.099]
+pass 4 bands [1624.349, 1535.533, 1586.325, 'timeout:1308640'] 74912 [6.208, 1624.349, 2000.115]
+pass 5 bands [1580.389, 1609.071, 'timeout:1264608', 1811.335] 74912 [4.552, 1811.335, 2000.135]
+pass 1 both [1505.599, 1398.651, 1376.283, 1394.006] 55776 [5.886, 1398.651, 1505.599]
+pass 2 both [1809.772, 1306.786, 1326.178, 1616.814] 55776 [6.004, 1616.814, 1809.772]
+pass 3 both [1349.147, 1312.943, 1359.361, 'timeout:1302496'] 55776 [24.001, 1359.361, 2000.143]
+pass 4 both [1398.042, 1345.841, 1340.412, 1765.168] 55776 [6.374, 1398.042, 1765.168]
+pass 5 both [1394.047, 1353.955, 1437.554, 1508.425] 55776 [7.255, 1437.554, 1508.425]

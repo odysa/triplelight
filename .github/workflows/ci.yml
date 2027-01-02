@@ -287,6 +287,9 @@ jobs:
           python3 -B -W error audit.py | diff -u report.txt -
           cd reuse
           python3 -B -W error check.py | diff -u report.txt -
+      - name: Verify sparse replay budgets and mixed merge orders
+        working-directory: bench/results/embedded-demand-replay-01
+        run: python3 -B -W error check.py
       - name: Check driver word ablations and lexical group evidence
         working-directory: bench/results/embedded-driver-rows-01
         run: |
