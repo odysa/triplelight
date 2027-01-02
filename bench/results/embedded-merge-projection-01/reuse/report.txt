@@ -1,0 +1,36 @@
+timeout 0 0 base transfer/570-27-6256-30 361440
+timeout 0 0 short transfer/570-27-6256-30 669664
+timeout 0 8 base transfer/570-27-6256-30 379872
+timeout 0 8 short transfer/570-27-6256-30 780256
+timeout 0 16 short transfer/570-27-6256-30 749536
+timeout 0 16 base transfer/570-27-6256-30 407520
+reader 0 base 0 190201856
+reader 0 short 0 238878720
+reader 0 both 1668220750 252067840
+timeout 1 0 short transfer/570-27-6256-30 685024
+timeout 1 0 base transfer/570-27-6256-30 353248
+timeout 1 8 base transfer/570-27-6256-30 409568
+timeout 1 8 short transfer/570-27-6256-30 797664
+timeout 1 16 base transfer/570-27-6256-30 392160
+timeout 1 16 short transfer/570-27-6256-30 741344
+reader 1 base 0 240058368
+reader 1 short 0 239697920
+reader 1 both 1674634042 252608512
+timeout 2 0 base transfer/570-27-6256-30 307168
+timeout 2 0 short transfer/570-27-6256-30 653280
+timeout 2 8 short transfer/570-27-6256-30 791520
+timeout 2 8 base transfer/570-27-6256-30 422880
+timeout 2 16 base transfer/570-27-6256-30 406496
+timeout 2 16 short transfer/570-27-6256-30 757728
+reader 2 base 0 240746496
+reader 2 short 0 240615424
+reader 2 both 1650511584 252657664
+1 base 21 24 10.3003 0.0 2.0388 2.0388
+1 short 21 24 9.9517 0.0 2.1102 2.1102
+1 both 24 24 8.7006 4.9934 2.7584 1.7526
+2 base 42 48 20.4371 0.0 2.0551 2.0551
+2 short 42 48 19.9291 0.0 2.1075 2.1075
+2 both 48 48 16.5344 4.9934 2.903 2.2297
+3 base 63 72 30.4618 0.0 2.0682 2.0682
+3 short 63 72 29.9287 0.0 2.105 2.105
+3 both 72 72 24.4998 4.9934 2.9388 2.4412
