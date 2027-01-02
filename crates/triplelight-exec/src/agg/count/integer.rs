@@ -182,13 +182,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let residual = rows.len() - int_rows - decimal_rows;
         let mut residual_terms = 0usize;
         let mut general = 0usize;
-        let ranks = (count && residual != 0)
-            .then(|| self.snap.integer_residuals(predicate))
-            .flatten()
-            .filter(|values| values.len() == residual);
-        if let Some(values) = ranks {
-            let left = values.partition_point(|&v| (v, false) < low);
-            n += values[left..].partition_point(|&v| (v, false) < high);
+        let ranked = if count && residual != 0 {
+            self.snap.integer_residual_count(predicate, low..high)
+        } else {
+            None
+        };
+        if let Some(matches) = ranked {
+            n += matches;
         } else if residual != 0 {
             let _held = self.reserve(self.row_bytes());
             let mut row = self.empty_row();
@@ -236,8 +236,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             tr.note("matches", n);
             tr.note("general", general);
             tr.note("signed_decimals", decimal_rows);
-            if let Some(values) = ranks {
-                tr.note("ranked_rows", values.len());
+            if ranked.is_some() {
+                tr.note("ranked_rows", residual);
             }
             tr.finish(
                 if count {

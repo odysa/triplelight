@@ -12,7 +12,24 @@ pub struct IntegerSnapshot(MemorySnapshot, bool, Box<[Ranks]>);
 
 struct Ranks {
     predicate: TermId,
-    values: Box<[i64]>,
+    values: Distribution,
+}
+
+enum Distribution {
+    Plain(Box<[i64]>),
+    Cumulative(Box<[(i64, usize)]>),
+}
+
+impl Distribution {
+    fn rank(&self, cut: (i64, bool)) -> usize {
+        match self {
+            Self::Plain(v) => v.partition_point(|&x| (x, false) < cut),
+            Self::Cumulative(v) => {
+                let n = v.partition_point(|&(x, _)| (x, false) < cut);
+                v[..n].last().map_or(0, |&(_, end)| end)
+            }
+        }
+    }
 }
 
 impl Ranks {
@@ -29,33 +46,64 @@ impl Ranks {
         let a = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::SIGNED_DECIMAL);
         let b = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::SIGNED_DECIMAL);
         let count = rows.len() - (end - start) - (b - a);
-        if count == 0 || count > remaining.saturating_sub(size_of::<Self>()) / size_of::<i64>() {
+        if count == 0 {
             return Ok(None);
         }
-        let mut values = Vec::with_capacity(count);
-        for band in [&rows[..start], &rows[end..a], &rows[b..]] {
-            for run in band.chunk_by(|x, y| x[0] == y[0]) {
-                let mut number = None;
-                snapshot.with_term(run[0][0], &mut |term| {
-                    if let TermRef::Literal(l) = term
-                        && l.datatype() == xsd::INTEGER
-                    {
-                        number = l.value().parse::<i64>().ok();
-                    }
-                })?;
-                let Some(value) = number else { return Ok(None) };
+        let bands = [&rows[..start], &rows[end..a], &rows[b..]];
+        let runs = || {
+            bands
+                .into_iter()
+                .flat_map(|band| band.chunk_by(|x, y| x[0] == y[0]))
+        };
+        let terms = runs().count();
+        let compact = terms * size_of::<(i64, usize)>() < count * size_of::<i64>();
+        let payload = if compact {
+            terms * size_of::<(i64, usize)>()
+        } else {
+            count * size_of::<i64>()
+        };
+        if payload > remaining.saturating_sub(size_of::<Self>()) {
+            return Ok(None);
+        }
+        let mut values = Vec::with_capacity(if compact { 0 } else { count });
+        let mut weights = Vec::with_capacity(if compact { terms } else { 0 });
+        for run in runs() {
+            let mut number = None;
+            snapshot.with_term(run[0][0], &mut |term| {
+                if let TermRef::Literal(l) = term
+                    && l.datatype() == xsd::INTEGER
+                {
+                    number = l.value().parse::<i64>().ok();
+                }
+            })?;
+            let Some(value) = number else { return Ok(None) };
+            if compact {
+                weights.push((value, run.len()));
+            } else {
                 values.resize(values.len() + run.len(), value);
             }
         }
-        values.sort_unstable();
-        Ok(Some(Self {
-            predicate,
-            values: values.into_boxed_slice(),
-        }))
+        let values = if compact {
+            weights.sort_unstable_by_key(|&(v, _)| v);
+            let mut sum = 0;
+            for (_, end) in &mut weights {
+                sum += *end;
+                *end = sum;
+            }
+            Distribution::Cumulative(weights.into_boxed_slice())
+        } else {
+            values.sort_unstable();
+            Distribution::Plain(values.into_boxed_slice())
+        };
+        Ok(Some(Self { predicate, values }))
     }
 
     fn bytes(&self) -> usize {
-        size_of::<Self>() + size_of_val(&*self.values)
+        size_of::<Self>()
+            + match &self.values {
+                Distribution::Plain(v) => size_of_val(&**v),
+                Distribution::Cumulative(v) => size_of_val(&**v),
+            }
     }
 }
 
@@ -163,12 +211,17 @@ impl Snapshot for IntegerSnapshot {
     fn numeric_pso_order(&self) -> bool {
         true
     }
-    fn integer_residuals(&self, p: TermId) -> Option<&[i64]> {
+    fn integer_residual_count(
+        &self,
+        p: TermId,
+        cuts: std::ops::Range<(i64, bool)>,
+    ) -> Option<usize> {
         let i = self
             .2
             .binary_search_by_key(&p, |entry| entry.predicate)
             .ok()?;
-        Some(&self.2[i].values)
+        let index = &self.2[i].values;
+        Some(index.rank(cuts.end).saturating_sub(index.rank(cuts.start)))
     }
     fn integer_pos(&self, p: TermId) -> Option<&[[TermId; 2]]> {
         self.matching_tail(Perm::Pos, &[p])
