@@ -1,0 +1,43 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request new/569-27-6256-37
+delivery new/569-27-6256-37 70604319
+account new/569-27-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-27-35657-37
+delivery new/569-27-35657-37 5542
+account new/569-27-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-495-6256-37
+delivery new/569-495-6256-37 23206
+account new/569-495-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/569-495-35657-37
+delivery new/569-495-35657-37 1000
+account new/569-495-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-27-6256-37
+delivery new/577-27-6256-37 22499
+account new/577-27-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-27-35657-37
+delivery new/577-27-35657-37 1291
+account new/577-27-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-495-6256-37
+delivery new/577-495-6256-37 11702623
+account new/577-495-6256-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request new/577-495-35657-37
+delivery new/577-495-35657-37 1166
+account new/577-495-35657-37 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+      109.27 real        33.98 user         3.76 sys
+           239190016  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               43082  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  15  voluntary context switches
+               60352  involuntary context switches
+        376942209936  instructions retired
+        117485019129  cycles elapsed
+           238486128  peak memory footprint
