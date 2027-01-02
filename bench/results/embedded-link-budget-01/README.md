@@ -72,3 +72,66 @@ common timeouts fell 12.75%. Keeping all short slots and adding the
 same pool finished 63 at 0.91429/s and 166,405 bytes mean peak.
 See the [static plan](share/plan.md), [five-arm plan](demand/plan.md)
 and [replay guide](reproduce.md).
+
+## Reusing the result of a guarded probe
+
+Query 168 joins population values (P1082) across country membership
+(P17) to organizations (P463), with a country type test (P31). If
+the country is the probe key, the single free posting is reusable
+only together with the guard outcome. For a fixed snapshot and plan,
+a matching fixed triple contributes exactly one choice. A failed
+guard contributes zero. The cache stores a proved miss or a complete
+free list. Replay restores the original list positions and unit
+widths for the satisfied guards. The ordinary product retains every
+driver multiplicity. Multiple free lists stay ineligible.
+
+Forcing this direction and enabling delayed narrow storage completed
+168 on all four attempts (median 1.794 s for 16,893,224 bindings).
+Neither forcing the direction alone nor adding short guarded entries
+completed it once. Peak tracked memory rose from 50,752 to 391,580
+bytes. The relaxed controls took 47.17 s in the original direction,
+23.28 s reversed, 23.31 s reversed with short entries and 1.80 s
+reversed with the delayed pool. These are individual observations.
+
+**The same forced reversal lost every timed attempt on 167 and 212.**
+In a relaxed pass 167 rose from 0.202 s to 76.70 s and 212 from
+0.737 s to 3.53 s with the delayed pool. All twelve relaxed
+answers match the independent counts and the respective multiset
+digests across directions. See [the four-arm report](guard/report.txt).
+
+## Selecting a direction
+
+The [final panel](route/plan.md) considered reversal only for
+unordered projected joins with one free list plus fixed guards
+on the driver (excluding the bridge), exactly one unconstrained
+list opposite, at least 1 MiB available and a smallest fixed
+predicate/term prefix count in [2, 512]. That count bounds the
+number of possible successful probe keys after reversal. It does
+not bound rejected probes, hash collisions, list lengths or
+workspace. The cutoffs are heuristics chosen on this workload.
+
+| Final binary | Completed / 81 | Completions/s | Mean peak B | Max peak B | p50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4,096 ordinary short slots | 58 | 0.83321 | 101,576 | 197,080 | 381.1 |
+| Compact short + narrow on repeat | 62 | 0.89954 | 55,207 | 168,408 | 364.5 |
+| Add guarded reuse and selective reversal | 63 | 0.92790 | 67,830 | 391,580 | 386.2 |
+
+All attempts on 167 and 212 finished. Query 168 finished only
+once in three attempts, after 1.956 s. The other two stopped at
+16,526,304 and 16,391,136 bindings. Its 4/4 result on forced
+reversal did not carry over. The routed version lost one completion
+on 126 versus the original short table, gained six elsewhere and
+nearly doubled maximum tracked peak. It also lost a 138 versus
+the delayed policy and gained a 137 and a 168. These differences
+near the cutoff do not establish a reliable throughput advantage
+over the delayed policy. A production rule still needs validation
+on unseen workloads and an explicit workspace admission guard.
+
+An [independent HDT join](lexical/oracle.cpp) reconstructed all
+16,893,224 rows of 168 from 435,402 distinct contributing subjects.
+The [sorted comparison](lexical/matching.log) matched every binding,
+including repeated rows, signed decimal lexical forms and blank
+nodes. This audit is outside the timings. The results here concern
+embedded ID bindings on 27 selected queries from 2,658. They do
+not establish HTTP performance, total process memory savings or
+storage and ingestion gains.

@@ -19,14 +19,18 @@ expected = {r["key"]: int(r["rows"]) for r in table("../embedded-forest-01/answe
 screen = {}
 
 
-def check(r):
+def check(r, flipped=False):
     k = r["key"]
     assert r["path"] == "star" and 0 <= int(r["rows"]) <= expected[k]
     assert 0 <= int(r["first_ns"]) <= int(r["ns"]) and 0 <= int(r["peak"]) <= 16 << 20
     if r["state"] == "ok":
         assert int(r["rows"]) == expected[k]
         answer = (r["sha256"], r["bag"])
-        assert screen.setdefault(k, answer) == answer
+        if flipped:
+            assert screen[k][1] == answer[1]
+            assert answer == reverse168
+        else:
+            assert screen.setdefault(k, answer) == answer
     else:
         assert r["state"] == "timeout"
 
@@ -54,7 +58,7 @@ def panel(folder, arms, budget):
             k = keys[i]
             m = arms[(i + p + t) % n]
             assert (r["index"], r["pos"], r["arm"], r["key"]) == (str(i), str(p), m, k)
-            check(r)
+            check(r, m == "route" and k == "multiple_bgps/168")
             assert int(r["peak"]) <= budget and int(r["spill"]) == 0
             assert len(bytes.fromhex(r["sha256"])) == 32 and len(bytes.fromhex(r["bag"])) == 16
             data[t, m, k] = r
@@ -149,3 +153,18 @@ original = set(screen)
 panel(Path("share"), ["base", "small", "reuse8"], 16 << 20)
 panel(Path("demand"), ["base", "short", "wide", "narrow", "demand"], 16 << 20)
 assert set(screen) == original
+for row in table("guard/relaxed.tsv"):
+    assert row["state"] == "ok"
+    if row["arm"] == "normal":
+        check(row)
+    if row["key"] == "multiple_bgps/168" and row["arm"] == "guardpool":
+        reverse168 = (row["sha256"], row["bag"])
+assert screen["multiple_bgps/168"][1] == reverse168[1]
+assert screen["multiple_bgps/168"][0] != reverse168[0]
+original = set(screen)
+panel(Path("route"), ["base", "demand", "route"], 16 << 20)
+assert set(screen) == original
+[audit] = table("lexical/audit.tsv")
+assert audit["key"] == "multiple_bgps/168" and audit["state"] == "ok"
+check(audit, flipped=True)
+assert Path("lexical/matching.log").read_text().strip() == f"168 equal {audit['rows']}"

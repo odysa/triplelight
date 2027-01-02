@@ -1,0 +1,22 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request multiple_bgps/168
+delivery multiple_bgps/168 292739360
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       10.32 real         7.22 user         1.81 sys
+           320798720  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               34642  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 113  voluntary context switches
+               22463  involuntary context switches
+         63016735523  instructions retired
+         27821742791  cycles elapsed
+           334086840  peak memory footprint
