@@ -141,14 +141,35 @@ impl Encoding {
         }
     }
 
+    #[inline]
     fn residual(&self, payload: &[u8], index: usize) -> u64 {
         let mut pos = usize::from(self.tag.is_some()) + (index - 1) * self.width;
         if self.half {
             pos -= index / 2;
         }
-        let mut bytes = [0; 8];
-        bytes[..self.width].copy_from_slice(&payload[pos..pos + self.width]);
-        let word = u64::from_le_bytes(bytes);
+        // In particular 12 and 16 bits both need a single unaligned
+        // two-byte read. Never fetch a trailing byte from the next block.
+        let word = match self.width {
+            0 => return 0,
+            1 => u64::from(payload[pos]),
+            2 => u64::from(u16::from_le_bytes(
+                payload[pos..pos + 2].try_into().unwrap(),
+            )),
+            3 => u64::from(u32::from_le_bytes([
+                payload[pos],
+                payload[pos + 1],
+                payload[pos + 2],
+                0,
+            ])),
+            4 => u64::from(u32::from_le_bytes(
+                payload[pos..pos + 4].try_into().unwrap(),
+            )),
+            _ => {
+                let mut bytes = [0; 8];
+                bytes[..self.width].copy_from_slice(&payload[pos..pos + self.width]);
+                u64::from_le_bytes(bytes)
+            }
+        };
         if self.half {
             (word >> (4 * (1 - index % 2))) & (u64::MAX >> (68 - self.width * 8))
         } else {

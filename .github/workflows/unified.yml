@@ -12,6 +12,7 @@ on:
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
       - "bench/results/unified-reverse-01/**"
+      - "bench/results/reverse-nibble-01/**"
       - "bench/results/unified-stream-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
@@ -29,6 +30,7 @@ on:
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
       - "bench/results/unified-reverse-01/**"
+      - "bench/results/reverse-nibble-01/**"
       - "bench/results/unified-stream-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
@@ -84,6 +86,11 @@ jobs:
           python3 -IB "$r/test_tier_analysis.py" "$RUNNER_TEMP/reverse-tier" -v
       - name: Recompute certified reverse scan receipts
         run: python3 -B -W error bench/results/reverse-cap-01/check.py
+      - name: Verify packed reverse postings and admission at both thresholds
+        working-directory: bench/results/reverse-nibble-01
+        run: |
+          set -eo pipefail
+          python3 -B -W error check.py | diff -u report.txt -
       - name: Check the production controls and attached SPARQL snapshot
         working-directory: bench/vldb/unified
         run: |

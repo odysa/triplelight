@@ -1,0 +1,22 @@
+1m
+D-lists image 7106524 B/row 7.106524 side 211436 repeated 0
+build M/s 3.8019 wall 0.9 rss 80461824
+nominal bytes 422904 1488 1360 448
+packet ms 0.7833 0.8642 0.8523 0.8527 median 0.8525
+median ns by kind 845668.0 2667.5 2707.5 625.0
+D-nibble image 7038229 B/row 7.038229 side 143141 repeated 16972
+build M/s 3.842 wall 0.29 rss 79331328
+nominal bytes 320258 1402 1306 448
+packet ms 0.7697 0.8367 0.8278 0.7693 median 0.7988
+median ns by kind 791999.0 2645.5 3750.0 646.5
+100m
+D-lists image 602966356 B/row 6.029664 side 11189124 repeated 0
+build M/s 1.8373 wall 56.25 rss 5806718976
+nominal bytes 22378280 10424 1792 448
+packet ms 55.5354 56.5874 55.3502 56.3548 median 55.9451
+median ns by kind 55917228.0 25313.0 2353.0 480.0
+D-nibble image 601624222 B/row 6.016242 side 9846990 repeated 1147011
+build M/s 1.8033 wall 57.41 rss 5697585152
+nominal bytes 21988034 9686 1720 448
+packet ms 63.8601 66.0725 65.9383 65.6969 median 65.8176
+median ns by kind 65783814.0 29874.5 2646.5 394.0
