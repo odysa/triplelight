@@ -1,0 +1,24 @@
+--- first.cpp
++++ open.cpp
+@@ -19,7 +19,20 @@
+     assert(target);
+     auto term=[&](Id id,const Dict& local) {
+         string s=id<=shared.n ? shared.decode(id):local.decode(id-shared.n);
+-        if(s.starts_with("_:") || s.starts_with("\"")) return s;
++        if(s.starts_with("_:")) return s;
++        // HDT stores the raw body of plain literals on this corpus.
++        // Do not treat embedded quotes as lexical delimiters.
++        if(s.starts_with("\"")){
++            assert(s.size()>=2 && s.back()=='"');
++            string out="\"";
++            for(size_t i=1;i+1<s.size();++i){
++                char c=s[i];
++                assert(static_cast<unsigned char>(c)>=32);
++                if(c=='"' || c=='\\') out+='\\';
++                out+=c;
++            }
++            return out+'"';
++        }
+         return "<"+s+">";
+     };
+     uint64_t j=0,rows=0;

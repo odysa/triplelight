@@ -1,0 +1,121 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request single_bgps/74
+weighted calls=75877 misses=130
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0]
+page_io size=16384 reads=3559 bytes=58277956 hits=55523776
+scatter rows=206 edges=2560 nodes=16768095
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=286512 fills=2891 hits=842511 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=1198026 denied=214649 symbol_steps=3409 ordinal_steps=24497962 symbol_ranks=14675779 ordinal_ranks=0
+symbols bytes=28926 probes=1131155 hits=336241
+construction covered=2431208 deferred=0 folded=0 refetched=192128
+inverse bytes=247344 hits=3923734 scanned=2431208 tables=20
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=6296 hits=443 loaded=5853
+class bypass=0
+class hits=4786689 fills=4025418
+sparse points=0 fills=0 hits=0
+leaf selects=[10575, 5943654, 147222]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=17022483
+cumulative reads=3559 hits=55523776 selects=8243073 steps=33681314 reused=8902
+delivery single_bgps/74 12200229
+account single_bgps/74 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/122
+weighted calls=652590 misses=1169
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0]
+page_io size=16384 reads=8059 bytes=132005956 hits=125686341
+scatter rows=51106 edges=1306235 nodes=26803829
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=887192 fills=13790 hits=1956687 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=3126629 denied=479317 symbol_steps=3742 ordinal_steps=43238259 symbol_ranks=28821185 ordinal_ranks=0
+symbols bytes=28926 probes=2488121 hits=1117958
+construction covered=4794312 deferred=0 folded=0 refetched=229812
+inverse bytes=499744 hits=5829712 scanned=4794312 tables=40
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=1621074 hits=1409037 loaded=212037
+class bypass=0
+class hits=6248425 fills=4644343
+sparse points=0 fills=0 hits=0
+leaf selects=[11650, 9768486, 354498]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=39013759
+cumulative reads=8059 hits=125686341 selects=12866315 steps=54244200 reused=419666
+delivery single_bgps/122 16539482
+account single_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/103
+weighted calls=1996389 misses=1247
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0]
+page_io size=16384 reads=10931 bytes=179060804 hits=189311116
+scatter rows=94767 edges=2622168 nodes=29588726
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=2247056 fills=34268 hits=3239508 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=4475137 denied=485145 symbol_steps=35419 ordinal_steps=43444847 symbol_ranks=29605600 ordinal_ranks=0
+symbols bytes=28926 probes=2512477 hits=1122214
+construction covered=5023619 deferred=0 folded=0 refetched=243431
+inverse bytes=522068 hits=6067375 scanned=5023619 tables=42
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=4316866 hits=4012092 loaded=266807
+class bypass=0
+class hits=6248548 fills=4644420
+sparse points=0 fills=0 hits=0
+leaf selects=[22565, 9800533, 851771]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=59508575
+cumulative reads=10931 hits=189311116 selects=13581125 steps=60061752 reused=593235
+delivery single_bgps/103 11933626
+account single_bgps/103 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       11.70 real         9.75 user         1.19 sys
+           242745344  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15256  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   5  voluntary context switches
+               14574  involuntary context switches
+         80134689143  instructions retired
+         34000530249  cycles elapsed
+           240927368  peak memory footprint
