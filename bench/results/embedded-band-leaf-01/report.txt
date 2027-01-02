@@ -1,0 +1,49 @@
+pilot/off 248004608
+multiple_bgps/385 ok 967563 1788.072 20368 []
+multiple_bgps/282 ok 819685 1612.132 38848 []
+multiple_bgps/283 ok 973570 1729.496 20368 []
+multiple_bgps/122 ok 733805 1806.706 29160 []
+pilot/full 247054336
+multiple_bgps/385 ok 967563 1711.592 20368 []
+multiple_bgps/282 ok 819685 1402.54 275904 ['bytes=741716 targets=185073 slots=185073 seen=0 hits=0 misses=0', 'bytes=237056 targets=54900 slots=54900 seen=30997 hits=22808 misses=0']
+multiple_bgps/283 ok 973570 1009.495 762084 ['bytes=741716 targets=185073 slots=185073 seen=865601 hits=857431 misses=0']
+multiple_bgps/122 ok 733805 1677.893 345780 ['bytes=441824 targets=109676 slots=109676 seen=0 hits=0 misses=0', 'bytes=316620 targets=77317 slots=77317 seen=32948 hits=24759 misses=0']
+pilot/hot 246611968
+multiple_bgps/385 ok 967563 1784.973 20368 []
+multiple_bgps/282 ok 819685 1694.062 183160 ['bytes=128872 targets=185073 slots=31872 seen=0 hits=0 misses=0', 'bytes=144312 targets=54900 slots=31717 seen=30997 hits=15578 misses=7230']
+multiple_bgps/283 ok 973570 1607.856 149240 ['bytes=128872 targets=185073 slots=31872 seen=865601 hits=606063 misses=251368']
+multiple_bgps/122 ok 733805 1897.662 150708 ['bytes=87404 targets=109676 slots=21073 seen=0 hits=0 misses=0', 'bytes=121548 targets=77317 slots=28552 seen=32948 hits=19137 misses=5622']
+off 247873536
+multiple_bgps/385 ok 967563 1822.345 20368 []
+multiple_bgps/282 ok 819685 1661.158 38848 []
+multiple_bgps/283 ok 973570 1761.925 20368 []
+multiple_bgps/122 ok 733805 1941.914 29160 []
+demand 247267328
+multiple_bgps/385 ok 967563 1795.901 20368 []
+multiple_bgps/282 ok 819685 1186.616 780628 ['bytes=741780 slots=185073 served=511398']
+multiple_bgps/283 ok 973570 1197.457 762148 ['bytes=741780 slots=185073 served=857431']
+multiple_bgps/122 ok 733805 1702.9 471048 ['bytes=441888 slots=109676 served=460892']
+panel off [('ok', 168), ('timeout', 72)] 183.5405 0.9153 1615092 239665152
+panel demand [('ok', 171), ('timeout', 69)] 180.7052 0.9463 1615092 241745920
+[(('ok', 'ok'), 168), (('timeout', 'ok'), 3), (('timeout', 'timeout'), 69)]
+110 multiple_bgps/282 timeout ok 731104 819685
+179 multiple_bgps/283 timeout ok 739296 973570
+205 multiple_bgps/122 timeout ok 718816 733805
+increased True 120
+[('ok', 70), ('timeout', 50)] 122.5234 0.5713 145168
+[('ok', 73), ('timeout', 47)] 119.6461 0.6101 1090508
+increased False 120
+[('ok', 98), ('timeout', 22)] 61.017 1.6061 1615092
+[('ok', 98), ('timeout', 22)] 61.0591 1.605 1615092
+repeat off [('ok', 20)] 31.4515 0.6359 38848 245268480
+multiple_bgps/385 [('ok', 5)] 7.627 0.6556 20368 1503.78
+multiple_bgps/282 [('ok', 5)] 7.3195 0.6831 38848 1423.451
+multiple_bgps/283 [('ok', 5)] 8.1423 0.6141 20368 1634.974
+multiple_bgps/122 [('ok', 5)] 8.3627 0.5979 29160 1648.088
+repeat demand [('ok', 20)] 26.1345 0.7653 780628 246169600
+multiple_bgps/385 [('ok', 5)] 7.6715 0.6518 20368 1488.08
+multiple_bgps/282 [('ok', 5)] 4.9982 1.0004 780628 991.448
+multiple_bgps/283 [('ok', 5)] 5.3003 0.9433 762148 1050.188
+multiple_bgps/122 [('ok', 5)] 8.1645 0.6124 471048 1619.607
+[(('ok', 'ok'), 20)]
+lexical multiple_bgps/283 973570 e824ae9b1458feceda6cec19ec3c1f570d2982d328a6097b1d738e810e7ec197
