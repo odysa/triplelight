@@ -1,0 +1,49 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request single_bgps/104
+delivery single_bgps/104 8281208
+account single_bgps/104 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/106
+delivery single_bgps/106 14049077
+account single_bgps/106 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/105
+delivery single_bgps/105 50386446
+account single_bgps/105 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/94
+delivery single_bgps/94 9993851
+account single_bgps/94 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/118
+delivery single_bgps/118 28050633
+account single_bgps/118 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/121
+delivery single_bgps/121 33368770
+account single_bgps/121 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/71
+delivery single_bgps/71 11945423
+account single_bgps/71 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/265
+delivery single_bgps/265 14144951
+account single_bgps/265 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/82
+delivery single_bgps/82 19526253
+account single_bgps/82 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/238
+delivery single_bgps/238 20851152
+account single_bgps/238 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       44.78 real        22.68 user         0.79 sys
+           242876416  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               37029  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  14  voluntary context switches
+                7230  involuntary context switches
+        223310904766  instructions retired
+         73138606537  cycles elapsed
+           249610864  peak memory footprint

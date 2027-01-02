@@ -1,0 +1,31 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request single_bgps/74
+project side=0 sources=210029 targets=185073 bands=244 edges=1337601 bytes=1704 ranks=16983614 selects=19872839 steps=74460655 reads=3545 hits=79584444
+delivery single_bgps/74 12301064
+account single_bgps/74 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/122
+project side=0 sources=1592158 targets=697984 bands=404 edges=1836329 bytes=1704 ranks=39458139 selects=43333079 steps=149330583 reads=7950 hits=181363705
+delivery single_bgps/122 16617987
+account single_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/103
+project side=1 sources=1320867 targets=1310542 bands=16 edges=1323072 bytes=1704 ranks=65736258 selects=52818162 steps=259908346 reads=10835 hits=270768059
+delivery single_bgps/103 12202318
+account single_bgps/103 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       15.04 real        14.37 user         0.63 sys
+           241795072  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15095  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                1220  involuntary context switches
+        105784864842  instructions retired
+         46753035221  cycles elapsed
+           239256200  peak memory footprint
