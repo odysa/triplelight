@@ -1,0 +1,52 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request multiple_bgps/126
+delivery multiple_bgps/126 4070665
+account multiple_bgps/126 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/138
+delivery multiple_bgps/138 158077166
+account multiple_bgps/138 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/151
+delivery multiple_bgps/151 28460379
+account multiple_bgps/151 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/357
+delivery multiple_bgps/357 34333
+account multiple_bgps/357 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/168
+delivery multiple_bgps/168 279525944
+account multiple_bgps/168 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/167
+delivery multiple_bgps/167 70833
+account multiple_bgps/167 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/435
+delivery multiple_bgps/435 4924874
+account multiple_bgps/435 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/212
+delivery multiple_bgps/212 854876
+account multiple_bgps/212 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/137
+delivery multiple_bgps/137 128860591
+account multiple_bgps/137 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/638
+delivery multiple_bgps/638 13502727
+account multiple_bgps/638 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/144
+delivery multiple_bgps/144 3595956
+account multiple_bgps/144 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       44.05 real        19.81 user         1.33 sys
+           240500736  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               32180  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  16  voluntary context switches
+               20828  involuntary context switches
+        180236868671  instructions retired
+         65574482948  cycles elapsed
+           239829640  peak memory footprint

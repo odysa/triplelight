@@ -263,6 +263,13 @@ jobs:
         run: |
           set -eo pipefail
           python3 -B check.py | diff -u report.txt -
+      - name: Check posting budgets and guarded replay ledgers
+        working-directory: bench/results/embedded-link-budget-01
+        run: |
+          set -eo pipefail
+          python3 -B check.py | diff -u report.txt -
+          python3 -B guard/check.py | diff -u guard/report.txt -
+          (cd linear && python3 -B check.py | diff -u report.txt -)
       - name: Check driver word ablations and lexical group evidence
         working-directory: bench/results/embedded-driver-rows-01
         run: |

@@ -1,0 +1,25 @@
+new []
+generic 35 66 0.33234 102880.36
+linear 33 66 0.31503 102880.36
+multiple_bgps/126 generic 0 296416.0 2000.15 4.163
+multiple_bgps/126 linear 0 291296.0 2000.137 4.067
+multiple_bgps/138 generic 5 11966170.0 1719.101 158.981
+multiple_bgps/138 linear 4 11966170.0 1694.485 155.728
+multiple_bgps/151 generic 0 2117600.0 2000.09 27.874
+multiple_bgps/151 linear 0 2051040.0 2000.091 27.284
+multiple_bgps/357 generic 6 1327.0 1585.367 0.035
+multiple_bgps/357 linear 6 1327.0 1593.344 0.034
+multiple_bgps/168 generic 6 16893224.0 1776.071 281.676
+multiple_bgps/168 linear 6 16893224.0 1660.494 280.99
+multiple_bgps/167 generic 6 4719.0 71.51 0.071
+multiple_bgps/167 linear 6 4719.0 69.647 0.071
+multiple_bgps/435 generic 0 355296.0 2000.132 4.854
+multiple_bgps/435 linear 0 366560.0 2000.083 4.974
+multiple_bgps/212 generic 6 58457.0 657.304 0.848
+multiple_bgps/212 linear 6 58457.0 646.285 0.83
+multiple_bgps/137 generic 6 9468982.0 1497.389 123.166
+multiple_bgps/137 linear 5 9468982.0 1494.715 124.205
+multiple_bgps/638 generic 0 787936.0 2000.203 13.593
+multiple_bgps/638 linear 0 794592.0 2000.215 13.511
+multiple_bgps/144 generic 0 205792.0 2000.104 3.737
+multiple_bgps/144 linear 0 203232.0 2000.111 3.615

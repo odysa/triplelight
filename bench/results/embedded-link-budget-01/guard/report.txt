@@ -1,0 +1,44 @@
+rss relaxed normal 239091712
+rss relaxed reverse 238993408
+rss relaxed guard 238895104
+rss relaxed guardpool 239288320
+relaxed multiple_bgps/168 normal ok 16893224 47166159208 51040
+relaxed multiple_bgps/168 reverse ok 16893224 23279635042 321948
+relaxed multiple_bgps/168 guard ok 16893224 23307330667 334236
+relaxed multiple_bgps/168 guardpool ok 16893224 1804224292 391580
+relaxed multiple_bgps/167 reverse ok 4719 72446270625 32560
+relaxed multiple_bgps/167 guard ok 4719 72998034333 44848
+relaxed multiple_bgps/167 guardpool ok 4719 76699294250 44848
+relaxed multiple_bgps/167 normal ok 4719 201626167 29552
+relaxed multiple_bgps/212 guard ok 58457 4229570208 44848
+relaxed multiple_bgps/212 guardpool ok 58457 3531973750 44848
+relaxed multiple_bgps/212 normal ok 58457 737488042 29552
+relaxed multiple_bgps/212 reverse ok 58457 3740833750 32560
+rss run0 normal 240844800
+rss run0 reverse 240680960
+rss run0 guard 240173056
+rss run0 guardpool 238665728
+rss run1 normal 238845952
+rss run1 reverse 238960640
+rss run1 guard 238944256
+rss run1 guardpool 237731840
+rss run2 normal 238125056
+rss run2 reverse 238075904
+rss run2 guard 239321088
+rss run2 guardpool 238256128
+rss run3 normal 239796224
+rss run3 reverse 239681536
+rss run3 guard 238895104
+rss run3 guardpool 238059520
+multiple_bgps/168 normal 0 894944.0 2000.237 50752
+multiple_bgps/168 reverse 0 1182688.0 2000.206 41736
+multiple_bgps/168 guard 0 1229280.0 2000.185 54024
+multiple_bgps/168 guardpool 4 16893224.0 1793.621 391580
+multiple_bgps/167 normal 4 4719.0 94.38 29552
+multiple_bgps/167 reverse 0 224.0 2000.137 14128
+multiple_bgps/167 guard 0 224.0 2000.127 26416
+multiple_bgps/167 guardpool 0 224.0 2000.186 26416
+multiple_bgps/212 normal 4 58457.0 700.381 29552
+multiple_bgps/212 reverse 0 36320.0 2000.106 32560
+multiple_bgps/212 guard 0 30688.0 2000.154 44848
+multiple_bgps/212 guardpool 0 31712.0 2000.166 44848
