@@ -292,6 +292,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// confer no value-order guarantee. Decline for incomplete views.
     fn integer_pos(&self, _predicate: TermId) -> Option<&[[TermId; 2]]> { None }
 
+    /// Optional sorted i64 multiset for every row outside INLINE_INT and
+    /// SIGNED_DECIMAL of the same complete integer_pos tail. One entry per
+    /// triple, including equal values with different lexical forms. Return
+    /// None if any such object lacks an exact xsd:integer interpretation.
+    /// Only usable for value operations that do not expose term identity.
+    fn integer_residuals(&self, _predicate: TermId) -> Option<&[i64]> { None }
+
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(

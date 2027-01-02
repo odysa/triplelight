@@ -168,7 +168,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let trace =
             crate::plan_trace::enabled().then(|| crate::plan_trace::Trace::new(patterns, 1));
         self.check();
-        let rows = self.snap.integer_pos(self.lookup(&p.clone().into())?)?;
+        let predicate = self.lookup(&p.clone().into())?;
+        let rows = self.snap.integer_pos(predicate)?;
         let (low, high) = match filter {
             Some(expr) => bounds(expr, o)?,
             None => ((i64::MIN, false), (i64::MAX, true)),
@@ -181,7 +182,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let residual = rows.len() - int_rows - decimal_rows;
         let mut residual_terms = 0usize;
         let mut general = 0usize;
-        if residual != 0 {
+        let ranks = (count && residual != 0)
+            .then(|| self.snap.integer_residuals(predicate))
+            .flatten()
+            .filter(|values| values.len() == residual);
+        if let Some(values) = ranks {
+            let left = values.partition_point(|&v| (v, false) < low);
+            n += values[left..].partition_point(|&v| (v, false) < high);
+        } else if residual != 0 {
             let _held = self.reserve(self.row_bytes());
             let mut row = self.empty_row();
             let col = self.var(o);
@@ -228,6 +236,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             tr.note("matches", n);
             tr.note("general", general);
             tr.note("signed_decimals", decimal_rows);
+            if let Some(values) = ranks {
+                tr.note("ranked_rows", values.len());
+            }
             tr.finish(
                 if count {
                     "integer-range-count"

@@ -8,7 +8,56 @@ use triplelight_rdf::{TermRef, vocab::xsd};
 
 /// Embedded RDF snapshot with canonical integers stored only in the indexes.
 /// All other terms retain their lexical identity in the ordinary arena.
-pub struct IntegerSnapshot(MemorySnapshot, bool);
+pub struct IntegerSnapshot(MemorySnapshot, bool, Box<[Ranks]>);
+
+struct Ranks {
+    predicate: TermId,
+    values: Box<[i64]>,
+}
+
+impl Ranks {
+    fn build(
+        snapshot: &MemorySnapshot,
+        predicate: TermId,
+        rows: &[[TermId; 2]],
+        remaining: usize,
+    ) -> Result<Option<Self>, StorageError> {
+        // Use the tag boundaries even on a pure predicate. Never visit
+        // the potentially much larger inline band at construction time.
+        let start = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::INLINE_INT);
+        let end = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::INLINE_INT);
+        let a = rows.partition_point(|r| id_tag::of(r[0]) < id_tag::SIGNED_DECIMAL);
+        let b = rows.partition_point(|r| id_tag::of(r[0]) <= id_tag::SIGNED_DECIMAL);
+        let count = rows.len() - (end - start) - (b - a);
+        if count == 0 || count > remaining.saturating_sub(size_of::<Self>()) / size_of::<i64>() {
+            return Ok(None);
+        }
+        let mut values = Vec::with_capacity(count);
+        for band in [&rows[..start], &rows[end..a], &rows[b..]] {
+            for run in band.chunk_by(|x, y| x[0] == y[0]) {
+                let mut number = None;
+                snapshot.with_term(run[0][0], &mut |term| {
+                    if let TermRef::Literal(l) = term
+                        && l.datatype() == xsd::INTEGER
+                    {
+                        number = l.value().parse::<i64>().ok();
+                    }
+                })?;
+                let Some(value) = number else { return Ok(None) };
+                values.resize(values.len() + run.len(), value);
+            }
+        }
+        values.sort_unstable();
+        Ok(Some(Self {
+            predicate,
+            values: values.into_boxed_slice(),
+        }))
+    }
+
+    fn bytes(&self) -> usize {
+        size_of::<Self>() + size_of_val(&*self.values)
+    }
+}
 
 fn encode(term: TermRef<'_>, signed: bool) -> Option<TermId> {
     match term {
@@ -51,7 +100,31 @@ impl IntegerSnapshot {
         MemorySnapshot::try_build_with(checked, false, |store, t| {
             encode(t, signed).unwrap_or_else(|| store.intern(t))
         })
-        .map(|inner| Self(inner, signed))
+        .map(|inner| Self(inner, signed, Box::default()))
+    }
+
+    /// Opt into a snapshot-local range-count accelerator. Admit whole
+    /// predicates in POS order within the retained payload budget, including
+    /// directory entries. Excludes allocator overhead and temporary buffers.
+    pub fn with_residual_ranks(mut self, mut bytes: usize) -> Result<Self, StorageError> {
+        self.2 = Box::default();
+        let mut index = Vec::new();
+        for (p, rows) in self.0.index(Perm::Pos).groups() {
+            if bytes < size_of::<Ranks>() + size_of::<i64>() {
+                break;
+            }
+            if let Some(entry) = Ranks::build(&self.0, p, rows, bytes)? {
+                bytes -= entry.bytes();
+                index.push(entry);
+            }
+        }
+        self.2 = index.into_boxed_slice();
+        Ok(self)
+    }
+
+    /// Retained bytes charged to the optional rank index.
+    pub fn residual_rank_bytes(&self) -> usize {
+        self.2.iter().map(Ranks::bytes).sum()
     }
 
     fn contains_object(&self, id: TermId) -> bool {
@@ -89,6 +162,13 @@ impl Dictionary for IntegerSnapshot {
 impl Snapshot for IntegerSnapshot {
     fn numeric_pso_order(&self) -> bool {
         true
+    }
+    fn integer_residuals(&self, p: TermId) -> Option<&[i64]> {
+        let i = self
+            .2
+            .binary_search_by_key(&p, |entry| entry.predicate)
+            .ok()?;
+        Some(&self.2[i].values)
     }
     fn integer_pos(&self, p: TermId) -> Option<&[[TermId; 2]]> {
         self.matching_tail(Perm::Pos, &[p])
