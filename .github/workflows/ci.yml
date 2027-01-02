@@ -245,6 +245,11 @@ jobs:
           python3 -B check_panel.py second | diff -u second/report.txt -
           python3 -B check_panel.py third | diff -u third/report.txt -
           (cd repeat && python3 -B verify_repeat.py | diff -u report.txt -)
+      - name: Replay full original WDBench band projection and deadline crossings
+        working-directory: bench/results/embedded-band-full-01
+        run: |
+          set -eo pipefail
+          python3 -B check.py | diff -u report.txt -
       - name: Check compressed degree band projection against previous physical streams
         working-directory: bench/results/embedded-band-projection-01
         run: |
