@@ -1,0 +1,2 @@
+key	path	state	rows	ns	first_ns	peak	spill	sha256	bag
+single_bgps/104	star	ok	2682328	89042232042	32225000	20368	0	a4a6a0f8fade0d4cab1c4349aab452de92ebd2c05a9d808d346bebb7daa4bf3e	1cfe72a0c661fb156b55379ef3adafb2

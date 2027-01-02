@@ -63,4 +63,11 @@ Local embedded Rust only, warm OS cache, 1,253,567,798 edges and a separate
 held out of the direction diagnostic, not of earlier corpus measurements.
 A follow-up should directly measure frame decodes and rank lookups per
 delivered pair on /74 and /122, which missed both short deadlines in both
-arms. Recheck /104 against independently decoded bindings before promotion.
+arms. The independent replay below addresses /104.
+
+## Independent check of the largest measured saving
+
+A separate [lexical replay](lexical/replay.sh) of /104 decoded every pair
+from the pinned HDT and from the physical reader. Sorting without deduplication
+and comparing byte for byte matched all 2,682,328 pairs. The dump and timed
+physical runs shared the same ordered ID digest. This check covers /104 only.

@@ -61,5 +61,6 @@ long 64 12
 subject 10 10 42.1608 0.3277 0.2372 20368 238551040
 physical 10 10 35.513 0.3263 0.2816 20368 244203520
 [(('ok', 'ok'), 10)]
+lexical receipt single_bgps/104 2682328 05934ac44920a4c3557eb1ccfa3ddea1043d49683ffb49575823449752c9bea2
 paired complete across runs 39 different ordered digest 11
 paired complete across runs 10 different ordered digest 1

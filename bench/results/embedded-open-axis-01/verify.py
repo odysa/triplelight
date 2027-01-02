@@ -126,6 +126,21 @@ def main():
     canonical = {}
     for label in ("probe", "adaptive", "extended", "repeat", "hold", "long"):
         replay(label, held if label in ("hold", "long") else keys, counts, canonical)
+    (dump,) = rows("lexical/one.tsv")
+    key = "single_bgps/104"
+    require((dump["key"], dump["state"], dump["rows"]) == (key, "ok", "2682328"), dump)
+    require(
+        dump["sha256"] == canonical[key, "physical"] and dump["bag"] == canonical[key],
+        key,
+    )
+    receipts = Path("lexical/bags.sha256").read_text().splitlines()
+    digest = "05934ac44920a4c3557eb1ccfa3ddea1043d49683ffb49575823449752c9bea2"
+    require(
+        receipts
+        == [digest + "  " + file + ".sorted" for file in ("expected", "observed")],
+        key,
+    )
+    print("lexical receipt", key, dump["rows"], digest)
     for cohort in (keys, held):
         both = [
             k

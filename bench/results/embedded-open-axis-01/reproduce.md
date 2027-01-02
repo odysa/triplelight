@@ -53,3 +53,16 @@ invert first position. The OS cache is not cleared. The engine test suite ran
 between extended and repeat. Report all errors and partial results, even if
 their identities differ from the saved run. The CI report diff checks the
 checked-in evidence only. Fresh timings will differ.
+
+## Independent lexical replay of single_bgps/104
+
+From a fresh measured directory with hold.in, page.sh, the measured pages
+binary and auxiliary files, export DEGREE_DIR and HDT and run
+`bash /absolute/path/to/lexical/replay.sh`. This script requires the original
+trusted HDT and the repository scanner header. It emits raw terms locally.
+Only digests and a redacted diagnostic log accompany the evidence. The
+scanner targets the actual property and lexical shapes in this snapshot,
+not arbitrary HDT encodings. The dump run includes decoding and stderr I/O.
+Its time must not enter the performance comparison. CI checks linkage to
+the timed ID stream and agreement of saved lexical receipts. Only a fresh
+data replay can recheck the byte comparison itself.
