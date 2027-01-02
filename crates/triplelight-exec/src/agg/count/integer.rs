@@ -174,6 +174,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             Some(expr) => bounds(expr, o)?,
             None => ((i64::MIN, false), (i64::MAX, true)),
         };
+        if filter.is_some()
+            && let Some((value, n)) = fold.subtotals(self.snap, predicate, low..high)
+        {
+            self.check();
+            if let Some(mut tr) = trace {
+                tr.note("matches", n);
+                if matches!(value, Scalar::Existing(crate::UNBOUND)) {
+                    tr.note("sum_overflow", 1);
+                }
+                tr.finish("decimal-cut-subtotals", 1);
+            }
+            return Some(self.numeric_result(projected, value));
+        }
         let ([before, ints, between, decimals, after], int_rows, decimal_rows) =
             intervals(rows, low, high);
         fold.interval(ints, || self.check())?;

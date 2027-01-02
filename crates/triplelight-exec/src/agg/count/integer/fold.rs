@@ -41,7 +41,7 @@ impl Accumulator {
     // At the largest observed scale, the absolute mass bounds every
     // possible prefix. Integer-only prefixes have a separate i64 bound.
     fn add(&mut self, number: Num, n: usize) -> Option<()> {
-        let (m, s) = match number {
+        match number {
             Num::Int(v) => {
                 self.integer_mass = self
                     .integer_mass
@@ -49,14 +49,20 @@ impl Accumulator {
                 if self.integer_mass > i128::from(i64::MAX) {
                     return None;
                 }
-                (i128::from(v), 0)
+                self.add_scaled(i128::from(v), 0, n)?;
             }
             Num::Dec(v) => {
-                self.decimal = true;
-                (v.mantissa(), v.scale())
+                self.add_decimal(v.mantissa(), v.scale(), n)?;
             }
             _ => return None,
         };
+
+        (self.mass < 1i128 << 96).then_some(())
+    }
+    fn add_scaled(&mut self, m: i128, s: u32, n: usize) -> Option<()> {
+        if s > 28 {
+            return None;
+        }
         if s > self.scale {
             let factor = 10_i128.pow(s - self.scale);
             self.mass = self.mass.checked_mul(factor)?;
@@ -67,12 +73,40 @@ impl Accumulator {
             .checked_mul(10_i128.pow(self.scale - s))?
             .checked_mul(n as i128)?;
         self.mass = self.mass.checked_add(x.checked_abs()?)?;
-        if self.mass >= 1i128 << 96 {
-            return None;
-        }
+        // The checked unsigned magnitude bound also bounds the signed sum.
         self.total += x;
         Some(())
     }
+    fn add_decimal(&mut self, m: i128, s: u32, n: usize) -> Option<()> {
+        self.decimal = true;
+        self.add_scaled(m, s, n)
+    }
+
+    fn finish(&self, average: bool, n: usize) -> Option<Scalar> {
+        if self.mass >= 1i128 << 96 {
+            // A representable total with excessive prefix mass is ambiguous:
+            // cancellation or removable zeros might save some addition orders.
+            // Only an unrepresentable normalized total proves every order
+            // fails, including AVG's required sum before division.
+            let mut coefficient = self.total;
+            let mut scale = self.scale;
+            while scale > 0 && coefficient % 10 == 0 {
+                coefficient /= 10;
+                scale -= 1;
+            }
+            return (coefficient.unsigned_abs() >= 1u128 << 96)
+                .then_some(Scalar::Existing(crate::UNBOUND));
+        }
+
+        let sum = self.value()?;
+        let value = if average && n != 0 {
+            crate::expr::num_div_count(sum, n.try_into().ok()?)?
+        } else {
+            sum
+        };
+        Some(Scalar::Computed(value))
+    }
+
     fn value(&self) -> Option<Num> {
         if self.decimal {
             Some(Num::Dec(
@@ -173,6 +207,36 @@ impl Fold {
         Some(())
     }
 
+    // Build a separate accumulator so a late refusal cannot pollute
+    // the ordinary interval fold. The sum already includes multiplicity.
+    pub(super) fn subtotals(
+        &self,
+        snap: &(impl crate::storage::Snapshot + ?Sized),
+        predicate: TermId,
+        cuts: std::ops::Range<(i64, bool)>,
+    ) -> Option<(Scalar, usize)> {
+        let Self::Sum { average, .. } = self else {
+            return None;
+        };
+        let mut acc = Accumulator::default();
+        let mut rows = Some(0usize);
+        let complete = snap.decimal_subtotals(predicate, cuts, &mut |m, s, n| {
+            rows = rows.and_then(|count| {
+                if n == 0 {
+                    return None;
+                }
+                acc.add_decimal(m, s, 1)?;
+                count.checked_add(n)
+            });
+        });
+        if !complete {
+            return None;
+        }
+        let n = rows?;
+        let value = acc.finish(*average, n)?;
+        Some((value, n))
+    }
+
     pub(super) fn interval(&mut self, mut rows: &[[TermId; 2]], check: impl Fn()) -> Option<()> {
         match self {
             Self::Count => return Some(()),
@@ -222,15 +286,7 @@ impl Fold {
             Self::Extreme { best, .. } => {
                 Scalar::Existing(best.map_or(crate::UNBOUND, |([_, id], _)| id))
             }
-            Self::Sum { average, acc } => {
-                let sum = acc.value()?;
-                let value = if *average && n != 0 {
-                    crate::expr::num_div_count(sum, n.try_into().ok()?)?
-                } else {
-                    sum
-                };
-                Scalar::Computed(value)
-            }
+            Self::Sum { average, acc } => acc.finish(*average, n)?,
         })
     }
 }

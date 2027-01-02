@@ -1,0 +1,104 @@
+initial
+general median build ms 332.239 rss 518144000 first us 17771.749
+split median build ms 320.837 rss 547438592 first us 641.979
+warm us 636.167 mean packet ms 608.582
+nonempty queries 30 warm median/p95/p99 us 743.479 8559.25 8742.542 mean packet ms 65.44328 q/s 458.4
+empty queries 20 warm median/p95/p99 us 474.229 5431.916 5604.292 mean packet ms 30.22666 q/s 661.7
+unbound queries 4 warm median/p95/p99 us 128582.104 159430.083 161911.292 mean packet ms 512.91187 q/s 7.8
+all queries 54 warm median/p95/p99 us 636.167 106245.959 156993.041 mean packet ms 608.58181 q/s 88.7
+950 SUM median us 5441.188 max us 161151.417
+950 AVG median us 5408.188 max us 161911.292
+1452 SUM median us 561.75 max us 848.417
+1452 AVG median us 566.333 max us 756.375
+93 SUM median us 186.77 max us 2429.0
+93 AVG median us 187.853 max us 2173.709
+totals median build ms 338.127 rss 620552192 first us 9.792
+warm us 7.292 mean packet ms 515.308
+nonempty queries 30 warm median/p95/p99 us 7.729 13.208 40.917 mean packet ms 0.27198 q/s 110302.5
+empty queries 20 warm median/p95/p99 us 6.791 15.0 51.417 mean packet ms 0.18238 q/s 109659.1
+unbound queries 4 warm median/p95/p99 us 128982.812 159584.125 163145.041 mean packet ms 514.85362 q/s 7.8
+all queries 54 warm median/p95/p99 us 7.292 107348.042 157349.958 mean packet ms 515.30799 q/s 104.8
+950 SUM median us 8.187 max us 160501.417
+950 AVG median us 11.021 max us 163145.041
+1452 SUM median us 6.833 max us 22.0
+1452 AVG median us 8.542 max us 74.625
+93 SUM median us 6.479 max us 73.25
+93 AVG median us 7.917 max us 53.416
+middle
+general median build ms 321.92 rss 514719744 first us 16634.938
+split median build ms 318.449 rss 545710080 first us 613.938
+warm us 613.562 mean packet ms 584.231
+nonempty queries 30 warm median/p95/p99 us 747.042 8493.459 8594.417 mean packet ms 64.82406 q/s 462.8
+empty queries 20 warm median/p95/p99 us 415.52 5419.333 5544.5 mean packet ms 30.07147 q/s 665.1
+unbound queries 4 warm median/p95/p99 us 125849.271 154066.125 157847.25 mean packet ms 489.33586 q/s 8.2
+all queries 54 warm median/p95/p99 us 613.562 97145.041 151424.542 mean packet ms 584.23139 q/s 92.4
+950 SUM median us 5453.251 max us 157847.25
+950 AVG median us 5408.958 max us 157640.417
+1452 SUM median us 564.271 max us 757.75
+1452 AVG median us 565.583 max us 766.541
+93 SUM median us 185.23 max us 2152.792
+93 AVG median us 186.541 max us 2151.5
+totals median build ms 335.479 rss 196419584 first us 7.271
+warm us 6.667 mean packet ms 0.403
+nonempty queries 30 warm median/p95/p99 us 7.041 11.208 14.209 mean packet ms 0.23806 q/s 126018.8
+empty queries 20 warm median/p95/p99 us 6.5 11.125 17.625 mean packet ms 0.14111 q/s 141731.6
+unbound queries 4 warm median/p95/p99 us 5.958 6.167 6.25 mean packet ms 0.02387 q/s 167574.8
+all queries 54 warm median/p95/p99 us 6.667 11.125 16.208 mean packet ms 0.40304 q/s 133981.3
+950 SUM median us 6.938 max us 23.5
+950 AVG median us 7.084 max us 17.042
+1452 SUM median us 6.417 max us 8.375
+1452 AVG median us 7.104 max us 10.041
+93 SUM median us 6.125 max us 7.125
+93 AVG median us 6.604 max us 10.417
+concurrent
+general median build ms 352.615 rss 516620288 first us 17849.416
+split median build ms 326.618 rss 545734656 first us 1025.438
+warm us 923.062 mean packet ms 617.279
+nonempty queries 30 warm median/p95/p99 us 1333.167 8593.833 8891.291 mean packet ms 74.03014 q/s 405.2
+empty queries 20 warm median/p95/p99 us 538.083 5434.542 5727.0 mean packet ms 32.77835 q/s 610.2
+unbound queries 4 warm median/p95/p99 us 126411.916 162052.458 163098.625 mean packet ms 510.47003 q/s 7.8
+all queries 54 warm median/p95/p99 us 923.062 103824.708 156973.167 mean packet ms 617.27851 q/s 87.5
+950 SUM median us 5522.605 max us 163098.625
+950 AVG median us 5471.0 max us 162110.916
+1452 SUM median us 600.77 max us 1842.25
+1452 AVG median us 603.5 max us 8050.75
+93 SUM median us 311.542 max us 5855.291
+93 AVG median us 310.396 max us 5037.25
+totals median build ms 353.726 rss 196771840 first us 16.98
+warm us 11.042 mean packet ms 1.031
+nonempty queries 30 warm median/p95/p99 us 11.417 71.583 129.625 mean packet ms 0.58067 q/s 51664.3
+empty queries 20 warm median/p95/p99 us 10.791 66.042 118.75 mean packet ms 0.37724 q/s 53016.0
+unbound queries 4 warm median/p95/p99 us 9.354 68.625 167.083 mean packet ms 0.07269 q/s 55026.0
+all queries 54 warm median/p95/p99 us 11.042 71.583 129.625 mean packet ms 1.03061 q/s 52396.2
+950 SUM median us 12.541 max us 167.083
+950 AVG median us 13.354 max us 145.417
+1452 SUM median us 10.25 max us 158.708
+1452 AVG median us 11.271 max us 151.667
+93 SUM median us 7.833 max us 147.375
+93 AVG median us 10.771 max us 135.875
+final
+general median build ms 318.102 rss 513081344 first us 16772.104
+split median build ms 317.953 rss 547422208 first us 610.396
+warm us 608.417 mean packet ms 576.249
+nonempty queries 30 warm median/p95/p99 us 743.812 8486.0 8568.5 mean packet ms 64.68361 q/s 463.8
+empty queries 20 warm median/p95/p99 us 414.646 5399.625 5464.708 mean packet ms 29.892 q/s 669.1
+unbound queries 4 warm median/p95/p99 us 121561.771 146273.708 162451.416 mean packet ms 481.67359 q/s 8.3
+all queries 54 warm median/p95/p99 us 608.417 97185.125 142708.792 mean packet ms 576.24919 q/s 93.7
+950 SUM median us 5419.312 max us 162451.416
+950 AVG median us 5396.021 max us 145626.0
+1452 SUM median us 559.083 max us 753.75
+1452 AVG median us 563.896 max us 755.166
+93 SUM median us 181.521 max us 2276.083
+93 AVG median us 183.354 max us 2190.542
+totals median build ms 334.932 rss 196468736 first us 7.479
+warm us 6.75 mean packet ms 0.409
+nonempty queries 30 warm median/p95/p99 us 7.083 11.208 13.5 mean packet ms 0.23895 q/s 125550.4
+empty queries 20 warm median/p95/p99 us 6.584 12.875 16.083 mean packet ms 0.14526 q/s 137681.2
+unbound queries 4 warm median/p95/p99 us 6.083 6.292 6.458 mean packet ms 0.02436 q/s 164190.1
+all queries 54 warm median/p95/p99 us 6.75 11.25 15.042 mean packet ms 0.40857 q/s 132167.3
+950 SUM median us 7.083 max us 16.542
+950 AVG median us 7.229 max us 37.375
+1452 SUM median us 6.5 max us 8.333
+1452 AVG median us 7.25 max us 10.125
+93 SUM median us 6.292 max us 7.167
+93 AVG median us 6.667 max us 10.667

@@ -368,6 +368,7 @@ jobs:
           python3 -B bench/results/integer-range-01/report.py "$RUNNER_TEMP/integers/pairs"
           (cd bench/results/integer-residual-ranks-01 && python3 -B -W error check.py | diff -u report.txt -)
           (cd bench/results/integer-residual-ranks-01/decimal && python3 -B -W error check.py | diff -u report.txt -)
+          (cd bench/results/decimal-subtotals-01 && python3 -B -W error check.py | diff -u report.txt -)
           python3 -B bench/results/wd-values-01/archive.py
           python3 -B bench/results/wd-fold-01/archive.py
           python3 -B bench/results/wd-numstar-01/archive.py

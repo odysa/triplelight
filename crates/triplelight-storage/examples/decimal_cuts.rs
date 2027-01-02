@@ -4,6 +4,7 @@ use triplelight_rdf::{BlankNode, Literal, NamedNode, Term, Triple, vocab::xsd};
 use triplelight_storage::IntegerSnapshot;
 fn main() {
     let mode = std::env::args().nth(1).unwrap();
+    let sums = std::env::args().nth(2).as_deref() == Some("--sums");
     let input = std::io::stdin()
         .lock()
         .lines()
@@ -30,6 +31,7 @@ fn main() {
     });
     let snapshot = IntegerSnapshot::with_signed_decimals(rows).unwrap();
     let snapshot = match mode.as_str() {
+        "totals" if sums => snapshot.with_decimal_totals(2_000_000).unwrap(),
         "rank" => snapshot.with_residual_ranks(100000).unwrap(),
         "split" | "general" => snapshot,
         _ => panic!(),
@@ -37,7 +39,7 @@ fn main() {
     eprintln!(
         "build_ns {} bytes {}",
         start.elapsed().as_nanos(),
-        snapshot.residual_rank_bytes()
+        snapshot.residual_rank_bytes() + snapshot.decimal_totals_bytes()
     );
     let opts = Options {
         numeric_range_pushdown: mode != "general",
@@ -58,6 +60,33 @@ fn main() {
         .into_iter()
         .enumerate()
         {
+            if sums {
+                for op in ["SUM", "AVG"] {
+                    let q = format!(
+                        "SELECT ({op}(?v) AS ?n) WHERE {{ ?s <urn:p{p}> ?v FILTER({expr}) }}"
+                    );
+                    for i in 0..if mode == "general" { 1 } else { 5 } {
+                        let t = Instant::now();
+                        let result = query_with(&snapshot, &q, &opts).unwrap();
+                        let ns = t.elapsed().as_nanos();
+                        let answer = results::serialize_tsv(&result).unwrap().1;
+                        let value = answer.strip_prefix("?n\n").unwrap().trim();
+                        println!("{mode},{p},{case},{op},{i},{ns},{value}");
+                    }
+                    if mode == "totals" {
+                        let (_, trace) = triplelight_exec::plan_trace::capture(|| {
+                            query_with(&snapshot, &q, &opts).unwrap()
+                        });
+                        eprintln!(
+                            "trace {p} {case} {op} {}",
+                            trace
+                                .iter()
+                                .any(|s| s.contains("strategy=decimal-cut-subtotals"))
+                        );
+                    }
+                }
+                continue;
+            }
             let q = format!("SELECT (COUNT(*) AS ?n) WHERE {{ ?s <urn:p{p}> ?v FILTER({expr}) }}");
             for i in 0..if mode == "general" { 1 } else { 9 } {
                 let t = Instant::now();
