@@ -245,6 +245,11 @@ jobs:
           python3 -B check_panel.py second | diff -u second/report.txt -
           python3 -B check_panel.py third | diff -u third/report.txt -
           (cd repeat && python3 -B verify_repeat.py | diff -u report.txt -)
+      - name: Replay physical axis selection and alternate schedules
+        working-directory: bench/results/embedded-open-axis-01
+        run: |
+          set -eo pipefail
+          python3 -B verify.py | diff -u report.txt -
       - name: Check integrated original WDBench routes and failures
         working-directory: bench/results/embedded-integrated-01
         run: |
