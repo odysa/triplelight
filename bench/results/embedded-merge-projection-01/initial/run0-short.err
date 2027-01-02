@@ -1,0 +1,44 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+pair-stats heap=266240
+request transfer/570-27-6256-30
+delivery transfer/570-27-6256-30 12105377
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-27-35657-30
+delivery transfer/570-27-35657-30 1083
+account transfer/570-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-6256-30
+delivery transfer/570-495-6256-30 14833
+account transfer/570-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/570-495-35657-30
+delivery transfer/570-495-35657-30 708
+account transfer/570-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-6256-30
+delivery transfer/2048-27-6256-30 3591664
+account transfer/2048-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-27-35657-30
+delivery transfer/2048-27-35657-30 958
+account transfer/2048-27-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-6256-30
+delivery transfer/2048-495-6256-30 813581
+account transfer/2048-495-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request transfer/2048-495-35657-30
+delivery transfer/2048-495-35657-30 833
+account transfer/2048-495-35657-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       22.16 real         6.79 user         0.90 sys
+           238813184  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               36244  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   9  voluntary context switches
+               11070  involuntary context switches
+         45175337977  instructions retired
+         23506150044  cycles elapsed
+           239075976  peak memory footprint

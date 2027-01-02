@@ -1,0 +1,28 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+pair-stats heap=266240
+request transfer/570-27-6256-30
+frame 1982 incoming=false side=0 target=28 classes=23 edges=69307
+frame 1691 incoming=true side=0 target=4283 classes=429 edges=4097492
+frame 4612 incoming=false side=0 target=193226 classes=619 edges=2574835
+frame 1691 incoming=false side=0 target=4283 classes=429 edges=4097492
+diag 1 requests 1600454 centers 0
+delivery transfer/570-27-6256-30 3167
+account transfer/570-27-6256-30 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+        6.83 real         4.53 user         1.17 sys
+           241369088  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15158  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  55  voluntary context switches
+               12444  involuntary context switches
+         27248440002  instructions retired
+         17584100746  cycles elapsed
+           239534704  peak memory footprint
