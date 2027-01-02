@@ -1,0 +1,59 @@
+diff --git a/bench/vldb/bridge/bindings.rs b/bench/vldb/bridge/bindings.rs
+index 976959972..5d7d09afc 100644
+--- a/bench/vldb/bridge/bindings.rs
++++ b/bench/vldb/bridge/bindings.rs
+@@ -88,6 +88,12 @@ pub(super) fn run(snapshot: &ReadSnapshot) -> Result<(), Box<dyn Error>> {
+             mib << 20
+         };
+         let budget = MemoryBudget::spilling(bytes).with_accounting();
++        use std::io::Write;
++        let mut seen = std::collections::HashSet::new();
++        let name = key.split('/').next_back().unwrap();
++        assert!(matches!(name, "137" | "138"));
++        let mut terms = std::io::BufWriter::new(std::fs::File::create(format!("{name}.map"))?);
++        let mut rows = std::io::BufWriter::new(std::fs::File::create(format!("{name}.rows"))?);
+         let mut sink = Consumer::default();
+         let mut delivery = Duration::ZERO;
+         let start = Instant::now();
+@@ -102,15 +108,23 @@ pub(super) fn run(snapshot: &ReadSnapshot) -> Result<(), Box<dyn Error>> {
+             limits,
+             NonZeroUsize::new(1024).unwrap(),
+             |batch| {
+-                if std::env::var_os("TL_DUMP_ROWS").is_some() && batch.rows > 0 {
+-                    assert_eq!(batch.width(), 2);
+-                    let mut fields = vec![String::new(); batch.ids.len()];
+-                    snapshot
+-                        .with_terms(&batch.ids, &mut |i, t| fields[i] = t.to_string())
+-                        .unwrap();
+-                    let a = usize::from(batch.vars[0].as_str() != "x1");
+-                    for row in fields.chunks_exact(2) {
+-                        eprintln!("binding {}\t{}", row[a], row[1 - a]);
++                assert_eq!(batch.width(), 3);
++                let cols = ["x1", "x2", "x3"]
++                    .map(|name| batch.vars.iter().position(|v| v.as_str() == name).unwrap());
++                let fresh: Vec<_> = batch
++                    .ids
++                    .iter()
++                    .copied()
++                    .filter(|id| seen.insert(*id))
++                    .collect();
++                snapshot
++                    .with_terms(&fresh, &mut |i, t| {
++                        writeln!(terms, "{}\t{}", fresh[i].0, t).unwrap();
++                    })
++                    .unwrap();
++                for row in batch.ids.chunks_exact(3) {
++                    for col in cols {
++                        rows.write_all(&row[col].0.to_le_bytes()).unwrap();
+                     }
+                 }
+                 let t = Instant::now();
+@@ -135,6 +149,8 @@ pub(super) fn run(snapshot: &ReadSnapshot) -> Result<(), Box<dyn Error>> {
+             Ok(Some(flow)) => Ok(flow),
+             Err(e) => Err(e),
+         };
++        terms.flush()?;
++        rows.flush()?;
+         let elapsed = start.elapsed();
+         eprintln!("delivery {key} {}", delivery.as_nanos());
+         if let Err(DatabaseError::ResourceLimit(message)) = &outcome {
