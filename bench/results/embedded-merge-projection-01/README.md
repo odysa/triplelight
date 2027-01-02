@@ -91,3 +91,25 @@ All 24 relaxed executions per build completed. Every full execution
 matched the previous directed ordered and bag digests and independent
 HDT row count. This does not independently certify each binding.
 See the [report](report.txt) for all attempts and process peaks.
+
+## How much reuse paid for construction?
+
+In a [separate experiment](reuse/plan.md) each reader processed
+three consecutive passes. Three independent rotations generated
+216 attempts. The columns cost 4.993 s to build across three readers.
+The following cumulative rates include that incremental cost once
+per reader and exclude common process and reader startup.
+
+| Requests per reader | General cursor | Short rows | Both columns |
+| ---: | ---: | ---: | ---: |
+| 8 | 2.039 | 2.110 | 1.753 |
+| 16 | 2.055 | 2.108 | 2.230 |
+| 24 | 2.068 | 2.105 | 2.441 |
+
+The projected readers completed 72/72 versus 63/72 for each control.
+The crossover in **completions per second** was visible at the
+second pass. At that point aggregate projected time including builds
+was still longer (21.53 vs 20.44 s for the cursor). Only at the third
+pass did projected time fall below both controls (29.49 vs 30.46 and
+29.93 s). Timeouts truncate control work. This is a repeated,
+known workload, not a general threshold for admission.

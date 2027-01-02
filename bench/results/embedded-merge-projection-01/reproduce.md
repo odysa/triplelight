@@ -81,3 +81,18 @@ The logs/ tree preserves single-pass diagnostics outside the rotations.
   on final drop are both recorded.
 - merge/ isolates the two predicates on two queries, including
   separate bridge and value runs. Fixed order, no statistical claim.
+
+For the separate reuse trial, use the corrected rotations setup in
+another clean directory. Replace run.py by reuse/run.py from this
+evidence directory. Run only the three timed rotations from launch,
+omitting the relaxed pass. The same reader now receives 24 requests.
+Replay from the archived reuse directory with
+
+~~~sh
+set -eo pipefail
+python3 -B -W error check.py | diff -u report.txt -
+~~~
+
+Summary columns in reuse/report.txt are cumulative passes per reader,
+arm, successful and total attempts, request and incremental build
+seconds, then completions/s before and after including build cost.
