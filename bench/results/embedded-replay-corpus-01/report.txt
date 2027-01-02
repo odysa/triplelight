@@ -1,0 +1,60 @@
+short process RSS 297058304
+cap process RSS 287621120
+short
+2658 {'memory': 1096, 'ok': 1296, 'timeout': 266} 935.646 1.3851 [15.326, 867.914, 1587.491] 16777216 0
+general
+2379 {'memory': 1096, 'ok': 1084, 'timeout': 199} 740.348 1.4642 [11.863, 694.98, 1410.997] 16777216 0
+star
+279 {'ok': 212, 'timeout': 67} 195.298 1.0855 [49.737, 1386.354, 1756.317] 5260320 0
+no recorded materialization 959 also zero peak 819
+refusals [('c2rpqs', 214), ('multiple_bgps', 393), ('opts', 377), ('paths', 79), ('single_bgps', 33)]
+zero peak 844 GiB 558 TiB 146
+directory 0
+charge 134126682
+cap
+2658 {'memory': 1094, 'ok': 1296, 'timeout': 268} 941.866 1.376 [15.467, 870.263, 1579.267] 16777216 0
+general
+2379 {'memory': 1094, 'ok': 1083, 'timeout': 202} 747.367 1.4491 [11.444, 714.612, 1416.892] 16777216 0
+star
+279 {'ok': 213, 'timeout': 66} 194.499 1.0951 [49.343, 1416.443, 1815.071] 5260320 0
+no recorded materialization 957 also zero peak 820
+refusals [('c2rpqs', 213), ('multiple_bgps', 394), ('opts', 377), ('paths', 77), ('single_bgps', 33)]
+zero peak 845 GiB 559 TiB 146
+directory 515525
+values 2914544
+charge 134122586
+multiple_bgps/126 replay admit=903 blocks=87724
+multiple_bgps/598 replay admit=5348 blocks=138287
+multiple_bgps/164 replay admit=79 blocks=21281
+multiple_bgps/662 replay admit=4604 blocks=162774
+multiple_bgps/662 replay admit=4612 blocks=80464
+multiple_bgps/525 replay admit=2522 blocks=10280
+multiple_bgps/603 replay admit=8299 blocks=9437
+multiple_bgps/626 replay admit=3424 blocks=2392
+multiple_bgps/476 replay admit=1291 blocks=278
+multiple_bgps/515 replay admit=5072 blocks=2608
+changed multiple_bgps/8 timeout memory 0 0
+changed opts/344 ok timeout 197682 0
+changed c2rpqs/233 timeout memory 0 0
+changed paths/296 memory timeout 0 0
+changed c2rpqs/251 memory timeout 0 0
+changed c2rpqs/478 memory timeout 0 0
+changed multiple_bgps/431 timeout ok 246752 250250
+changed paths/420 memory timeout 0 0
+[('cap audit', 12), ('cap count', 246), ('cap previous', 1293), ('paired', 1295), ('short audit', 12), ('short count', 246), ('short previous', 1293)]
+short multiple_bgps/8 [('memory', 6)]
+short opts/344 [('ok', 6)]
+short c2rpqs/233 [('memory', 5), ('timeout', 1)]
+short paths/296 [('memory', 6)]
+short c2rpqs/251 [('memory', 3), ('timeout', 3)]
+short c2rpqs/478 [('memory', 5), ('timeout', 1)]
+short multiple_bgps/431 [('ok', 4), ('timeout', 2)]
+short paths/420 [('memory', 5), ('timeout', 1)]
+cap multiple_bgps/8 [('memory', 4), ('timeout', 2)]
+cap opts/344 [('ok', 6)]
+cap c2rpqs/233 [('memory', 5), ('timeout', 1)]
+cap paths/296 [('memory', 6)]
+cap c2rpqs/251 [('memory', 2), ('timeout', 4)]
+cap c2rpqs/478 [('memory', 3), ('timeout', 3)]
+cap multiple_bgps/431 [('ok', 6)]
+cap paths/420 [('memory', 5), ('timeout', 1)]

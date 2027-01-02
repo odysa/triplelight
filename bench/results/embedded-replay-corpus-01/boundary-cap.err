@@ -1,0 +1,192 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=117345370	control=57057280
+pair-stats heap=266240
+request multiple_bgps/8
+delivery multiple_bgps/8 0
+limit multiple_bgps/8 query needs more memory than its budget: 588076760000 more bytes requested, 16777216 available
+account multiple_bgps/8 refused=1 refused_bytes=588076760000 rows=0 bytes=0 flat=0
+request opts/344
+delivery opts/344 0
+account opts/344 refused=0 refused_bytes=0 rows=970306 bytes=54337136 flat=0
+request c2rpqs/233
+delivery c2rpqs/233 0
+limit c2rpqs/233 query needs more memory than its budget: 192 more bytes requested, 64 available
+account c2rpqs/233 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request paths/296
+delivery paths/296 0
+limit paths/296 query needs more memory than its budget: 7340032 more bytes requested, 5242848 available
+account paths/296 refused=1 refused_bytes=7340032 rows=0 bytes=0 flat=0
+request c2rpqs/251
+delivery c2rpqs/251 0
+account c2rpqs/251 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request c2rpqs/478
+delivery c2rpqs/478 0
+account c2rpqs/478 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/431
+replay admit=4604 blocks=162774
+replay admit=903 blocks=87724
+delivery multiple_bgps/431 3397084
+account multiple_bgps/431 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/420
+delivery paths/420 0
+limit paths/420 query needs more memory than its budget: 16777168 more bytes requested, 8 available
+account paths/420 refused=2 refused_bytes=25165776 rows=0 bytes=0 flat=0
+request multiple_bgps/8
+delivery multiple_bgps/8 0
+limit multiple_bgps/8 query needs more memory than its budget: 588076760000 more bytes requested, 16777216 available
+account multiple_bgps/8 refused=1 refused_bytes=588076760000 rows=0 bytes=0 flat=0
+request opts/344
+delivery opts/344 0
+account opts/344 refused=0 refused_bytes=0 rows=970306 bytes=54337136 flat=0
+request c2rpqs/233
+delivery c2rpqs/233 0
+limit c2rpqs/233 query needs more memory than its budget: 192 more bytes requested, 64 available
+account c2rpqs/233 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request paths/296
+delivery paths/296 0
+limit paths/296 query needs more memory than its budget: 7340032 more bytes requested, 5242848 available
+account paths/296 refused=1 refused_bytes=7340032 rows=0 bytes=0 flat=0
+request c2rpqs/251
+delivery c2rpqs/251 0
+account c2rpqs/251 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request c2rpqs/478
+delivery c2rpqs/478 0
+limit c2rpqs/478 query needs more memory than its budget: 16 more bytes requested, 0 available
+account c2rpqs/478 refused=1 refused_bytes=16 rows=0 bytes=0 flat=0
+request multiple_bgps/431
+delivery multiple_bgps/431 3329408
+account multiple_bgps/431 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/420
+delivery paths/420 0
+limit paths/420 query needs more memory than its budget: 16777168 more bytes requested, 8 available
+account paths/420 refused=2 refused_bytes=25165776 rows=0 bytes=0 flat=0
+request multiple_bgps/8
+delivery multiple_bgps/8 0
+account multiple_bgps/8 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request opts/344
+delivery opts/344 0
+account opts/344 refused=0 refused_bytes=0 rows=970306 bytes=54337136 flat=0
+request c2rpqs/233
+delivery c2rpqs/233 0
+account c2rpqs/233 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/296
+delivery paths/296 0
+limit paths/296 query needs more memory than its budget: 7340032 more bytes requested, 5242848 available
+account paths/296 refused=1 refused_bytes=7340032 rows=0 bytes=0 flat=0
+request c2rpqs/251
+delivery c2rpqs/251 0
+account c2rpqs/251 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request c2rpqs/478
+delivery c2rpqs/478 0
+account c2rpqs/478 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/431
+delivery multiple_bgps/431 3526126
+account multiple_bgps/431 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/420
+delivery paths/420 0
+account paths/420 refused=1 refused_bytes=8388608 rows=0 bytes=0 flat=0
+request multiple_bgps/8
+delivery multiple_bgps/8 0
+account multiple_bgps/8 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request opts/344
+delivery opts/344 0
+account opts/344 refused=0 refused_bytes=0 rows=970306 bytes=54337136 flat=0
+request c2rpqs/233
+delivery c2rpqs/233 0
+limit c2rpqs/233 query needs more memory than its budget: 192 more bytes requested, 64 available
+account c2rpqs/233 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request paths/296
+delivery paths/296 0
+limit paths/296 query needs more memory than its budget: 7340032 more bytes requested, 5242848 available
+account paths/296 refused=1 refused_bytes=7340032 rows=0 bytes=0 flat=0
+request c2rpqs/251
+delivery c2rpqs/251 0
+account c2rpqs/251 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request c2rpqs/478
+delivery c2rpqs/478 0
+limit c2rpqs/478 query needs more memory than its budget: 16 more bytes requested, 0 available
+account c2rpqs/478 refused=1 refused_bytes=16 rows=0 bytes=0 flat=0
+request multiple_bgps/431
+delivery multiple_bgps/431 3339409
+account multiple_bgps/431 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/420
+delivery paths/420 0
+limit paths/420 query needs more memory than its budget: 16777168 more bytes requested, 8 available
+account paths/420 refused=2 refused_bytes=25165776 rows=0 bytes=0 flat=0
+request multiple_bgps/8
+delivery multiple_bgps/8 0
+limit multiple_bgps/8 query needs more memory than its budget: 588076760000 more bytes requested, 16777216 available
+account multiple_bgps/8 refused=1 refused_bytes=588076760000 rows=0 bytes=0 flat=0
+request opts/344
+delivery opts/344 0
+account opts/344 refused=0 refused_bytes=0 rows=970306 bytes=54337136 flat=0
+request c2rpqs/233
+delivery c2rpqs/233 0
+limit c2rpqs/233 query needs more memory than its budget: 192 more bytes requested, 64 available
+account c2rpqs/233 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request paths/296
+delivery paths/296 0
+limit paths/296 query needs more memory than its budget: 7340032 more bytes requested, 5242848 available
+account paths/296 refused=1 refused_bytes=7340032 rows=0 bytes=0 flat=0
+request c2rpqs/251
+delivery c2rpqs/251 0
+limit c2rpqs/251 query needs more memory than its budget: 192 more bytes requested, 104 available
+account c2rpqs/251 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request c2rpqs/478
+delivery c2rpqs/478 0
+account c2rpqs/478 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request multiple_bgps/431
+delivery multiple_bgps/431 3372456
+account multiple_bgps/431 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/420
+delivery paths/420 0
+limit paths/420 query needs more memory than its budget: 16777168 more bytes requested, 8 available
+account paths/420 refused=2 refused_bytes=25165776 rows=0 bytes=0 flat=0
+request multiple_bgps/8
+delivery multiple_bgps/8 0
+limit multiple_bgps/8 query needs more memory than its budget: 588076760000 more bytes requested, 16777216 available
+account multiple_bgps/8 refused=1 refused_bytes=588076760000 rows=0 bytes=0 flat=0
+request opts/344
+delivery opts/344 0
+account opts/344 refused=0 refused_bytes=0 rows=970306 bytes=54337136 flat=0
+request c2rpqs/233
+delivery c2rpqs/233 0
+limit c2rpqs/233 query needs more memory than its budget: 192 more bytes requested, 64 available
+account c2rpqs/233 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request paths/296
+delivery paths/296 0
+limit paths/296 query needs more memory than its budget: 7340032 more bytes requested, 5242848 available
+account paths/296 refused=1 refused_bytes=7340032 rows=0 bytes=0 flat=0
+request c2rpqs/251
+delivery c2rpqs/251 0
+limit c2rpqs/251 query needs more memory than its budget: 192 more bytes requested, 104 available
+account c2rpqs/251 refused=1 refused_bytes=192 rows=0 bytes=0 flat=0
+request c2rpqs/478
+delivery c2rpqs/478 0
+limit c2rpqs/478 query needs more memory than its budget: 16 more bytes requested, 0 available
+account c2rpqs/478 refused=1 refused_bytes=16 rows=0 bytes=0 flat=0
+request multiple_bgps/431
+delivery multiple_bgps/431 3452736
+account multiple_bgps/431 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request paths/420
+delivery paths/420 0
+limit paths/420 query needs more memory than its budget: 16777168 more bytes requested, 8 available
+account paths/420 refused=2 refused_bytes=25165776 rows=0 bytes=0 flat=0
+replay heap=16777216 values=494080
+      167.17 real        73.04 user         6.00 sys
+           279117824  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               71030  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  49  voluntary context switches
+              360826  involuntary context switches
+        791742043210  instructions retired
+        245025080626  cycles elapsed
+           510067744  peak memory footprint
