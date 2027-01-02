@@ -1,6 +1,6 @@
 //! Full POS/OPS scans of nonempty runs at least as long as the census stride.
 //! Prices are logical reader bytes, including the directory, never elapsed time.
-use super::super::{posting::ENTRY, PACKED};
+use super::super::posting::ENTRY;
 use super::{
     materialize, route, Candidate, Index, NonZeroUsize, Posting, Price, Relation, Triple, Work,
     FRAME, OPS, PROBE,
@@ -14,10 +14,15 @@ struct Cost {
     // Lower bound only for keys already forced with zero lookup charge.
     shared: u64,
     wire: usize,
+    #[serde(skip_serializing_if = "zero")]
+    repeated: usize,
+}
+fn zero(n: &usize) -> bool {
+    *n == 0
 }
 impl Cost {
     fn packed(self) -> u128 {
-        (self.wire - ENTRY) as u128 + 8
+        (self.wire - ENTRY + self.repeated) as u128 + 8
     }
     fn violates(self, bytes: u128, lookup: u128) -> bool {
         2 * (bytes + lookup) > 3 * self.packed()
@@ -91,12 +96,12 @@ fn scan(
     Ok(work.read_bytes)
 }
 
-pub(in crate::reverse_lists) fn certify(
+pub(in crate::reverse_lists) fn certify<const MODE: u8>(
     base: &Relation,
     input: &[Triple],
     minimum: NonZeroUsize,
     budget: usize,
-) -> io::Result<Vec<Posting<PACKED>>> {
+) -> io::Result<Vec<Posting<MODE>>> {
     let keys = base
         .reverse_candidates(minimum, &mut Work::default())
         .ok_or_else(|| io::Error::other("missing reverse census"))?;
@@ -119,12 +124,14 @@ pub(in crate::reverse_lists) fn certify(
             rows: n,
             shared: sample,
             wire: 0,
+            repeated: 0,
         });
     }
     let keys: Vec<_> = candidates.iter().map(|c| c.key).collect();
-    route(input, &keys, |i, s| candidates[i].price.append::<PACKED>(s));
+    route(input, &keys, |i, s| candidates[i].price.append::<MODE>(s));
     for (cost, c) in costs.iter_mut().zip(&candidates) {
-        cost.wire = c.price.bytes::<PACKED>();
+        cost.wire = c.price.bytes::<MODE>();
+        cost.repeated = c.price.repeated::<MODE>();
     }
     // The original 64-row OPS sample already belongs to this scan.
     // Stop as soon as even an empty directory cannot save the shared
@@ -156,7 +163,7 @@ pub(in crate::reverse_lists) fn certify(
         .zip(&take)
         .filter_map(|(c, &keep)| keep.then_some(c))
         .collect();
-    let lists = materialize::<PACKED>(input, selected);
+    let lists = materialize::<MODE>(input, selected);
     eprintln!(
         "{}",
         serde_json::json!({"probed":probed,"forced":forced,"stride":minimum,"budget":budget,"bytes":need,"lookup":overhead(lists.len()),"costs":costs,"selected":take})
@@ -182,6 +189,7 @@ mod tests {
                             rows: 1,
                             shared,
                             wire,
+                            repeated: 0,
                         }
                     })
                     .collect();

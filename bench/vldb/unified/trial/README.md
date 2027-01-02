@@ -35,7 +35,9 @@ flowchart TB
 
 See the [reverse admission controls](reverse_study/tiered.md) for the
 bounded postings, compressed intersections and [100M operation
-replay](../../../results/unified-reverse-01/README.md).
+replay](../../../results/unified-reverse-01/README.md). The opt-in
+[D-nibble study](../../../results/reverse-nibble-01/README.md) compares
+packed postings against D-lists under the same byte budget.
 
 ## Reproduce the experiment
 

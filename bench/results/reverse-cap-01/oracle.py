@@ -12,21 +12,21 @@ def triples(path):
             yield from struct.iter_unpack("<QQQ", block)
 
 
-def census(path):
-    # Each decrement cancels 201 distinct keys. Thus all keys occurring
-    # at least N/200 times survive. The second pass counts them exactly.
+def census(path, divisor=200):
+    # Each decrement cancels divisor + 1 distinct keys. Thus all keys occurring
+    # at least N/divisor times survive. The second pass counts them exactly.
     counters = {}
     for _, p, o in triples(path):
         k = p, o
-        if k in counters or len(counters) < 200:
+        if k in counters or len(counters) < divisor:
             counters[k] = counters.get(k, 0) + 1
         else:
             counters = {k: n-1 for k, n in counters.items() if n > 1}
     return counters.keys()
 
 
-def reference(path, count):
-    results = {k: [[0, hashlib.sha256()] for _ in range(3)] for k in census(path)}
+def reference(path, count, divisor=200):
+    results = {k: [[0, hashlib.sha256()] for _ in range(3)] for k in census(path, divisor)}
     for s, p, o in triples(path):
         outputs = results.get((p, o))
         if outputs is None:
@@ -40,7 +40,7 @@ def reference(path, count):
             outputs[i][0] += 1
             outputs[i][1].update(row)
     return [[p, o, [[n, h.hexdigest()] for n, h in outputs]]
-            for (p, o), outputs in sorted(results.items()) if outputs[0][0]*200 >= count]
+            for (p, o), outputs in sorted(results.items()) if outputs[0][0]*divisor >= count]
 
 
 if __name__ == "__main__":

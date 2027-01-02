@@ -4,7 +4,7 @@ use super::adaptive::{self, Policy, Strategy};
 use super::anchor_scan::Anchors;
 use super::axial::{Policy as Axis, Relation as Axial};
 use super::radical::{self, Cover, Routing, Shape};
-use super::reverse_lists::{Accelerated, Single, Tiered, PACKED, STRIDE, WIDE};
+use super::reverse_lists::{Accelerated, Single, Tiered, NIBBLE, PACKED, STRIDE, WIDE};
 use super::{invalid, operations, permutations::Copies, run, succinct, trace};
 use crate::contract::{Index, Triple};
 use std::io;
@@ -60,6 +60,13 @@ pub(super) fn launch(name: &str, args: &[String]) -> io::Result<()> {
             None,
             Accelerated::<PACKED>::trace,
             Accelerated::<PACKED>::build,
+            operations::aggregate,
+        ),
+        "D-nibble" => run(
+            args,
+            None,
+            Accelerated::<NIBBLE>::trace,
+            Accelerated::<NIBBLE>::build,
             operations::aggregate,
         ),
         "D-lists-wide" => run(

@@ -2,7 +2,7 @@
 //! in-band byte determine a random-access formula for every interior ID.
 mod meet;
 
-use super::{invalid, Meter, STRIDE, WIDE};
+use super::{invalid, Meter, NIBBLE, STRIDE, WIDE};
 use crate::contract::Work;
 use std::io;
 
@@ -53,6 +53,7 @@ struct Encoding {
     step: u64,
     slack: u64,
     width: usize,
+    half: bool,
 }
 
 impl Fence {
@@ -89,7 +90,12 @@ impl Fence {
             1
         };
         let slack = units - step * edges;
-        let width = if MODE == WIDE {
+        // A half-byte grid lets a random residual start at bit 0 or
+        // bit 4 without ever crossing an extra byte beyond ceil(bits/8).
+        let bits = (64 - slack.leading_zeros()) as usize;
+        let width = if MODE == NIBBLE {
+            bits.div_ceil(8)
+        } else if MODE == WIDE {
             8
         } else {
             match slack {
@@ -106,20 +112,69 @@ impl Fence {
             step,
             slack,
             width,
+            half: MODE == NIBBLE && matches!(bits % 8, 1..=4),
         })
     }
 }
 
 impl Encoding {
     fn bytes(&self, len: usize) -> usize {
-        usize::from(self.tag.is_some()) + len.saturating_sub(2) * self.width
+        usize::from(self.tag.is_some()) + len.saturating_sub(2) * self.width - self.overlap(len)
     }
 
+    // Every pair of half-aligned cells reads its common byte twice
+    // during point decoding, even though the image stores it only once.
+    fn overlap(&self, len: usize) -> usize {
+        if self.half {
+            len.saturating_sub(2) / 2
+        } else {
+            0
+        }
+    }
+
+    fn append(&self, payload: &mut Vec<u8>, index: usize, value: u64) {
+        if self.half && index.is_multiple_of(2) {
+            *payload.last_mut().expect("first half already emitted") |= (value as u8) << 4;
+            payload.extend_from_slice(&(value >> 4).to_le_bytes()[..self.width - 1]);
+        } else {
+            payload.extend_from_slice(&value.to_le_bytes()[..self.width]);
+        }
+    }
+
+    #[inline]
     fn residual(&self, payload: &[u8], index: usize) -> u64 {
-        let pos = usize::from(self.tag.is_some()) + (index - 1) * self.width;
-        let mut bytes = [0; 8];
-        bytes[..self.width].copy_from_slice(&payload[pos..pos + self.width]);
-        u64::from_le_bytes(bytes)
+        let mut pos = usize::from(self.tag.is_some()) + (index - 1) * self.width;
+        if self.half {
+            pos -= index / 2;
+        }
+        // In particular 12 and 16 bits both need a single unaligned
+        // two-byte read. Never fetch a trailing byte from the next block.
+        let word = match self.width {
+            0 => return 0,
+            1 => u64::from(payload[pos]),
+            2 => u64::from(u16::from_le_bytes(
+                payload[pos..pos + 2].try_into().unwrap(),
+            )),
+            3 => u64::from(u32::from_le_bytes([
+                payload[pos],
+                payload[pos + 1],
+                payload[pos + 2],
+                0,
+            ])),
+            4 => u64::from(u32::from_le_bytes(
+                payload[pos..pos + 4].try_into().unwrap(),
+            )),
+            _ => {
+                let mut bytes = [0; 8];
+                bytes[..self.width].copy_from_slice(&payload[pos..pos + self.width]);
+                u64::from_le_bytes(bytes)
+            }
+        };
+        if self.half {
+            (word >> (4 * (1 - index % 2))) & (u64::MAX >> (68 - self.width * 8))
+        } else {
+            word
+        }
     }
 
     // Nondecreasing residuals bounded by the upper fence imply strictly
@@ -127,6 +182,9 @@ impl Encoding {
     // Recompute the tag as well: a smaller shift can describe the same
     // sequence at a noncanonical price.
     fn valid(&self, payload: &[u8], n: usize) -> bool {
+        if self.half && n > 2 && n % 2 == 1 && payload.last().is_some_and(|b| b & 0xf0 != 0) {
+            return false;
+        }
         if self.width == 0 {
             // Equal gaps: all factors of two must be in the shift.
             return self.step & 1 != 0;
@@ -160,6 +218,7 @@ pub(super) struct Price {
     first: u64,
     last: u64,
     full: usize,
+    repeated: usize,
     gaps: Gaps,
 }
 
@@ -176,28 +235,34 @@ impl Price {
         self.last = subject;
         self.current += 1;
         if self.current == BLOCK {
-            self.full += self.tail::<MODE>();
+            let (bytes, repeated) = self.tail::<MODE>();
+            self.full += bytes;
+            self.repeated += repeated;
             self.current = 0;
         }
     }
 
-    fn tail<const MODE: u8>(&self) -> usize {
+    fn tail<const MODE: u8>(&self) -> (usize, usize) {
         if self.current == 0 {
-            return 0;
+            return (0, 0);
         }
         let f = Fence {
             first: self.first,
             last: self.last,
             offset: 0,
         };
-        HEADER
-            + f.encoding::<MODE>(self.current, |span, edges| Some(self.gaps.tag(span, edges)))
-                .expect("distinct ascending subjects")
-                .bytes(self.current)
+        let e = f
+            .encoding::<MODE>(self.current, |span, edges| Some(self.gaps.tag(span, edges)))
+            .expect("distinct ascending subjects");
+        (HEADER + e.bytes(self.current), e.overlap(self.current))
     }
 
     pub(super) fn bytes<const MODE: u8>(&self) -> usize {
-        ENTRY + self.full + self.tail::<MODE>()
+        ENTRY + self.full + self.tail::<MODE>().0
+    }
+
+    pub(super) fn repeated<const MODE: u8>(&self) -> usize {
+        self.repeated + self.tail::<MODE>().1
     }
 }
 
@@ -243,8 +308,7 @@ impl<const MODE: u8> Posting<MODE> {
         if encoding.width != 0 {
             for (i, &id) in ids.iter().enumerate().take(ids.len() - 1).skip(1) {
                 let slack = ((id - f.first) >> encoding.shift) - i as u64 * encoding.step;
-                self.residuals
-                    .extend_from_slice(&slack.to_le_bytes()[..encoding.width]);
+                encoding.append(&mut self.residuals, i, slack);
             }
         }
         self.blocks.push(f);

@@ -67,6 +67,7 @@ fn byte_width_boundaries_full_ids_and_partial_last_blocks() {
                 .map(|s| if s == 0 { s } else { s + extra })
                 .collect();
             exercise::<PACKED>(&ids);
+            exercise::<NIBBLE>(&ids);
             exercise::<WIDE>(&ids);
             exercise::<STRIDE>(&ids);
         }
@@ -605,12 +606,12 @@ fn single_directory_prices_misses_and_exposes_shifted_demand() {
 fn shifted_workload_forces_both_postings_or_explicit_budget_failure() {
     let rows = fixture();
     let min = std::num::NonZeroUsize::new(400).unwrap();
-    let both = super::certify(&rows, min, usize::MAX).unwrap();
+    let both = super::certify::<PACKED>(&rows, min, usize::MAX).unwrap();
     assert_eq!(both.lists.len(), 2);
     let need = FRAME + both.lists.iter().map(Posting::bytes).sum::<usize>();
-    assert!(super::certify(&rows, min, need - 1).is_err());
+    assert!(super::certify::<PACKED>(&rows, min, need - 1).is_err());
     let mut image = Vec::new();
-    super::certify(&rows, min, need)
+    super::certify::<PACKED>(&rows, min, need)
         .unwrap()
         .write(&mut image)
         .unwrap();
@@ -628,6 +629,81 @@ fn shifted_workload_forces_both_postings_or_explicit_budget_failure() {
             expected.dedup();
             assert_eq!(got, expected);
             assert!(2 * w.read_bytes <= 3 * (list.bytes() - ENTRY + 8) as u64);
+        }
+    }
+}
+
+#[test]
+fn nibble_widths_and_nominal_charges_match_scalar_reference() {
+    for bits in 1..=64 {
+        for len in [3, 4, 5, 63, 64, BLOCK - 1, BLOCK] {
+            let slack = 1u64 << (bits - 1);
+            let ids: Vec<_> = (0..len as u64)
+                .map(|i| i + ((slack as u128 * u128::from(i)) / (len - 1) as u128) as u64)
+                .collect();
+            exercise::<NIBBLE>(&ids);
+            let bytes = encoded::<NIBBLE>(&ids);
+            let nibbles = (bits as usize).div_ceil(4);
+            assert_eq!(bytes.len(), ENTRY + 24 + ((len - 2) * nibbles).div_ceil(2));
+            let mut price = Price::default();
+            for &id in &ids {
+                price.append::<NIBBLE>(id);
+            }
+            let list = Posting::<NIBBLE>::read(&mut bytes.as_slice()).unwrap();
+            let mut work = Work::default();
+            list.visit(0, None, &mut work, &mut Meter::default(), &mut |_| true);
+            assert_eq!(
+                work.read_bytes as usize,
+                8 + bytes.len() - ENTRY + price.repeated::<NIBBLE>()
+            );
+            if nibbles % 2 == 1 && len % 2 == 1 {
+                let mut bad = bytes;
+                *bad.last_mut().unwrap() |= 0x10;
+                assert!(Posting::<NIBBLE>::read(&mut bad.as_slice()).is_err());
+            }
+        }
+    }
+}
+
+#[test]
+fn nibble_certificate_covers_both_orders_and_range_prefixes() {
+    let rows = fixture();
+    let min = std::num::NonZeroUsize::new(400).unwrap();
+    let baseline = super::certify::<PACKED>(&rows, min, usize::MAX).unwrap();
+    let trial = super::certify::<NIBBLE>(&rows, min, usize::MAX).unwrap();
+    let need = FRAME + trial.lists.iter().map(Posting::bytes).sum::<usize>();
+    assert_eq!(trial.lists.len(), 2);
+    assert!(super::certify::<NIBBLE>(&rows, min, need - 1).is_err());
+    let mut bytes = Vec::new();
+    super::certify::<NIBBLE>(&rows, min, need)
+        .unwrap()
+        .write(&mut bytes)
+        .unwrap();
+    assert!(Accelerated::<PACKED>::open(&bytes).is_err());
+    let trial = Accelerated::<NIBBLE>::open(&bytes).unwrap();
+    for list in &trial.lists {
+        let [p, o] = list.key();
+        for (order, prefix) in [(ORDERS[3], [p, o]), (ORDERS[5], [o, p])] {
+            for lo in [0, 1, 255, 512, 1000, u64::MAX] {
+                for hi in [None, Some(lo), Some(lo.saturating_add(64))] {
+                    for stop in [1, 9, usize::MAX] {
+                        let mut w = Work::default();
+                        let mut a = Vec::new();
+                        baseline.visit(order, &prefix, lo, hi, &mut w, &mut |r| {
+                            a.push(r);
+                            a.len() < stop
+                        });
+                        let mut v = Work::default();
+                        let mut b = Vec::new();
+                        trial.visit(order, &prefix, lo, hi, &mut v, &mut |r| {
+                            b.push(r);
+                            b.len() < stop
+                        });
+                        assert_eq!(a, b);
+                        assert!(v.read_bytes <= w.read_bytes);
+                    }
+                }
+            }
         }
     }
 }

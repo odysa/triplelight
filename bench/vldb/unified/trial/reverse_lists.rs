@@ -24,6 +24,7 @@ use std::sync::{
 // The format byte is part of the wire magic. Compile out the other
 // formats in each arm, including their per-block statistics.
 pub(super) const PACKED: u8 = b'P';
+pub(super) const NIBBLE: u8 = b'N';
 pub(super) const WIDE: u8 = b'W';
 pub(super) const STRIDE: u8 = b'S';
 
@@ -165,6 +166,7 @@ impl<const MODE: u8, const REFINE: bool, const JOIN: bool, const SINGLE: bool> I
         PACKED if REFINE && JOIN => "D-tier-meet",
         PACKED if REFINE => "D-tier",
         PACKED => "D-lists",
+        NIBBLE => "D-nibble",
         WIDE => "D-lists-wide",
         STRIDE => "D-lists-stride",
         _ => panic!("unknown reverse posting format"),
@@ -255,14 +257,14 @@ impl<const MODE: u8, const REFINE: bool, const JOIN: bool, const SINGLE: bool> I
     }
 }
 
-pub(super) fn certify(
+pub(super) fn certify<const MODE: u8>(
     input: &[Triple],
     minimum: std::num::NonZeroUsize,
     budget: usize,
-) -> io::Result<Accelerated<PACKED>> {
+) -> io::Result<Accelerated<MODE>> {
     let base = Relation::build(input);
     let s = base.size();
     let limit = (s.payload + s.navigation + s.framing + s.replicas) / 25;
-    let lists = admit::certify(&base, input, minimum, budget.min(limit as usize))?;
+    let lists = admit::certify::<MODE>(&base, input, minimum, budget.min(limit as usize))?;
     Ok(Accelerated::new(base, lists))
 }
