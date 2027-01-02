@@ -1,0 +1,19 @@
+matrix rank_s=1.94841 sweep_s=12.2301 subjects=92498623 edges=1190170294 opportunities=7944363503
+       14.20 real        14.09 user         0.10 sys
+          1706442752  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              104315  page reclaims
+                  13  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+                 415  involuntary context switches
+        221342374228  instructions retired
+         44379250541  cycles elapsed
+             2672392  peak memory footprint

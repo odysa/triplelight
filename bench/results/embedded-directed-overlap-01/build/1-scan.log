@@ -1,0 +1,19 @@
+scan rank_s=1.94356 sweep_s=8.74779 subjects=92498623 edges=1190170294 opportunities=7944363503
+       10.71 real        10.55 user         0.14 sys
+          1706344448  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              104311  page reclaims
+                  11  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                 774  involuntary context switches
+        157185077288  instructions retired
+         33436795446  cycles elapsed
+             2606832  peak memory footprint

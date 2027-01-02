@@ -1,0 +1,7 @@
+set -eu
+for pair in 0-scan 0-matrix 1-matrix 1-scan 2-scan 2-matrix;do
+  /usr/bin/time -l ./matrix "$HDT" "${pair#*-}" >"$pair.tsv" 2>"$pair.log"
+  if [[ $pair = *matrix ]];then mv table.bin "$pair.bin";fi
+done
+cmp 0-matrix.bin 1-matrix.bin
+cmp 0-matrix.bin 2-matrix.bin
