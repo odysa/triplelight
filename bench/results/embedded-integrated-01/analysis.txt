@@ -1,0 +1,24 @@
+off process RSS 323911680
+combined process RSS 303579136
+single_bgps/74 routed memory timeout
+multiple_bgps/126 same path ok timeout
+single_bgps/228 routed memory ok
+multiple_bgps/656 routed memory ok
+single_bgps/224 routed memory ok
+multiple_bgps/282 same path timeout ok
+single_bgps/122 routed memory timeout
+multiple_bgps/289 same path ok timeout
+single_bgps/53 routed timeout ok
+opts/53 same path memory timeout
+single_bgps/103 routed memory timeout
+single_bgps/65 routed memory ok
+multiple_bgps/283 same path timeout ok
+single_bgps/98 routed memory ok
+off {'HDT count': 233, 'independent stream or constant': 12}
+routed 40 {'memory': 8, 'ok': 26, 'timeout': 6} 25.763 1.0092 [121.916, 1820.386, 1963.307] 0 0
+unchanged 2618 {'memory': 1098, 'ok': 1253, 'timeout': 267} 917.691 1.3654 [13.902, 835.432, 1562.944] 16777216 0
+memory without recorded refusal 0
+combined {'HDT count': 238, 'independent stream or constant': 12}
+routed 40 {'ok': 32, 'timeout': 8} 31.187 1.0261 [168.128, 1455.785, 1595.828] 1615092 0
+unchanged 2618 {'memory': 1097, 'ok': 1253, 'timeout': 268} 916.475 1.3672 [13.387, 790.745, 1551.733] 16777216 0
+memory without recorded refusal 0

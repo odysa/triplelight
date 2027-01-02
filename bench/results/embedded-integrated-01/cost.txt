@@ -1,0 +1,24 @@
+off process RSS 323911680
+combined process RSS 303579136
+unchanged both failed 1363 740639.416 739874.054 -765.362
+unchanged both ok 1251 169493.1 169403.853 -89.247
+unchanged gained 2 4000.212 3196.195 -804.018
+unchanged lost 2 3558.391 4000.468 442.078
+routed both failed 8 10035.387 16000.841 5965.454
+single_bgps/226 timeout timeout 0 552928
+single_bgps/74 memory timeout 0 1207264
+single_bgps/122 memory timeout 0 1053664
+single_bgps/103 memory timeout 0 553952
+single_bgps/259 timeout timeout 0 480224
+single_bgps/128 timeout timeout 0 567264
+single_bgps/109 timeout timeout 0 485344
+single_bgps/257 timeout timeout 0 643040
+routed both ok 26 13720.772 8778.943 -4941.829
+routed gained 6 2007.113 6406.976 4399.863
+single_bgps/228 memory ok 0 1272843
+multiple_bgps/656 memory ok 0 130
+single_bgps/224 memory ok 0 1118353
+single_bgps/53 timeout ok 0 680971
+single_bgps/65 memory ok 0 1433403
+single_bgps/98 memory ok 0 1304876
+total ms delta 4206.939
