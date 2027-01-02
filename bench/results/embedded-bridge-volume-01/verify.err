@@ -1,0 +1,22 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request grid/625-17-6256-150
+delivery grid/625-17-6256-150 3621246185
+account grid/625-17-6256-150 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+      259.50 real       241.47 user         2.80 sys
+           241270784  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               44164  page reclaims
+                   4  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                1101  voluntary context switches
+               96706  involuntary context switches
+       3004007549193  instructions retired
+        743513779273  cycles elapsed
+           241959560  peak memory footprint
