@@ -145,6 +145,14 @@ for r in ref:
     assert r["state"] == "ok"
     check(r)
     print("reference", r["key"], r["rows"], r["ns"], r["peak"])
+audit = table("lexical/audit.tsv")
+assert [r["key"] for r in audit] == [r["key"] for r in ref]
+for r in audit:
+    assert r["state"] == "ok"
+    check(r)
+assert Path("lexical/matching.log").read_text().splitlines() == [
+    f"{r['key'].split('/')[-1]} equal {r['rows']}" for r in reversed(audit)
+]
 original = set(screen)
 panel(Path("cap"), ["base", "four", "sixteen"], 16 << 20)
 panel(Path("span"), ["base", "pages32", "pages512"], 16 << 20)

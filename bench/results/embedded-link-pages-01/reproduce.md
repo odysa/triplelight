@@ -74,3 +74,36 @@ runs likewise checked for the added wrap and capacity tests by name.
 Each of the six patch applications was checked against the resulting
 research revision tree. GitHub CI checks the evidence ledger. It
 does not have the private data or rebuild the private engine.
+
+## Independent binding audit of 137 and 138
+
+Use the same private retain revision in another worktree. Apply
+lexical/dump.patch and rebuild the example into a fresh target
+directory. Set HDT to the pinned SPO file and DEGREE_DIR to the
+previous graph. In a fresh working directory supply this new pages
+binary, full.in and the same four auxiliary files. Run
+`bash "$RESULTS/embedded-link-pages-01/lexical/replay.sh"` with
+RESULTS pointing to the public bench/results directory.
+
+The audit sink records x1, x2, x3 in that order and resolves each
+distinct ID once. Its output files, dictionary set and the external
+comparison use additional memory and disk outside the query budget.
+Allow several GiB of free space. Exclude audit timing from performance
+claims. hashes.txt records local executable and raw row fingerprints.
+Compiler changes may produce a different executable.
+
+The standalone C++ oracle scans the original HDT once, selecting
+subjects with P106 Q937857 and P21 Q6581097 (137) or P31 Q5 (138).
+It joins each P27 country to all its P1549 labels. A country must be
+in the shared HDT dictionary to occur in both positions. The comparator
+matches serialized terms to the reference dictionaries separately
+per column, brackets bare HTTP IRIs and requires exact literal spellings.
+It sorts both expanded triple streams and compares every row, retaining
+duplicates. This deliberately specialized mapping covers these two
+queries on this graph. It is not a general RDF canonicalizer.
+
+As a negative control we duplicated the first 24-byte binding in place
+of the distinct second binding in a copy of 137.rows. Row count stayed
+constant and the comparator reported a binding mismatch (exit 2).
+CI verifies the recorded receipts and archive integrity. A fresh
+comparison requires the original dataset.

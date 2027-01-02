@@ -127,7 +127,12 @@ rows) and 137 in 19.7918 s (9,468,982 rows). These are single
 1.617–1.781 s and 137 took 1.456–1.634 s in the posting length
 panel. All completed results match both the ordered digest and bag
 digest from previous runs or those two controls. Independent
-[HDT evaluation](../embedded-forest-01/) checks counts only.
+[HDT evaluation](../embedded-forest-01/) checks counts for all 27.
+For 137 and 138 a separate [binding audit](lexical/matching.log)
+also compared all 21,435,152 rows against a standalone HDT join.
+Both sorted bags matched exactly, including lexical values and
+multiplicity. The audit uses an instrumented sink and relaxed
+deadline. Its binding digests match the timed runs.
 Timed-out prefixes are retained and excluded from answer claims.
 
 The [reproduction guide](reproduce.md) includes the patch sequence,
