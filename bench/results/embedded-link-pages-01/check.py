@@ -135,6 +135,10 @@ def panel(folder, arms, budget):
         )
 
 
+for line in Path("SHA256SUMS").read_text().splitlines():
+    digest, name = line.split("  ")
+    assert sha256(Path(name).read_bytes()).hexdigest() == digest, name
+assert Path("retain/binary.txt").read_bytes() == Path("final/binary.txt").read_bytes()
 ref = table("cap/reference.tsv")
 assert [r["key"] for r in ref] == ["multiple_bgps/138", "multiple_bgps/137"]
 for r in ref:
@@ -145,4 +149,7 @@ original = set(screen)
 panel(Path("cap"), ["base", "four", "sixteen"], 16 << 20)
 panel(Path("span"), ["base", "pages32", "pages512"], 16 << 20)
 panel(Path("ways"), ["direct", "ways32", "ways128"], 16 << 20)
+panel(Path("arena"), ["fixed", "pool8", "pool32"], 16 << 20)
+panel(Path("retain"), ["fixed", "reuse8", "reuse32"], 16 << 20)
+panel(Path("final"), ["base", "fixed", "reuse8"], 16 << 20)
 assert set(screen) == original
