@@ -20,12 +20,61 @@ enum Distribution {
     Cumulative(Box<[(i64, usize)]>),
 }
 
+// A cut just before d is 2d. The cut just after it is 2d+1.
+// A fraction in (d,d+1) is stored at 2d+1, so it is excluded by
+// the strict partition at that cut and included before 2(d+1).
+// All finite endpoints are signed 60-bit integers. Saturate only
+// beyond every supported cut, reserving MAX for comparison errors.
+const LIMIT: i128 = 1 << 61;
+
+fn cut_key(term: TermRef<'_>) -> Option<i64> {
+    let l = match term {
+        // Blank nodes never satisfy an integer equality or inequality.
+        // Even the unbounded upper rank uses a strict partition.
+        TermRef::BlankNode(_) => return Some(i64::MAX),
+        TermRef::Literal(l) => l,
+        _ => return None,
+    };
+    let text = l.value();
+    let key = if l.datatype() == xsd::INTEGER {
+        i128::from(text.parse::<i64>().ok()?) * 2
+    } else if l.datatype() == xsd::DECIMAL {
+        let abs = text.strip_prefix(['+', '-']).unwrap_or(text);
+        let (whole, frac) = abs.split_once('.').unwrap_or((abs, ""));
+        if whole.is_empty()
+            || abs.ends_with('.')
+            || !whole
+                .bytes()
+                .chain(frac.bytes())
+                .all(|c| c.is_ascii_digit())
+        {
+            return None;
+        }
+        // Restrict the recognized lexical subset to exact evaluator
+        // decimals (96-bit coefficient and scale at most 28).
+        let frac = frac.trim_end_matches('0');
+        if frac.len() > 28 {
+            return None;
+        }
+        let coefficient = whole.bytes().chain(frac.bytes()).try_fold(0i128, |x, b| {
+            let next = x * 10 + i128::from(b - b'0');
+            (next < (1i128 << 96)).then_some(next)
+        })?;
+        let key = 2 * (coefficient / 10i128.pow(frac.len() as u32)) + i128::from(!frac.is_empty());
+        if text.starts_with('-') { -key } else { key }
+    } else {
+        return None;
+    };
+    Some(key.clamp(-LIMIT, LIMIT) as i64)
+}
+
 impl Distribution {
     fn rank(&self, cut: (i64, bool)) -> usize {
+        let cut = cut.0.saturating_mul(2).saturating_add(i64::from(cut.1));
         match self {
-            Self::Plain(v) => v.partition_point(|&x| (x, false) < cut),
+            Self::Plain(v) => v.partition_point(|&x| x < cut),
             Self::Cumulative(v) => {
-                let n = v.partition_point(|&(x, _)| (x, false) < cut);
+                let n = v.partition_point(|&(x, _)| x < cut);
                 v[..n].last().map_or(0, |&(_, end)| end)
             }
         }
@@ -70,11 +119,7 @@ impl Ranks {
         for run in runs() {
             let mut number = None;
             snapshot.with_term(run[0][0], &mut |term| {
-                if let TermRef::Literal(l) = term
-                    && l.datatype() == xsd::INTEGER
-                {
-                    number = l.value().parse::<i64>().ok();
-                }
+                number = cut_key(term);
             })?;
             let Some(value) = number else { return Ok(None) };
             if compact {
@@ -216,6 +261,13 @@ impl Snapshot for IntegerSnapshot {
         p: TermId,
         cuts: std::ops::Range<(i64, bool)>,
     ) -> Option<usize> {
+        for c in [cuts.start, cuts.end] {
+            if !matches!(c, (i64::MIN, false) | (i64::MAX, true))
+                && !(-(1i64 << 59)..(1i64 << 59)).contains(&c.0)
+            {
+                return None;
+            }
+        }
         let i = self
             .2
             .binary_search_by_key(&p, |entry| entry.predicate)

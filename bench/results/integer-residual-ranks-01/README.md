@@ -1,5 +1,10 @@
 # When should an embedded snapshot index lexical exceptions?
 
+**Two stages.** This page records the original integer-only experiment.
+The [decimal extension](decimal/README.md) generalizes the same opt-in
+method to integer cuts over exact decimal exceptions and blank nodes.
+That page measures complete predicate projections from Wikidata.
+
 The existing [range-count path](../integer-range-01/README.md) evaluates
 each residual object run once per query. We tested whether the snapshot
 can do this work once at build time. The resulting index is opt-in through
@@ -10,7 +15,7 @@ format, default option, HTTP path or ordinary dictionary identity changes.
 **Scope.** This is an embedded synthetic stress test. The
 [full WDBench census](../wd-values-01/README.md) found **no xsd:integer
 objects**. These numbers provide no WDBench speedup estimate. In particular
-the decimal residuals on that graph cannot use the new index.
+the integer-only version could not use that graph's decimal residuals.
 
 ## Exactness and cost
 
@@ -90,7 +95,7 @@ ingestion or HTTP were benchmarked.
 
 Use Bash on macOS arm64 with BSD time, Python 3.11+ and Rust 1.100.0.
 Run from this directory on this revision. The six archives contain 240
-process logs with 2,160 query observations. The two reverse patches recover
+process logs with 2,160 query observations. The reverse patches recover
 the plain version and the original ordered-only driver. The first test run
 caught legacy trace ordering and an incorrectly assumed signed spelling
 for 5.2. The tests now preserve the trace prefix and exercise both +5.2
@@ -108,6 +113,7 @@ export CARGO_TARGET_DIR=$work/target
 for layout in plain compact; do
   git -C "$root" worktree add --detach "$work/$layout" HEAD
   cd "$work/$layout"
+  git apply "$work/integers.patch"
   if test "$layout" = plain; then git apply "$work/plain.patch"; fi
   for domain in 100000 1000 ordered; do
     args=()

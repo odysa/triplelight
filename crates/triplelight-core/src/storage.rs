@@ -292,11 +292,11 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// confer no value-order guarantee. Decline for incomplete views.
     fn integer_pos(&self, _predicate: TermId) -> Option<&[[TermId; 2]]> { None }
 
-    /// Count rows outside INLINE_INT and SIGNED_DECIMAL in the same
-    /// complete integer_pos tail. Count each triple whose exact integer v
-    /// satisfies cuts.contains(&(v, false)), including lexical aliases.
-    /// A cut (x, false) is before x and (x, true) is after x. Decline if
-    /// any residual object lacks an exact xsd:integer interpretation.
+    /// Count matches of the integer cuts over ALL residual rows of
+    /// integer_pos (outside INLINE_INT and SIGNED_DECIMAL). A cut (x, false)
+    /// is before x and (x, true) is after x. (i64::MIN, false) and
+    /// (i64::MAX, true) stand for unbounded ends. Include multiplicities,
+    /// exclude comparison errors, and decline unless exact for every row.
     fn integer_residual_count(&self, _predicate: TermId, _cuts: std::ops::Range<(i64, bool)>) -> Option<usize> { None }
 
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.

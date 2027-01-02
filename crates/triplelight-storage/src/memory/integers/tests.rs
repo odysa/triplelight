@@ -483,7 +483,9 @@ fn residual_ranks_are_complete_budgeted_and_count_only() {
 fn unrepresentable_residual_declines_only_its_predicate() {
     for bad in [
         integer("++1"),
-        Literal::new_typed_literal("5.2", xsd::DECIMAL),
+        Literal::new_typed_literal("5.2e4", xsd::DECIMAL),
+        Literal::new_typed_literal("0.00000000000000000000000000001", xsd::DECIMAL),
+        Literal::new_typed_literal("79228162514264337593543950336", xsd::DECIMAL),
         integer("9223372036854775808"),
         integer("1.2"),
         Literal::new_simple_literal("1"),
@@ -558,4 +560,70 @@ fn cumulative_counts_cover_every_boundary_and_keep_alias_multiplicities() {
             .iter()
             .any(|line| line.contains("ranked_rows=101") && line.contains("residual_terms=0"))
     );
+}
+
+#[test]
+fn integer_cuts_are_exact_for_negative_fractions_aliases_and_blank_nodes() {
+    let values = [
+        "-79228162514264337593543950335",
+        "-1.999",
+        "-1.000",
+        "-0.001",
+        "-0.0000",
+        "0.0",
+        "+0.0",
+        "0.0000000000000000000000000001",
+        "0.01",
+        "1.0",
+        "1.00000000000000000000000000000",
+        "5.2",
+        "79228162514264337593543950335",
+    ];
+    for repetitions in [1, 4] {
+        let mut rows: Vec<_> = (0..values.len() * repetitions)
+            .map(|i| {
+                triple(
+                    i,
+                    Literal::new_typed_literal(values[i % values.len()], xsd::DECIMAL),
+                )
+            })
+            .collect();
+        rows.push(triple(80, triplelight_rdf::BlankNode::new("b").unwrap()));
+        rows.push(triple(81, integer("+01")));
+        rows.push(triple(82, integer("0")));
+        let snap = IntegerSnapshot::with_signed_decimals(rows.clone())
+            .unwrap()
+            .with_residual_ranks(4096)
+            .unwrap();
+        let plain = MemorySnapshot::from_triples(rows);
+        assert!(snap.residual_rank_bytes() > 0);
+        for bound in [
+            "-576460752303423488",
+            "-2",
+            "-1",
+            "0",
+            "1",
+            "2",
+            "5",
+            "576460752303423487",
+        ] {
+            for op in [">", ">=", "=", "<=", "<"] {
+                let q = count(&format!("?o {op} {bound}"));
+                let (value, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+                assert_eq!(value, run(&plain, &q, false), "{q}");
+                assert!(
+                    trace.iter().any(|line| line.contains("ranked_rows=")),
+                    "{q} {trace:?}"
+                );
+            }
+        }
+        let p = snap
+            .lookup(&NamedNode::new("urn:p").unwrap().into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            snap.integer_residual_count(p, (0, false)..(1 << 59, true)),
+            None
+        );
+    }
 }
