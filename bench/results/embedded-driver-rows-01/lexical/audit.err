@@ -1,0 +1,84 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+star_count centers=3780495 lists=2 axes=2 scratch=4376
+decode multiple_bgps/512 3780495 4868113354 0 0 0 0 0
+       10.92 real         8.24 user         7.81 sys
+           241238016  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               35426  page reclaims
+                 170  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                2373  voluntary context switches
+              435352  involuntary context switches
+         78999296941  instructions retired
+         47278780224  cycles elapsed
+           239862408  peak memory footprint
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+star_count centers=2336550 lists=3 axes=2 scratch=4976
+decode multiple_bgps/596 2336550 2348215428 0 0 0 0 0
+        7.93 real         7.91 user         5.67 sys
+           242466816  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15152  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 742  voluntary context switches
+              262132  involuntary context switches
+         71238460384  instructions retired
+         40774951387  cycles elapsed
+           239911584  peak memory footprint
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+star_count centers=3780495 lists=2 axes=1 scratch=4376
+decode multiple_bgps/513 3780495 3271570440 0 0 0 0 0
+        7.92 real         8.05 user         6.62 sys
+           242237440  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15149  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                1032  voluntary context switches
+              353070  involuntary context switches
+         75369317357  instructions retired
+         44050116617  cycles elapsed
+           239665800  peak memory footprint
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+star_count centers=5109648 lists=2 axes=1 scratch=4376
+decode multiple_bgps/595 5109648 3828434700 0 0 0 0 0
+        8.79 real         8.64 user         7.52 sys
+           242302976  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15137  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                1970  voluntary context switches
+              376791  involuntary context switches
+         86660413767  instructions retired
+         48303851809  cycles elapsed
+           239731336  peak memory footprint

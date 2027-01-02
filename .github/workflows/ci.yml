@@ -253,6 +253,12 @@ jobs:
           "$RUNNER_TEMP/forest-test"
           c++ -std=c++20 -I../bridge-degree-residual-01 -fsyntax-only forest.cpp
           python3 -B check.py | diff -u report.txt -
+      - name: Check driver word ablations and lexical group evidence
+        working-directory: bench/results/embedded-driver-rows-01
+        run: |
+          set -eo pipefail
+          c++ -std=c++20 -I../bridge-degree-residual-01 -fsyntax-only lexical/groups.cpp
+          python3 -B check.py | diff -u report.txt -
       - name: Verify crossed grouped decimal measurements
         working-directory: bench/results/embedded-digits-01
         run: |

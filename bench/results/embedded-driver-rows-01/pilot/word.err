@@ -1,0 +1,168 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+weighted calls=0 misses=0
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0, 1]
+page_io size=16384 reads=2150 bytes=35192900 hits=584299
+scatter rows=0 edges=0 nodes=83982
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=0 fills=0 hits=0 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=0 denied=0 symbol_steps=0 ordinal_steps=0 symbol_ranks=0 ordinal_ranks=0
+symbols bytes=28926 probes=0 hits=0
+construction covered=794458 deferred=0 folded=0 refetched=14
+inverse bytes=104740 hits=7642 scanned=794458 tables=2
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=23009 hits=4737 loaded=18147
+class bypass=0
+class hits=0 fills=0
+sparse points=0 fills=0 hits=0
+leaf selects=[0, 0, 0]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=68305
+cumulative reads=2150 hits=584299 selects=56876 steps=310233 reused=28635
+band_leaf bytes=384 slots=0 served=0
+star_count centers=13111 lists=2 axes=2 scratch=4976
+decode multiple_bgps/150 13111 0 0 0 0 0 0
+driver rows size=3792623 active=true
+guard predicate=2081 candidates=3792623 compiled=true
+weighted calls=0 misses=0
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0, 1]
+page_io size=16384 reads=6608 bytes=108232772 hits=12606410
+scatter rows=0 edges=0 nodes=738482
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=0 fills=0 hits=0 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=0 denied=0 symbol_steps=0 ordinal_steps=0 symbol_ranks=0 ordinal_ranks=0
+symbols bytes=28926 probes=0 hits=0
+construction covered=2185702 deferred=0 folded=0 refetched=4628
+inverse bytes=242432 hits=102073 scanned=2185702 tables=5
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=8307747 hits=3760544 loaded=4521228
+class bypass=0
+class hits=0 fills=0
+sparse points=0 fills=0 hits=0
+leaf selects=[0, 0, 0]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=3874406
+cumulative reads=6608 hits=12606410 selects=9225952 steps=1367357 reused=8947977
+band_leaf bytes=384 slots=0 served=0
+star_count centers=3780495 lists=2 axes=2 scratch=4376
+decode multiple_bgps/512 3780495 0 0 0 0 0 0
+driver rows size=2516783 active=true
+guard predicate=2081 candidates=2516783 compiled=true
+band_leaf bytes=384 slots=0 served=0
+multiple_bgps/596 query timed out partial=2312468
+decode multiple_bgps/596 2312468 0 0 0 0 0 0
+driver rows size=3792623 active=true
+guard predicate=2081 candidates=3792623 compiled=true
+weighted calls=0 misses=0
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0, 1]
+page_io size=16384 reads=20465 bytes=335265860 hits=68732339
+scatter rows=0 edges=0 nodes=3907281
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=0 fills=0 hits=0 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=0 denied=0 symbol_steps=0 ordinal_steps=0 symbol_ranks=0 ordinal_ranks=0
+symbols bytes=28926 probes=0 hits=0
+construction covered=4754814 deferred=0 folded=0 refetched=69247
+inverse bytes=504568 hits=936484 scanned=4754814 tables=15
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=23773727 hits=8658292 loaded=15041946
+class bypass=0
+class hits=0 fills=0
+sparse points=0 fills=0 hits=0
+leaf selects=[0, 0, 0]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=22676232
+cumulative reads=20465 hits=68732339 selects=31296717 steps=5684637 reused=29828512
+band_leaf bytes=384 slots=0 served=0
+star_count centers=3780495 lists=2 axes=1 scratch=4376
+decode multiple_bgps/513 3780495 0 0 0 0 0 0
+weighted calls=0 misses=0
+filters rounds=0 changes=0 calls=0 driver=0 tests=0 order=[0]
+page_io size=16384 reads=20611 bytes=337657924 hits=69098872
+scatter rows=0 edges=0 nodes=3982210
+tiles bytes=0 probes=0 hits=0
+admission sample=0 opens=0 closes=0 denied=0
+physical bytes=0 probes=0 hits=0 held=0
+pack demand calls=0 work=0 attempted=false
+ordinal restored=0
+edge_rank bytes=0 hits=0 inserts=0 full=0
+support restored=0
+semijoin bytes=0 covered=0 skipped=0 reused=0
+directory conflicts=0 resets=0
+runs probes=0 proved=0 direct=0 served=0
+role_blocks bytes=0 fills=0 hits=0 escapes=0
+output symbol=0 ordinal=0 role=0 bypass=0
+leaf decoded=0 denied=0 symbol_steps=0 ordinal_steps=0 symbol_ranks=0 ordinal_ranks=0
+symbols bytes=28926 probes=0 hits=0
+construction covered=4754814 deferred=0 folded=0 refetched=69247
+inverse bytes=504568 hits=936484 scanned=4754814 tables=15
+resident delimiters=0
+advance attempted=0 advanced=0
+bucket bytes=2048 calls=23782631 hits=8664969 loaded=15044173
+class bypass=0
+class hits=0 fills=0
+sparse points=0 fills=0 hits=0
+leaf selects=[0, 0, 0]
+low hits=0 loads=0
+local selects=0
+local ranks=0 global=22742257
+cumulative reads=20611 hits=69098872 selects=31301485 steps=5689961 reused=29832946
+star_count centers=16096 lists=1 axes=2 scratch=3992
+decode multiple_bgps/155 16096 0 0 0 0 0 0
+driver rows size=2794107 active=true
+guard predicate=2081 candidates=2794107 compiled=true
+band_leaf bytes=384 slots=0 served=0
+multiple_bgps/434 query timed out partial=1118848
+decode multiple_bgps/434 1118848 0 0 0 0 0 0
+       14.43 real        10.83 user         1.37 sys
+           242122752  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               30420  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  45  voluntary context switches
+               23475  involuntary context switches
+        106761345248  instructions retired
+         37699695466  cycles elapsed
+           239993480  peak memory footprint
