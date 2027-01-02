@@ -62,3 +62,6 @@ independently deriving answers requires the pinned HDT. The timed packets
 use separate reopened proof runs for SHA-256 and compare counts, scalars
 and folds during timing. No dictionary, HTTP, SPARQL, physical I/O,
 temporary disk peak, cold-cache or full-corpus claim is made here.
+
+The [scan follow-up](../reverse-scan-01/README.md) measures block dispatch,
+per-block accounting and pair decoding on these frozen images.
