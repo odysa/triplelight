@@ -60,7 +60,10 @@ def panel(folder, arms, budget):
             assert (r["index"], r["pos"], r["arm"], r["key"]) == (str(i), str(p), m, k)
             check(r, m == "route" and k == "multiple_bgps/168")
             assert int(r["peak"]) <= budget and int(r["spill"]) == 0
-            assert len(bytes.fromhex(r["sha256"])) == 32 and len(bytes.fromhex(r["bag"])) == 16
+            assert (
+                len(bytes.fromhex(r["sha256"])) == 32
+                and len(bytes.fromhex(r["bag"])) == 16
+            )
             data[t, m, k] = r
         for m in arms:
             log = (folder / f"run{t}-{m}.err").read_text().splitlines()
@@ -122,7 +125,8 @@ def panel(folder, arms, budget):
                     delivered.append(int(b["rows"]) / int(a["rows"]))
         print(
             m,
-            control, sorted(paired.items()),
+            control,
+            sorted(paired.items()),
             sorted(saved.items()),
             round(median(elapsed), 5),
             round(median(delivered), 5),
@@ -146,7 +150,10 @@ for line in Path("SHA256SUMS").read_text().splitlines():
     digest, name = line.split("  ")
     assert sha256(Path(name).read_bytes()).hexdigest() == digest, name
 previous = Path("../embedded-link-pages-01")
-assert Path("share/binary.txt").read_bytes() == (previous / "final/binary.txt").read_bytes()
+assert (
+    Path("share/binary.txt").read_bytes()
+    == (previous / "final/binary.txt").read_bytes()
+)
 for r in table(previous / "lexical/audit.tsv"):
     check(r)
 original = set(screen)

@@ -141,3 +141,25 @@ the guarded revision. Clippy and ci/deslop.sh passed. The initial
 storage suite passed 126 degree bridge tests. The extensions change
 execution only. Local compiler warnings included the existing manifest
 and macOS linker warnings.
+
+## Output-loop follow-up
+
+Apply linear.patch directly to the route revision (without the audit
+sink) to obtain 5141c51fc44ca04dacb1728134990299d75ee8b6. Rebuild
+and place pages and the four auxiliary files in linear/. From there
+run the following commands.
+
+~~~sh
+grep -E '^multiple_bgps/(126|137|138|144|151|167|168|212|357|435|638)[[:space:]]' "$INPUT/full.in" >full.in
+bash launch
+bash balance
+~~~
+
+The first pass starts generic, the second linear, the third and
+fourth generic and the fifth and sixth linear. Each new query in
+a pass switches which reader runs first. The balance script is the
+post-hoc correction. From the saved evidence's linear directory run
+`python3 -B check.py | diff -u report.txt -` with pipefail.
+Per-query columns give completions, median rows delivered, median
+observed ms including timeouts and median digest consumer ms.
+The consumer time is already included in the observed time.

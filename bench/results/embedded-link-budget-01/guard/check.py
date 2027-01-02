@@ -51,7 +51,9 @@ for label, t in [("relaxed", 0)] + [(f"run{j}", j) for j in range(4)]:
         assert r["path"] == "star" and int(r["spill"]) == 0
         assert 0 <= int(r["peak"]) <= 16 << 20
         assert 0 <= int(r["first_ns"]) <= int(r["ns"])
-        assert len(bytes.fromhex(r["sha256"])) == 32 and len(bytes.fromhex(r["bag"])) == 16
+        assert (
+            len(bytes.fromhex(r["sha256"])) == 32 and len(bytes.fromhex(r["bag"])) == 16
+        )
         if r["state"] == "ok":
             answer(r, "normal" if a == "normal" else "reverse")
         else:
@@ -66,7 +68,9 @@ for k in keys:
     for a in arms:
         subset = [observations[k, a, t] for t in range(4)]
         print(
-            k, a, sum(r["state"] == "ok" for r in subset),
+            k,
+            a,
+            sum(r["state"] == "ok" for r in subset),
             median(int(r["rows"]) for r in subset),
             round(median(int(r["ns"]) for r in subset) / 1e6, 3),
             max(int(r["peak"]) for r in subset),

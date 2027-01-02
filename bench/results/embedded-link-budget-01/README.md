@@ -135,3 +135,20 @@ nodes. This audit is outside the timings. The results here concern
 embedded ID bindings on 27 selected queries from 2,658. They do
 not establish HTTP performance, total process memory savings or
 storage and ingestion gains.
+
+## Negative follow-up on output cost
+
+We specialized the product loop for a single varying logical axis
+with at least five ranks. Multiple logical axes reading the same
+list still need independent carry positions. Both arms of this
+[11-query pilot](linear/plan.md) used the selective route. The first
+four passes had a launch-order bug. The fourth repeated the third
+instead of alternating. We kept the [original observations](linear/first-four.txt)
+and added two reversed passes to balance first position for each
+query. This correction cannot remove temporal drift.
+
+Across [all six passes](linear/report.txt) both loops finished 168
+six times. Its median fell from 1.776 to 1.660 s. Yet the specialized
+loop lost one completion each on 137 and 138. Overall completions
+fell from 35 to 33 of 66 and throughput from 0.33234 to 0.31503/s.
+Mean peak was unchanged. This trial does not justify a default.
