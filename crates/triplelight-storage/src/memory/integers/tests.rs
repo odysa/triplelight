@@ -747,3 +747,41 @@ fn unsupported_totals_decline_the_whole_predicate() {
         assert_eq!(snap.decimal_totals_bytes(), 0);
     }
 }
+
+#[test]
+fn overflow_requires_irreducible_coefficient_not_just_large_mass() {
+    for (terms, overflow) in [
+        (["79228162514264337593543950335", "1"], true),
+        (["79228162514264337593543950335", "-1"], false),
+        (["9000000000000", "0.00000000000000001"], true),
+        (["7922816251426433759354395033.5", "0.5"], false),
+        (
+            [
+                "9000000000000000000000000",
+                "0.0000000000000000000000000001",
+            ],
+            false,
+        ),
+    ] {
+        let rows: Vec<_> = terms
+            .into_iter()
+            .enumerate()
+            .map(|(i, s)| triple(i, Literal::new_typed_literal(s, xsd::DECIMAL)))
+            .collect();
+        let plain = MemorySnapshot::from_triples(rows.clone());
+        let snap = IntegerSnapshot::with_signed_decimals(rows)
+            .unwrap()
+            .with_decimal_totals(4096)
+            .unwrap();
+        for op in ["SUM(?o)", "AVG(?o)"] {
+            let q = count("?o >= -1").replace("COUNT(*)", op);
+            let (answer, trace) = triplelight_exec::plan_trace::capture(|| run(&snap, &q, true));
+            assert_eq!(answer, run(&plain, &q, false), "{q} {terms:?}");
+            assert_eq!(
+                trace.iter().any(|r| r.contains("sum_overflow=1")),
+                overflow,
+                "{terms:?} {trace:?}"
+            );
+        }
+    }
+}

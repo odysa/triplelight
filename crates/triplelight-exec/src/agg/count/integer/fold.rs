@@ -57,6 +57,13 @@ impl Accumulator {
             }
             _ => return None,
         };
+        self.add_scaled(m, s, n)?;
+        (self.mass < 1i128 << 96).then_some(())
+    }
+    fn add_scaled(&mut self, m: i128, s: u32, n: usize) -> Option<()> {
+        if s > 28 {
+            return None;
+        }
         if s > self.scale {
             let factor = 10_i128.pow(s - self.scale);
             self.mass = self.mass.checked_mul(factor)?;
@@ -67,9 +74,7 @@ impl Accumulator {
             .checked_mul(10_i128.pow(self.scale - s))?
             .checked_mul(n as i128)?;
         self.mass = self.mass.checked_add(x.checked_abs()?)?;
-        if self.mass >= 1i128 << 96 {
-            return None;
-        }
+        // The checked unsigned magnitude bound also bounds the signed sum.
         self.total += x;
         Some(())
     }
@@ -188,8 +193,11 @@ impl Fold {
         let mut rows = Some(0usize);
         let complete = snap.decimal_subtotals(predicate, cuts, &mut |m, s, n| {
             rows = rows.and_then(|count| {
-                let number = Decimal::try_from_i128_with_scale(m, s).ok()?;
-                acc.add(Num::Dec(number), 1)?;
+                if n == 0 {
+                    return None;
+                }
+                acc.decimal = true;
+                acc.add_scaled(m, s, 1)?;
                 count.checked_add(n)
             });
         });
@@ -197,6 +205,20 @@ impl Fold {
             return None;
         }
         let n = rows?;
+        if acc.mass >= 1i128 << 96 {
+            // A representable total with excessive prefix mass is ambiguous:
+            // cancellation or removable zeros might save some addition orders.
+            // Only an unrepresentable normalized total proves every order
+            // fails, including AVG's required sum before division.
+            let mut coefficient = acc.total;
+            let mut scale = acc.scale;
+            while scale > 0 && coefficient % 10 == 0 {
+                coefficient /= 10;
+                scale -= 1;
+            }
+            return (coefficient.unsigned_abs() >= 1u128 << 96)
+                .then_some((Scalar::Existing(crate::UNBOUND), n));
+        }
         let value = Self::Sum {
             average: *average,
             acc,

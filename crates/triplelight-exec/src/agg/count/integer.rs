@@ -180,6 +180,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             self.check();
             if let Some(mut tr) = trace {
                 tr.note("matches", n);
+                if matches!(value, Scalar::Existing(crate::UNBOUND)) {
+                    tr.note("sum_overflow", 1);
+                }
                 tr.finish("decimal-cut-subtotals", 1);
             }
             return Some(self.numeric_result(projected, value));
