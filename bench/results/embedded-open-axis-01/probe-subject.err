@@ -1,0 +1,136 @@
+degree-open	sha256=9e803a36bd11539cbe44a1b18d6bf6961e6e56e95728a57a1caeb94b1b151557	edges=1253567798	predicates=8604	charge=134126682	control=57057280
+request single_bgps/100
+delivery single_bgps/100 7249322
+account single_bgps/100 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/226
+delivery single_bgps/226 5477790
+account single_bgps/226 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/74
+delivery single_bgps/74 10986549
+account single_bgps/74 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/223
+delivery single_bgps/223 41293
+account single_bgps/223 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/228
+delivery single_bgps/228 11568713
+account single_bgps/228 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/80
+delivery single_bgps/80 7809882
+account single_bgps/80 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/221
+delivery single_bgps/221 383582
+account single_bgps/221 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/225
+delivery single_bgps/225 2334
+account single_bgps/225 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/56
+delivery single_bgps/56 21959
+account single_bgps/56 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/224
+delivery single_bgps/224 10063955
+account single_bgps/224 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/86
+delivery single_bgps/86 44627
+account single_bgps/86 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/83
+delivery single_bgps/83 364250
+account single_bgps/83 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/216
+delivery single_bgps/216 6872789
+account single_bgps/216 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/108
+delivery single_bgps/108 449324
+account single_bgps/108 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/229
+delivery single_bgps/229 19168
+account single_bgps/229 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/122
+delivery single_bgps/122 13308370
+account single_bgps/122 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/129
+delivery single_bgps/129 182751
+account single_bgps/129 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/53
+delivery single_bgps/53 6514421
+account single_bgps/53 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/125
+delivery single_bgps/125 1992452
+account single_bgps/125 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/272
+delivery single_bgps/272 321500
+account single_bgps/272 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/241
+delivery single_bgps/241 7644617
+account single_bgps/241 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/222
+delivery single_bgps/222 20834
+account single_bgps/222 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/126
+delivery single_bgps/126 3793
+account single_bgps/126 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/72
+delivery single_bgps/72 3645696
+account single_bgps/72 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/103
+delivery single_bgps/103 5162459
+account single_bgps/103 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/65
+delivery single_bgps/65 13112435
+account single_bgps/65 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/259
+delivery single_bgps/259 4958753
+account single_bgps/259 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/128
+delivery single_bgps/128 5205121
+account single_bgps/128 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/99
+delivery single_bgps/99 5067513
+account single_bgps/99 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/64
+delivery single_bgps/64 78374
+account single_bgps/64 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/109
+delivery single_bgps/109 4415206
+account single_bgps/109 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/124
+delivery single_bgps/124 266957
+account single_bgps/124 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/55
+delivery single_bgps/55 2292
+account single_bgps/55 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/215
+delivery single_bgps/215 198628
+account single_bgps/215 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/274
+delivery single_bgps/274 2857910
+account single_bgps/274 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/257
+delivery single_bgps/257 6306690
+account single_bgps/257 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/98
+delivery single_bgps/98 11827031
+account single_bgps/98 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/269
+delivery single_bgps/269 3950628
+account single_bgps/269 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+request single_bgps/101
+delivery single_bgps/101 2826330
+account single_bgps/101 refused=0 refused_bytes=0 rows=0 bytes=0 flat=0
+       74.28 real        31.20 user         1.66 sys
+           241876992  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               41836  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  86  voluntary context switches
+               33490  involuntary context switches
+        291795161564  instructions retired
+        102225049904  cycles elapsed
+           242811528  peak memory footprint

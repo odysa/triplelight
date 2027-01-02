@@ -1,0 +1,66 @@
+probe 16 2
+subject 32 39 28.4331 0.1612 1.1254 20368 241876992
+object 29 39 35.1954 0.14 0.824 20368 240877568
+[(('ok', 'ok'), 24), (('ok', 'timeout'), 8), (('timeout', 'ok'), 5), (('timeout', 'timeout'), 2)]
+single_bgps/74 1337601 timeout 1187808 timeout 472032
+single_bgps/80 865149 ok 865149 timeout 774112
+single_bgps/224 1118353 ok 1118353 timeout 777184
+single_bgps/216 760597 ok 760597 timeout 478176
+single_bgps/122 1836329 timeout 1399776 timeout 575456
+single_bgps/53 680971 ok 680971 timeout 647136
+single_bgps/241 820781 ok 820781 timeout 802784
+single_bgps/103 1323072 timeout 556000 ok 1323072
+single_bgps/65 1433403 ok 1433403 timeout 976864
+single_bgps/259 546666 timeout 531424 ok 546666
+single_bgps/128 817998 timeout 545760 ok 817998
+single_bgps/99 542706 ok 542706 timeout 537568
+single_bgps/109 556870 timeout 467936 ok 556870
+single_bgps/257 677629 timeout 675808 ok 677629
+single_bgps/98 1304876 ok 1304876 timeout 699360
+adaptive 16 2
+subject 32 39 28.1634 0.1619 1.1362 20368 242909184
+physical 36 39 26.0279 0.1669 1.3831 20368 242008064
+[(('ok', 'ok'), 32), (('timeout', 'ok'), 4), (('timeout', 'timeout'), 3)]
+single_bgps/74 1337601 timeout 1326048 timeout 1285088
+single_bgps/122 1836329 timeout 1482720 timeout 1482720
+single_bgps/103 1323072 timeout 563168 timeout 650208
+single_bgps/259 546666 timeout 525280 ok 546666
+single_bgps/128 817998 timeout 582624 ok 817998
+single_bgps/109 556870 timeout 458720 ok 556870
+single_bgps/257 677629 timeout 668640 ok 677629
+extended 16 12
+subject 39 39 33.1099 0.1766 1.1779 20368 240893952
+physical 39 39 28.8955 0.1768 1.3497 20368 240615424
+[(('ok', 'ok'), 39)]
+repeat 16 2
+subject 32 39 28.6074 0.161 1.1186 20368 240517120
+physical 35 39 26.6131 0.1649 1.3151 20368 241926144
+[(('ok', 'ok'), 32), (('timeout', 'ok'), 3), (('timeout', 'timeout'), 4)]
+single_bgps/74 1337601 timeout 1145824 timeout 967648
+single_bgps/122 1836329 timeout 1328096 timeout 1400800
+single_bgps/103 1323072 timeout 543712 timeout 702432
+single_bgps/259 546666 timeout 507872 ok 546666
+single_bgps/128 817998 timeout 549856 timeout 753632
+single_bgps/109 556870 timeout 468960 ok 556870
+single_bgps/257 677629 timeout 676832 ok 677629
+hold 64 2
+subject 1 10 19.8155 0.2045 0.0505 20368 241942528
+physical 1 10 19.9355 0.21 0.0502 20368 243875840
+[(('ok', 'timeout'), 1), (('timeout', 'ok'), 1), (('timeout', 'timeout'), 8)]
+single_bgps/104 2682328 timeout 483296 timeout 863200
+single_bgps/106 3084432 timeout 1396704 timeout 1424352
+single_bgps/105 7306278 timeout 5564384 timeout 5487584
+single_bgps/94 3872749 timeout 1012704 timeout 1014752
+single_bgps/118 3127958 timeout 2919392 ok 3127958
+single_bgps/121 4097492 timeout 3635168 timeout 3568608
+single_bgps/71 3702415 timeout 1463264 timeout 1410016
+single_bgps/265 2100301 timeout 1552352 timeout 1576928
+single_bgps/82 3092764 timeout 2099168 timeout 2101216
+single_bgps/238 2281276 ok 2281276 timeout 2216928
+long 64 12
+subject 10 10 42.1608 0.3277 0.2372 20368 238551040
+physical 10 10 35.513 0.3263 0.2816 20368 244203520
+[(('ok', 'ok'), 10)]
+lexical receipt single_bgps/104 2682328 05934ac44920a4c3557eb1ccfa3ddea1043d49683ffb49575823449752c9bea2
+paired complete across runs 39 different ordered digest 11
+paired complete across runs 10 different ordered digest 1
